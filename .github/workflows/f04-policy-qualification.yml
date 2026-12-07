@@ -1,0 +1,38 @@
+name: F04 initial boundary policy qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f04-boundaries
+    paths:
+      - .github/workflows/f04-policy-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f04-policy-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b4b71416a0ed007b0fb2835feea7e8d05ee33414
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Execute canonical owner policy fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b4b71416a0ed007b0fb2835feea7e8d05ee33414"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          node --check tests/architecture/boundary-policy.mjs
+          node --check tests/architecture/boundary-policy.fixtures.mjs
+          node tests/architecture/boundary-policy.fixtures.mjs
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F04_DISPOSITION POLICY_FIXTURES_ONLY (resolver, AST/SFC and graph pending)'
