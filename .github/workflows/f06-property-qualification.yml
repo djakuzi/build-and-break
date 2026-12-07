@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9ef4bb8d4121dca228f11e3c18b824c58a5e6d6c
+          ref: 7d2cfca31a791d2fac03e0374df68dbb0cc6a703
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           export npm_config_cache="$RUNNER_TEMP/f06-cache"
-          test "$(git rev-parse HEAD)" = "9ef4bb8d4121dca228f11e3c18b824c58a5e6d6c"
+          test "$(git rev-parse HEAD)" = "7d2cfca31a791d2fac03e0374df68dbb0cc6a703"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
