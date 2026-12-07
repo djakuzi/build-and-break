@@ -1617,3 +1617,265 @@ Source [3.16](../03-art-direction/16-art-direction-review.md). No source severit
 | AD-R06 | 160 | Трудоёмкость создания игровых ресурсов | 8 Roadmap; 11 Production | Определить минимальный набор ресурсов и переиспользуемые шаблоны, согласовывать изменения MVP. | PRIO-2 | 8.23/26 | Art | G9 | Inventory minimum authored assets and reuse templates, assess relative effort; no silent reduction. |
 | AD-R07 | 161 | Уникальность названия и эмблемы, лицензии шрифтов и ресурсов | 11 Production; 15 Release | Проверить юридическую уникальность, лицензии и необходимые разрешения до публикации. | PRIO-3 | 8.28 | Brand / Release | G10 | Actual license manifest for fonts/assets and name/emblem review before permissioned publication. |
 | AD-R08 | 162 | Визуальная доступность и комфорт; вспышки, тряска, пространственные искажения | 4 UI/UX; 13 Testing & Audit | Предусмотреть настройки комфорта и проверить сохранение значимых признаков при снижении качества. | PRIO-2 | 8.23/27 | Art / UX | G8 | Actual comfort settings reduce effects without suppressing necessary feedback; accessibility scenario. |
+
+## 11. UI/UX unnumbered source sections
+
+Plan4.0 scanned earlier; 4.1–18 reread. Same locator method as §6, named review table excluded from unnumbered count. Source wording is quoted, not new instructions or newly adopted scope.
+
+### [4.1 01-ux-principles.md](../04-ui-ux/01-ux-principles.md)
+
+Owner / step / gate: UX / App · 8.17/23 · G8. Topic closure: Test consistent normal player flows, semantic feedback, context transitions and cancellation; compare against approved UX principles. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L293–L301:** 21. Риски и открытые вопросы
+
+> - Проверить освоение интерфейса, понятность предупреждений, доступность диагностических сведений, количество действий в основных сценариях.
+> - Уточнить управление клавиатурой и мышью, фокус, режимы камеры, приоритеты контекстных действий и навигацию.
+> - Проверить читаемость по согласованной палитре, доступность обратной связи и сохранение управления при открытии или закрытии панелей.
+> - Определить экранные и внешние состояния, обработку задержек, ошибок и восстановление интерфейса после изменения Game state.
+> - Wireframes иллюстративны. Пользовательское тестирование и техническое прототипирование не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.2 User Flows.
+
+### [4.2 02-user-flows.md](../04-ui-ux/02-user-flows.md)
+
+Owner / step / gate: UX / App / Match · 8.12/17/20/21/22 · G7/G8. Topic closure: Execute actual Solo and shared user journeys from startup through session exit, construction and Arena result, with cancel/failure paths. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L324–L333:** 22. Риски и открытые вопросы
+
+> - Проверить количество действий и понятность основных сценариев, возврат из меню и восстановление после ошибок.
+> - Уточнить экраны главного меню, список режимов и параметров, последовательность подготовки Lobby и перехода к Gameplay.
+> - Определить поведение при переходе по приглашению во время уже активной сессии, отмене загрузки и потере подключения.
+> - Не определены формат кода, технические способы создания комнаты, правила переподключения и полномочия сетевых участников.
+> - Одиночная игра независима от сети после доступности приложения и необходимых ресурсов. Первичная офлайн-загрузка приложения не утверждена.
+> - Пользовательские испытания и технические прототипы не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.3 Main Menu.
+
+### [4.3 03-main-menu.md](../04-ui-ux/03-main-menu.md)
+
+Owner / step / gate: App / UX · 8.17/21 · G6/G8. Topic closure: Actual normal menu entry, mode selection, load/error/retry and settings flows; no network acquisition for Solo. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L251–L259:** 19. Риски и открытые вопросы
+
+> - Проверить desktop-компоновку при различных размерах окна, контраст, доступность клавиатурной навигации и понятность переходов.
+> - Уточнить отображение загрузки, отмену, возврат и ошибки, переход по приглашению из меню или активной сессии.
+> - Уточнить параметры Sandbox, список настроек, операции Blueprint Library, источники информации о версии и необходимые графические ресурсы.
+> - Проверить трудоёмкость и производительность фонового оформления; финальный фон, типографика, UI-ассеты и дизайн-система не созданы.
+> - Пользовательские испытания и технические прототипы не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.4 Session & Lobby.
+
+### [4.4 04-session-and-lobby.md](../04-ui-ux/04-session-and-lobby.md)
+
+Owner / step / gate: App / Match Session · 8.14/20/22 · G1/G2/G7/G8. Topic closure: Approved profile and actual create/join, consent, ready/start/leave/error paths; show current safe status, no secret in UI/router. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L295–L303:** 21. Риски и открытые вопросы
+
+> - Уточнить формат, срок действия, копирование и обработку ссылок приглашения; правила приватности и доступности комнаты.
+> - Уточнить локальную идентичность, отображаемые имена, полномочия инициатора, критерии готовности, подтверждение изменений и условия запуска.
+> - Определить поведение при отключении в Lobby и Gameplay, неудаче загрузки, отмене, повторной попытке и завершении сессии.
+> - Выбрать технические механизмы сетевой сессии, сигнализации, синхронизации и восстановления на этапах Architecture и Networking.
+> - Проверить доступность интерфейса и пользовательские сценарии. Wireframe иллюстративен, пользовательские испытания и технические прототипы не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.5 Input & Camera.
+
+### [4.5 05-input-and-camera.md](../04-ui-ux/05-input-and-camera.md)
+
+Owner / step / gate: Core Input / Presentation · 8.13/17 · G4/G8. Topic closure: Actual keyboard/mouse and pointer lock, first/third/free camera, context switch/focus loss, fresh press fence and normal interaction. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L335–L344:** 23. Риски и открытые вопросы
+
+> - Проверить удобство переключения контекстов, конфликты назначений, различные раскладки клавиатуры и ограничения desktop-браузеров.
+> - Уточнить захват мыши, потерю фокуса, ввод в поля, удерживаемые клавиши и контролируемое восстановление управления.
+> - Проверить камеры первого и третьего лица, строительную и машинную камеры на сложных движущихся конструкциях, препятствиях и при физических реакциях.
+> - Уточнить доступные действия, численные параметры камер, ограничения видимости, настройки чувствительности и комфорта.
+> - Определить контракты ввода и Game, обработку состояний и событий, временные параметры и технические методы после согласования стека и архитектуры.
+> - Пользовательские испытания и технические прототипы не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.6 Gameplay HUD.
+
+### [4.6 06-gameplay-hud.md](../04-ui-ux/06-gameplay-hud.md)
+
+Owner / step / gate: Presentation / App · 8.17/23 · G5/G8. Topic closure: Actual scoped HUD reads, accurate committed/pending/unknown distinctions, dense scene readability, measured budget and no hidden facts. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L290–L299:** 21. Риски и открытые вопросы
+
+> - Проверить читаемость HUD на разных desktop-размерах окна, фоне, освещении и уровнях графического качества.
+> - Уточнить реальные параметры персонажа, машин, инструментов и режимов, которые необходимо отображать, не расширяя MVP.
+> - Уточнить число слотов, экранные зоны, прицел, приоритеты уведомлений, правила контекстной видимости и настройки масштаба.
+> - Проверить доступность без опоры только на цвет, актуальность подсказок при переназначении клавиш, отсутствие перекрытия значимых игровых событий.
+> - Уточнить контракты представления состояния, событий, результатов и обновления после восстановления на технических этапах.
+> - Wireframe иллюстративен. Пользовательское тестирование и техническое прототипирование не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.7 World Interaction.
+
+### [4.7 07-world-interaction.md](../04-ui-ux/07-world-interaction.md)
+
+Owner / step / gate: Game Interaction / UX · 8.12/17/18 · G3/G8. Topic closure: Actual legal and invalid target interaction via normal controls; no stale target permission or presentation mutation. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L293–L302:** 21. Риски и открытые вопросы
+
+> - Уточнить допустимые дистанции, правила видимости, приоритеты выбора целей, контекстные действия и ограничения отдельных объектов согласно GDD.
+> - Проверить выбор близко расположенных и движущихся компонентов, контекстные подсказки, различимость состояний и предотвращение ошибочных действий.
+> - Уточнить переходы между быстрым осмотром, физической манипуляцией, строительством, настройкой и диагностикой.
+> - Уточнить обработку изменения цели, полномочий и состояния во время операции, а также совместные действия двух участников.
+> - Определить конкретные контракты и методы выбора цели на технических этапах.
+> - Wireframe иллюстративен. Пользовательские испытания и технические прототипы не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.8 Build Interface.
+
+### [4.8 08-build-interface.md](../04-ui-ux/08-build-interface.md)
+
+Owner / step / gate: Construction / App · 8.18/23 · G3/G5/G8. Topic closure: Normal place/connect/edit/remove and cancel/invalid overlap; UI preview never authoritative; actual graph and committed result. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L406–L414:** 28. Риски и открытые вопросы
+
+> - Проверить скорость простых операций, точность редактирования, читаемость сложных сборок, удобство смены координатных систем и привязок.
+> - Уточнить компоновку, приоритеты инструментов и конфликтующие назначения ввода, параметры сетки, трансформаций и точек крепления.
+> - Уточнить поведение предпросмотра на движущихся объектах, подтверждение соединений, множественное выделение, допустимые групповые операции.
+> - Уточнить возможности истории, состояния конструкций, переходы к испытаниям и координацию действий участников согласно GDD.
+> - Методы привязки, проверки, Gizmo, программные контракты и технические бюджеты не утверждены. Wireframe иллюстративен; пользовательские испытания и технические прототипы не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.9 Component Catalog.
+
+### [4.9 09-component-catalog.md](../04-ui-ux/09-component-catalog.md)
+
+Owner / step / gate: Catalog / App · 8.18/23 · G3/G5/G8. Topic closure: Actual authored candidate catalog search/category/select and placement, disabled reasons, loaded/missing assets, measured list/preview cost. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L293–L302:** 21. Риски и открытые вопросы
+
+> - Проверить поиск и фильтрацию, пустые состояния, читаемость карточек и скорость выбора в строительном контексте.
+> - Уточнить окончательные определения и конфигурации, параметры поиска, сортировку, доступность, совместимость, отображение ссылок и физических компонентов.
+> - Уточнить поведение выбранной карточки при фильтрации, переход к размещению, избранное, недавние позиции и связь с Hotbar.
+> - Уточнить визуальные ассеты, семантические признаки, локализацию и стоимость 3D-предпросмотров.
+> - Определить контракты представления, способы хранения и технические бюджеты на последующих этапах.
+> - Wireframe иллюстративен. Пользовательское тестирование и техническое прототипирование не проводились; исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.10 Inventory & Equipment.
+
+### [4.10 10-inventory-and-equipment.md](../04-ui-ux/10-inventory-and-equipment.md)
+
+Owner / step / gate: Game Resources / UX · 8.13/18/22 · G3/G8. Topic closure: Actual equipment/slot and resource restrictions, legal and invalid operations, no duplicate debit, display actual authoritative state. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L333–L341:** 23. Риски и открытые вопросы
+
+> - Уточнить фактические определения предметов, экипировки, вместимости, совместимости, группировки и допустимых операций согласно GDD.
+> - Уточнить число и назначение слотов быстрого доступа, обработку недоступных ссылок, выбор и поиск, компоновку, альтернативы Drag & Drop.
+> - Проверить сохранение индивидуального состояния, атомарность и корректность представления отказов при изменениях игрового мира и совместном взаимодействии.
+> - Уточнить управление фокусом, клавиатурную навигацию, читаемость признаков состояния и связь с каталогом, настройками устройств и строительным интерфейсом.
+> - Технические контракты, способы хранения и архитектура остаются открытыми. Wireframe иллюстративен, пользовательские испытания и техническое прототипирование не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.11 Configuration & Diagnostics.
+
+### [4.11 11-configuration-and-diagnostics.md](../04-ui-ux/11-configuration-and-diagnostics.md)
+
+Owner / step / gate: Game Machines / UX · 8.13/19/23 · G3/G5/G8. Topic closure: Actual machine config and observed diagnostic read models; command/result separation, invalid setting and bounded diagnostic lifetime. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L345–L354:** 24. Проверка и открытые вопросы
+
+> - Сверены Energy System, Logic & Automation и MVP: различие запроса и фактической работы, многоуровневая диагностика, ограниченный состав MVP и отсутствие зависимости Game от интерфейса сохранены.
+> - Уточнить доступные параметры устройств, единицы, диапазоны, редактируемость и фактические показания согласно окончательным определениям.
+> - Проверить удобство настройки, различимость запрошенного и фактического результата, конфликты, обновление цели и состояния при совместной работе.
+> - Уточнить видимость графа связей, обработку неизвестной причины, частоту обновления, объём диагностической истории и производительность.
+> - Уточнить контракты Game и UI на архитектурном этапе, включая актуализацию после контролируемого восстановления состояния.
+> - Концептуальный wireframe и числовой пример не являются техническим прототипом. Пользовательские испытания не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.12 Blueprint Interface.
+
+### [4.12 12-blueprint-interface.md](../04-ui-ux/12-blueprint-interface.md)
+
+Owner / step / gate: Game Blueprint / App · 8.13/21 · G3/G8. Topic closure: Normal save/import/validate/recreate, malformed/version/quota cases; explicit failure and no partial mutation or stale success. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L366–L375:** 24. Проверка и открытые вопросы
+
+> - Сверены GDD 2.16 Blueprints, 2.17 MVP, 4.3 Main Menu и 4.8 Build Interface. Сохранены независимость описания, экземпляра и снимка, доступ к библиотеке, контролируемое создание, проверка ресурсов и неизменность границ MVP.
+> - Уточнить форматы данных, хранение, миграции, ограничения размера, состава и вложенности; определить контракты на технических этапах.
+> - Уточнить правила захвата состава и внешних связей, обработки отсутствующих зависимостей и сохранения, замены или удаления записей.
+> - Проверить сценарии импорта, повторного создания, устаревшего предпросмотра, отказа сохранения, совместного изменения объектов и доступных разрешений.
+> - Уточнить доступность, визуальные ассеты, производительность предпросмотров и локализацию.
+> - Wireframe и примеры иллюстративны. Пользовательские испытания и техническое прототипирование не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.13 Game Mode Interfaces.
+
+### [4.13 13-game-mode-interfaces.md](../04-ui-ux/13-game-mode-interfaces.md)
+
+Owner / step / gate: Game Modes / App · 8.21/22 · G3/G4/G7. Topic closure: Actual Sandbox/Arena phase transitions and budget/result UI, no victory inferred from disconnect; explicit restart/leave. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L370–L379:** 23. Проверка и открытые вопросы
+
+> - Сверены 2.14 Game Modes, 2.17 MVP, 4.4 Session & Lobby и 4.6 Gameplay HUD. Сохранены три предусмотренных варианта игры, независимость Game, различие игровых фаз и внешней сессии, открытые условия арены.
+> - Уточнить точные правила и параметры Battle Arena: бюджет, фазы, длительность, доступность строительства в бою, поражение, победу, ничью, появление и повторное появление.
+> - Уточнить правила выхода, повторной подготовки и результата при прерывании сессии на соответствующих этапах Game Design revision, Architecture, Networking и Roadmap. Существенные изменения GDD требуют отдельного согласования.
+> - Проверить читаемость режима, доступность действий, понятность бюджетных ограничений и фактического результата при изменении состояния.
+> - Уточнить доступные статистические сведения, разрешения на просмотр и технические контракты представления.
+> - Wireframes иллюстративны; пользовательское тестирование и технические прототипы не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.14 Settings & Pause.
+
+### [4.14 14-settings-and-pause.md](../04-ui-ux/14-settings-and-pause.md)
+
+Owner / step / gate: App / Match · 8.13/17/23 · G4/G8. Topic closure: Actual pause/settings/focus transitions; Solo pause vs shared continued authority, fresh input fence, persistent valid settings. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L379–L388:** 25. Проверка и открытые вопросы
+
+> - Сверены 4.5 Input & Camera, 4.13 Game Mode Interfaces, 3.10 Lighting и 2.14 Game Modes. Сохранены разделение локального ввода и симуляции, неизменность игровой физики от графических настроек, зависимость игрового жизненного цикла от режима.
+> - Уточнить конкретные параметры, диапазоны, значения по умолчанию, допустимые сочетания и применение настроек.
+> - Уточнить одиночную остановку симуляции, допустимые действия выхода и перезапуска, обработку риска потери данных и прерываний сессии. Существенные изменения игровых правил требуют отдельного согласования.
+> - Уточнить браузерное поведение фокуса и захвата ввода, локальное хранение, восстановление предпочтений и контракты между Game и внешними контекстами на технических этапах.
+> - Проверить производительность и читаемость уровней качества, удобство настройки и доступность на целевых desktop-браузерах.
+> - Концептуальные wireframes не являются технической реализацией. Пользовательские испытания и технические прототипы не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.15 Feedback & System States.
+
+### [4.15 15-feedback-and-system-states.md](../04-ui-ux/15-feedback-and-system-states.md)
+
+Owner / step / gate: App / Match · 8.17/20/22 · G3/G4/G8. Topic closure: Actual delayed, failed, blocked and unknown operations; committed result distinct from delivery, accessible feedback and obsolete notice cleanup. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L370–L379:** 25. Проверка и открытые вопросы
+
+> - Сверены 4.1 UX Principles, 4.4 Session & Lobby, 4.14 Settings & Pause, 3.11 Visual Effects и 2.6 Physics System. Сохранены фактическое подтверждение операций, независимость Game, различие внешнего и игрового состояния, контролируемое восстановление и отсутствие автоматической общей паузы.
+> - Уточнить доступные игровые и внешние результаты, формат причин отказов, жизненный цикл ожидания и безопасное повторение операций.
+> - Уточнить каналы, сроки жизни, агрегацию, локализацию, доступность и бюджеты обратной связи.
+> - Уточнить реальные этапы загрузки, доступность прогресса, отмены, восстановления соединения и состояния на технических этапах.
+> - Проверить актуальность UI при изменении или восстановлении состояния, отсутствие дублирования эффектов, понятность ошибок и сохранение критичных признаков.
+> - Wireframes иллюстративны; техническое прототипирование и пользовательское тестирование не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.16 UI Design System.
+
+### [4.16 16-ui-design-system.md](../04-ui-ux/16-ui-design-system.md)
+
+Owner / step / gate: UX / App · 8.17/23 · G5/G8. Topic closure: Actual component library/design tokens applied to representative normal flows, responsive text scale and contrast, interaction consistency. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L371–L380:** 25. Проверка и открытые вопросы
+
+> - Сверены 3.3 Color Palette, 3.15 Logo & Branding, 4.1 UX Principles и 4.15 Feedback & System States. Сохранены исходные значения палитры, независимость визуального и игрового состояния, контекстность и достоверная обратная связь.
+> - Уточнить окончательные токены поверхностей, контрастных пар, границ, фокуса и семантических состояний; проверить их на фактических фонах и при разных настройках качества.
+> - Уточнить типографику, лицензии, покрытие символов, интервалы, размеры целей, плотность и поведение в разных desktop-размерах окна.
+> - Уточнить состав иконок, ассетов, компонентов, правила навигации и адаптации к языкам.
+> - Определить техническую реализацию, формат токенов, производительность, способы проверки и документацию компонентов после выбора стека.
+> - Wireframe и численные размеры иллюстративны. Контраст, доступность, удобство и производительность не проверялись на реализованном интерфейсе. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.17 Accessibility & Localization.
+
+### [4.17 17-accessibility-and-localization.md](../04-ui-ux/17-accessibility-and-localization.md)
+
+Owner / step / gate: UX / App · 8.17/23/27 · G8/G10. Topic closure: Actual locale formats, keyboard focus, semantic cues, text scaling/comfort and font coverage; no locale-dependent Game rules; license audit. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L370–L379:** 25. Проверка и открытые вопросы
+
+> - Сверены 4.0 UI/UX Plan (файл 00), 4.5 Input & Camera, 4.14 Settings & Pause, 4.16 UI Design System и 3.3 Color Palette. Сохранены desktop-ориентация, дополнительные признаки, настройка комфорта, независимость Game и отсутствие автоматической общей паузы.
+> - Уточнить целевые языки, объём переводов, глоссарий, шрифты и лицензии, форматы локализованного представления и резервного текста.
+> - Определить проверяемые критерии контраста, размера текста, фокуса, кликабельных областей, масштаба, снижения движения и эффектов; проверить фактическую реализацию на целевых браузерах.
+> - Уточнить допустимые альтернативы ввода, настройки, управление захватом и доступность инженерных панелей без мыши там, где это возможно.
+> - Определить технические контракты, ресурсы локализации, способы хранения предпочтений и инструменты проверки после согласования стека.
+> - Концептуальный wireframe и примеры иллюстративны. Пользовательские испытания, проверка соответствия стандарту и техническое прототипирование не проводились. Исходный код и зависимости не изменяются.
+> - Следующий подэтап: 4.18 UI/UX Review.
+
+### [4.18 18-ui-ux-review.md](../04-ui-ux/18-ui-ux-review.md)
+
+Owner / step / gate: UX / Verification · 8.9/23/27 · G8/G9. Topic closure: Reconcile named UX risks with individual normal-user scenarios and specific acceptance assertions; preserve deferred scope and actual evidence. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+
+
+Batch: 18 documents plus previously scanned plan; 17 nonempty unnumbered sections.
+
+## 12. Named UI/UX review risks
+
+Source [4.18](../04-ui-ux/18-ui-ux-review.md). Preserve exact source priority and gate, all PARTIAL / OPEN. No explicit Critical in source; effective blockers scheduled PRIO-0 without replacing source severity.
+
+| Source ID | Line | Original statement | Priority | Source gate | Planning priority | Step | Owner | Gate | Concrete closure |
+| --- | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| UX-R01 | 151 | Сложность интерфейса строительства, управление контекстами и перегрузка HUD | Высокий | 6 Architecture; 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-1 | 8.12/18/23 | UX / Construction | G3/G8 | Normal player build/edit/link/cancel task on small and dense assembly; measure task completion/errors and context transitions; review HUD readability. |
+| UX-R02 | 152 | Фокус, захват указателя, раскладки, конфликтующие назначения и ограничения браузера | Высокий | 5 Tech Stack; 6 Architecture; 11 Production; 13 Testing & Audit | PRIO-0 | 8.13/17 | Core Input / UX | G4/G8 | Actual focus/pointer-lock/layout transitions with held and one-shot input; verify release/fence, fresh press, no unintended action. |
+| UX-R03 | 153 | Контракты Game и представления: результаты, актуальность, восстановление, отсутствие устаревших эффектов | Высокий | 6 Architecture; 7 Networking; 11 Production; 13 Testing & Audit | PRIO-0 | 8.13/16/20 | Game / Match / Presentation | G3/G6/G8 | Actual committed result, controlled restore and scoped projection; obsolete effects/identity removed, no mutable alias or second truth. |
+| UX-R04 | 154 | Подключение, ошибки, повтор операций, неизвестный результат, выход и возможность восстановления сессии | Высокий | 6 Architecture; 7 Networking; 11 Production; 13 Testing & Audit | PRIO-0 | 8.14/20/22 | Match Session / UX | G1/G2/G4/G7/G8 | Actual join/error/lost-result/retry/leave/recovery fixture; no duplicate effect or fake success, safe end if recovery proof absent. |
+| UX-R05 | 155 | Фактическая модель арены: фазы, бюджет, победа, ничья, появление и повторный запуск | Высокий | Контролируемая детализация GDD до реализации; 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-1 | 8.13/22 | Game Modes / UX | G3/G4/G7 | Close phase/budget/defeat/draw/spawn/restart rules; normal UI follows actual terminal outcome, technical failure not victory. |
+| UX-R06 | 156 | Объём UI MVP: точный набор компонентов, экипировка, слоты, настройки, диагностика, история и редакторские инструменты | Высокий | 5 Tech Stack; 8 Roadmap; 11 Production | PRIO-1 | 8.18/23/29 | UX / Catalog / Roadmap | G3/G9 | Map normal UI tasks to all applicable MVP scope, candidate catalog and deferred list; no hidden expansion or required omission. |
+| UX-R07 | 157 | Формат и хранение Blueprint, совместимость, импорт, ограничения и сохранность предпочтений | Высокий | 6 Architecture; 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-1 | 8.13/21 | Game Blueprint / Storage / UX | G3/G8 | Normal file/IDB save/import/recreate, version/oversize/quota and preference persistence; exact IDs/current cost, rejected candidate unchanged. |
+| UX-R08 | 158 | Производительность HUD, каталогов, 3D-предпросмотров и диагностических оверлеев | Высокий | 5 Tech Stack; 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-2 | 8.15/23 | Presentation / App | G5/G8 | Measure actual W1/W2 HUD, catalog, previews and overlays under specified hardware and candidate budget; no hidden scope reduction. |
+| UX-R09 | 159 | Контраст, доступность, текстовый масштаб, фокус, комфорт камеры и эффекты | Высокий | 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-2 | 8.17/23/27 | UX / Accessibility | G8 | Actual focus, semantic contrast, keyboard controls, scale and comfort settings; lower effects preserve essential cues. |
+| UX-R10 | 160 | Языки, полнота переводов, числовые форматы, шрифтовое покрытие и лицензии | Средний | 5 Tech Stack; 8 Roadmap; 11 Production; 13 Testing & Audit; 15 Release | PRIO-2 | 8.17/23/28 | UX / Localization / Release | G3/G8/G10 | Actual locale UI and numeric parsing, translation keys/fallbacks/font coverage, license manifest before public release. |
