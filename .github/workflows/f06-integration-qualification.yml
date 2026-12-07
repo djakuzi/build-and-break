@@ -1,0 +1,53 @@
+name: F06 actual configuration and component integration qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f06-test-runner
+    paths:
+      - .github/workflows/f06-integration-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f06-integration-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 4a7e755f8f132bc58537af614cadbf189ab9c7e0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install qualified dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f06-cache"
+          test "$(git rev-parse HEAD)" = "4a7e755f8f132bc58537af614cadbf189ab9c7e0"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f06-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+      - name: Qualify independent Vitest runner projects
+        shell: bash
+        run: |
+          set -euo pipefail
+          node node_modules/vitest/vitest.mjs --version
+          node --check tests/foundation/test-runner.fixtures.mjs
+          node node_modules/typescript/bin/tsc -p tsconfig.node.json --pretty false
+          node tests/foundation/test-runner.fixtures.mjs
+          node --check tests/foundation/test-type-contexts.fixtures.mjs
+          node tests/foundation/test-type-contexts.fixtures.mjs
+          node --check tests/foundation/test-config-integration.fixtures.mjs
+          node tests/foundation/test-config-integration.fixtures.mjs
+          sha256sum -c "$RUNNER_TEMP/f06-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F06_DISPOSITION ACTUAL_CONFIGS_AND_COMPONENT_FIXTURES (Playwright runner and real headless source pending)'
