@@ -30,8 +30,17 @@ const typedRules = {
 
 export default [
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', '**/test-results/**',
-      '**/playwright-report/**', '**/.vite/**', 'docs/**', '.github/**', '.ai-core/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '**/test-results/**',
+      '**/playwright-report/**',
+      '**/.vite/**',
+      'docs/**',
+      '.github/**',
+      '.ai-core/**',
+    ],
   },
   {
     linterOptions: { reportUnusedDisableDirectives: 'error' },
@@ -44,13 +53,19 @@ export default [
   ...vue.configs['flat/essential'],
   {
     files: ['**/*.{ts,mts}'],
-    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaVersion: 'latest', sourceType: 'module' } },
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+    },
     plugins: { '@typescript-eslint': tseslint.plugin },
     rules: tsRules,
   },
   {
     files: ['**/*.vue'],
-    languageOptions: { parser: vueParser, parserOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module' } },
+    languageOptions: {
+      parser: vueParser,
+      parserOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module' },
+    },
     plugins: { '@typescript-eslint': tseslint.plugin },
     rules: tsRules,
   },

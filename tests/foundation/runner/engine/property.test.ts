@@ -39,11 +39,14 @@ it('reports a failing property, shrinks its counterexample and replays seed/path
   });
   expect(replay.failed).toBe(true);
   expect(replay.counterexample).toEqual(failure.counterexample);
-  console.log('F06_PROPERTY_EVIDENCE ' + JSON.stringify({
-    seed: failure.seed,
-    path,
-    counterexample: failure.counterexample,
-    shrinks: failure.numShrinks,
-    replayFailed: replay.failed,
-  }));
+  console.log(
+    'F06_PROPERTY_EVIDENCE ' +
+      JSON.stringify({
+        seed: failure.seed,
+        path,
+        counterexample: failure.counterexample,
+        shrinks: failure.numShrinks,
+        replayFailed: replay.failed,
+      }),
+  );
 });

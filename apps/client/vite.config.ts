@@ -40,12 +40,19 @@ function confinedStaticOutput(): Plugin {
         }
       } else {
         const stat = lstatSync(outputRoot);
-        if (stat.isSymbolicLink() || !stat.isDirectory() || realpathSync(outputRoot) !== outputRoot) {
+        if (
+          stat.isSymbolicLink() ||
+          !stat.isDirectory() ||
+          realpathSync(outputRoot) !== outputRoot
+        ) {
           throw new Error('F05_OUTPUT_SYMLINK_OR_INVALID');
         }
         if (readdirSync(outputRoot).length !== 0) throw new Error('F05_OUTPUT_NOT_EMPTY');
       }
-      if (existsSync(publicRoot) && (lstatSync(publicRoot).isSymbolicLink() || !lstatSync(publicRoot).isDirectory())) {
+      if (
+        existsSync(publicRoot) &&
+        (lstatSync(publicRoot).isSymbolicLink() || !lstatSync(publicRoot).isDirectory())
+      ) {
         throw new Error('F05_PUBLIC_ROOT_INVALID');
       }
     },
@@ -69,8 +76,21 @@ export default defineConfig({
     host: '127.0.0.1',
     fs: {
       strict: true,
-      allow: [clientRoot, join(repositoryRoot, 'engine/src'), join(repositoryRoot, 'game/src'), join(repositoryRoot, 'node_modules')],
-      deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/docs/**', '**/.ai-core/**', '**/tests/**'],
+      allow: [
+        clientRoot,
+        join(repositoryRoot, 'engine/src'),
+        join(repositoryRoot, 'game/src'),
+        join(repositoryRoot, 'node_modules'),
+      ],
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key}',
+        '**/.git/**',
+        '**/docs/**',
+        '**/.ai-core/**',
+        '**/tests/**',
+      ],
     },
   },
   preview: { host: '127.0.0.1' },

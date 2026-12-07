@@ -55,11 +55,21 @@ it('qualifies real Vue props, events, reactive updates and disposal on a synthet
     emits: { intent: (value: number) => Number.isInteger(value) },
     setup(props, { emit }) {
       const count = ref(props.initial);
-      onUnmounted(() => { disposed += 1; });
-      return () => h('button', {
-        type: 'button',
-        onClick: () => { count.value += 1; emit('intent', count.value); },
-      }, String(count.value));
+      onUnmounted(() => {
+        disposed += 1;
+      });
+      return () =>
+        h(
+          'button',
+          {
+            type: 'button',
+            onClick: () => {
+              count.value += 1;
+              emit('intent', count.value);
+            },
+          },
+          String(count.value),
+        );
     },
   });
   const target = document.createElement('div');
