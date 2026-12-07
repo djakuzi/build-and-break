@@ -1,0 +1,48 @@
+name: F03 context qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f03-contexts
+    paths:
+      - .github/workflows/f03-context-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f03-context-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 32977b515541f2f77650d41c3d1515b005dbc521
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install exact F02 lock without scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f03-npm-cache"
+          test "$(git rev-parse HEAD)" = "32977b515541f2f77650d41c3d1515b005dbc521"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f03-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          sha256sum -c "$RUNNER_TEMP/f03-before.sha"
+          node node_modules/typescript/bin/tsc --version
+          node node_modules/vue-tsc/bin/vue-tsc.js --version
+      - name: Run isolated real compiler fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/architecture/type-contexts.mjs
+          sha256sum -c "$RUNNER_TEMP/f03-before.sha"
+          git diff --exit-code
+          echo 'F03_DISPOSITION REVIEW_REQUIRED (fixtures only; no production graph acceptance)'
