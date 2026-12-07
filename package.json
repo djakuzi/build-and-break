@@ -42,6 +42,9 @@
     "test:e2e": "node tests/foundation/test-e2e.fixtures.mjs",
     "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check \"**/*.{ts,mts,vue,mjs,js,json,html}\"",
-    "format": "prettier --write \"**/*.{ts,mts,vue,mjs,js,json,html}\""
+    "format": "prettier --write \"**/*.{ts,mts,vue,mjs,js,json,html}\"",
+    "architecture:check": "node tests/foundation/architecture-check.mjs --foundation",
+    "architecture:check:actual": "node tests/foundation/architecture-check.mjs --actual",
+    "check": "node tests/foundation/check.mjs"
   }
 }
