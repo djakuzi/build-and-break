@@ -1,0 +1,47 @@
+name: F05 static bootstrap qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f05-static-bootstrap
+    paths:
+      - .github/workflows/f05-bootstrap-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f05-bootstrap-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: d70132e5154b10a8922f938cb3f347ba90fdaeeb
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install qualified dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f05-cache"
+          test "$(git rev-parse HEAD)" = "d70132e5154b10a8922f938cb3f347ba90fdaeeb"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f05-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+      - name: Execute actual bootstrap checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check tests/foundation/static-bootstrap.fixtures.mjs
+          node tests/foundation/static-bootstrap.fixtures.mjs
+          sha256sum -c "$RUNNER_TEMP/f05-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F05_DISPOSITION STATIC_BOOTSTRAP_INITIAL_ONLY (subpath HTTP, CSS/asset and artifact scanner qualification pending)'
