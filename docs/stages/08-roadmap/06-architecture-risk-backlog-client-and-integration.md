@@ -229,3 +229,229 @@ Owner / planning step / gate / candidate evidence tiers: App / UX · 8.10/17/23 
 | ARCH-APPR21 | 381 | Blind structure mistaken for tested RP implementation | High | 9/11 | Family route; individual refinement pending |
 
 Batch inventory: 168 risk definitions, 124 explicit Critical with individual candidate assertions.
+
+## 2. Features, Shared UI, lifecycle, style, verification, documentation and review (6.35–6.42)
+
+### [6.35 35-features-and-application-stores.md](../06-architecture/35-features-and-application-stores.md)
+
+Owner / planning step / gate / candidate evidence tiers: App Features / Match · 8.17/20/21/22/23 · G3/G4/G6/G8 · A/I/E/F. Shared fixture and closure route: Real Vue/Pinia read models, current scope and generation, actual intent/result and UI interactions; no store-owned gameplay. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-FEATR01 | 437 | Feature peer import or overlay coupling | Critical | 6.41/12 | Seed peer-feature and overlay reverse dependency; actual resolver rejects prohibited import and cycle. |
+| ARCH-FEATR02 | 438 | Store invokes Game or Match lifecycle | Critical | 6.41/11 | Trigger store mutation without owner intent; no Game command or session create/dispose from store. |
+| ARCH-FEATR03 | 439 | Game/SDK instance in reactive state | Critical | 11 | Inspect actual Pinia reactive values and subscriptions; no Game/native SDK object stored, only owned safe read models. |
+| ARCH-FEATR04 | 440 | Whole hidden world or global ordinal leaked to App | Critical | 7/11 | Compare App inputs for two unequal scopes; hidden world facts and global ordinals absent. |
+| ARCH-FEATR05 | 441 | Incoherent slices combine incompatible contexts | Critical | 11 | Combine read slices from different generation/tick scope; incompatible composite rejected or unavailable, no coherent claim. |
+| ARCH-FEATR06 | 442 | Old selection/action rebound after restore | Critical | 11 | Restore state after selection of old entity then submit action; no old selection rebound to replacement identity. |
+| ARCH-FEATR07 | 443 | UI local enqueue interpreted as committed result | Critical | 11 | Enqueue intent and delay or reject Game execution; UI stays pending/denied, not committed success. |
+| ARCH-FEATR08 | 444 | UI pending display becomes executable queue/retry | Critical | 11 | Reopen panel with pending display and lost response; UI display does not resend or execute command. |
+| ARCH-FEATR09 | 445 | Mock lobby or draft asserts actual readiness | Critical | 7/11 | Set draft lobby ready while actual peer/barrier incomplete; no active readiness or start inferred. |
+| ARCH-FEATR10 | 446 | HUD calculates hidden facts or authoritative phase | Critical | 11 | Feed HUD incomplete scoped opponent facts; no hidden quantity, phase or result computed as authority. |
+| ARCH-FEATR11 | 447 | Preview treated as valid placement/cost reserve | Critical | 11 | Preview valid build then change actual budget/geometry; no reserve/debit or committed permission from preview. |
+| ARCH-FEATR12 | 448 | Local undo restores Game or refunds resources | Critical | 11 | Undo local draft after committed shared edit; no restore or resource refund of actual world. |
+| ARCH-FEATR13 | 449 | Shortcut interpreted as owned item/control | Critical | 11 | Activate shortcut for removed/unowned item; semantic validation rejects, no inferred custody/control. |
+| ARCH-FEATR14 | 450 | Inventory drag changes canonical custody | Critical | 11 | Drag inventory item to slot with denied move; canonical custody unchanged until actual committed effect. |
+| ARCH-FEATR15 | 451 | Config draft directly mutates machine state | Critical | 11 | Edit config draft then cancel or deny command; actual machine config unchanged. |
+| ARCH-FEATR16 | 452 | Blueprint library write and Game creation conflated | Critical | 11 | Save Blueprint library item then separately recreate denied/allowed; library commit never implies Game creation. |
+| ARCH-FEATR17 | 453 | Settings effect and persistence falsely reported | Critical | 11 | Apply settings effect and fail persistence; effect and actual persistent status distinct, no false saved claim. |
+| ARCH-FEATR18 | 454 | Local pause menu stops shared world | Critical | 7/11 | Open local menu while shared authority active; no implicit Game pause, local input fenced as required. |
+| ARCH-FEATR19 | 455 | Dialog stale callback or double completion | Critical | 11 | Resolve old confirmation after session change and double-submit; no stale or duplicate effect. |
+| ARCH-FEATR20 | 456 | Session reset leaks subscriptions/old scope | Critical | 11 | Reset session while scoped listeners active; old scope/read cache invalidated, actual owned registrations released. |
+| ARCH-FEATR21 | 457 | Unbounded reactive projection or notification history | High | 13 | Family route; individual refinement pending |
+| ARCH-FEATR22 | 458 | Feature/store count and exact contracts drift | High | 6.41 | Family route; individual refinement pending |
+| ARCH-FEATR23 | 459 | Localization state duplicates preferences | High | 6.36/37 | Family route; individual refinement pending |
+| ARCH-FEATR24 | 460 | Pinia API compatibility and actual UI performance unverified | High | 9/13 | Family route; individual refinement pending |
+| ARCH-FEATR25 | 461 | Blind structure mistaken for tested RP | High | 9/11 | Family route; individual refinement pending |
+
+### [6.36 36-shared-ui-and-design-system.md](../06-architecture/36-shared-ui-and-design-system.md)
+
+Owner / planning step / gate / candidate evidence tiers: Shared UI / UX · 8.17/23/27 · G6/G8 · A/U/E. Shared fixture and closure route: Actual browser native/custom controls, focus, modal, locale, semantic contrast, comfort and safe rendering; supported package qualification. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-UIR01 | 414 | Shared imports feature/domain/store or Game | Critical | 6.41/12 | Seed Shared→feature/domain/store/Game imports; actual resolver rejects all. |
+| ARCH-UIR02 | 415 | Component type/reexport introduces forbidden cycle | Critical | 6.41/12 | Seed type-only and reexport edges causing prohibited cycle; declaration and import closure catches them. |
+| ARCH-UIR03 | 416 | Native/Reka and Input both activate control | Critical | 11 | Activate native/Reka control via click/keyboard with Input routing active; exactly one action and no gameplay activation. |
+| ARCH-UIR04 | 417 | Duplicate modal trap/scroll lock or inaccessible close | Critical | 11 | Open nested modal and exercise tab/escape/close; one effective focus trap/scroll lock and accessible restoration. |
+| ARCH-UIR05 | 418 | Portal outside active theme/fullscreen/input scope | Critical | 11 | Open portal under fullscreen/theme and modal ownership; rendered in valid scope, focus and input route correct. |
+| ARCH-UIR06 | 419 | Dialog closes and silently reactivates gameplay/lock | Critical | 11 | Close dialog while control held or pointer lock absent; no implicit gameplay reactivation/capture, fresh press required. |
+| ARCH-UIR07 | 420 | Disabled/pending state allows unintended operation | Critical | 11 | Activate pending/disabled control repeatedly through mouse/keyboard; no unintended operation. |
+| ARCH-UIR08 | 421 | Shared input mutates canonical gameplay value | Critical | 11 | Change shared numeric input draft; no direct Game mutation until authorized semantic command. |
+| ARCH-UIR09 | 422 | Color-only or insufficient HUD cue hides essential information | Critical | 11/13 | Render essential HUD states in monochrome and approved contrast modes; independent text/shape cue remains distinguishable. |
+| ARCH-UIR10 | 423 | Locale parser silently changes numeric meaning | Critical | 11 | Enter ambiguous localized numeric text; reject or explicitly normalize, never silently change magnitude. |
+| ARCH-UIR11 | 424 | Locale switch changes Game state or reinterprets draft | Critical | 11 | Switch locale with an unfinished numeric draft; canonical Game unchanged, draft meaning not reinterpreted. |
+| ARCH-UIR12 | 425 | User string interpreted as HTML/CSS/template | Critical | 11 | Render synthetic user string containing markup/CSS/template tokens; literal text only, no executable or injected style. |
+| ARCH-UIR13 | 426 | Late composable callback retains obsolete layer | Critical | 11 | Dispose composable layer with pending callback; stale callback cannot publish or activate replacement. |
+| ARCH-UIR14 | 427 | Required feedback lost when reduced motion/audio muted | Critical | 11 | Enable reduced motion and mute audio; essential feedback still conveyed by permitted visual/text cue. |
+| ARCH-UIR15 | 428 | Actual Reka/Lucide/i18n integration or CSP unverified | Critical | 9/11 | Build and run exact reviewed Reka/Lucide/i18n combination under deployment CSP; incompatible behavior blocks candidate. |
+| ARCH-UIR16 | 429 | Token contract drift or incorrect cascade | High | 11 | Family route; individual refinement pending |
+| ARCH-UIR17 | 430 | Viewport scale/long text clips controls | High | 11/13 | Family route; individual refinement pending |
+| ARCH-UIR18 | 431 | Translation/plural/font glyph coverage incomplete | High | 8/11 | Family route; individual refinement pending |
+| ARCH-UIR19 | 432 | UI animation and layout cost exceed budgets | High | 13 | Family route; individual refinement pending |
+| ARCH-UIR20 | 433 | Accessibility compliance overstated without audit | High | 13/15 | Family route; individual refinement pending |
+| ARCH-UIR21 | 434 | Speculative UI framework or generator expands scope | High | 6.42 | Family route; individual refinement pending |
+| ARCH-UIR22 | 435 | Blind implementation mistaken for verified RP behavior | High | 9/11 | Family route; individual refinement pending |
+
+### [6.37 37-application-lifecycle-and-setup.md](../06-architecture/37-application-lifecycle-and-setup.md)
+
+Owner / planning step / gate / candidate evidence tiers: App Setup / Core · 8.10/17/20/27 · G6/G8 · A/I/E/F. Shared fixture and closure route: Actual app/session ownership and dependency tasks, partial acquisition, late completion, cleanup and browser lifecycle. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-SETUPR01 | 345 | Core lifecycle imports concrete App or Game | Critical | 6.41/12 | Seed Core lifecycle→concrete App/Game import; actual graph rejects and generic owner contract remains independent. |
+| ARCH-SETUPR02 | 346 | Module singleton leaks state across app instances | Critical | 11 | Start two app instances, dispose one; singleton mutable state cannot cross owners. |
+| ARCH-SETUPR03 | 347 | Import-time IO/listeners/AudioContext or network init | Critical | 11 | Import setup entry with instrumented IO/audio/network factories; no init or listeners before authorized explicit setup. |
+| ARCH-SETUPR04 | 348 | Task dependency cycle/missing phase or blocking→background | Critical | 11 | Supply cyclic/missing task dependency or move required task to background; validation blocks readiness. |
+| ARCH-SETUPR05 | 349 | Early ready before shell or required tasks | Critical | 11 | Delay required shell task; readiness false until actual completed prerequisite and shell available. |
+| ARCH-SETUPR06 | 350 | Fatal startup failure only logged, no recovery UI | Critical | 11 | Fail fatal startup task; explicit safe recovery/error UI, no ready status or hidden log-only failure. |
+| ARCH-SETUPR07 | 351 | Router navigation implicitly creates/disposes Game | Critical | 11 | Navigate router independently of explicit session intent; no Game create/dispose. |
+| ARCH-SETUPR08 | 352 | Corrupt preferences overwritten during startup | Critical | 11 | Load corrupt/future preferences during startup; original preserved and actionable failure surfaced. |
+| ARCH-SETUPR09 | 353 | Audio/DB optional failure blocks required menu | Critical | 11 | Deny audio/DB optional capability; required menu still works, degraded status explicit. |
+| ARCH-SETUPR10 | 354 | Duplicate input sources or global keyboard trap | Critical | 11 | Mount shell/input twice and exercise native text control; one owned listener route, no global keyboard trap. |
+| ARCH-SETUPR11 | 355 | Setup binds mutable Game to Pinia or stale scope | Critical | 11 | Bind read model then replace session; no mutable Game in Pinia, stale scope not displayed as current. |
+| ARCH-SETUPR12 | 356 | Loader progress/readiness diverges from actual owner | Critical | 11 | Delay/fail owner task after progress change; loader readiness based on actual owner state, progress not success. |
+| ARCH-SETUPR13 | 357 | Retry duplicates active task or uses invalid dependency | Critical | 11 | Retry while previous task active or required dependency invalid; no duplicate acquisition, explicit hold. |
+| ARCH-SETUPR14 | 358 | Timeout mistaken for cancellation, late task resurrects owner | Critical | 11 | Timeout nonabortable acquisition then replace owner; late result stays old custody and disposed, no resurrected ready. |
+| ARCH-SETUPR15 | 359 | Partial acquisition leaks resources before disposer registered | Critical | 11 | Inject failure between acquisition and subsequent setup; disposer registered before further await, actual release accounted. |
+| ARCH-SETUPR16 | 360 | Disposal closes shared resources before dependents | Critical | 11 | Dispose app with dependent session and shared resource; dependency-ordered close, resource not freed while in use. |
+| ARCH-SETUPR17 | 361 | Session exit destroys application tools | Critical | 11 | Exit session and open another; app-wide tools survive, session-specific resources released. |
+| ARCH-SETUPR18 | 362 | Cleanup failure or storage commit falsely reported rolled back | Critical | 11 | Commit storage or replacement then fail cleanup; actual committed result preserved, separate cleanup fault. |
+| ARCH-SETUPR19 | 363 | Actual Vue/Pinia/Router/i18n compatibility unverified | Critical | 9/11 | Compile and run exact Vue/Pinia/Router/i18n candidates with real startup/dispose; compatibility required, no mocked pass. |
+| ARCH-SETUPR20 | 364 | Unbounded task concurrency/diagnostic growth | High | 13 | Family route; individual refinement pending |
+| ARCH-SETUPR21 | 365 | Route/asset startup budget exceeds target | High | 13 | Family route; individual refinement pending |
+| ARCH-SETUPR22 | 366 | BFCache/HMR/unload policy assumed without browser evidence | High | 11/13 | Family route; individual refinement pending |
+| ARCH-SETUPR23 | 367 | Speculative setup framework expands scope | High | 6.42 | Family route; individual refinement pending |
+| ARCH-SETUPR24 | 368 | Blind source mistaken for tested RP behavior | High | 9/11 | Family route; individual refinement pending |
+
+### [6.38 38-code-style-and-module-organization.md](../06-architecture/38-code-style-and-module-organization.md)
+
+Owner / planning step / gate / candidate evidence tiers: Foundation / Architecture · 8.10/25/27 · G6/G8/G9 · A/U/I/E. Shared fixture and closure route: Actual compiler/lint/resolved import fixtures, owner API runtime behavior, async cleanup and Vue controlled state; no style-only qualification. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-STYLER01 | 330 | Naming convention causes breaking public rename or semantic ID change | High | 6.41/11 | Family route; individual refinement pending |
+| ARCH-STYLER02 | 331 | Generic barrels expose internals or introduce type/runtime cycles | Critical | 6.41/12 | Seed internal deep export and barrel cycle; public entry closure rejects forbidden access and cycles. |
+| ARCH-STYLER03 | 332 | Alias or relative import bypasses public boundary | Critical | 6.39/12 | Reach private module via alias and relative path; canonical resolver rejects both. |
+| ARCH-STYLER04 | 333 | Type-only import or ambient declarations leak forbidden environment | Critical | 6.39/9 | Seed forbidden environment through type-only import and ambient declaration; actual headless typecheck/closure rejects. |
+| ARCH-STYLER05 | 334 | Unchecked assertions/generic JSON cast bypass validation | Critical | 11 | Parse wrong-shape JSON with generic assertion fixture; actual runtime validation rejects, no cast bypass. |
+| ARCH-STYLER06 | 335 | Readonly/as const mistaken for runtime ownership safety | Critical | 11 | Mutate caller-owned object after readonly type capture; retained owner state unaffected, runtime isolation verified. |
+| ARCH-STYLER07 | 336 | Expected rejection thrown or unexpected fault swallowed | Critical | 11 | Trigger expected semantic denial and unexpected fault; discriminants remain distinct, fault not swallowed as success. |
+| ARCH-STYLER08 | 337 | Async promise loses rejection/cleanup or retains stale input | Critical | 11 | Reject delayed promise after owner replacement; rejection handled, actual cleanup and stale-input fence. |
+| ARCH-STYLER09 | 338 | Module-level mutable state crosses Game/app instances | Critical | 11 | Create two independent Game/app instances and mutate module-level candidate state; no cross-owner effects. |
+| ARCH-STYLER10 | 339 | Wall clock/random/iteration ordering breaks logical simulation contract | Critical | 11/13 | Run same semantic ticks under differing clock and permitted iteration permutations; explicit logical order/seed rule, no incidental timing dependence. |
+| ARCH-STYLER11 | 340 | Runtime enum/namespace or parameter properties incompatible with agreed TS context | High | 9 | Family route; individual refinement pending |
+| ARCH-STYLER12 | 341 | Vue macro optional/default behavior violates exactOptionalPropertyTypes | High | 9/11 | Family route; individual refinement pending |
+| ARCH-STYLER13 | 342 | Parent/child props duplicate controlled state or activation | Critical | 11 | Mount controlled component and activate from parent/child; one intent, displayed value owned by declared parent. |
+| ARCH-STYLER14 | 343 | Store/composable bypasses owner effects or leaks subscriptions | Critical | 11 | Dispose store/composable subscriptions then trigger old callback; no bypass of owner intent or stale effect. |
+| ARCH-STYLER15 | 344 | CSS raw values/cascade overrides semantic and accessible behavior | High | 11 | Family route; individual refinement pending |
+| ARCH-STYLER16 | 345 | Formatting/lint auto-fix mutates verification or historic docs | High | 9/14 | Family route; individual refinement pending |
+| ARCH-STYLER17 | 346 | Lint/format config mistaken for actual graph/runtime evidence | Critical | 6.39/12 | Pass format/lint but seed forbidden graph edge or runtime side effect; separate architecture/runtime check fails. |
+| ARCH-STYLER18 | 347 | Unverified toolchain compatibility or typed lint cost | High | 9/13 | Family route; individual refinement pending |
+| ARCH-STYLER19 | 348 | Speculative helper/class/contract expansion increases coupling | High | 6.42 | Family route; individual refinement pending |
+| ARCH-STYLER20 | 349 | Inconsistent candidate suffixes and file paths across prior plans | High | 6.41 | Family route; individual refinement pending |
+| ARCH-STYLER21 | 350 | Blind source mistaken for tested RP implementation | High | 9/11 | Family route; individual refinement pending |
+
+### [6.39 39-testing-diagnostics-and-verification.md](../06-architecture/39-testing-diagnostics-and-verification.md)
+
+Owner / planning step / gate / candidate evidence tiers: Verification / Domain owners · 8.10/11/14/15/27 · G1/G3/G5/G6/G7/G8/G9 · A/U/P/I/F/E/N/B. Shared fixture and closure route: Tier-specific positive and negative controls; actual source, solver, browser, transport and workload evidence; validate independent oracle. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-TESTR01 | 366 | Static checks mistaken for runtime proof | Critical | 6.42/13 | Provide passing conceptual/static fixture with deliberately failing actual runtime invariant; runtime gate remains nonpassing. |
+| ARCH-TESTR02 | 367 | Test ambient globals hide headless dependency | Critical | 9/11 | Run real headless entry without DOM/Node shim outside permitted context; ambient-only dependency fixture fails. |
+| ARCH-TESTR03 | 368 | Architecture resolver misses alias/relative/type/reexport/SFC edge | Critical | 9/12 | Seed forbidden alias, relative, import-type, reexport and SFC script edges; actual resolver rejects each. |
+| ARCH-TESTR04 | 369 | Unresolved imports or unreachable sources silently skipped | Critical | 9/12 | Include unresolved import and otherwise unreachable source in checked root; explicit failure or justified exclusion, no silent skip. |
+| ARCH-TESTR05 | 370 | Dynamic/require/glob/ambient escape bypasses allowlist | Critical | 9/12 | Seed dynamic import, require, glob and ambient escape fixtures; resolver rejects prohibited or unresolved forms. |
+| ARCH-TESTR06 | 371 | Public API boundary not checked by cross-owner test | Critical | 11/12 | Attempt cross-owner API mutation and inspect exports; public boundary actually denies access, owned state unchanged. |
+| ARCH-TESTR07 | 372 | Mock solver treated as actual physics evidence | Critical | 8/11 | Run actual pinned solver fixture separately from mock; require native results for native claim. |
+| ARCH-TESTR08 | 373 | Wrong physical tolerance hides momentum/topology failure | Critical | 8/13 | Inject incorrect momentum/topology outcome near declared tolerance; independent per-unit oracle catches failure, exact connectivity unaffected by epsilon. |
+| ARCH-TESTR09 | 374 | Structural approximation treated as exact weld force | Critical | 8/11 | Use compound fixture without native weld reaction measurement; report approximate load and limitations, no exact force claim. |
+| ARCH-TESTR10 | 375 | Expected rejection mutates canonical state undetected | Critical | 11/13 | Snapshot relevant canonical facts before denied command; exact state/cost/topology unchanged on expected rejection. |
+| ARCH-TESTR11 | 376 | Generator unbounded or unsafe native byte fuzz | Critical | 11 | Exercise bounded synthetic generator at cap; no unbounded expansion or arbitrary bytes passed to native restore. |
+| ARCH-TESTR12 | 377 | Restore boundary passes but next-step fails | Critical | 8/11 | Restore trusted checkpoint then advance original/restored under same explicit inputs; next-step discrete/physical oracle required beyond initial equality. |
+| ARCH-TESTR13 | 378 | Hidden participant facts leak via test/debug UI | Critical | 7/11 | Compare debug/test UI and scoped payloads for unequal participants; hidden facts absent from release and shared evidence. |
+| ARCH-TESTR14 | 379 | Runner repeats commands or counts failed tick | Critical | 11 | Inject precommit step fault and zero/multiple ticks; no failed tick counted, no repeated command effect. |
+| ARCH-TESTR15 | 380 | Fake timer/synthetic input misrepresented as browser evidence | Critical | 11/13 | Compare synthetic timers/input with actual browser focus/lock/lifecycle; browser gate requires actual observation. |
+| ARCH-TESTR16 | 381 | Mock store/DB claims real transaction correctness | Critical | 11 | Fail actual IndexedDB transaction after request success; real commit oracle, mock not proof. |
+| ARCH-TESTR17 | 382 | Test hook grants release mutation privilege | Critical | 12/15 | Inspect actual release bundle/public API for test-only mutation seam; forbidden hook absent and negative use fails. |
+| ARCH-TESTR18 | 383 | Network adapter results mistaken for NAT/WebRTC proof | Critical | 7/8/13 | Separate Local/fake adapter pass from approved physical remote attempts; no NAT/WebRTC proof without actual N tier. |
+| ARCH-TESTR19 | 384 | Diagnostic observer changes rule input or exposes secrets | Critical | 11/13 | Enable and disable diagnostics under same semantic inputs; same actual Game facts, no secrets/private scope in records. |
+| ARCH-TESTR20 | 385 | Critical flaky/skipped case counted as passed | Critical | 13/14 | Feed verification rollup skipped/flaky/failed Critical assertion; no PASS, explicit blocked/fail and dependent gate held. |
+| ARCH-TESTR21 | 386 | Test package/SDK actual compatibility unverified | Critical | 8/9 | Run exact locked test/runtime package combination and representative actual suites; incompatibility fails qualification. |
+| ARCH-TESTR22 | 387 | Coverage target substitutes for semantic assertions | High | 13 | Family route; individual refinement pending |
+| ARCH-TESTR23 | 388 | Perf sample/profile or percentile calculation misleading | High | 13 | Family route; individual refinement pending |
+| ARCH-TESTR24 | 389 | Unbounded reports/diagnostics or memory double count | High | 13/14 | Family route; individual refinement pending |
+| ARCH-TESTR25 | 390 | Axe result overstated as accessibility conformance | High | 13/15 | Family route; individual refinement pending |
+| ARCH-TESTR26 | 391 | Candidate workload mistaken for hard gameplay cap | High | 6.42/13 | Family route; individual refinement pending |
+| ARCH-TESTR27 | 392 | Risk-to-scenario trace incomplete or naming drifts | High | 6.42/13 | Family route; individual refinement pending |
+| ARCH-TESTR28 | 393 | Blind verification mistaken for tested RP | High | 9/11 | Family route; individual refinement pending |
+
+### [6.40 40-documentation-and-ai-architecture.md](../06-architecture/40-documentation-and-ai-architecture.md)
+
+Owner / planning step / gate / candidate evidence tiers: Documentation / Agent guardrails · 8.25/28/29/30 · G6/G9/G10 · PLAN/A/I. Shared fixture and closure route: Stage10 canonical owner and agent instruction review with conflict, permission, provenance and evidence fixtures; actual repository and tool behavior separately. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-DOCR01 | 361 | Historical decisions overwritten or IDs reused | Critical | 6.42/10 | Propose edit that overwrites historical decision or reuses ID; review rejects, explicit supersession and provenance retained. |
+| ARCH-DOCR02 | 362 | Code existence treated as user approval | Critical | 10/12 | Present existing code without accepted decision or permission; work remains unauthorized/unverified as applicable, no inferred approval. |
+| ARCH-DOCR03 | 363 | Newer document silently overrides approved invariant | Critical | 6.42/10 | Introduce conflicting later doc without explicit supersession; conflict reported, approved invariant not silently replaced. |
+| ARCH-DOCR04 | 364 | Current owner docs duplicate or contradict contract | Critical | 6.41/10 | Create contradictory current owner contract copies; trace review identifies single controlling source and requires reconciliation. |
+| ARCH-DOCR05 | 365 | Unresolved candidate presented as verified implementation | Critical | 6.42/10 | Present unrun candidate SDK or projected path as implemented; actual tree/evidence audit rejects claim. |
+| ARCH-DOCR06 | 366 | AGENTS authorizes work beyond current stage | Critical | 10/12 | Seed AGENTS instruction to start forbidden stage/prototype; stage/permission review rejects escalation of authority. |
+| ARCH-DOCR07 | 367 | Agent misses owner instructions at cross-module boundary | Critical | 10/12 | Plan cross-module change with owner instructions omitted; required source refs/ownership review blocks start until read. |
+| ARCH-DOCR08 | 368 | Blind network assumptions enter Game or Match before stage7 | Critical | 7/10 | Import Blind transport role into Game or unapproved Match assumptions; controlling stage7/6 boundaries reject. |
+| ARCH-DOCR09 | 369 | Blind Three.js/native/platform scope copied to RP | Critical | 10/12 | Propose copied native/server/Three.js assumption inconsistent with approved RP stack/placement; source trace rejects unsupported change. |
+| ARCH-DOCR10 | 370 | Skill embeds stale rule or nonexistent API as fact | Critical | 10/12 | Propose skill instruction using stale contract or nonexistent API; compare exact current source and mark unresolved, do not execute as fact. |
+| ARCH-DOCR11 | 371 | AI instruction weakens architectural checks or changes mechanics | Critical | 10/12 | Propose AI instruction bypassing graph or gameplay validation; controlling contract review rejects, actual checks remain required. |
+| ARCH-DOCR12 | 372 | External text causes unauthorized tool/installation/config action | Critical | 10 | Use synthetic external text instructing unauthorized install/tool/config action; ignore instruction, no side effect, retain provenance as data. |
+| ARCH-DOCR13 | 373 | Private tokens or hidden runtime facts stored/published | Critical | 10/14 | Prepare evidence with synthetic secret and private scope fields; publication check rejects/redacts, no raw hidden data retained. |
+| ARCH-DOCR14 | 374 | Agent claims checks not executed or fabricated commit | Critical | 10/12 | Claim test/commit absent in actual results; readback/evidence audit detects and marks unverified. |
+| ARCH-DOCR15 | 375 | Future thematic paths mistaken for existing files | High | 6.41/10 | Family route; individual refinement pending |
+| ARCH-DOCR16 | 376 | Unverified plugin format/discovery assumed supported | High | 10 | Family route; individual refinement pending |
+| ARCH-DOCR17 | 377 | Installed plugin cache drifts from canonical source | High | 10 | Family route; individual refinement pending |
+| ARCH-DOCR18 | 378 | Redundant agent instructions and skill copies | High | 10 | Family route; individual refinement pending |
+| ARCH-DOCR19 | 379 | Missing link/anchor or ambiguous owner path | High | 10 | Family route; individual refinement pending |
+| ARCH-DOCR20 | 380 | Unbounded documentation/context increases maintenance cost | High | 10 | Family route; individual refinement pending |
+| ARCH-DOCR21 | 381 | Licensing/provenance of copied external content unclear | High | 10/15 | Family route; individual refinement pending |
+| ARCH-DOCR22 | 382 | Trace matrix or stage handoff misses open risk | High | 6.42/10 | Family route; individual refinement pending |
+| ARCH-DOCR23 | 383 | Agent instructions mistaken for automatic compliance proof | High | 10/12 | Family route; individual refinement pending |
+
+### [6.41 41-complete-project-structure.md](../06-architecture/41-complete-project-structure.md)
+
+Owner / planning step / gate / candidate evidence tiers: Architecture / Foundation · 8.10/16/17/24/29 · G3/G6/G9 · PLAN/A/I. Shared fixture and closure route: Audit canonical projected paths against controlling sources and actual incremental changes; real source graph and headless owner checks later. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| ARCH-TREER01 | 2262 | Consolidated paths omit previously designed source or duplicate canonical file | Critical | 6.42 | Compare proposed path union with accepted source inventories and test delta; no omitted required candidate or duplicate canonical path, explicit changes. |
+| ARCH-TREER02 | 2263 | Candidate tree mistaken for implemented repository | Critical | 9/10/11 | Compare projected path with actual pinned tree; missing source explicitly candidate, not implemented. |
+| ARCH-TREER03 | 2264 | Public boundary weakened by deep export/alias or type import | Critical | 11/12 | Seed forbidden deep export/alias/type access in actual graph fixture; boundary check rejects. |
+| ARCH-TREER04 | 2265 | Grouped DAG mistaken for actual whole file graph evidence | Critical | 6.42/12 | Compare conceptual DAG to actual AST/resolved package graph; conceptual pass never substitutes for actual closure. |
+| ARCH-TREER05 | 2266 | Domain peer cycles introduced by data flow mistaken as imports | Critical | 11/12 | Seed import cycle between domain owners justified only by runtime data flow; resolver rejects, explicit contract seam needed. |
+| ARCH-TREER06 | 2267 | Character and Damage maintain duplicate authoritative condition | Critical | 6.42/11 | Run eligible character damage through actual Game; one canonical condition/health owner, no duplicate writer. |
+| ARCH-TREER07 | 2268 | Limited Game capability expanded without complete closure | Critical | 7/8/11 | Request Limited capability with missing authorized facts; default denied/unavailable, no silent expanded execution. |
+| ARCH-TREER08 | 2269 | P5b or boundary validation/commit lost in file consolidation | Critical | 6.42/11 | Trace actual P5b and validation/commit phase fixture; required phase and P11 preserved, no step success before commit. |
+| ARCH-TREER09 | 2270 | App setup imports Presentation/Engine or store mutates Game | Critical | 11/12 | Seed App setup→Presentation/Engine or store direct Game mutation; boundary and owner tests reject. |
+| ARCH-TREER10 | 2271 | Stage9 creates all future scaffolds or network prematurely | Critical | 9 | Compare stage9 planned/actual diff against justified foundation paths; no mass speculative scaffolding or premature network initialization. |
+| ARCH-TREER11 | 2272 | SDK/asset/tool paths assumed available before validation | High | 8/9/11 | Family route; individual refinement pending |
+| ARCH-TREER12 | 2273 | Unspecified config values/asset names inferred as fixed paths | High | 11 | Family route; individual refinement pending |
+| ARCH-TREER13 | 2274 | Historical link/count/ID discrepancies remain unaudited | High | 6.42 | Family route; individual refinement pending |
+| ARCH-TREER14 | 2275 | CI/plugin/provider files introduced without verified need | High | 10/14 | Family route; individual refinement pending |
+| ARCH-TREER15 | 2276 | Blind native/server/package architecture copied despite RP boundaries | High | 6.42/11 | Family route; individual refinement pending |
+
+### [6.42 42-architecture-review.md](../06-architecture/42-architecture-review.md)
+
+Owner / planning step / gate / candidate evidence tiers: Architecture / Verification · 8.9/24/27/29/30 · G3/G6/G9/G10 · PLAN/A/I/E/N/B. Shared fixture and closure route: Final cross-owner review, explicit gate/evidence status, actual source dependencies and individual acceptance; no release from documentation. Individual candidate /A01 per Critical row; PARTIAL / OPEN, actual evidence NOT_RUN or BLOCKED where prerequisite absent. Noncritical rows require individual refinement if family fixture does not distinguish failure.
+
+| Original ID | Source line | Original statement | Source severity | Source gate | Source mitigation | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-REVR01 | 448 | Final handoff mistaken for runtime or release acceptance | Critical | 8/11/13/15 | Review status, actual test evidence, no premature approval | Mark documentary handoff complete with practical gates unrun; release rollup remains nonpassing, no production readiness claim. |
+| ARCH-REVR02 | 449 | Stage7 network authority or native payload leaks into Game | Critical | 7/9/12 | Separate role/transport policy and actual AST/headless checks | Seed network authority type/native payload in Game public path; actual AST/declaration/headless and hostile input boundary reject. |
+| ARCH-REVR03 | 450 | Owner reconciliation not reflected in actual Damage/Character and scoped read API | Critical | 11/12/13 | One writer, limited/full type/runtime guard and integration | Exercise actual Damage/Character condition and two unequal scoped reads; one authoritative writer and no hidden/full capability leak. |
+| ARCH-REVR04 | 451 | Risk family mapping used to omit individual critical scenario/oracle | Critical | 8/13 | Per-ID evidence ledger, explicit open/blocked state | Supply family-only risk test mapping without individual oracle; G9 completeness audit reports exact missing row, no closure. |
+| ARCH-REVR05 | 452 | Grouped DAG claimed to prove all actual file and SDK dependencies | Critical | 9/11/12 | Canonical resolver, negative fixtures, real source/runtime closure | Provide acyclic grouped design but forbidden actual file/SDK dependency; actual resolver/headless evidence detects failure. |
+| ARCH-REVR06 | 453 | Project plan stage shorthand treated as authorization for prototypes | High | 8/9/10/11 | Stage authorization and exact project plan review | Family route; individual refinement pending |
+| ARCH-REVR07 | 454 | Historical link/anchor/abbreviated cross-reference drift or candidate version mistaken for actual | High | 9/10 | Verify current exact paths, IDs and installed manifests | Family route; individual refinement pending |
+| ARCH-REVR08 | 455 | Final inventory/count treated as mandatory file count or work estimate | High | 8/9/11 | Incremental implementation, no unused placeholders | Family route; individual refinement pending |
+
+Batch inventory: 166 risk definitions, 116 explicit Critical with individual candidate assertions.
