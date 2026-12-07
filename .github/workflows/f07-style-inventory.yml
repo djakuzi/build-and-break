@@ -1,0 +1,75 @@
+name: F07 lint and format inventory (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f07-verification
+    paths:
+      - .github/workflows/f07-style-inventory.yml
+permissions:
+  contents: read
+concurrency:
+  group: f07-style-inventory
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 9e897389550aa3b65aad459d310ab09280bbedbd
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install unchanged qualified dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f07-cache"
+          test "$(git rev-parse HEAD)" = "9e897389550aa3b65aad459d310ab09280bbedbd"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f07-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+      - name: Inventory actual lint and formatter results without source writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          npm run lint
+          lint_status=$?
+          npm run format:check
+          format_status=$?
+          set -e
+          printf 'F07_STYLE_INITIAL {"lintExit":%s,"formatExit":%s}\n' "$lint_status" "$format_status"
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import prettier from 'prettier';
+          const paths=execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(p=>/\.(?:ts|mts|vue|mjs|js|json|html)$/.test(p));
+          let checked=0, changed=0;
+          for(const path of paths){
+            const info=await prettier.getFileInfo(path,{ignorePath:'.prettierignore',withNodeModules:false});
+            if(info.ignored)continue;
+            if(!info.inferredParser)throw Error('Missing formatter parser '+path);
+            const source=readFileSync(path,'utf8');
+            const config=await prettier.resolveConfig(path,{editorconfig:true});
+            const formatted=await prettier.format(source,{...config,filepath:path});
+            checked++;
+            if(formatted!==source){
+              changed++;
+              const hash=s=>createHash('sha256').update(s).digest('hex');
+              console.log('F07_FORMAT_CANDIDATE '+JSON.stringify({path,before:hash(source),after:hash(formatted),content:formatted}));
+            }
+          }
+          console.log('F07_STYLE_INVENTORY '+JSON.stringify({checked,changed,scope:'READ_ONLY_FORMAT_CANDIDATES'}));
+          JS
+          sha256sum -c "$RUNNER_TEMP/f07-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F07_DISPOSITION STYLE_INVENTORY_ONLY (lint and format qualification not yet accepted)'
