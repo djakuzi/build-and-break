@@ -25,9 +25,13 @@ try{
   check('empty-not-green',run().status,'NOT_RUN');
   put(E+'index.ts','export {a} from "./a"; export type {A} from "./a";');
   put(E+'a.ts','export const a=1; export type A=number;');
-  check('one-context-not-green',run().status,'NOT_RUN');
+  const single=run();
+  console.log('F04_DECL_BASELINE '+JSON.stringify({id:'single',contexts:single.contexts,issues:single.issues}));
+  check('one-context-not-green',single.status,'NOT_RUN');
   put(G+'index.ts','import {a} from "@engine"; export const b=a;');
-  check('clean-headless',run().status,'HEADLESS_DECLARATIONS_ONLY');
+  const clean=run();
+  console.log('F04_DECL_BASELINE '+JSON.stringify({id:'clean',contexts:clean.contexts,issues:clean.issues}));
+  check('clean-headless',clean.status,'HEADLESS_DECLARATIONS_ONLY');
   check('public-local-exports',run().contexts.engine.exportsChecked,2);
   for(const context of ['engine','game']){
     const prefix=context+'/src/',leaf=prefix+'leaf.d.ts',probe=prefix+'unused.ts';
@@ -67,7 +71,9 @@ try{
   check('foreign-hidden-alias',has(run(),'PUBLIC_FOREIGN_SYMBOL','game'),true);
   remove(G+'bridge.ts');
   put(G+'index.ts','import {a} from "@engine"; export const b=a;');
-  check('recovery',run().status,'HEADLESS_DECLARATIONS_ONLY');
+  const recovery=run();
+  console.log('F04_DECL_BASELINE '+JSON.stringify({id:'recovery',contexts:recovery.contexts,issues:recovery.issues}));
+  check('recovery',recovery.status,'HEADLESS_DECLARATIONS_ONLY');
 }finally{rmSync(sandbox,{recursive:true,force:true})}
 console.log('F04_DECL_SUMMARY '+JSON.stringify({cases:cases.length,passed:cases.filter(c=>c.pass).length,scope:'HEADLESS_DECLARATION_AND_SYMBOL_ORIGIN_ONLY'}));
 assert.ok(cases.every(c=>c.pass),'declaration fixture failure');
