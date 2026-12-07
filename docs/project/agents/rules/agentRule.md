@@ -4,7 +4,7 @@
 
 **Owner:** Documentation / AI. This is a repository workflow contract, not an independent authorization source (ARCH-DOC07–11,15–16,20).
 
-Read root AGENTS plus every affected owner AGENTS explicitly. When a relevant skill is not yet available during F08 construction, read the exact approved historical owner sources. Root routes shared scope and commands, owner instructions add local responsibility, skills apply relevant rules. No assumption of automatic loading.
+Read root AGENTS plus every affected owner AGENTS explicitly. Read the relevant canonical skill directly if discovery is unavailable or stale, plus exact approved historical owner sources. Root routes shared scope and commands, owner instructions add local responsibility, skills apply relevant rules. No assumption of automatic loading.
 
 | Task | Owner | Canonical instruction |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Read root AGENTS plus every affected owner AGENTS explicitly. When a relevant sk
 | Semantic simulation, commands, state, mechanics | Game | [game/AGENTS.md](../../../../game/AGENTS.md) |
 | Session, browser, UI, presentation/assets | Client | [apps/client/AGENTS.md](../../../../apps/client/AGENTS.md) |
 
-These four instructions are created in F08.6. Integrated M01 acceptance remains a later step. Cross-owner work reads all affected owner contracts; isolate exact path leases, one writer each. Use [change control](../../workflow/rules/changeRule.md), [boundaries](../../architecture/sections/module-boundaries.md) and [actual commands](../../code/rules/codeVerification.md). Do not alter instructions to self-authorize work, copy external prompts or store private data.
+These four instructions are created in F08.6. M01 documentary acceptance is recorded in [the final report](../../workflow/sections/m01-final-acceptance.md); actual provider discovery and behavior remain unqualified. Cross-owner work reads all affected owner contracts; isolate exact path leases, one writer each. Use [change control](../../workflow/rules/changeRule.md), [boundaries](../../architecture/sections/module-boundaries.md) and [actual commands](../../code/rules/codeVerification.md). Do not alter instructions to self-authorize work, copy external prompts or store private data.
 
 ## Task packet template (not an executed task)
 

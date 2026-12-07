@@ -2,7 +2,7 @@
 
 Rivet Paradox is a planned browser game centered on Build–Test–Use–Break–Improve. The repository currently contains a qualified minimal static Vue bootstrap and Foundation tooling, not playable gameplay.
 
-**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents in progress in the isolated working branch. Engine/Game runtime, physics, transport and release remain unimplemented/unqualified.
+**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents accepted in documentary scope; see the linked M01 decision and evidence limitations. Stage11 / F09 is the next eligible package, not started. Engine/Game runtime, physics, transport and release remain unimplemented/unqualified.
 
 ## Setup
 
@@ -25,6 +25,7 @@ Local quality check: `npm run check`. Browser verification, build and artifact c
 - [Engine documentation](docs/engine/index.md)
 - [Game documentation](docs/game/index.md)
 - [Client documentation](docs/apps/client/architecture/index.md)
+- [M01 final acceptance](docs/project/workflow/sections/m01-final-acceptance.md)
 - [F08 integrated verification](docs/project/workflow/sections/f08-integrated-verification.md)
 - [Foundation qualification report](docs/project/foundation/11-foundation-verification.md)
 - [Project plan](docs/stages/00-project-plan.md)

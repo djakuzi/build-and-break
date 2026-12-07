@@ -1,7 +1,7 @@
 # F08 — Documentation & AI Agents: implementation plan
 
 **Stage:** 10 / IT01 / M01. **WP:** WP-FOUND-AGENT-GUARDRAILS (F08).
-**Status:** F08.1–F08.7 completed; F08.8 audit recorded, M01 acceptance pending F08.9. This page is a coordination record, not a new normative architecture decision.
+**Status:** F08.1–F08.9 completed in documentary scope; see [M01 final acceptance](m01-final-acceptance.md) for the decision, exact integration boundary and remaining execution gap. This page is a coordination record, not a new normative architecture decision.
 **Baseline:** `d0a061bde58cff11200f7a82df1d343c83295efd` (accepted M00), tree `00cc3f8f6bcf844fff102b5508eadd354577086d`.
 **Working branch:** `stage10/f08-documentation-agents`.
 
@@ -19,7 +19,7 @@ Read exact pinned revision; the links below navigate the retained historical sou
 - [M00 acceptance evidence](../../foundation/11-foundation-verification.md).
 - [Actual npm manifest](../../../../package.json).
 
-Actual remote main matches baseline SHA. Recursive tree retrieval returned 288 blobs, not truncated. README currently contains only the repository title. No root/owner AGENTS, CONTRIBUTING, canonical .ai-core skills, or thematic owner pages exist at baseline; docs/project/foundation contains the 11 M00 evidence documents. The client production sources are apps/client/src/App.vue and main.ts. Engine and Game currently have separate TypeScript contexts, not implemented runtime APIs. The root manifest exposes 19 scripts and pins Node 24.23.0, npm 11.21.3. Historical M00 evidence is not a new F08 test run.
+At F08.1, actual remote main matched the baseline SHA. Recursive tree retrieval returned 288 blobs, not truncated. At that baseline README contained only the repository title. No root/owner AGENTS, CONTRIBUTING, canonical .ai-core skills, or thematic owner pages exist at baseline; docs/project/foundation contains the 11 M00 evidence documents. The client production sources are apps/client/src/App.vue and main.ts. Engine and Game currently have separate TypeScript contexts, not implemented runtime APIs. The root manifest exposes 19 scripts and pins Node 24.23.0, npm 11.21.3. Historical M00 evidence is not a new F08 test run.
 
 F08 predecessor F07 is accepted. Roadmap estimate 8/13/21 RP, H uncertainty; RP is not hours or substep count. Scope tags S17, AC03/AC13; F08 package-exit coordination, no independent physical/runtime assertion. M01 requires actual reviewed owner/public-boundary rules, task/evidence templates and AGENTS without contradictory permission; G6/G9 are references, not blanket gate closure.
 
@@ -68,5 +68,6 @@ Final evidence must include branch and exact revision, changed leaf paths, exact
 ## 6. Integrated verification handoff
 
 - [F08.8 evidence and risk disposition](f08-integrated-verification.md).
-- Static documentation and source-policy review completed against F08.7 input; correction readback and final candidate review required before M01 acceptance.
-- Fresh runtime/build/actual artifact checks not run: local qualified environment unavailable. Optional provider integration not configured. Preserve these limitations; F08.9 decides scoped M01 acceptance against exact source exit.
+- Static documentation and source-policy review completed against F08.7 input; correction readback completed at 5f6208cb7afd6bb591e36d029ca6f089b3e62cb1.
+- Fresh runtime/build/actual artifact checks not run: local qualified environment unavailable. Optional provider integration not configured. Preserve these limitations; F08.9 accepts scoped M01 documentation against exact source exit, not a fresh runtime gate.
+- [M01 final acceptance and Stage11 handoff](m01-final-acceptance.md). F09 remains subject to exact task authorization/DoR, qualified environment and Q01 evidence.
