@@ -14,8 +14,6 @@ jobs:
   inspect:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      npm_config_cache: ${{ runner.temp }}/f02-npm-cache
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -29,6 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-npm-cache"
           test "$(git rev-parse HEAD)" = "7dfc1baf89f5b94a7d7728cbd1513b8a04b6658a"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
@@ -62,6 +61,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-npm-cache"
           sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f02-before.sha256"
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           sha256sum -c "$RUNNER_TEMP/f02-before.sha256"
@@ -96,6 +96,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-npm-cache"
           rc=0
           npm audit --json --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f02-audit.json" || rc=$?
           node --input-type=commonjs - "$RUNNER_TEMP/f02-audit.json" "$rc" <<'AUDIT'
