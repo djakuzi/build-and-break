@@ -1,0 +1,121 @@
+name: F02 minimal candidate resolution (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f02-lock
+    paths:
+      - .github/workflows/f02-minimal-candidate.yml
+permissions:
+  contents: read
+concurrency:
+  group: f02-lock-inspection
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: a2c4f2437f365604ccc5602d0e64e26d8f81ba3f
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Generate lock without executing package scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-npm-cache"
+          test "$(git rev-parse HEAD)" = "a2c4f2437f365604ccc5602d0e64e26d8f81ba3f"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          test "$(npm config get registry)" = "https://registry.npmjs.org/"
+          test "$(npm config get ignore-scripts)" = true
+          test "$(npm config get engine-strict)" = true
+          test "$(npm config get strict-peer-deps)" = true
+          # Work on an isolated copy; preserve the original reviewed candidate.
+          dir="$(mktemp -d "$RUNNER_TEMP/f02-minimal.XXXXXX")"
+          cp package.json .npmrc "$dir/"
+          cd "$dir"
+          node --input-type=commonjs <<'EDIT'
+          const fs=require('node:fs'),m=JSON.parse(fs.readFileSync('package.json'));
+          delete m.devDependencies['@vue/test-utils'];
+          delete m.devDependencies['@vue/compiler-dom'];
+          fs.writeFileSync('package.json',JSON.stringify(m,null,2)+'\n');
+          EDIT
+          echo "F02_CANDIDATE_DIR=$dir" >> "$GITHUB_ENV"
+          echo "F02_MANIFEST_BASE64 $(base64 -w0 package.json)"
+          npm install --package-lock-only --ignore-scripts --strict-peer-deps --engine-strict --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test ! -d node_modules
+          sha256sum package.json package-lock.json .npmrc
+          node --input-type=commonjs <<'CHECK'
+          const fs=require('node:fs'),crypto=require('node:crypto');
+          const m=JSON.parse(fs.readFileSync('package.json')),l=JSON.parse(fs.readFileSync('package-lock.json'));
+          const root=l.packages[''];
+          const direct={...m.dependencies,...m.devDependencies};
+          for(const [name,v] of Object.entries(direct)){
+            if(!/^\d+\.\d+\.\d+$/.test(v)||l.packages['node_modules/'+name]?.version!==v||((root.dependencies??{})[name]??(root.devDependencies??{})[name])!==v)throw Error('direct pin mismatch '+name);
+          }
+          const entries=Object.entries(l.packages).filter(([k])=>k);
+          if(l.lockfileVersion!==3||Object.keys(root.dependencies??{}).length!==Object.keys(m.dependencies).length||Object.keys(root.devDependencies??{}).length!==Object.keys(m.devDependencies).length)throw Error('lock shape');
+          for(const [p,v] of entries){
+            if(!v.resolved?.startsWith('https://registry.npmjs.org/')||!/^sha(512|384|256)-/.test(v.integrity??'')||v.link)throw Error('unapproved resolution '+p);
+          }
+          const bytes=fs.readFileSync('package-lock.json'), encoded=bytes.toString('base64'), size=4000;
+          console.log('F02_LOCK_HEADER '+JSON.stringify({bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),chunks:Math.ceil(encoded.length/size),packages:entries.length,direct:Object.keys(direct).length,optional:entries.filter(([,v])=>v.optional).length,installScripts:entries.filter(([,v])=>v.hasInstallScript).length,lockfileVersion:l.lockfileVersion}));
+          for(let i=0;i<encoded.length;i+=size)console.log('F02_LOCK_CHUNK '+(i/size)+' '+encoded.slice(i,i+size));
+          CHECK
+      - name: Materialize reviewed-resolution candidates without scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-npm-cache"
+          cd "$F02_CANDIDATE_DIR"
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f02-before.sha256"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          sha256sum -c "$RUNNER_TEMP/f02-before.sha256"
+          npm ls --all --json > "$RUNNER_TEMP/f02-tree.json"
+          python3 - <<'PY'
+          import json, pathlib, hashlib, os
+          root=pathlib.Path('.')
+          lock=json.loads((root/'package-lock.json').read_text())
+          records=[]
+          for p,v in lock['packages'].items():
+              if not p: continue
+              folder=root/p
+              mf=folder/'package.json'
+              rec=dict(path=p,version=v['version'],optional=v.get('optional',False),os=v.get('os'),cpu=v.get('cpu'),libc=v.get('libc'),installed=mf.is_file(),hasInstallScript=v.get('hasInstallScript',False),lockLicense=v.get('license'))
+              if mf.is_file():
+                  m=json.loads(mf.read_text())
+                  if m.get('version')!=v['version']: raise RuntimeError('version mismatch '+p)
+                  rec.update(name=m.get('name'),license=m.get('license'),engines=m.get('engines'),peerDependencies=m.get('peerDependencies'),scripts={k:s for k,s in m.get('scripts',{}).items() if k in ('preinstall','install','postinstall','prepare','prepublish','preprepare','postprepare')})
+                  texts=[]
+                  for f in sorted(folder.iterdir()):
+                      if f.is_file() and not f.is_symlink() and f.name.lower().startswith(('license','licence','copying','notice')):
+                          data=f.read_bytes()
+                          texts.append(dict(file=f.name,bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),preview=data[:180].decode('utf-8','replace')))
+                  rec['licenseFiles']=texts
+              elif not rec['optional']:
+                  raise RuntimeError('required package absent '+p)
+              records.append(rec)
+              print('F02_PACKAGE '+json.dumps(rec,separators=(',',':'),ensure_ascii=True))
+          print('F02_INVENTORY '+json.dumps(dict(total=len(records),installed=sum(r['installed'] for r in records),absentOptional=sum(not r['installed'] for r in records),withLicenseFiles=sum(bool(r.get('licenseFiles')) for r in records),lifecycleCandidates=sum(bool(r.get('scripts')) or r['hasInstallScript'] for r in records),status='REVIEW_REQUIRED')))
+          PY
+      - name: Advisory report without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-npm-cache"
+          cd "$F02_CANDIDATE_DIR"
+          rc=0
+          npm audit --json --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f02-audit.json" || rc=$?
+          node --input-type=commonjs - "$RUNNER_TEMP/f02-audit.json" "$rc" <<'AUDIT'
+          const fs=require('node:fs'),x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          console.log('F02_AUDIT '+JSON.stringify({exit:Number(process.argv[3]),metadata:x.metadata??null,error:x.error??null,vulnerabilities:x.vulnerabilities??null}));
+          if(!x.metadata||x.error)process.exitCode=1;
+          AUDIT
+          sha256sum -c "$RUNNER_TEMP/f02-before.sha256"
+          echo 'F02_DISPOSITION REVIEW_REQUIRED (minimal candidate only; original lock preserved)'
