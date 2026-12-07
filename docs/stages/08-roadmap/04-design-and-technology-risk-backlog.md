@@ -1879,3 +1879,56 @@ Source [4.18](../04-ui-ux/18-ui-ux-review.md). Preserve exact source priority an
 | UX-R08 | 158 | Производительность HUD, каталогов, 3D-предпросмотров и диагностических оверлеев | Высокий | 5 Tech Stack; 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-2 | 8.15/23 | Presentation / App | G5/G8 | Measure actual W1/W2 HUD, catalog, previews and overlays under specified hardware and candidate budget; no hidden scope reduction. |
 | UX-R09 | 159 | Контраст, доступность, текстовый масштаб, фокус, комфорт камеры и эффекты | Высокий | 8 Roadmap; 11 Production; 13 Testing & Audit | PRIO-2 | 8.17/23/27 | UX / Accessibility | G8 | Actual focus, semantic contrast, keyboard controls, scale and comfort settings; lower effects preserve essential cues. |
 | UX-R10 | 160 | Языки, полнота переводов, числовые форматы, шрифтовое покрытие и лицензии | Средний | 5 Tech Stack; 8 Roadmap; 11 Production; 13 Testing & Audit; 15 Release | PRIO-2 | 8.17/23/28 | UX / Localization / Release | G3/G8/G10 | Actual locale UI and numeric parsing, translation keys/fallbacks/font coverage, license manifest before public release. |
+
+## 13. Consolidated inventory and limitations
+
+All Stage2–5 source documents scanned in batches at the pinned revision: 19 GDD, 17 ADD, 19 UX, 23 Tech Stack (78 total, including plans/reviews where present). Named risk definitions below are counted separately from unnumbered heading sections. The scan targets actual definition tables and named risk/question headings; it does not certify that every concern appearing elsewhere in prose is a registered risk. Review references not counted again. Original source rows and section locators retained; no source file rewritten.
+
+| Source | Named definitions | Explicit Critical | High | Medium | Low | Unclassified | Unnumbered sections |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| GDD | 9 | 0 | 5 | 2 | 1 | 1 | 189 |
+| Art Direction | 8 | 0 | 0 | 0 | 0 | 8 | 15 |
+| UI/UX | 10 | 0 | 9 | 1 | 0 | 0 | 17 |
+| Tech Stack | 225 | 39 | 171 | 15 | 0 | 0 | 0 counted in this section index |
+| Total | 252 | 39 | 185 | 18 | 1 | 9 | 221 |
+
+All39 explicitly Critical source rows have distinct individual planned assertions (/A01), all PARTIAL until exact executable fixture, owner-defined tolerances/bounds, concrete WP and applicable environment/permission resolved. 33 assertions NOT_RUN, six BLOCKED: TS-NTR01, TS-NTR02, TS-NTR03, TS-DTR11, TS-TDR03, TS-PDR04. All other 213 named definitions have concrete topic/owner/gate closure routes, not fully individual executable assertions. 27 named GDD/ADD/UX entries have row-specific closure routes; 186 noncritical technology rows inherit their source-family closure route. All221 unnumbered sections preserved with source locator and topic route, but no item-level assertion completion claimed. No source row marked PLANNED under the strict8.3 full mapping criterion, no risk closed. Exact remaining mapping gaps are the rows and source section locators in §§2–12; keep these as open inputs and expand by owner before the affected work/gate. 8.9 prioritizes cross-domain and effective blockers, 8.10–23 closes fixtures/owner contracts, 8.24/29 resolves actual WPs, 8.27 specifies actual evidence, 8.30 audits unresolved mapping. This is not a claim that all individual risk closure plans are complete. No aggregate coverage percentage.
+
+Explicit source High/UNCLASSIFIED not changed merely due to new scheduling priority. Scope remains 22 MVP features, 14 mandatory acceptance criteria. Actual proof remains required even when source question has a design-level resolution in a later stage. No external legal clearance, dependency compatibility, native physics measurement or network service approval inferred.
+
+## 14. Verification
+
+- 78 stage2–5 source documents located and scanned in bounded batches: PASS (source/planning structure only)
+- 225 Tech Stack definitions: PASS (source/planning structure only)
+- 9 GDD, 8 ADD, 10 UX named definitions: PASS (source/planning structure only)
+- 252 named source definitions; no duplicate local ID in this slice: PASS (source/planning structure only)
+- 39 explicit Critical rows; one planned individual assertion per row: PASS (source/planning structure only)
+- 221 unnumbered section locators separately counted: PASS (source/planning structure only)
+- No empirical PASS or mitigation: PASS (source/planning structure only)
+- All relative source links resolve at pinned revision: PASS (source/planning structure only)
+- Severity distribution counts every named definition: PASS (source/planning structure only)
+- 9 unique planning decisions: PASS (source/planning structure only)
+
+No prototype, runtime tests, package installation, service activation, production code, spend or release. WP-RISK-BACKLOG design/technology slice delivered as document, actual qualification and item-level gaps remain open. Bounded source batches used because initial combined tool batch exceeded call limit; this file has multiple incremental documentation commits rather than a single commit. Final diff/readback checked externally.
+
+## 15. New planning risks
+
+| ID | Risk | Severity | Mitigation | Gate |
+| --- | --- | --- | --- | --- |
+| ROAD-DTRR01 | Source risk row omitted by incompatible register parser | Critical | Compare source-local counts, raw line locators and review totals; maintain separate format rules | 8.5–8.9/30 |
+| ROAD-DTRR02 | Unnumbered source question mistaken for closed risk | Critical | Preserve section content; enumerate material item-specific assertions before dependent work | 8.9/10–23 |
+| ROAD-DTRR03 | Partial critical plan mistaken for actual qualification | Critical | Separate mapping status, concrete fixture/oracle closure and actual evidence | 8.11–15/27 |
+| ROAD-DTRR04 | Effective blocker in High or unclassified risks postponed | Critical | Independent priority assessment and dependency promotion | 8.9/24 |
+| ROAD-DTRR05 | Physics approximation used as native solver evidence | Critical | Actual declared fixture, independent physical/graph oracle and tolerances | 8.11 |
+| ROAD-DTRR06 | Trusted checkpoint and scoped remote payload conflated | Critical | Separate restore and protocol validation fixtures | 8.13/16/21 |
+| ROAD-DTRR07 | Browser test substitutes for actual transport/device qualification | Critical | Physical supported profile and evidence tier | 8.14/20/27 |
+| ROAD-DTRR08 | Source-neutral Game dependency boundary bypassed by toolchain or assets | Critical | AST/type/runtime boundary and actual headless evidence | 8.10/16 |
+| ROAD-DTRR09 | Failed semantic or physical feasibility silently removes MVP feature | Critical | Stop dependent work; reviewed alternatives with scope trace | 8.9/24/29 |
+| ROAD-DTRR10 | Art/UX review without measurable scenario | High | Author representative scenes and normal-user tasks with declared oracle | 8.23/27 |
+| ROAD-DTRR11 | Question section count treated as count of independent risks | High | Report separate inventory and denominators | 8.30 |
+| ROAD-DTRR12 | Historical source gate interpreted as current authorization | High | Retain source routing separately from current stages and permissions | 8.24/29 |
+| ROAD-DTRR13 | Provisional owner/gate route never resolves into executable WP | High | Resolve exact WPs and item-specific assertions or explicitly block | 8.9/24/29 |
+| ROAD-DTRR14 | File length or commit count interpreted as completed implementation | High | Document-only audit; no source/test claims | 8.30 |
+| ROAD-DTRR15 | Repeated source questions silently deduplicated | High | Preserve each locator and explicit related links | 8.9/30 |
+
+All new risks OPEN. Next **8.5 — Architecture Risk Backlog — Core & Game (6.1–6.27)**.
