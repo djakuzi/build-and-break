@@ -73,7 +73,7 @@ async function verifyFile(id,url,type){
   if(typeof url!=='string'||!url.startsWith(prefix))return;
   const r=await get(url);
   check(id+'-http',[r.status,r.mime],[200,type]);
-  check(id+'-body-hash',r.sha256,sha(readFileSync(join(out,url.slice(prefix.length)))));
+  check(id+'-body-hash',r.sha256,sha(readFileSync(join(out,url.slice(prefix.length)||'index.html'))));
   return r;
 }
 try{
