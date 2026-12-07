@@ -235,3 +235,226 @@ Assertion ID is source-qualified risk ID + /A01 (planning only), independent ora
 | TS-STR05 | 8.16 / Game Runner / Engine | G3 | I | Capture trusted checkpoint with logical tick, pending commands and physics; restore and continue | Same declared logical time/semantic state and pending FIFO; subsequent outcomes agree within predeclared physical tolerance; reject incompatible candidate | PARTIAL / NOT_RUN |
 
 Batch count: 111 named technology rows, 11 explicit Critical. Further batches appended below.
+
+## 4. Technology source register (5.12–5.21)
+
+### [5.12 12-state-management.md](../05-tech-stack/12-state-management.md)
+
+Route: 8.17 · App / Match read models · G3/G6/G8. Planned fixture/closure: Mount two independent Game owners; change store/read projection and dispose/rebind; assert no canonical mutation, stale view or deep proxy; observe actual result states. Priority candidate PRIO-2; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-SMR01 | 284 | Pinia становится вторым источником Game state | Критический | 6, 11, 12 |
+| TS-SMR02 | 285 | Deep proxy или mutable alias повреждает Game/resources | Критический | 6, 11, 13 |
+| TS-SMR03 | 286 | Устаревшие операции и ID после смены/restore | Высокий | 6, 7, 11, 13 |
+| TS-SMR04 | 287 | Путаница draft/pending/actual result | Высокий | 6, 11, 13 |
+| TS-SMR05 | 288 | Избыточные projections, частые updates, GC | Высокий | 5.21, 11, 13 |
+| TS-SMR06 | 289 | Session state и подписки не очищаются | Высокий | 6, 11, 13 |
+| TS-SMR07 | 290 | Неверная persistence policy и потеря настроек | Высокий | 5.16, 9, 11 |
+| TS-SMR08 | 291 | UI history/DevTools ошибочно используются для Game restore | Высокий | 6, 11, 13 |
+| TS-SMR09 | 292 | Несовместимость Pinia 4, peer devtools, Vue и TS | Высокий | 5.19, 5.22, 9 |
+| TS-SMR10 | 293 | Избыточные stores, циклы и скрытые watchers | Средний | 6, 12 |
+
+### [5.13 13-input-technologies.md](../05-tech-stack/13-input-technologies.md)
+
+Route: 8.13/17 · Core Input / Match · G4/G8. Planned fixture/closure: Browser focus/pointer lock, held and one-shot input at tick boundaries, rebind and context change; assert fence, fresh press and exact counts. Priority candidate PRIO-0; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-INR01 | 290 | Зависший локальный ввод при blur/lock/context loss | Критический | 6, 7, 11, 13 |
+| TS-INR02 | 291 | Потеря или дублирование one-shot/delta между ticks | Критический | 6, 11, 13 |
+| TS-INR03 | 292 | Pointer Lock отказ, reacquire и raw incompatibility | Высокий | 6, 11, 13 |
+| TS-INR04 | 293 | Layout/IME и конфликт bindings | Высокий | 5.18, 6, 11 |
+| TS-INR05 | 294 | Browser shortcut и недоступная keyboard navigation | Высокий | 5.18, 13 |
+| TS-INR06 | 295 | Непреднамеренное действие при UI/context transition | Высокий | 6, 11, 13 |
+| TS-INR07 | 296 | Camera permissions/visibility и anomalous up | Высокий | 6, 11 |
+| TS-INR08 | 297 | Mouse units, wheel normalization и device variation | Высокий | 11, 13 |
+| TS-INR09 | 298 | Input latency, event backlog, worker exchange | Высокий | 5.21, 11, 13 |
+| TS-INR10 | 299 | Listener leaks, portal/focus и fullscreen | Высокий | 6, 11, 13 |
+
+### [5.14 14-audio-technologies.md](../05-tech-stack/14-audio-technologies.md)
+
+Route: 8.17/23 · Presentation Audio · G5/G8. Planned fixture/closure: Actual browser autoplay denial and resume, many contact events, voice cap, dispose/recreate and settings; sound not sole information. Priority candidate PRIO-2; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-AUR01 | 289 | Autoplay denial, resume and browser interruptions | Высокий | 6, 11, 13 |
+| TS-AUR02 | 290 | Массовые контакты создают неограниченные voices | Высокий | 5.21, 11, 13 |
+| TS-AUR03 | 291 | Decoded buffers и nodes удерживают память | Высокий | 5.15, 5.21, 6, 11 |
+| TS-AUR04 | 292 | Ошибки spatial frames и listener orientation | Высокий | 6, 11, 13 |
+| TS-AUR05 | 293 | Звук раскрывает недоступную информацию | Высокий | 6, 7, 11, 13 |
+| TS-AUR06 | 294 | Stale/duplicate effects после restore или смены сессии | Высокий | 6, 7, 11 |
+| TS-AUR07 | 295 | Недостоверное подтверждение игрового действия звуком | Высокий | 6, 11, 13 |
+| TS-AUR08 | 296 | Clipping, неприятные пики и недоступная обратная связь | Высокий | 5.18, 11, 13 |
+| TS-AUR09 | 297 | Codec, decode and offline resource incompatibility | Высокий | 5.15, 9, 13 |
+| TS-AUR10 | 298 | Audio CPU/latency и влияние на UI/simulation | Высокий | 5.21, 11, 13 |
+
+### [5.15 15-assets-and-resource-pipeline.md](../05-tech-stack/15-assets-and-resource-pipeline.md)
+
+Route: 8.10/18/23 · Assets / Game catalog · G3/G5/G8. Planned fixture/closure: Load authored asset through actual loader; compare semantic sockets/units and collision independent from render asset; missing asset, compression, license and lifetime. Priority candidate PRIO-2; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-APR01 | 320 | Несогласованные размеры, оси, pivots и sockets | Критический | 6, 11, 13 |
+| TS-APR02 | 321 | Визуальные ассеты становятся источником игровых правил | Критический | 6, 11, 12 |
+| TS-APR03 | 322 | Ошибки PBR/color spaces и нечитаемые материалы | Высокий | 11, 13 |
+| TS-APR04 | 323 | Texture/geometry compression ломает качество или loader | Высокий | 5.19, 11, 13 |
+| TS-APR05 | 324 | Декодированные ресурсы превышают memory budgets | Высокий | 5.21, 11, 13 |
+| TS-APR06 | 325 | Shared GPU resources освобождаются преждевременно или текут | Высокий | 6, 11, 13 |
+| TS-APR07 | 326 | Base path, MIME, external URI или LFS pointers | Высокий | 9, 14, 15 |
+| TS-APR08 | 327 | Загрузка обязательных ресурсов ошибочно считается завершённой | Высокий | 6, 11 |
+| TS-APR09 | 328 | Несовместимость audio decode/loops | Высокий | 11, 13 |
+| TS-APR10 | 329 | Нарушение лицензий, provenance или notices | Высокий | 5.22, 11, 15 |
+| TS-APR11 | 330 | Рост repo/Pages delivery и затрат на хранение | Высокий | 5.21, 8, 9 |
+| TS-APR12 | 331 | Невоспроизводимый export или несовместимые версии | Высокий | 5.19, 9, 11 |
+
+### [5.16 16-storage-and-serialization.md](../05-tech-stack/16-storage-and-serialization.md)
+
+Route: 8.13/16/21 · Game State / Core Storage · G3/G6/G8. Planned fixture/closure: Actual Blueprint and trusted checkpoint fixtures; invalid/oversize/version/quota/migration/concurrent operations; verify atomicity, fresh IDs, resource cost and no alias. Priority candidate PRIO-0; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-SSR01 | 324 | Blueprint импорт обходит предметные правила/дублирует ресурсы | Критический | 6, 11, 13 |
+| TS-SSR02 | 325 | Недоверенный файл, чрезмерная глубина/объём, unsafe merge | Критический | 6, 11, 13 |
+| TS-SSR03 | 326 | Неполное или несовместимое Game/physics восстановление | Критический | 6, 7, 11, 13 |
+| TS-SSR04 | 327 | Повреждение живого состояния при неудачном restore | Критический | 6, 11, 13 |
+| TS-SSR05 | 328 | Потеря локальных данных из-за quota/eviction/origin change | Высокий | 9, 11, 13 |
+| TS-SSR06 | 329 | Ошибки миграций, блокировки DB и concurrent replacement | Высокий | 6, 11, 13 |
+| TS-SSR07 | 330 | Неподдерживаемые definitions и silent substitutions | Высокий | 6, 11 |
+| TS-SSR08 | 331 | История и временные копии превышают память/step budget | Высокий | 5.21, 8, 11 |
+| TS-SSR09 | 332 | JSON precision, serialization и identity mapping | Высокий | 6, 11, 13 |
+| TS-SSR10 | 333 | idb/Zod/TS/CSP incompatibility | Высокий | 5.19, 5.22, 9 |
+| TS-SSR11 | 334 | Stale UI state и effects после restore | Высокий | 6, 11, 13 |
+| TS-SSR12 | 335 | Ложное подтверждение записи/экспорта и ненадёжный backup | Высокий | 6, 11, 13 |
+
+### [5.17 17-networking-technologies.md](../05-tech-stack/17-networking-technologies.md)
+
+Route: 8.14/20/22 · Core Transport / Match · G1/G2/G3/G4/G7/G8. Planned fixture/closure: Pinned SDK public adapter, authorized profile, actual physical devices and ordered frames; invalid origin/payload, interruption, cleanup, scope and native HOL. Priority candidate PRIO-0; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-NTR01 | 317 | Direct connectivity unavailable across restrictive networks without TURN | Critical | 7, 8, 11, 13 |
+| TS-NTR02 | 318 | Public signaling availability, terms or rate limits | Critical | 5.19, 7, 11 |
+| TS-NTR03 | 319 | Trystero delivery semantics / HOL blocking incompatible with game requirements | Critical | 7, 8, 11 |
+| TS-NTR04 | 320 | Network-specific dependency or role leaks into Game | Critical | 6, 12 |
+| TS-NTR05 | 321 | Malformed remote data or unsafe physics snapshot restore | Critical | 6, 7, 11, 13 |
+| TS-NTR06 | 322 | Unauthorized/third endpoint, multi-tab or stale admission | High | 7, 11, 13 |
+| TS-NTR07 | 323 | Cheating / hidden state leakage, false trust in encryption | High | 7, 12, 13 |
+| TS-NTR08 | 324 | Backpressure, unbounded memory, stale data and bulk contention | High | 5.21, 7, 11 |
+| TS-NTR09 | 325 | TURN credentials exposed or unexpected expenses | High | 7, 9, 15 |
+| TS-NTR10 | 326 | Incompatible library, protocol or catalog versions | High | 5.19, 7, 9 |
+| TS-NTR11 | 327 | Disconnect/reconnect and stuck participant intentions | High | 7, 11, 13 |
+| TS-NTR12 | 328 | Background throttling, cross-browser and real-device discrepancies | High | 7, 11, 13 |
+| TS-NTR13 | 329 | Sensitive address/invite data exposed in diagnostics | High | 7, 12 |
+| TS-NTR14 | 330 | Solo accidentally initializes external network services | High | 6, 11, 13 |
+
+### [5.18 18-localization-and-accessibility.md](../05-tech-stack/18-localization-and-accessibility.md)
+
+Route: 8.17/23 · App / UX / Game contracts · G3/G6/G8. Planned fixture/closure: Normal UI on selected locales, exact canonical values independent of locale, invalid/ambiguous input, focus, contrast, text scale and translations. Priority candidate PRIO-2; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-LAR01 | 295 | Locale-dependent Game state or rules | Critical | 6, 11, 13 |
+| TS-LAR02 | 296 | Ambiguous numeric input changes engineering value | Critical | 6, 11, 13 |
+| TS-LAR03 | 297 | Critical information only through color/audio or unreadable HUD | High | 11, 13 |
+| TS-LAR04 | 298 | Keyboard/focus trap and pointer lock conflicts | High | 6, 11, 13 |
+| TS-LAR05 | 299 | Motion/flash reduction incomplete in combined effects | High | 11, 13 |
+| TS-LAR06 | 300 | Missing translations, wrong plural forms or terminology | High | 8, 11, 15 |
+| TS-LAR07 | 301 | Font glyph gaps, license or layout shift | High | 5.21, 11, 15 |
+| TS-LAR08 | 302 | Overflow under zoom, scale or long strings | High | 11, 13 |
+| TS-LAR09 | 303 | Vue I18n/compiler/CSP compatibility and unsafe interpolation | High | 5.19, 9, 11 |
+| TS-LAR10 | 304 | False conformance claim or overreliance on automation | High | 13, 15 |
+
+### [5.19 19-development-toolchain.md](../05-tech-stack/19-development-toolchain.md)
+
+Route: 8.10/14 · Foundation · G1/G2/G6/G10. Planned fixture/closure: Actual clean locked install, resolved peers/engines/licenses, SFC+headless typecheck, forbidden imports, production base path and approved provider evidence; no auto upgrades. Priority candidate PRIO-0; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-DTR01 | 346 | TS7 introduced before stable Vue/lint support | High | 5.22, 9 |
+| TS-DTR02 | 347 | SFC or core typecheck lacks coverage | Critical | 6, 9, 13 |
+| TS-DTR03 | 348 | Browser/Node globals or indirect dependencies leak into Game | Critical | 6, 9, 12 |
+| TS-DTR04 | 349 | Published peer/engine/transitive mismatch despite source ranges | High | 5.22, 9 |
+| TS-DTR05 | 350 | Native bundler platform binaries/lock differences | High | 9, 14 |
+| TS-DTR06 | 351 | WASM or worker build/base path incompatible | High | 9, 11, 13 |
+| TS-DTR07 | 352 | Production build leaks secrets or debug artifacts | High | 9, 12, 15 |
+| TS-DTR08 | 353 | Supply-chain scripts/advisories/license compliance | High | 5.22, 9, 15 |
+| TS-DTR09 | 354 | Typed lint config/cost and format conflicts | Medium | 9, 12 |
+| TS-DTR10 | 355 | Unnecessary toolchain complexity | Medium | 6, 9, 12 |
+| TS-DTR11 | 356 | Unverified Trystero public endpoints/terms | Critical | 7, 9, 11 |
+| TS-DTR12 | 357 | Stale or non-reproducible dependency versions | High | 9, 14 |
+
+### [5.20 20-testing-and-diagnostics.md](../05-tech-stack/20-testing-and-diagnostics.md)
+
+Route: 8.10/11/14/27 · Verification / domain owners · G1/G5/G6/G7/G9. Planned fixture/closure: Separate actual headless, native physics, browser and physical device suites; seed reproduction, declared tolerances, negative architecture and missing-evidence fixtures. Priority candidate PRIO-0; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-TDR01 | 340 | Mocks hide actual physics or integration failures | Critical | 8, 11, 13 |
+| TS-TDR02 | 341 | Restore/invariants tested incompletely | Critical | 6, 11, 13 |
+| TS-TDR03 | 342 | Browser automation mistaken for actual NAT/device feasibility | Critical | 7, 8, 11, 13 |
+| TS-TDR04 | 343 | Core tests inherit DOM/network dependencies | Critical | 6, 9, 12 |
+| TS-TDR05 | 344 | Nondeterministic tests and incorrect float tolerances | High | 11, 13 |
+| TS-TDR06 | 345 | Version, native browser or WASM test incompatibility | High | 5.22, 9 |
+| TS-TDR07 | 346 | Coverage or axe score falsely treated as correctness | High | 13, 15 |
+| TS-TDR08 | 347 | Diagnostic overhead or wrong CPU/GPU/memory interpretation | High | 5.21, 11, 13 |
+| TS-TDR09 | 348 | Shared CI variance mistaken for perf regression | High | 13, 14 |
+| TS-TDR10 | 349 | Trace/log secrets or hidden state exposure | High | 12, 14 |
+| TS-TDR11 | 350 | External relay flakiness blocks local test workflow | High | 7, 14 |
+| TS-TDR12 | 351 | Test-only interfaces leak privileged changes into release | High | 6, 12, 15 |
+
+### [5.21 21-performance-and-deployment.md](../05-tech-stack/21-performance-and-deployment.md)
+
+Route: 8.15/27/28 · Performance / Release · G5/G8/G10. Planned fixture/closure: Actual W0–W3 workloads and defined hardware, frame/tick/network/heap/stall and repeated cleanup; audited production artifact, actual base path and source logs. Priority candidate PRIO-2; refine individual readiness. Owner and evidence later11/13, toolchain9, audit12, release15 as applicable.
+
+| Original ID | Source line | Source statement | Source priority | Source gate |
+| --- | ---: | --- | --- | --- |
+| TS-PDR01 | 322 | 60Hz Game and dense physics exceed CPU budget | Critical | 8, 11, 13 |
+| TS-PDR02 | 323 | Structural correctness sacrificed for performance | Critical | 6, 11, 12 |
+| TS-PDR03 | 324 | Representative workload or hardware profile not actually tested | Critical | 8, 11, 13 |
+| TS-PDR04 | 325 | Network throughput/queues incompatible with required synchronization | Critical | 7, 11, 13 |
+| TS-PDR05 | 326 | GPU/CPU memory limits and context loss | High | 11, 13 |
+| TS-PDR06 | 327 | History/restore and destruction burst cause stalls | High | 6, 11, 13 |
+| TS-PDR07 | 328 | Main-thread congestion or Worker overhead | High | 6, 11 |
+| TS-PDR08 | 329 | Startup/assets exceed transfer and memory targets | High | 9, 11, 13 |
+| TS-PDR09 | 330 | Quality presets remove essential cues or change rules | High | 11, 13 |
+| TS-PDR10 | 331 | Public Pages terms/quotas/visibility or unexpected costs | High | 9, 14, 15 |
+| TS-PDR11 | 332 | Incompatible release/assets/base path or storage migration | High | 9, 14, 15 |
+| TS-PDR12 | 333 | Incorrect metrics, profiler overhead or CI variance | High | 11, 13, 14 |
+
+## 5. Individual critical assertion plan (5.12–5.21)
+
+Assertion ID = source-qualified risk ID + /A01. Same status, owner review and fixture closure rules as §3. No practical PASS. Source review 5.22 cross-references prior risks, not new severity-bearing risk definitions. Plan 5.0 contains no named register. Initial scan read all23 stage5 docs; exact source registers reread in two batches.
+
+| Risk ID | Planning step / owner | Gate | Tier | Fixture and action | Required assertion | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| TS-SMR01 | 8.17 / App / Match read models | G3/G6 | A/I | Actual Game command commits; change Pinia view/read model directly through permitted test seam | Canonical state only changes through Game; store has no authority, read projection matches actual committed facts | PARTIAL / NOT_RUN |
+| TS-SMR02 | 8.17 / App / Match read models | G6/G8 | I/E | Pass owned scoped read snapshot and native wrapper through actual App bindings, mutate caller-owned data and dispose | No deep reactive/native proxy or mutable alias; independent Game state unchanged and owned resource release | PARTIAL / NOT_RUN |
+| TS-INR01 | 8.13/17 / Core Input / Match | G4 | I/F/E | Hold control, trigger blur/lock/context loss in actual browser; interrupt Authority with queued release | Local fresh press fence, actual 250ms lease expiry and no unsafe ordinary tick; if actual neutral proof absent end, no hidden step | PARTIAL / NOT_RUN |
+| TS-INR02 | 8.17 / Core Input / Match | G3 | I/P | One press and pointer delta across zero/one/multiple due ticks and frame batching | Each discrete action admitted once, delta consumed by declared input policy exactly once; no repeated effect or lost eligible input | PARTIAL / NOT_RUN |
+| TS-APR01 | 8.18/23 / Assets / Game catalog | G3 | I/E | Import authored model with known physical dimensions, coordinate axes, pivots and sockets; attach two parts | Independent semantic transform/socket matches catalog and actual attachment; exact identities and predeclared geometric tolerance | PARTIAL / NOT_RUN |
+| TS-APR02 | 8.16/23 / Assets / Game catalog | G6/G3 | A/I | Replace/miss visual model while same semantic catalog and Game fixture run | Same collision, permissions, cost, sockets and outcome; render metadata cannot determine Game rules; actual headless independent | PARTIAL / NOT_RUN |
+| TS-SSR01 | 8.13/21 / Game State / Core Storage | G3 | I/P | Import Blueprint with repeated IDs, illegal parts and insufficient budget; legal rebuild twice | Game revalidates, assigns fresh IDs and actual current cost exactly once; denied import has no effect | PARTIAL / NOT_RUN |
+| TS-SSR02 | 8.13/21 / Game State / Core Storage | G8 | U/P | Bounded local synthetic hostile file with excessive bytes/depth, duplicate keys and prototype names | Reject before unsafe parse/merge/owned alloc as applicable; no live state, no prototype mutation; exact bounds before run | PARTIAL / NOT_RUN |
+| TS-SSR03 | 8.16/21 / Game State / Core Storage | G3 | I | Trusted exact-build checkpoint and incompatible/missing field/native variant; advance original/restored | Only compatible complete checkpoint restores; actual subsequent domain state and native continuation within declared tolerance | PARTIAL / NOT_RUN |
+| TS-SSR04 | 8.16/21 / Game State / Core Storage | G8/G3 | I/F | Inject failure during staged candidate restore, including native acquisition before swap | Current trusted state and ownership unchanged if candidate rejected; candidate actually released; no partial replacement | PARTIAL / NOT_RUN |
+| TS-NTR01 | 8.14 / Core Transport / Match | G1/G2/G7 | N | Actual two physical computers across approved viable and restrictive routes, no TURN fallback | Record real selected route evidence and success/failure; required supported profile qualifies, restrictive failures explicit, no universal NAT claim | PARTIAL / BLOCKED |
+| TS-NTR02 | 8.14 / Core Transport / Match | G2 | PLAN/N | Review actual approved candidate signaling/STUN terms, limits, privacy and permitted use; authorized viable setup attempts later | Explicit approved no-mandatory-cost profile and measured route behavior; if absent no activation; no invented approval | PARTIAL / BLOCKED |
+| TS-NTR03 | 8.14 / Core Transport / Match | G1 | N/B | Pinned actual SDK action on ordered logical lane, max legal units, bulk interleave and delayed settlement | Actual order/origin and one unresolved send custody; mandatory observation/HOL within declared candidate bounds or transport fails qualification | PARTIAL / BLOCKED |
+| TS-NTR04 | 8.10/16 / Core Transport / Match | G6 | A/I | Actual AST/type/declaration/SFC graph including transitive imports, run two independent headless Game instances | Game only allowed Engine semantic dependencies; no network/role/DOM/SDK types/runtime; actual Solo no transport | PARTIAL / NOT_RUN |
+| TS-NTR05 | 8.13/20 / Core Transport / Match | G3/G8 | U/P/I | Malformed synthetic remote payloads, wrong binding/scope and purported full checkpoint through actual protocol | Reject before unsafe Game/native restore; strict closed schema and current origin/permission; no canonical mutation | PARTIAL / NOT_RUN |
+| TS-LAR01 | 8.17/23 / App / UX / Game contracts | G3/G6 | A/I | Same semantic fixture under two UI locales and numeric formats, run actual Game commands | Identical canonical quantities, keys, permissions and results; locale only display/input parsing, no Game rule dependency | PARTIAL / NOT_RUN |
+| TS-LAR02 | 8.17/23 / App / UX / Game contracts | G3 | U/E/I | Enter ambiguous localized numeric strings and boundaries via actual UI | Ambiguous or invalid strings not silently transformed into engineering values; accepted normalized value matches displayed confirmation and Game validation | PARTIAL / NOT_RUN |
+| TS-DTR02 | 8.10 / Foundation | G6 | A | Seed intentional type violation in actual SFC and one in core TS file in isolated test fixture | Configured CI/typecheck rejects both independently, clean valid build passes; actual coverage of source and declarations | PARTIAL / NOT_RUN |
+| TS-DTR03 | 8.10 / Foundation | G6 | A/I | Seed forbidden direct/type/dynamic/reexport/alias browser or network import in Game and transitive fixture | Actual architecture resolver rejects each, headless valid Game loads and steps without DOM/network | PARTIAL / NOT_RUN |
+| TS-DTR11 | 8.14 / Foundation | G2/G1 | PLAN/N | Inspect actual published SDK/default endpoints, provider terms and approved profile, run only authorized isolated connection later | No hidden default endpoint or unapproved provider activation; actual configured endpoints match approved profile; absent approval BLOCKED | PARTIAL / BLOCKED |
+| TS-TDR01 | 8.11/27 / Verification / domain owners | G5/G9 | I | Run actual native physics split and integrated Game semantic command fixture separate from mocks | Actual committed graph/native body and outcome match independent oracle; mocks cannot satisfy native/integration assertions | PARTIAL / NOT_RUN |
+| TS-TDR02 | 8.16/27 / Verification / domain owners | G3/G8 | I/F | Trusted complete checkpoint at coherent boundary and failed staged restore; continue original and restored | Exact discrete invariants, physical continuation tolerance and actual resource cleanup; rejected candidate no effect | PARTIAL / NOT_RUN |
+| TS-TDR03 | 8.14/27 / Verification / domain owners | G1/G2/G7 | N | Separate browser automation from actual two physical computers on approved viable profile | Real route, join/start and peer observation recorded; browser mock or isolated contexts cannot substitute | PARTIAL / BLOCKED |
+| TS-TDR04 | 8.10/16 / Verification / domain owners | G6 | A/I | Actual core test runner headless, forbidden dependency fixtures and two independent Game instances | No DOM/network shim required for Game; forbidden source/type edges rejected; real init/step/dispose | PARTIAL / NOT_RUN |
+| TS-PDR01 | 8.15 / Performance / Release | G5 | B | Actual W1/W2 native physics/runner at 60Hz dense fixture, target hardware and profile | Per-run p95/p99 tick/frame and progression meet candidate5.21/7.47, no hidden debt catch-up; unknown/fail retained | PARTIAL / NOT_RUN |
+| TS-PDR02 | 8.11/15 / Performance / Release | G5/G3 | I/B | Run structural split, collision and budget/identity tests before and after performance optimization | Exact semantic graph, cost and authorized scope unchanged, physical tolerance predeclared; faster result cannot mask regression | PARTIAL / NOT_RUN |
+| TS-PDR03 | 8.15 / Performance / Release | G5 | B | Run actual authored W1 Low/W2 Target hardware, sparse/dense topology and declared warmup/repetition | Fixture counts/hardware and per-run observations match required profile; missing required workload BLOCKED, W3 only exploratory | PARTIAL / NOT_RUN |
+| TS-PDR04 | 8.15 / Performance / Release | G5/G1 | B/N | Actual W2 authorized projections, encoded frames, ordinary/bulk queues and actual transport under qualified profile | Complete scope within 8192B and cadence/rate/queue/lease bounds, no truncation or hidden reliable drop; if fails qualify alternative or block | PARTIAL / BLOCKED |
+
+Batch count: 114 named technology rows, 28 Critical. Combined Stage5 inventory 225 definitions, 39 Critical and186 noncritical. All39 individual critical plans PARTIAL until specific executable fixture/oracle/permission closure; no runtime tests. All186 others retained with family closure route, not individual assertion-complete.
