@@ -86,7 +86,11 @@ try {
   check('clean-scan', [clean.exit, clean.report.status], [0, 'STATIC_ARTIFACT_SCOPE_PASS']);
   const attribution = inventory();
   check('clean-inventory', attribution.exit, 0);
-  check('clean-inventory-status', attribution.report.status, 'FOUNDATION_ARTIFACT_INVENTORY_SCOPE_PASS');
+  check(
+    'clean-inventory-status',
+    attribution.report.status,
+    'FOUNDATION_ARTIFACT_INVENTORY_SCOPE_PASS',
+  );
   check('notice-count', attribution.report.notices.length, 26);
   check('artifact-equality', attribution.report.rebuilt, clean.report);
   check('release-not-run', attribution.report.release, 'NOT_RUN');
@@ -98,12 +102,23 @@ try {
   check('allowed-shape-tamper-scan', scan().exit, 0);
   const tamper = inventory();
   check('tamper-inventory-fails', tamper.exit, 1);
-  check('tamper-rebuild-witness', tamper.report.issues.some((i) => i.code === 'REBUILD_ARTIFACT_MISMATCH'), true);
+  check(
+    'tamper-rebuild-witness',
+    tamper.report.issues.some((i) => i.code === 'REBUILD_ARTIFACT_MISMATCH'),
+    true,
+  );
   put('dist/' + js, original);
-  put('dist/' + js, Buffer.concat([original, Buffer.from('\n/* RIVET_F05_FORBIDDEN_TEST_SYNTHETIC */\n')]));
+  put(
+    'dist/' + js,
+    Buffer.concat([original, Buffer.from('\n/* RIVET_F05_FORBIDDEN_TEST_SYNTHETIC */\n')]),
+  );
   const marker = scan();
   check('marker-scan-fails', marker.exit, 1);
-  check('marker-diagnostic', marker.report.issues.some((i) => i.code === 'SYNTHETIC_TEST'), true);
+  check(
+    'marker-diagnostic',
+    marker.report.issues.some((i) => i.code === 'SYNTHETIC_TEST'),
+    true,
+  );
   put('dist/' + js, original);
   const noticePath = 'tests/foundation/artifact-license-baseline.json';
   const baseline = readFileSync(join(sandbox, noticePath), 'utf8');
@@ -112,7 +127,11 @@ try {
   put(noticePath, JSON.stringify(altered));
   const license = inventory();
   check('notice-mismatch-fails', license.exit, 1);
-  check('notice-mismatch-witness', license.report.issues.some((i) => i.code === 'NOTICE_OR_VERSION_MISMATCH'), true);
+  check(
+    'notice-mismatch-witness',
+    license.report.issues.some((i) => i.code === 'NOTICE_OR_VERSION_MISMATCH'),
+    true,
+  );
   put(noticePath, baseline);
 
   remove('dist');
@@ -131,7 +150,11 @@ try {
   symlinkSync(join(sandbox, 'missing-public'), join(sandbox, 'apps/client/public'));
   rejectedBuild('dangling-public-root', 'F05_PUBLIC_ROOT_INVALID');
   remove('apps/client/public');
-  check('outside-input-preserved', readFileSync(join(sandbox, 'outside.txt'), 'utf8'), 'harmless outside fixture');
+  check(
+    'outside-input-preserved',
+    readFileSync(join(sandbox, 'outside.txt'), 'utf8'),
+    'harmless outside fixture',
+  );
   check('recovery-build', run('build').exit, 0);
   check('recovery-artifact-identical', scan().report, clean.report);
   check('recovery-inventory', inventory().exit, 0);
@@ -146,4 +169,7 @@ console.log(
       scope: 'STATIC_ARTIFACT_AND_NOTICE_INVENTORY',
     }),
 );
-assert.ok(cases.every((c) => c.pass), 'artifact qualification failed');
+assert.ok(
+  cases.every((c) => c.pass),
+  'artifact qualification failed',
+);

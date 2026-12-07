@@ -88,7 +88,10 @@ try {
   }
   const within = (base, path) => {
     const rel = relative(base, path);
-    return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('../') && !rel.startsWith('..\\'));
+    return (
+      rel === '' ||
+      (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('../') && !rel.startsWith('..\\'))
+    );
   };
   const packageRoots = [...installed.keys()].sort((a, b) => b.length - a.length);
   const items = (Array.isArray(output) ? output : [output]).flatMap((o) => o?.output ?? []);
@@ -133,9 +136,17 @@ try {
     if (!artifact || artifact.sha256 !== sha(item.code)) {
       issues.push({ code: 'CHUNK_ARTIFACT_MISMATCH', path: item.fileName });
     }
-    chunks.push({ path: item.fileName, modules, imports: item.imports, dynamicImports: item.dynamicImports });
+    chunks.push({
+      path: item.fileName,
+      modules,
+      imports: item.imports,
+      dynamicImports: item.dynamicImports,
+    });
   }
-  const js = rebuilt.files.filter((f) => f.path.endsWith('.js')).map((f) => f.path).sort();
+  const js = rebuilt.files
+    .filter((f) => f.path.endsWith('.js'))
+    .map((f) => f.path)
+    .sort();
   if (!chunks.length || JSON.stringify(chunks.map((c) => c.path).sort()) !== JSON.stringify(js)) {
     issues.push({ code: 'CHUNK_INVENTORY_INCOMPLETE' });
   }
