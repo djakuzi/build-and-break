@@ -72,7 +72,7 @@ try {
     check(id,r.code,expected);
   }
   const positive=resolver.scan();
-  check('positive-scan-status',positive.status,'TS_EDGE_SCAN_ONLY');
+  check('positive-scan-status',positive.status,'SOURCE_EDGE_SCAN_ONLY');
   check('positive-scan-edge-count',positive.edges.length,3);
   put(E+'unused.ts','import type {Y} from "../../game/src/index"; export type X=Y;');
   check('unused-file-rejected',resolver.scan().issues.some(x=>x.from===E+'unused.ts'&&x.code==='OWNER_EDGE'),true);
@@ -87,7 +87,7 @@ try {
   check('symlink-rejected',resolver.scan().issues.some(x=>x.code==='SYMLINK_SOURCE'),true);
   rmSync(join(sandbox,E+'linked.ts'));
   put(C+'App.vue','<template><p>not yet supported</p></template>');
-  check('sfc-pending-fails-closed',resolver.scan().issues.some(x=>x.code==='SOURCE_FORMAT_PENDING'),true);
+  check('sfc-template-supported',resolver.scan().issues.length,0);
   rmSync(join(sandbox,C+'App.vue'));
   for(const p of ['engine/src','game/src','apps/client/src'])rmSync(join(sandbox,p),{recursive:true,force:true});
   check('empty-not-green',resolver.scan().status,'NOT_RUN');

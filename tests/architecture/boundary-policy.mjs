@@ -82,7 +82,7 @@ export function checkProjectEdge({ from, to, specifier, kind }) {
     if (a.owner === 'app' && !has(appExternal,a.layer,b.owner)) return deny('APP_CAPABILITY');
     if (b.owner === 'game' && ['app','presentation'].includes(a.owner) && kind !== 'type')
       return deny('GAME_TYPE_ONLY'); // No pure-value exception admitted yet.
-    if (!publicEntry(b)) return deny('PUBLIC_ENTRY');
+    if (!publicEntry(b) && !(a.owner==='bootstrap' && b.path==='apps/client/src/App.vue')) return deny('PUBLIC_ENTRY');
     if (['engine','game'].includes(b.owner) && specifier !== '@' + b.owner) return deny('PUBLIC_SPECIFIER');
     return allow();
   }

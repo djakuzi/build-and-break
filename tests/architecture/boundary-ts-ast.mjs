@@ -1,5 +1,5 @@
 // F04.2: TypeScript AST edge extraction. No project modules are executed.
-// SFC, glob expansion, asset imports and declaration closure are separate work.
+// Glob patterns require an explicit reviewed allowlist; none admitted yet.
 import ts from 'typescript';
 
 export function extractTsEdges(file, text) {
@@ -23,6 +23,13 @@ export function extractTsEdges(file, text) {
     issues.push({ code: 'REFERENCE_DIRECTIVE_PENDING', line: p.line + 1, column: p.character + 1, specifier: ref.fileName });
   }
   const visit = n => {
+    if (ts.isMetaProperty(n) && n.keywordToken===ts.SyntaxKind.ImportKeyword) {
+      const parent=n.parent;
+      if(ts.isPropertyAccessExpression(parent)&&parent.expression===n) {
+        if(['glob','globEager'].includes(parent.name.text))issue(parent,'GLOB_PENDING');
+        else if(parent.name.text!=='env')issue(parent,'IMPORT_META_PENDING');
+      } else issue(n,'IMPORT_META_PENDING'); // Includes computed access and destructuring.
+    }
     if (ts.isImportDeclaration(n)) {
       const c = n.importClause;
       // Under verbatimModuleSyntax, import {type T} can emit import {}.
@@ -47,8 +54,6 @@ export function extractTsEdges(file, text) {
         issue(n, 'UNSUPPORTED_LOADER');
       } else if (ts.isPropertyAccessExpression(n.expression)) {
         const name = n.expression.name.text;
-        if (['glob','globEager'].includes(name) && n.expression.expression.getText(sf) === 'import.meta')
-          issue(n, 'GLOB_PENDING');
         if (name === 'require' || name === 'resolve' && n.expression.expression.getText(sf) === 'require')
           issue(n, 'UNSUPPORTED_LOADER');
       }

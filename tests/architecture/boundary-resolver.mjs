@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { isBuiltin } from 'node:module';
 import { classify, checkProjectEdge, checkExternalEdge } from './boundary-policy.mjs';
 import { extractTsEdges } from './boundary-ts-ast.mjs';
+import { extractSfcEdges } from './boundary-sfc.mjs';
 
 const roots = ['engine/src','game/src','apps/client/src'];
 const contexts = { engine:'engine/tsconfig.json', game:'game/tsconfig.json', client:'apps/client/tsconfig.app.json' };
@@ -56,7 +57,19 @@ export function createBoundaryResolver(rootPath) {
     if (!within(root,resolve(root,from))||!existsSync(join(root,from))||!exactProjectPath(join(root,from)))
       return reject('SOURCE_CANONICAL');
     const config=options[contextOf(from)];
-    const result=ts.resolveModuleName(s,join(root,from),config,ts.sys).resolvedModule;
+    let result=ts.resolveModuleName(s,join(root,from),config,ts.sys).resolvedModule;
+    // TS does not natively resolve Vue SFC files. Explicit .vue paths only;
+    // use actual configured @/* mapping, no implicit extension or virtual shim.
+    if(!result&&s.endsWith('.vue')&&contextOf(from)==='client') {
+      let candidate;
+      if(s.startsWith('./')||s.startsWith('../'))candidate=resolve(dirname(join(root,from)),s);
+      else if(s.startsWith('@/')&&config.paths?.['@/*']?.length===1) {
+        const pattern=config.paths['@/*'][0];
+        if(pattern.endsWith('*')&&config.pathsBasePath)
+          candidate=resolve(config.pathsBasePath,pattern.slice(0,-1)+s.slice(2));
+      }
+      if(candidate&&existsSync(candidate)&&lstatSync(candidate).isFile())result={resolvedFileName:candidate,isExternalLibraryImport:false};
+    }
     if (!result) {
       // Do not turn a missing module into an allowed edge from a string prefix.
       return reject('UNRESOLVED_MODULE');
@@ -80,7 +93,7 @@ export function createBoundaryResolver(rootPath) {
     if (bare(s)) return reject('PROJECT_BARE_SPECIFIER',{to});
     const policy=checkProjectEdge({from,to,specifier:s,kind:edge.kind});
     if (!policy.allowed) return {...base,to,external:false,...policy};
-    if (!isTs(to)) return reject('TARGET_FORMAT_PENDING',{to});
+    if (!isTs(to) && !(to.endsWith('.vue') && contextOf(from)==='client' && contextOf(to)==='client')) return reject('TARGET_FORMAT_PENDING',{to});
     return {...base,to,external:false,...policy};
   }
   function scan() {
@@ -100,8 +113,9 @@ export function createBoundaryResolver(rootPath) {
     for (const p of roots) walk(join(root,p));
     for (const from of files) {
       if (classify(from).owner==='unknown') {issue(from,'UNKNOWN_SOURCE_OWNER');continue;}
-      if (!isTs(from)) {issue(from,'SOURCE_FORMAT_PENDING');continue;}
-      const parsed=extractTsEdges(from,readFileSync(join(root,from),'utf8'));
+      const sfc=from.endsWith('.vue')&&contextOf(from)==='client';
+      if (!isTs(from)&&!sfc) {issue(from,'SOURCE_FORMAT_PENDING');continue;}
+      const parsed=(sfc?extractSfcEdges:extractTsEdges)(from,readFileSync(join(root,from),'utf8'));
       for (const x of parsed.issues) issues.push({from,...x});
       for (const e of parsed.edges) {
         const r=resolveEdge(from,e);
@@ -109,7 +123,7 @@ export function createBoundaryResolver(rootPath) {
         if (!r.allowed) issues.push(r);
       }
     }
-    return { files, edges, issues, status:issues.length?'FAIL':files.length?'TS_EDGE_SCAN_ONLY':'NOT_RUN' };
+    return { files, edges, issues, status:issues.length?'FAIL':files.length?'SOURCE_EDGE_SCAN_ONLY':'NOT_RUN' };
   }
   return { resolveEdge, scan };
 }
