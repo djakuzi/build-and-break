@@ -49,11 +49,28 @@ function confinedStaticOutput(): Plugin {
         }
         if (readdirSync(outputRoot).length !== 0) throw new Error('F05_OUTPUT_NOT_EMPTY');
       }
-      if (
-        existsSync(publicRoot) &&
-        (lstatSync(publicRoot).isSymbolicLink() || !lstatSync(publicRoot).isDirectory())
-      ) {
-        throw new Error('F05_PUBLIC_ROOT_INVALID');
+      // Do not follow nested public symlinks, hardlinks or special files.
+      // This is a pre-copy check, not a concurrent-filesystem security sandbox.
+      let publicStat;
+      try {
+        publicStat = lstatSync(publicRoot);
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+      }
+      if (publicStat) {
+        if (!publicStat.isDirectory() || publicStat.isSymbolicLink()) {
+          throw new Error('F05_PUBLIC_ROOT_INVALID');
+        }
+        const inspect = (dir: string): void => {
+          for (const name of readdirSync(dir)) {
+            const path = join(dir, name);
+            const stat = lstatSync(path);
+            if (stat.isSymbolicLink()) throw new Error('F07_PUBLIC_SYMLINK');
+            if (stat.isDirectory()) inspect(path);
+            else if (!stat.isFile() || stat.nlink !== 1) throw new Error('F07_PUBLIC_NONREGULAR');
+          }
+        };
+        inspect(publicRoot);
       }
     },
   };
