@@ -15,6 +15,9 @@
       ],
       "@game": [
         "../../game/src/index.ts"
+      ],
+      "@engine": [
+        "../../engine/src/index.ts"
       ]
     }
   },

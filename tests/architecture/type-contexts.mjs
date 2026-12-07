@@ -100,21 +100,31 @@ try {
   negative('client-sfc-template', 'client', 'apps/client/src/Negative.vue', '<script setup lang="ts">const x = 1;</script><template>{{ x.toUpperCase() }}</template>', [2339]);
   negative('client-node-global', 'client', 'apps/client/src/negative.ts', 'export const x = process.cwd();', [2591, 2580, 2304]);
   negative('client-test-global', 'client', 'apps/client/src/negative.ts', 'describe("x", () => {});', [2593, 2582, 2304]);
-  negative('client-engine-alias', 'client', 'apps/client/src/negative.ts', 'import type { X } from "@engine"; export type T = X;', [2307]);
+  negative('client-engine-deep-alias', 'client', 'apps/client/src/negative.ts', 'import type { X } from "@engine/internal"; export type T = X;', [2307]);
+  // The client compiler must resolve Game's transitive @engine import.
+  // Resolution is not permission: direct Client -> Engine is an F04 forbidden edge.
+  const directProbe = 'apps/client/src/direct-engine-probe.ts';
+  write(directProbe, 'import { scalar } from "@engine"; export const x: number = scalar;');
+  try {
+    const r = run('client');
+    const pass = r.status === 0 && diagnostics(r.output).length === 0;
+    record({ id: 'client-direct-engine-resolution-only', context: 'client', status: r.status, pass, architecture: 'F04_MUST_REJECT', output: r.output });
+    assert.equal(pass, true, 'transitive resolver mapping must work');
+  } finally { rmSync(join(sandbox, directProbe), { force: true }); }
   negative('tools-type', 'tools', 'negative.config.ts', 'export const x: number = "wrong";', [2322]);
   negative('tools-dom', 'tools', 'negative.config.ts', 'export const x = document.title;', [2584, 2304]);
   negative('tools-client-alias', 'tools', 'negative.config.ts', 'import type { X } from "@/local"; export type T = X;', [2307]);
   // Explicit ambient references may compile. Verify detection, not a fictional tsc failure.
   for (const context of ['engine', 'game']) {
     const p = context + '/src/ambient-probe.ts';
-    const d = context + '/src/ambient-leaf.d.ts';
+    const d = 'probe-declarations/' + context + '-ambient-leaf.d.ts';
     for (const [id, reference, pattern] of [
       ['dom', '/// <reference lib="dom" />', /lib\.dom\.d\.ts$/],
       ['node', '/// <reference types="node" />', /\/@types\/node\//],
       ['worker', '/// <reference lib="webworker" />', /lib\.webworker\.d\.ts$/],
     ]) {
       write(d, reference + '\nexport type AmbientProbe = number;\n');
-      write(p, 'import type { AmbientProbe } from "./ambient-leaf"; export type T = AmbientProbe;\n');
+      write(p, 'import type { AmbientProbe } from "../../probe-declarations/' + context + '-ambient-leaf"; export type T = AmbientProbe;\n');
       try {
         const leaked = ambientFiles(context).filter((s) => pattern.test(s));
         record({ id: context + '-transitive-' + id, context, pass: leaked.length > 0, detected: leaked.length, example: leaked[0] ?? null });
