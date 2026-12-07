@@ -47,7 +47,8 @@ try {
   );
   const expected = Object.entries(lock.packages)
     .filter(
-      ([p, v]) => p && (!v.dev || ['node_modules/vite', 'node_modules/@vitejs/plugin-vue'].includes(p)),
+      ([p, v]) =>
+        p && (!v.dev || ['node_modules/vite', 'node_modules/@vitejs/plugin-vue'].includes(p)),
     )
     .map(([p]) => p)
     .sort();
