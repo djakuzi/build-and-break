@@ -57,6 +57,39 @@ function globalDeclarations(sf){
   return found;
 }
 
+// Conservative source rule for nondeterministic ES globals that otherwise
+// pass ES-only compilation. Local symbols with the same spelling are not globals.
+const deniedGlobals=new Set(['Date','globalThis','performance','crypto','setTimeout','setInterval',
+  'clearTimeout','clearInterval','requestAnimationFrame','cancelAnimationFrame','queueMicrotask','fetch']);
+const deterministicMath=new Set(['E','LN10','LN2','LOG10E','LOG2E','PI','SQRT1_2','SQRT2',
+  'abs','acos','acosh','asin','asinh','atan','atanh','atan2','ceil','cbrt','clz32','cos','cosh','exp',
+  'expm1','floor','fround','hypot','imul','log','log1p','log10','log2','max','min','pow','round',
+  'sign','sin','sinh','sqrt','tan','tanh','trunc']);
+function restrictedGlobalUses(sf,checker){
+  const found=[];
+  const visit=n=>{
+    if(ts.isIdentifier(n)&&(deniedGlobals.has(n.text)||n.text==='Math')){
+      const symbol=checker.getSymbolAtLocation(n);
+      const standard=(symbol?.getDeclarations()??[]).some(d=>{
+        try{return within(tsLib,canonical(d.getSourceFile().fileName));}catch{return false;}
+      });
+      // globalThis is an intrinsic symbol and may have no declaration.
+      if(standard||n.text==='globalThis'&&symbol&&!(symbol.getDeclarations()?.length)){
+        let permitted=false;
+        if(n.text==='Math'){
+          const parent=n.parent;
+          permitted=ts.isPropertyAccessExpression(parent)&&parent.expression===n&&deterministicMath.has(parent.name.text);
+          if(ts.isElementAccessExpression(parent)&&parent.expression===n&&ts.isStringLiteralLike(parent.argumentExpression))
+            permitted=deterministicMath.has(parent.argumentExpression.text);
+        }
+        if(!permitted)found.push({code:'HEADLESS_NONDETERMINISTIC_GLOBAL',symbol:n.text,...location(sf,n)});
+      }
+    }
+    ts.forEachChild(n,visit);
+  };
+  visit(sf);return found;
+}
+
 export function inspectHeadlessDeclarations(rootPath,scan){
   const root=canonical(rootPath),modules=existsSync(join(root,'node_modules'))?canonical(join(root,'node_modules')):null;
   const issues=[],contexts={};
@@ -79,7 +112,7 @@ export function inspectHeadlessDeclarations(rootPath,scan){
     // Explicit roots include every scanned TS file, even unused sources or
     // declarations; config exclusions cannot hide them from this check.
     const program=ts.createProgram({rootNames:roots,options});
-    const all=program.getSourceFiles();
+    const all=program.getSourceFiles(),checker=program.getTypeChecker();
     for(const sf of all){
       let real;
       try{real=canonical(sf.fileName);}catch{issues.push({context,code:'HEADLESS_MISSING_INPUT',from:sf.fileName});continue;}
@@ -87,7 +120,7 @@ export function inspectHeadlessDeclarations(rootPath,scan){
       if(reason){issues.push({context,code:reason[0],from:configPath,to:display(real),detail:reason[1]});continue;}
       if(within(tsLib,real))continue;
       if(!sourceFiles.includes(display(real)))issues.push({context,code:'HEADLESS_INPUT_UNSCANNED',to:display(real)});
-      for(const d of globalDeclarations(sf))issues.push({context,from:display(real),...d});
+      for(const d of [...globalDeclarations(sf),...restrictedGlobalUses(sf,checker)])issues.push({context,from:display(real),...d});
     }
     const diagnostics=ts.getPreEmitDiagnostics(program);
     for(const d of diagnostics){
@@ -101,7 +134,7 @@ export function inspectHeadlessDeclarations(rootPath,scan){
     const entry=program.getSourceFile(join(root,context,'src','index.ts'));
     let exportsChecked=0;
     if(entry){
-      const checker=program.getTypeChecker(),symbol=checker.getSymbolAtLocation(entry);
+      const symbol=checker.getSymbolAtLocation(entry);
       if(!symbol)issues.push({context,code:'PUBLIC_ENTRY_NOT_MODULE',from:display(entry.fileName)});
       else for(const exp of checker.getExportsOfModule(symbol)){
         exportsChecked++;
