@@ -18,7 +18,7 @@
 - [Participant state and projections](sections/participant-state.md)
 - [Verification and open gates](sections/verification.md)
 
-The 13 topics consolidate 18 source sections 6.10–6.27. Retain exact historical decision IDs, owner risk rows, candidate API names, numerical parameters and unresolved choices. Explicit 6.42 corrections for health/condition owner, scoped read/apply and P5b are reflected; Stage7 Match transport policy stays external. No new normative IDs or unreviewed supersession. Game AGENTS and two Game Skills are planned F08.6/F08.7, not existing files. Project-wide authority: [Project architecture](../project/architecture/index.md); technical owner: [Engine](../engine/index.md).
+The 13 topics consolidate 18 source sections 6.10–6.27. Retain exact historical decision IDs, owner risk rows, candidate API names, numerical parameters and unresolved choices. Explicit 6.42 corrections for health/condition owner, scoped read/apply and P5b are reflected; Stage7 Match transport policy stays external. No new normative IDs or unreviewed supersession. [Game AGENTS](../../game/AGENTS.md) is created in F08.6; two Game Skills remain planned for F08.7. Project-wide authority: [Project architecture](../project/architecture/index.md); technical owner: [Engine](../engine/index.md).
 
 ## Source trace
 

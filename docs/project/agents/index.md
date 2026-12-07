@@ -2,7 +2,7 @@
 
 **Status:** Stage 10 consolidation; reviewed historical design remains normative until explicit mapped supersession. This page does not approve a new contract or claim runtime implementation.
 
-**Owner:** Documentation / AI. Current F08.2 creates routing policy; actual four AGENTS files and nine canonical Skills are later local steps. No provider integration or installed capability is claimed.
+**Owner:** Documentation / AI. F08.6 creates the four canonical AGENTS instructions; nine canonical Skills remain planned for F08.7. Read [root AGENTS](../../../AGENTS.md) and the affected owner instructions through the routing page. No provider integration or installed capability is claimed.
 
 - [Agent routing, task packet and evidence handoff](rules/agentRule.md)
 - [Canonical skill inventory and portability](rules/skillRule.md)

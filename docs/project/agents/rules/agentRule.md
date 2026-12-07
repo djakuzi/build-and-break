@@ -4,16 +4,16 @@
 
 **Owner:** Documentation / AI. This is a repository workflow contract, not an independent authorization source (ARCH-DOC07–11,15–16,20).
 
-Read root AGENTS plus every affected owner AGENTS explicitly when present; during F08 construction read exact approved historical owner sources where canonical files are not yet available. Root routes shared scope and commands, owner instructions add local responsibility, skills apply relevant rules. No assumption of automatic loading.
+Read root AGENTS plus every affected owner AGENTS explicitly. When a relevant skill is not yet available during F08 construction, read the exact approved historical owner sources. Root routes shared scope and commands, owner instructions add local responsibility, skills apply relevant rules. No assumption of automatic loading.
 
-| Task | Owner | Planned instruction |
+| Task | Owner | Canonical instruction |
 | --- | --- | --- |
-| Cross-owner scope, tooling and docs | Project | AGENTS.md |
-| Math/ECS/physics/time | Engine | engine/AGENTS.md |
-| Semantic simulation, commands, state, mechanics | Game | game/AGENTS.md |
-| Session, browser, UI, presentation/assets | Client | apps/client/AGENTS.md |
+| Cross-owner scope, tooling and docs | Project | [AGENTS.md](../../../../AGENTS.md) |
+| Math/ECS/physics/time | Engine | [engine/AGENTS.md](../../../../engine/AGENTS.md) |
+| Semantic simulation, commands, state, mechanics | Game | [game/AGENTS.md](../../../../game/AGENTS.md) |
+| Session, browser, UI, presentation/assets | Client | [apps/client/AGENTS.md](../../../../apps/client/AGENTS.md) |
 
-These four paths are planned in F08.6, not links to existing files. Cross-owner work reads all affected owner contracts; isolate exact path leases, one writer each. Use [change control](../../workflow/rules/changeRule.md), [boundaries](../../architecture/sections/module-boundaries.md) and [actual commands](../../code/rules/codeVerification.md). Do not alter instructions to self-authorize work, copy external prompts or store private data.
+These four instructions are created in F08.6. Integrated M01 acceptance remains a later step. Cross-owner work reads all affected owner contracts; isolate exact path leases, one writer each. Use [change control](../../workflow/rules/changeRule.md), [boundaries](../../architecture/sections/module-boundaries.md) and [actual commands](../../code/rules/codeVerification.md). Do not alter instructions to self-authorize work, copy external prompts or store private data.
 
 ## Task packet template (not an executed task)
 
