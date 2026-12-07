@@ -24,7 +24,7 @@ function run(name){
   return {status:r.status,output:r.stdout+r.stderr};
 }
 try{
-  for(const p of ['package.json','package-lock.json','.npmrc','tsconfig.base.json','tsconfig.node.json','engine','game','apps/client','vitest.config.ts','playwright.config.ts','tests']){
+  for(const p of ['package.json','package-lock.json','.npmrc','tsconfig.base.json','tsconfig.json','tsconfig.node.json','engine','game','apps/client','vitest.config.ts','playwright.config.ts','tests']){
     mkdirSync(dirname(join(sandbox,p)),{recursive:true});cpSync(join(root,p),join(sandbox,p),{recursive:true});
   }
   symlinkSync(join(root,'node_modules'),join(sandbox,'node_modules'),'dir');
