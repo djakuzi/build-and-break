@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-07  
 **Pinned source revision:** djakuzi/build-and-break 526ce5076c98168f40e8011a372ce0c8ca1b7d04.  
-**Status:** inventory in progress; all practical evidence pending.  
+**Status:** source inventory complete, candidate assertions PARTIAL; all practical evidence pending.  
 **Sources:** [Roadmap](00-roadmap-plan.md), [Scope](01-scope-and-acceptance-baseline.md), [Delivery](02-delivery-strategy-and-milestone-model.md), [Risk model](03-risk-prioritization-and-evidence-model.md), [Architecture backlog](06-architecture-risk-backlog-client-and-integration.md), [Network testing](../07-networking/51-network-testing-architecture.md), [Network review](../07-networking/52-networking-architecture-review.md).
 
 Preserve exact original definition fields and line, qualified key = repository + original path + original ID. Source gate/verification direction historical; current route separate. Each explicit Critical row receives separately authored candidate action and oracle (/A01 qualified by source). Family owner/step/gate/tier not a final executable fixture. All mapping PARTIAL pending exact applicable tier(s), scenario, WP, fixture, oracle revision/bounds, authorized environment. All risks OPEN, assertions NOT_RUN or BLOCKED; no empirical pass. Failure holds dependent work, retain evidence, bounded rework or reviewed alternative. No source, provider, dependency, native or real network testing at Stage8. Existing later supersessions 7.52 control, not overridden by earlier historical risk rows. Game/Engine source-neutral; no hidden network types, authority, transport or native checkpoint in Game's external role. No paid or external service activation.
@@ -1034,3 +1034,105 @@ Owner / roadmap step / gate families / candidate tiers: Match Authority / Game C
 | NET-INPR28 | 253 | Static design presented as tested implementation | High | 7.52 | Family route; individual refinement pending |
 
 Batch inventory: 169 source definitions, 145 Critical with separate candidate assertions.
+
+## 5. Consolidated source audit
+
+| Source | Risk definitions | Critical | High |
+| --- | ---: | ---: | ---: |
+| [7.1](../07-networking/01-networking-requirements.md) | 26 | 22 | 4 |
+| [7.2](../07-networking/02-networking-architecture-principles.md) | 24 | 20 | 4 |
+| [7.3](../07-networking/03-network-authority.md) | 25 | 19 | 6 |
+| [7.4](../07-networking/04-trust-model-and-network-topology.md) | 27 | 21 | 6 |
+| [7.5](../07-networking/05-network-execution-architecture.md) | 28 | 24 | 4 |
+| [7.6](../07-networking/06-transport-abstraction.md) | 28 | 24 | 4 |
+| [7.7](../07-networking/07-webrtc-architecture.md) | 30 | 23 | 7 |
+| [7.8](../07-networking/08-trystero-integration.md) | 29 | 24 | 5 |
+| [7.9](../07-networking/09-signaling-and-peer-discovery.md) | 27 | 23 | 4 |
+| [7.10](../07-networking/10-ice-stun-and-turn.md) | 27 | 20 | 7 |
+| [7.11](../07-networking/11-connection-lifecycle.md) | 28 | 24 | 4 |
+| [7.12](../07-networking/12-transport-delivery-and-backpressure.md) | 29 | 25 | 4 |
+| [7.13](../07-networking/13-network-identity.md) | 28 | 23 | 5 |
+| [7.14](../07-networking/14-room-and-invitation-architecture.md) | 27 | 22 | 5 |
+| [7.15](../07-networking/15-admission-and-handshake.md) | 30 | 27 | 3 |
+| [7.16](../07-networking/16-compatibility-architecture.md) | 28 | 23 | 5 |
+| [7.17](../07-networking/17-lobby-architecture.md) | 27 | 24 | 3 |
+| [7.18](../07-networking/18-session-start-and-lifecycle.md) | 28 | 24 | 4 |
+| [7.19](../07-networking/19-protocol-architecture.md) | 29 | 26 | 3 |
+| [7.20](../07-networking/20-message-contracts-and-registry.md) | 29 | 26 | 3 |
+| [7.21](../07-networking/21-serialization-and-runtime-validation.md) | 29 | 27 | 2 |
+| [7.22](../07-networking/22-routing-sequencing-and-correlation.md) | 28 | 25 | 3 |
+| [7.23](../07-networking/23-reliability-and-idempotency.md) | 27 | 24 | 3 |
+| [7.24](../07-networking/24-protocol-queues-and-transfer-policies.md) | 30 | 27 | 3 |
+| [7.25](../07-networking/25-network-time-architecture.md) | 27 | 23 | 4 |
+| [7.26](../07-networking/26-clock-synchronization.md) | 27 | 22 | 5 |
+| [7.27](../07-networking/27-command-routing-and-admission.md) | 29 | 26 | 3 |
+| [7.28](../07-networking/28-command-scheduling-and-ordering.md) | 28 | 23 | 5 |
+| [7.29](../07-networking/29-command-results-and-input-recovery.md) | 28 | 24 | 4 |
+| Total | 807 | 685 | 122 |
+
+All29 per-source counts match the 7.52 review inventory. Original rows retain5 source fields for7.1–27 and4 for7.28–29; latter have no separate verification-direction column, not invented. All807 IDs unique within this slice. Review reports1516 total /1269 Critical /247 High including its own24 risks; expected remaining7.30–52 =709/584/125, to be independently counted in8.8, not claimed already processed. 7.46 canonical NET-RSRCR aliases will apply in that slice; 7.36 NET-RESR remains original. Do not count review cross-reference or alias as new source definition. Records are not confirmed defects.
+
+## 6. Controlling constraints and prioritized closure
+
+Candidate early investigation seeds (67): NET-REQR04, NET-REQR05, NET-REQR06, NET-REQR13, NET-REQR19, NET-PRR01, NET-AUTHR01, NET-AUTHR09, NET-AUTHR17, NET-TRUSTR17, NET-TRUSTR24, NET-EXECR06, NET-EXECR10, NET-TRR15, NET-TRR16, NET-TRR18, NET-TRR19, NET-RTCR01, NET-RTCR07, NET-RTCR12, NET-RTCR20, NET-TRYR01, NET-TRYR09, NET-TRYR14, NET-TRYR15, NET-TRYR18, NET-TRYR19, NET-TRYR20, NET-TRYR25, NET-TRYR27, NET-SIGR01, NET-SIGR07, NET-SIGR27, NET-ICER09, NET-ICER27, NET-LIFER13, NET-LIFER18, NET-LIFER24, NET-DELR01, NET-DELR06, NET-DELR10, NET-DELR13, NET-IDR23, NET-INVR26, NET-ADMR11, NET-ADMR25, NET-COMPR06, NET-COMPR08, NET-COMPR21, NET-STARTR17, NET-SERR08, NET-SERR09, NET-SERR15, NET-SEQR07, NET-SEQR10, NET-RELR08, NET-QUER01, NET-QUER25, NET-QUER26, NET-TIMER10, NET-TIMER18, NET-CMDR19, NET-CMDR25, NET-SCHR18, NET-INPR16, NET-INPR17, NET-INPR27.
+
+These are priority candidates only: PRIO-0 when actual prerequisite analysis requires early qualification; other critical candidates PRIO-1 before affected milestone, integration PRIO-2 or later due review PRIO-3 as appropriate. Source severity unchanged. High effective blockers may be promoted. 8.9 and8.24 resolve hard dependencies and exact due gates. No work outside approved stage.
+
+- G1/G2: actual SDK public conformance and approved viable provider profile remain blockers; no assumed native operation or automatic paid/account/backend fallback. Physical device evidence distinct from Local, browser and LAN fixtures. Native allocations/custody may precede app bounds: actual observation or explicit unknown, not zero.
+- G3/G4/G6: closed domain leaves, semantic authority permissions and source-neutral Game; actual headless/source graph required. One Full authority, Host-local and Guest separate Limited owners; Solo no transport/codec acquisition. Actual P11 only; before coherent commit unexpected partial mutation faults, not blanket rollback. Committed effect not undone by lost notification.
+- Current exact-next sequence per binding/direction; accepted uncertain handoff cannot be skipped/reused, no resync across unknown hole; new generation resets wire counters only, semantic high-water and accepted FIFO persist. No blind re-execution of old operation. Admission/start/recovery observed barriers are separate.
+- Use later explicit7.47/49/52 numeric/phase corrections: ordinary sender burst32KiB/32 units (not historical192KiB/128), remote transfer limit2.5MiB distinct from4MiB total staging ceiling, ordinary complete unit8KiB, candidate64KiB/s ordinary and32KiB/s bulk; no extra reserve beyond aggregate queue. Exact registry and profile gates govern use. 603/604 current own exact status only after actual recovery activation, not during arm/refresh; no TimingHint or sender target tick authority. These are design candidates, not measured capability.
+- 60Hz logical simulation, max4 steps/pump, shared debt100ms candidate, no catchup across interrupted context. Time estimator advisory, no actual one-way guarantee. InputLease current complete qualifying held sample only, 250ms candidate, heartbeat/duplicate/stale input not renewal. No hidden tick, cancel/reorder accepted FIFO, or resume without actual neutral/revoked proof and absence of conflicting pending accepted operation. If safe recovery impossible, nonadvancing end, actual committed result or unknown (no inferred defeat).
+- All685 candidate assertions PARTIAL; source-specific verification directions retained, and each row specifies an action and observable oracle. Final executable fixtures, exact applicable tier(s), numerical tolerances, environment/permissions, exact WP and oracle revision remain open. Known missing prerequisite BLOCKED, otherwise NOT_RUN; not a per-row actual status count. All122 High retain family routes; individual closure still needed when not distinguished by shared fixture. All risks OPEN. Failure holds dependent work, retains evidence and triggers bounded rework/reviewed alternative; no mandatory scope reduction. No risk mitigation or actual evidence pass.
+
+## 7. Decisions
+
+| ID | Topic | Decision |
+| --- | --- | --- |
+| ROAD-NFP01 | Source inventory | 807 exact named definitions from7.1–29 retained; source line and gate/verification fields preserved. |
+| ROAD-NFP02 | Individual critical assertions | 685 individually authored candidate /A01 action/oracle pairs, PARTIAL pending exact fixture, scope and executable plan. |
+| ROAD-NFP03 | Other risk routing | 122 High retained with concrete source family route and original evidence direction where present; individual refinement and effective-blocker analysis remain. |
+| ROAD-NFP04 | Real transport qualification | Require pinned public SDK, approved provider profile, actual physical devices, complete-unit order/HOL and native custody. Logical caps and Local tests insufficient. |
+| ROAD-NFP05 | Identity and admission | Actual verified endpoint and single current binding; exact admission and observed barriers; no role from payload, no replay or stale proof fallback. |
+| ROAD-NFP06 | Protocol and work limits | Closed registry and strict codec, exact span, current route and dispatch recheck, aggregate resource reservation and causal delivery. |
+| ROAD-NFP07 | Time and command correctness | One Full actual P11, independent external clocks and exact FIFO/semantic operation ledger; no target tick privilege or hidden catchup. |
+| ROAD-NFP08 | Input safety | Qualifying fresh current lease only; actual neutral/revoked proof and no conflicting accepted FIFO before resuming, otherwise nonadvancing safe end. |
+| ROAD-NFP09 | Supersession and trace | Preserve source records while using later explicit7.47/49/52 corrections as controlling; 8.8 resolves RSRC aliases in second slice. |
+| ROAD-NFP10 | Handoff | Resolve exact package IDs and scoped gates, fixtures and tolerances before execution; no practical pass; 8.8 next. |
+
+## 8. Verification and remaining gaps
+
+- 29 consecutive source sections: PASS (source/planning only)
+- 807 source records, 685 Critical, 122 High: PASS (source/planning only)
+- Unique original IDs within this slice: PASS (source/planning only)
+- Original table layout preserved: PASS (source/planning only)
+- Every critical row has an individual authored candidate assertion: PASS (source/planning only)
+- All High rows retain explicit family route: PASS (source/planning only)
+- All 29 per-source risk/severity counts match7.52: PASS (source/planning only)
+- Relative links resolve: PASS (source/planning only)
+- Early investigation seeds resolve: PASS (source/planning only)
+- No empirical PASS status in candidate rows: PASS (source/planning only)
+
+Source definitions directly read at pinned revision in four bounded batches. No runtime, install, compile, lint, SDK execution, network traffic, benchmark, provider activation, source edit, spending or release. Exact executable mapping still PARTIAL, as required by8.3; family-level High routes require individual refinement where necessary. G9 remains blocked. 8.8 processes remainder; 8.9 cross-domain risk dependencies and effective blockers; 8.10–23 exact fixture/contract plans; 8.24/27/29/30 actual package graph and evidence-plan audit. Final saved file readback and diff checked separately. No Blind modification.
+
+## 9. New planning risks
+
+| ID | Risk | Severity | Mitigation | Gate |
+| --- | --- | --- | --- | --- |
+| ROAD-NFPR01 | Local/mock conformance substituted for actual transport | Critical | Pinned public SDK and physical route qualification with N evidence | 8.14/20/27 |
+| ROAD-NFPR02 | Unapproved profile or default SDK endpoint contacted | Critical | Exact approved profile and no implicit provider fallback | 8.14 |
+| ROAD-NFPR03 | Logical queue cap presented as native peak guarantee | Critical | Actual custody and independent peak evidence, unknown remains unknown | 8.14/15 |
+| ROAD-NFPR04 | Accepted send timeout frees unresolved custody | Critical | Retain charge, no parallel SDK action and bounded retired group | 8.14/27 |
+| ROAD-NFPR05 | Provisional or stale binding grants ordinary operation | Critical | Actual observed origin, context and dispatch recheck | 8.13/20 |
+| ROAD-NFPR06 | Transport or admission receipt conflated with P11 | Critical | Independent operation/transport/result facts, exact status | 8.13/20 |
+| ROAD-NFPR07 | Semantic high-water reset during rebind | Critical | Exact transaction, preserve committed identity/FIFO, no replay | 8.20/22 |
+| ROAD-NFPR08 | Mandatory control dropped or overtakes accepted FIFO | Critical | Reserve within cap, causal ordering, safe stop if needed | 8.13/20 |
+| ROAD-NFPR09 | Hidden release tick or unsafe resume | Critical | Actual neutral/revoked proof or nonadvancing end | 8.13/22 |
+| ROAD-NFPR10 | Historical bounds or phases override final review | Critical | Explicit controlling supersession in exact implementation fixture | 8.15/24/27 |
+| ROAD-NFPR11 | Wire validity assumed to authorize domain effect | Critical | Closed semantic owner rules and actual P11 assertions | 8.13/16 |
+| ROAD-NFPR12 | High family route remains non-executable | High | Resolve per-row concrete closure and effective blockers | 8.9/27/29 |
+| ROAD-NFPR13 | Time estimate treated as measured authoritative progression | High | External time/clock fixture, actual tick only | 8.15/20 |
+| ROAD-NFPR14 | Provisional candidate tier implies empirical pass | High | Separate mapping and evidence axes | 8.27/30 |
+| ROAD-NFPR15 | Source and review IDs counted as distinct copies | High | Source-qualified identity, exact alias mapping and per-source totals | 8.8/9/30 |
+
+All open. Next **8.8 — Network Risk Backlog: Sync & Recovery (7.30–7.52)**.
