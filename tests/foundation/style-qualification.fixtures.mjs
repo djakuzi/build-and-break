@@ -154,4 +154,7 @@ console.log(
       scope: 'NONMUTATING_LINT_AND_FORMAT',
     }),
 );
-assert.ok(cases.every((c) => c.pass), 'style qualification failed');
+assert.ok(
+  cases.every((c) => c.pass),
+  'style qualification failed',
+);
