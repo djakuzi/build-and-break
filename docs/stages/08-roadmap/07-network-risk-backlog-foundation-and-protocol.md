@@ -819,3 +819,218 @@ Owner / roadmap step / gate families / candidate tiers: Match Protocol / Authori
 | NET-RELR27 | 326 | Design checks presented as runtime correctness | High | 7.51/52 | explicit evidence boundary | Family route; individual refinement pending |
 
 Batch inventory: 197 source definitions, 176 Critical with separate candidate assertions.
+
+## 4. Queues, transfers, time, command admission, scheduling and input safety (7.24–7.29)
+
+### [7.24 24-protocol-queues-and-transfer-policies.md](../07-networking/24-protocol-queues-and-transfer-policies.md)
+
+Owner / roadmap step / gate families / candidate tiers: Match Protocol / Core Transport · 8.14/15/20/27 · G1/G3/G5/G8 · U/P/I/F/B/N. Shared fixture: Actual shared queue ledger, byte/count/rate/age boundaries, bounded transfer staging, hash/copy/cleanup and actual native HOL. Individual /A01 per Critical row, all PARTIAL / OPEN; actual assertion NOT_RUN or BLOCKED if prerequisite absent. High rows retain family route and source-specific evidence suggestion; refine individual closure where needed. Later explicit7.47/49/52 supersessions govern numeric and phase constraints.
+
+| Original ID | Source line | Original risk | Source severity | Source gate | Original verification direction | Candidate /A01 assertion (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-QUER01 | 358 | Shared queue cap multiplied by endpoint or owner | Critical | 7.47/51 | aggregate ledger | Fill both routes and staging concurrently; actual owned aggregate charges remain within shared cap, not per-endpoint multiplication. |
+| NET-QUER02 | 359 | P0/P1 reserve treated as extra memory | Critical | 7.51 | 32KiB within cap | Fill ordinary queue then reserve; total includes reserve, never exceeds cap. |
+| NET-QUER03 | 360 | Unknown size allocated before reservation | Critical | 7.46/51 | reserve before encode/copy | Offer unknown/oversized source; no allocation before bounded reservation. |
+| NET-QUER04 | 361 | Priority violates semantic FIFO or causal prerequisite | Critical | 7.28/51 | dependency scheduler | Queue release and predecessor with distinct priority; causal and seat FIFO preserved. |
+| NET-QUER05 | 362 | Rejected offers consume seq or ordinal | Critical | 7.22/23/51 | tentative dispatch | Reject offer synchronously; sequence and operation ordinal policy respected, no artificial wire gap. |
+| NET-QUER06 | 363 | Pump spins or creates task per item | Critical | 7.44/47 | bounded wakeup and work | Flood rejected/blocked work at cap; bounded pump and wakeups, no busy loop/task per item. |
+| NET-QUER07 | 364 | Timeout releases actual SDK charge early | Critical | 7.44/47 | actual task ledger | Timeout unresolved SDK action; retain charge and one actual unresolved handoff. |
+| NET-QUER08 | 365 | Mandatory release or result coalesced/dropped | Critical | 7.29/35/51 | class policy | Coalesce continuous sample around mandatory release/result; required units not dropped. |
+| NET-QUER09 | 366 | Pressure changes simulation rules or scope | Critical | 7.37/51 | external adaptation only | Saturate queues; unchanged Game dt and authorized scope, explicit safe interruption if required. |
+| NET-QUER10 | 367 | Bulk rate bypasses ordinary or shared congestion | Critical | 7.47 | encoded byte accounting | Bulk at cap with ordinary traffic; enforce own and aggregate congestion/rates. |
+| NET-QUER11 | 368 | Receive validation queue escapes aggregate cap | Critical | 7.46/47 | custody through dispatch | Fill ingress plus validation copies; aggregate actual owned ledger counts each. |
+| NET-QUER12 | 369 | Unknown purpose/direction permits unauthorized import | Critical | 7.35/45 | closed purpose table | Unknown purpose or wrong direction; reject before reservation/import. |
+| NET-QUER13 | 370 | Manifest length/count allocates beyond cap | Critical | 7.46/51 | validated reservation | Oversize/overflow manifest length/count; reject before allocation. |
+| NET-QUER14 | 371 | Evicted manifest reopens retired transfer | Critical | 7.51 | ordinal high-water | Evict terminal manifest then replay; high-water prevents reopen. |
+| NET-QUER15 | 372 | Same transfer ordinal conflicting identity accepted | Critical | 7.45/51 | exact manifest evidence | Same ordinal conflicting transfer identity; reject, existing reservation unchanged. |
+| NET-QUER16 | 373 | Chunk offset overlap/overflow/out-of-range | Critical | 7.51 | fixed index/range | Offset overlap/overflow/out-of-range; reject before copy. |
+| NET-QUER17 | 374 | Duplicate chunk re-applies or reallocates | Critical | 7.51 | exact retained bytes | Duplicate chunk; no additional allocation/apply, exact permitted receipt behavior. |
+| NET-QUER18 | 375 | Higher chunk index creates unbounded reorder storage | Critical | 7.46 | strict next index | Higher chunk index; reject/fault per order, no unbounded reorder. |
+| NET-QUER19 | 376 | Eager chunk queue exhausts memory | Critical | 7.47 | lazy production | Offer entire transfer eagerly; only bounded eligible chunks staged. |
+| NET-QUER20 | 377 | Verified bytes treated as successful Game apply | Critical | 7.31/36 | separate receipts | Verified bytes with failed apply; no applied/retained acknowledgement. |
+| NET-QUER21 | 378 | Digest failure or incomplete data applied | Critical | 7.31/51 | complete integrity guard | Incomplete or digest mismatch; no decode/apply, owned cleanup. |
+| NET-QUER22 | 379 | Late async hash/decode publishes revoked data | Critical | 7.44/51 | generation fence | Revoke scope while hash/decode pending; late result no publication. |
+| NET-QUER23 | 380 | Cancellation interpreted as remote rollback | Critical | 7.23/51 | explicit evidence | Cancel after peer might apply; no claim remote rollback. |
+| NET-QUER24 | 381 | Unknown transfer retried by new ID or old offset | Critical | 7.42/51 | terminal/recovery policy | Unknown transfer outcome; no new ID/offset blind retry. |
+| NET-QUER25 | 382 | 4MiB ceiling assumed feasible within 120s | Critical | 7.47 | encoded feasibility calculation | Check actual 2.5MiB remote cap, 4MiB staging and 120s deadline separately; size/rate feasibility required. |
+| NET-QUER26 | 383 | Logical cap claimed total JS/WASM/native peak | Critical | 7.47 | physical accounting | Measure actual JS/WASM/native peak; unknown explicit, logical cap no total heap proof. |
+| NET-QUER27 | 384 | Chunking claimed to eliminate SCTP HOL | High | 7.47/52 | actual latency evidence | Family route; individual refinement pending |
+| NET-QUER28 | 385 | Fairness or rate cap claimed delivery SLA | High | 7.47/52 | actual service measurements | Family route; individual refinement pending |
+| NET-QUER29 | 386 | Blueprint limits or state scope silently truncated | Critical | 7.31/35/47 | explicit failure | Over-limit Blueprint or state; reject/review authorized alternative, no silent scope truncation. |
+| NET-QUER30 | 387 | Design registry/graph presented as runtime proof | High | 7.51/52 | separate evidence | Family route; individual refinement pending |
+
+### [7.25 25-network-time-architecture.md](../07-networking/25-network-time-architecture.md)
+
+Owner / roadmap step / gate families / candidate tiers: Match Authority / Core Clock · 8.13/15/16/20 · G3/G4/G5/G6 · A/I/F/B. Shared fixture: Explicit clock/runner fixture with actual Game P11, debt, suspension and publication opportunities; no logical clock changes. Individual /A01 per Critical row, all PARTIAL / OPEN; actual assertion NOT_RUN or BLOCKED if prerequisite absent. High rows retain family route and source-specific evidence suggestion; refine individual closure where needed. Later explicit7.47/49/52 supersessions govern numeric and phase constraints.
+
+| Original ID | Source line | Original risk | Source severity | Source gate | Original verification direction | Candidate /A01 assertion (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-TIMER01 | 259 | Game receives wall time or network offset | Critical | 7.48/50 | headless API audit | Run equal explicit logical ticks with differing wall clocks/offsets; identical applicable Game rules. |
+| NET-TIMER02 | 260 | Tick advanced without successful P11 | Critical | 7.51 | commit oracle | Inject precommit failure; logical tick advances only on actual P11. |
+| NET-TIMER03 | 261 | Different browser time origins directly compared | Critical | 7.26/51 | local monotonic scope | Use unrelated time origins; no direct cross-origin subtraction. |
+| NET-TIMER04 | 262 | System clock adjustment alters simulation | Critical | 7.51 | calendar isolation | Adjust wall clock; Game dt unchanged, advisory discontinuity only. |
+| NET-TIMER05 | 263 | Sleep freezes monotonic source and goes undetected | Critical | 7.44/51 | lifecycle/heartbeat evidence | Suspend with monotonic discontinuity; wake continuity check and safe interruption, not hidden debt. |
+| NET-TIMER06 | 264 | Multiple callbacks step Full Game | Critical | 7.48/51 | single owner | Trigger multiple callbacks per pump; only designated Full runner steps. |
+| NET-TIMER07 | 265 | Preparation elapsed becomes catch-up debt | Critical | 7.18/51 | activation origin | Long preparation; debt zero on activation. |
+| NET-TIMER08 | 266 | Rejected/faulted step consumes debt or retried | Critical | 7.51 | actual P11 evidence | Rejected/faulted step; no successful debt/tick consumption or unsafe retry. |
+| NET-TIMER09 | 267 | Postcommit projection failure repeats tick | Critical | 7.51 | account commit once | Fail projection after P11; committed tick not repeated. |
+| NET-TIMER10 | 268 | Shared runner silently discards elapsed debt | Critical | 7.43/51 | explicit discontinuity | Shared elapsed exceeds allowed debt; explicit interruption, no silent discard and continued run. |
+| NET-TIMER11 | 269 | Unbounded catch-up blocks controls or resources | Critical | 7.47/51 | bounded pump | Accumulate due ticks; <=4 steps/pump and 100ms shared debt candidate limit, no unbounded catchup. |
+| NET-TIMER12 | 270 | Clock threshold treated as guaranteed suspend detection | High | 7.44/52 | actual browser evidence | Family route; individual refinement pending |
+| NET-TIMER13 | 271 | Network adaptive rate changes authoritative dt/substeps | Critical | 7.37/51 | immutable config | Change network publication rate; fixed Game dt/substeps policy unchanged. |
+| NET-TIMER14 | 272 | Tick mapping send time misrepresented as commit time | Critical | 7.26/51 | paired observation | Delay send after P11; mapping labels actual commit vs send distinctly. |
+| NET-TIMER15 | 273 | Extrapolated tick treated as committed fact | Critical | 7.38/51 | estimate distinction | Extrapolate future tick; no committed fact/permission. |
+| NET-TIMER16 | 274 | Old mapping survives rebind/rebase | Critical | 7.26/42 | context/epoch fence | Rebind/rebase; invalidate old time mapping. |
+| NET-TIMER17 | 275 | Snapshot opportunities generate catch-up burst | Critical | 7.37/47 | coalescing and rate | Suspend publication then resume; no burst replay of missed opportunities. |
+| NET-TIMER18 | 276 | 10Hz state target assumed feasible with large DTO | Critical | 7.30/47 | actual bytes | Measure actual scoped complete 10/8/5Hz frames under W2; size/rate qualified or blocked. |
+| NET-TIMER19 | 277 | Continuous cap delays mandatory neutralization | Critical | 7.29/51 | critical release path | Continuous input saturated; mandatory release policy preserved without illegal leapfrog. |
+| NET-TIMER20 | 278 | Guest Limited Game locally steps authority | Critical | 7.39/48 | capability test | Attempt Guest Limited authority step; denied. |
+| NET-TIMER21 | 279 | Render interpolation crosses topology/epoch | Critical | 7.38/51 | compatible samples | Change topology/epoch during interpolation; obsolete samples purged. |
+| NET-TIMER22 | 280 | Paused Game freezes admission/recovery deadlines | Critical | 7.44/51 | independent owner clock | Pause Game; external admission/recovery deadlines continue independently. |
+| NET-TIMER23 | 281 | Remote timestamp extends local deadline | Critical | 7.26/45 | local absolute guard | Remote timestamp claims extended deadline; local absolute deadline unchanged. |
+| NET-TIMER24 | 282 | Time probe floods or confers authority | Critical | 7.26/46 | bounded registry | Flood time probes; bounded shared work/rates, no authority privilege. |
+| NET-TIMER25 | 283 | Four-step count cap presented as frame budget | High | 7.47/52 | measured time | Family route; individual refinement pending |
+| NET-TIMER26 | 284 | Chosen frequency candidates mistaken for approved target | High | 7.47/52 | actual workload evidence | Family route; individual refinement pending |
+| NET-TIMER27 | 285 | Design check presented as runtime or physical test | High | 7.51/52 | separate evidence | Family route; individual refinement pending |
+
+### [7.26 26-clock-synchronization.md](../07-networking/26-clock-synchronization.md)
+
+Owner / roadmap step / gate families / candidate tiers: Match Clock / Core · 8.14/15/20 · G1/G4/G5/G8 · U/P/I/F/N. Shared fixture: Independent clock origins, known offset/asymmetry synthetic fixtures and actual browser/route observations; no exact one-way claim. Individual /A01 per Critical row, all PARTIAL / OPEN; actual assertion NOT_RUN or BLOCKED if prerequisite absent. High rows retain family route and source-specific evidence suggestion; refine individual closure where needed. Later explicit7.47/49/52 supersessions govern numeric and phase constraints.
+
+| Original ID | Source line | Original risk | Source severity | Source gate | Original verification direction | Candidate /A01 assertion (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-CLKR01 | 214 | Remote timestamps directly change Game time | Critical | 7.27/48 | headless boundary | Inject remote timestamps; logical Game tick unaffected. |
+| NET-CLKR02 | 215 | Unrelated time origins subtracted as same clock | Critical | 7.51 | scope fixtures | Use distinct clock origins with known offset; no same-clock arithmetic across peers. |
+| NET-CLKR03 | 216 | t1/t3 measured at enqueue and mislabelled as send | Critical | 7.51 | dispatch sampling | Delay between queue and accepted handoff; t1/t3 captured at declared actual boundary, not enqueue. |
+| NET-CLKR04 | 217 | t2/t4 misrepresented as native arrival | High | 7.47 | explicit observation boundary | Family route; individual refinement pending |
+| NET-CLKR05 | 218 | Rejected offer retains incorrect t1 | Critical | 7.22/51 | tentative dispatch | Reject probe offer; stale t1 not retained as sent. |
+| NET-CLKR06 | 219 | Duplicate or unsolicited reply alters estimator | Critical | 7.45/51 | pending exact ref | Duplicate/unsolicited reply; estimator unchanged. |
+| NET-CLKR07 | 220 | Stale route or clock epoch accepted | Critical | 7.42/51 | scope fence | Reply old binding/clock epoch; rejected. |
+| NET-CLKR08 | 221 | Probe retry creates unbounded outstanding tasks | Critical | 7.46 | one slot | Repeated timeout; bounded outstanding probes/retries. |
+| NET-CLKR09 | 222 | Negative adjusted RTT silently clamped | Critical | 7.51 | reject sample | Negative adjusted RTT; invalid sample rejected, not silently clamped. |
+| NET-CLKR10 | 223 | RTT/2 claimed exact one-way delay | Critical | 7.40/52 | asymmetry model | Asymmetric synthetic path; RTT/2 labelled heuristic, not exact one-way measurement. |
+| NET-CLKR11 | 224 | ICE RTT substituted for application RTT | High | 7.47 | source labels | Family route; individual refinement pending |
+| NET-CLKR12 | 225 | Stable path asymmetry biases offset undetected | Critical | 7.38/40 | controlled asymmetric traces | Stable asymmetric paths; uncertainty limitation recorded, no guarantee exact offset. |
+| NET-CLKR13 | 226 | Heuristic uncertainty treated as guaranteed bound | Critical | 7.40/52 | explicit assumptions | Heuristic interval tested against counterexample; not advertised guaranteed bound. |
+| NET-CLKR14 | 227 | Stale low-delay sample remains usable indefinitely | Critical | 7.51 | age bound | Retain low-delay sample past validity; estimator excludes stale sample. |
+| NET-CLKR15 | 228 | Drift estimate causes frequency or tick adjustment | Critical | 7.25/51 | diagnostic only | Inject drift; no Game frequency/tick modification. |
+| NET-CLKR16 | 229 | Suspension or clock discontinuity reused | Critical | 7.44/51 | reacquire | Suspend/clock discontinuity; invalidate continuity and samples before reuse. |
+| NET-CLKR17 | 230 | Poor client estimate blocks valid authority input | Critical | 7.27/51 | safe timing fallback | Poor client estimate with otherwise eligible command; authority admission not based on estimate. |
+| NET-CLKR18 | 231 | Predicted tick treated as committed state | Critical | 7.38/51 | advisory mapping | Predicted tick ahead of actual P11; no committed truth. |
+| NET-CLKR19 | 232 | Mapping extrapolates through interruption | Critical | 7.43/51 | status and epoch | Interrupt mapping; no extrapolation through stopped authority. |
+| NET-CLKR20 | 233 | Clock uncertainty mistaken for simulation progression bound | Critical | 7.38/40 | separate debt | Low clock uncertainty with stalled simulation; no progression guarantee. |
+| NET-CLKR21 | 234 | Player-reported time grants compensation advantage | Critical | 7.40/45 | authority-only admission | Claim advantageous remote timestamp; no target tick/compensation privilege. |
+| NET-CLKR22 | 235 | Local route fabricated zero RTT | High | 7.40/47 | actual gross timing | Family route; individual refinement pending |
+| NET-CLKR23 | 236 | Time response amplification or timestamp fingerprint logging | Critical | 7.45/46 | bounded fields | Probe flood and diagnostic fixture; bounded replies, no raw timestamp fingerprint logs. |
+| NET-CLKR24 | 237 | Probe traffic bypasses shared queue or rate | Critical | 7.24/47 | actual encoded charge | Burst probe traffic; shared queue/rate budget enforced. |
+| NET-CLKR25 | 238 | Probe miss treated as packet loss or automatic disconnect | Critical | 7.41/51 | separate evidence | Miss probe while route otherwise healthy; no inferred packet loss/automatic disconnect solely from sample. |
+| NET-CLKR26 | 239 | Chosen thresholds unsuitable for actual browser precision | High | 7.47/51 | device traces | Family route; individual refinement pending |
+| NET-CLKR27 | 240 | Static arithmetic presented as runtime sync proof | High | 7.52 | evidence boundary | Family route; individual refinement pending |
+
+### [7.27 27-command-routing-and-admission.md](../07-networking/27-command-routing-and-admission.md)
+
+Owner / roadmap step / gate families / candidate tiers: Match Protocol / Game Commands · 8.13/16/20 · G3/G4/G6/G7/G8 · A/U/P/I/F. Shared fixture: Actual semantic command admission from paired paths; current scope/binding, legal target, ledger reservation and execution. Individual /A01 per Critical row, all PARTIAL / OPEN; actual assertion NOT_RUN or BLOCKED if prerequisite absent. High rows retain family route and source-specific evidence suggestion; refine individual closure where needed. Later explicit7.47/49/52 supersessions govern numeric and phase constraints.
+
+| Original ID | Source line | Original risk | Source severity | Source gate | Original verification direction | Candidate /A01 assertion (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-CMDR01 | 241 | Game gets source, peer or network context | Critical | 7.48/50 | dependency/API audit | Inspect Game public command types and same semantic intent from both paths; source-neutral. |
+| NET-CMDR02 | 242 | Duplicate local input subscription creates two operations | Critical | 7.51 | single occurrence owner | Mount duplicate input subscription; one operation per valid gesture. |
+| NET-CMDR03 | 243 | Later aim sample changes earlier click | Critical | 7.28/51 | causal sample ordering | Aim A, click, then aim B; earlier click keeps originating context/target. |
+| NET-CMDR04 | 244 | Wire union loses exact kind/payload pairing | Critical | 7.49/51 | closed discriminated schema | Mismatch kind and payload; closed discriminated union rejects. |
+| NET-CMDR05 | 245 | Claimed participant/creator privilege bypasses actual binding | Critical | 7.45/51 | forged sender tests | Spoof participant/creator in payload; actual binding and Game permission only. |
+| NET-CMDR06 | 246 | Limited context serialized or used in Full Game | Critical | 7.36/51 | opaque token separation | Pass Limited internal context into Full; reject, only authorized semantic reference allowed. |
+| NET-CMDR07 | 247 | Authority refreshes stale context to accept old target | Critical | 7.36/51 | lease and view invalidation | Old ActionContextRef after scope change; no refresh to accept old target. |
+| NET-CMDR08 | 248 | Action context ref treated as authentication or historical proof | Critical | 7.45/51 | actual binding and current scope | Valid ActionContextRef from wrong binding; no authentication/historical proof. |
+| NET-CMDR09 | 249 | Guessed hidden target leaks existence via denial | Critical | 7.45/51 | scope-safe reason | Guess hidden ID; generic denial does not reveal existence. |
+| NET-CMDR10 | 250 | Ordinary snapshot replacement blindly reissues accepted operation | Critical | 7.29/36 | immutable external ref | Replace ordinary snapshot after accepted operation; no resend. |
+| NET-CMDR11 | 251 | Old full incarnation accepted after rebase | Critical | 7.36/42 | epoch and context lease fence | Old Full incarnation after rebase; rejects. |
+| NET-CMDR12 | 252 | Held update crosses dependent discrete intent | Critical | 7.28/51 | causal stream policy | Coalesce held update across dependent click; preserve causal order. |
+| NET-CMDR13 | 253 | Neutralization affects unrelated participant/automation | Critical | 7.29/51 | exact semantic binding | Release one participant; unrelated automation/other participant unchanged. |
+| NET-CMDR14 | 254 | Arbitrary remote maintenance or Blueprint import exposed | Critical | 7.35/45 | closed allowlist | Request arbitrary remote maintenance or unapproved Blueprint transfer; no capability. |
+| NET-CMDR15 | 255 | Protocol callback directly calls Game or steps | Critical | 7.48/51 | single runner safe boundary | Receive during protected Game step; no direct submit/step. |
+| NET-CMDR16 | 256 | Queued stale command bypasses dispatch recheck | Critical | 7.42/51 | generation recheck | Revoke context between validation/dispatch; actual recheck denies. |
+| NET-CMDR17 | 257 | Retired ordinal or conflicting retry causes effect | Critical | 7.23/51 | high-water and equality | Retired ordinal/conflicting payload retry; no second effect. |
+| NET-CMDR18 | 258 | Context retirement prevents status of already committed operation | Critical | 7.29/42 | status independent of action lease | Retire action context after actual commit; authorized exact status still available within policy. |
+| NET-CMDR19 | 259 | Capacity not reserved before submit | Critical | 7.29/47 | ledger reservation | Fill pending/result cap; reserve before Game call or reject. |
+| NET-CMDR20 | 260 | External acceptance treated as Game acceptance or commit | Critical | 7.29/51 | distinct evidence | External accepted, Game denied/pending; no false commit. |
+| NET-CMDR21 | 261 | Game global command allocator exposed | Critical | 7.45/51 | scoped correlation | Inspect scoped response; no global Game allocator. |
+| NET-CMDR22 | 262 | Game call exception triggers duplicate submit | Critical | 7.23/51 | unknown fault | Inject submit exception with uncertain mutation; no duplicate submit. |
+| NET-CMDR23 | 263 | Game admission reserves resources or bypasses execution check | Critical | 7.28/51 | P2 revalidation | Accept then invalidate world/resource before execution; Game revalidates, no speculative debit. |
+| NET-CMDR24 | 264 | Sender timestamp chooses authoritative tick | Critical | 7.28/40 | authority scheduling | Supply sender clock/target tick; no authority order privilege. |
+| NET-CMDR25 | 265 | Payload size used as only Game cost bound | Critical | 7.28/47 | weighted costs | Small encoded but expensive semantic action; independent cost/work bound required. |
+| NET-CMDR26 | 266 | Provisional action context schema not carried into state | Critical | 7.31/49 | registry and projection trace | Compare actual scoped state with current authorized ActionContextRef; missing/undefined leaf denied, no invented schema. |
+| NET-CMDR27 | 267 | Candidate budgets mistaken for measured capacity | High | 7.47/52 | actual workload | Family route; individual refinement pending |
+| NET-CMDR28 | 268 | Host local path assumed fair against remote | High | 7.40/51 | latency comparison | Family route; individual refinement pending |
+| NET-CMDR29 | 269 | Design review mistaken for runtime proof | High | 7.51/52 | evidence boundary | Family route; individual refinement pending |
+
+### [7.28 28-command-scheduling-and-ordering.md](../07-networking/28-command-scheduling-and-ordering.md)
+
+Owner / roadmap step / gate families / candidate tiers: Match Authority / Game · 8.13/16/20/22 · G3/G4/G5/G7 · I/P/F/B. Shared fixture: Two seat FIFOs, actual tick cutoff, legal/denied actions, held and discrete order, work bounds and interrupted runner. Individual /A01 per Critical row, all PARTIAL / OPEN; actual assertion NOT_RUN or BLOCKED if prerequisite absent. High rows retain family route; refine individual closure where needed. Later explicit7.47/49/52 supersessions govern numeric and phase constraints.
+
+| Original ID | Source line | Original risk | Source severity | Source gate | Candidate /A01 assertion (Critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| NET-SCHR01 | 232 | Client-provided target tick or clock decides authority order | Critical | 7.40/51 | Send command with past/future client tick and clock; Authority chooses eligible current tick only. |
+| NET-SCHR02 | 233 | Lockstep or artificial delay accidentally stalls every tick | Critical | 7.51 | Delay peer with otherwise safe active context; no lockstep/artificial wait on every tick. |
+| NET-SCHR03 | 234 | Transport callback submits during protected Game phase | Critical | 7.48/51 | Callback during protected Game phase; bounded ingress only, no reentry. |
+| NET-SCHR04 | 235 | Ingress after cutoff enters already sealed batch | Critical | 7.51 | Arrival after cutoff; not admitted to sealed current batch. |
+| NET-SCHR05 | 236 | Protocol priority overtakes same-seat dependent intent | Critical | 7.24/51 | High-priority dependent same-seat successor; no leapfrog predecessor. |
+| NET-SCHR06 | 237 | Global cross-route arrival order invented | Critical | 7.51 | Interleave Host-local/remote arrival; use declared deterministic arbitration, no invented global chronology. |
+| NET-SCHR07 | 238 | Creator always selected first at same tick | High | 7.40/51 | Family route; individual refinement pending |
+| NET-SCHR08 | 239 | Round robin mistaken for latency fairness | High | 7.40/52 | Family route; individual refinement pending |
+| NET-SCHR09 | 240 | Blocked head skipped for cheaper same-seat successor | Critical | 7.51 | Blocked seat head and cheap successor; no bypass within required FIFO. |
+| NET-SCHR10 | 241 | Game FIFO reordered after admission | Critical | 7.51 | Submit multiple accepted operations; actual Game FIFO preserves order. |
+| NET-SCHR11 | 242 | Game rejection resubmitted as same operation | Critical | 7.29/51 | Game denies operation; same semantic operation not resubmitted automatically. |
+| NET-SCHR12 | 243 | Expiry after Game acceptance cancels pending domain operation | Critical | 7.29/51 | Expiry after actual Game acceptance; pending FIFO preserved, not canceled. |
+| NET-SCHR13 | 244 | Local age limit claimed as end-to-end freshness | High | 7.37/52 | Family route; individual refinement pending |
+| NET-SCHR14 | 245 | Late valid command backdated or causes unapproved rollback | Critical | 7.40/51 | Late valid action; no backdate, rollback or fabricated historical hit. |
+| NET-SCHR15 | 246 | Held coalescing crosses click/release or loses tap | Critical | 7.29/51 | Coalesce held updates around tap/click/release; exact required discrete/neutral boundaries preserved. |
+| NET-SCHR16 | 247 | Old revision or binding reactivates held control | Critical | 7.29/42 | Old revision/binding after rebind; cannot reactivate control. |
+| NET-SCHR17 | 248 | Neutralization reserve becomes priority leapfrog | Critical | 7.29/51 | Release uses reserve; no illegal priority leapfrog or extra tick. |
+| NET-SCHR18 | 249 | Required release fails but runner advances silently | Critical | 7.29/43 | Release denied/unexecuted with unsafe pending state; stop before unsafe step, proof or end. |
+| NET-SCHR19 | 250 | Extra scheduler queue bypasses pending ledger | Critical | 7.46/47 | Fill scheduler and protocol queues; aggregate pending ledger, no hidden extra cap. |
+| NET-SCHR20 | 251 | Rejected attempts escape per-tick work budget | Critical | 7.46/51 | Repeated denied attempt per tick; counted bounded work, no bypass. |
+| NET-SCHR21 | 252 | Budget units treated as proven CPU cost | High | 7.47/52 | Family route; individual refinement pending |
+| NET-SCHR22 | 253 | Complex Blueprint admitted from wire size alone | Critical | 7.35/47 | Small encoded Blueprint with expensive construction; separate contextual work/cost bound before admission. |
+| NET-SCHR23 | 254 | Atomic structural operation split implicitly across ticks | Critical | 7.51 | Large atomic structural command; actual one declared commit or reject/fault, no implicit split across ticks. |
+| NET-SCHR24 | 255 | Overload alters dt/game rules or discards shared debt | Critical | 7.43/51 | Overload beyond candidate debt; unchanged dt/rules, shared interruption rather than hidden debt loss. |
+| NET-SCHR25 | 256 | Match declares conflict winner instead of Game | Critical | 7.51 | Competing operations; actual Game rules decide effect, Match no invented winner. |
+| NET-SCHR26 | 257 | Recovery replays old accepted command or held input | Critical | 7.42/51 | Recover with old accepted command and held sample; no replay, FIFO preserved and fresh press required. |
+| NET-SCHR27 | 258 | Historical outcome or hidden global correlation leaked | Critical | 7.45/51 | Inspect status after hidden operation; no global correlation or hidden historical facts. |
+| NET-SCHR28 | 259 | Static examples treated as runtime or measured proof | High | 7.51/52 | Family route; individual refinement pending |
+
+### [7.29 29-command-results-and-input-recovery.md](../07-networking/29-command-results-and-input-recovery.md)
+
+Owner / roadmap step / gate families / candidate tiers: Match Authority / Game Control · 8.13/20/22/27 · G3/G4/G7/G8 · I/P/F/E/N. Shared fixture: Actual admitted FIFO, result and current lease; controlled expiry, route failure, rejected release, safe terminal policy and fresh input. Individual /A01 per Critical row, all PARTIAL / OPEN; actual assertion NOT_RUN or BLOCKED if prerequisite absent. High rows retain family route; refine individual closure where needed. Later explicit7.47/49/52 supersessions govern numeric and phase constraints.
+
+| Original ID | Source line | Original risk | Source severity | Source gate | Candidate /A01 assertion (Critical only) |
+| --- | ---: | --- | --- | --- | --- |
+| NET-INPR01 | 226 | Transport accepted mistaken for actual command outcome | Critical | 7.51 | Accept transport ticket then delay Game call/P11; UI/status remains pending or unknown, no committed outcome. |
+| NET-INPR02 | 227 | Applied implies physical target achieved | High | 7.49/51 | Family route; individual refinement pending |
+| NET-INPR03 | 228 | Global Game ID leaks hidden activity | Critical | 7.45 | Compare two scopes and result IDs; no global Game allocator or hidden activity leak. |
+| NET-INPR04 | 229 | Unknown or evicted result permits repeat execution | Critical | 7.51 | Evict result then retry same ordinal; no duplicate execution, retired/unknown status distinct. |
+| NET-INPR05 | 230 | Terminal result overwritten by delayed admission | Critical | 7.51 | Deliver delayed admission after terminal result; terminal fact not overwritten. |
+| NET-INPR06 | 231 | Postcommit send loss rolls back/repeats step | Critical | 7.51 | Drop result send after actual P11; no rollback or repeated step. |
+| NET-INPR07 | 232 | Unsolicited status creates operation | Critical | 7.46 | Unsolicited status for unknown operation; no new operation state/effect. |
+| NET-INPR08 | 233 | Required compact result cannot fit ledger | Critical | 7.47/49 | Fill compact result ledger; pre-reserve required evidence or reject, no silent loss. |
+| NET-INPR09 | 234 | Snapshot change falsely confirms command | Critical | 7.36/51 | Apply snapshot that looks like requested effect; no command confirmation without actual correlated result. |
+| NET-INPR10 | 235 | Held refresh repeatedly submits effect | Critical | 7.51 | Refresh identical held sample; no repeated discrete effect, only qualifying lease/held state policy. |
+| NET-INPR11 | 236 | Duplicate/stale sample renews lease | Critical | 7.51 | Duplicate/stale sample near expiry; does not renew lease. |
+| NET-INPR12 | 237 | Player timestamp extends deadline | Critical | 7.45 | Remote timestamp after local deadline; no extension. |
+| NET-INPR13 | 238 | Late old lease reactivates control | Critical | 7.42/51 | Deliver old lease after new binding; no reactivation. |
+| NET-INPR14 | 239 | Unknown stream allocates unbounded state | Critical | 7.46 | Flood unknown stream keys; bounded fixed owner state, no arbitrary map growth. |
+| NET-INPR15 | 240 | Neutralization resets unrelated automation | Critical | 7.51 | Neutralize participant with unrelated automation active; unrelated state unchanged. |
+| NET-INPR16 | 241 | Queued release treated as committed neutral | Critical | 7.43/51 | Queue release but stop before P11; not proof of actual neutral/revoked state. |
+| NET-INPR17 | 242 | Expiry next step executes old held state without proven release | Critical | 7.43/51 | Expire lease with nonneutral accepted FIFO; no unsafe next step, actual safe proof or end. |
+| NET-INPR18 | 243 | Game FIFO reordered for safety release | Critical | 7.51 | Release after pending accepted commands; no Game FIFO reorder/cancellation. |
+| NET-INPR19 | 244 | Paused Game stepped secretly to clear held input | Critical | 7.43/51 | Pause then request hidden neutralization step; no ordinary hidden tick or temporary resume. |
+| NET-INPR20 | 245 | Old pending commands replayed after reconnect | Critical | 7.42 | Reconnect with old pending accepted operations; preserve actual FIFO/high-water, no replay. |
+| NET-INPR21 | 246 | New lease resumes cached pressed key | Critical | 7.44/51 | Issue new lease with cached pressed key; require fresh press, no old intent reactivation. |
+| NET-INPR22 | 247 | Transport heartbeat renews gameplay lease | Critical | 7.51 | Heartbeat without qualifying held refresh; lease not extended. |
+| NET-INPR23 | 248 | 605 cumulative status implies all revisions applied | Critical | 7.49/51 | 605 cumulative status with gaps; exact documented facts only, not all revisions applied. |
+| NET-INPR24 | 249 | Mandatory safety receipt dropped under pressure | Critical | 7.47 | Fill ordinary pressure with mandatory safety receipt; reserve within total and explicit fault if impossible, no silent drop. |
+| NET-INPR25 | 250 | Multiple stream refresh budget cannot meet lease deadline | High | 7.47 | Family route; individual refinement pending |
+| NET-INPR26 | 251 | Expiry interpreted as guaranteed end-to-end key-release bound | High | 7.40/52 | Family route; individual refinement pending |
+| NET-INPR27 | 252 | No verified Game release proof forces interruption/termination | Critical | 7.43/51 | No actual neutral/revoked proof or conflicting accepted FIFO; nonadvancing safe termination, no unsafe resume. |
+| NET-INPR28 | 253 | Static design presented as tested implementation | High | 7.52 | Family route; individual refinement pending |
+
+Batch inventory: 169 source definitions, 145 Critical with separate candidate assertions.
