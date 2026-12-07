@@ -51,7 +51,24 @@ try{
     mkdirSync(dirname(join(sandbox,p)),{recursive:true});cpSync(join(root,p),join(sandbox,p),{recursive:true});
   }
   symlinkSync(join(root,'node_modules'),join(sandbox,'node_modules'),'dir');
+  // Typecheck both the real Playwright configuration and specs; keep the
+  // general Node tools context ES-only. Inspect actual compiler input closure.
+  const list=(config)=>{
+    const r=spawnSync(process.execPath,[join(root,'node_modules/typescript/bin/tsc'),'-p',config,'--listFilesOnly','--pretty','false'],{cwd:sandbox,encoding:'utf8',timeout:120000,maxBuffer:16*1024*1024});
+    if(r.error||r.signal||r.status!==0)throw Error('compiler input enumeration failed: '+(r.stdout??'')+(r.stderr??''));
+    return r.stdout.split(/\r?\n/).filter(Boolean).map(p=>p.replaceAll('\\','/'));
+  };
   check('e2e-typecheck',run('typescript/bin/tsc',['-p','tests/e2e/tsconfig.test.json','--pretty','false']),0);
+  check('node-tooling-typecheck',run('typescript/bin/tsc',['-p','tsconfig.node.json','--pretty','false']),0);
+  const toolInputs=list('tsconfig.node.json'),browserInputs=list('tests/e2e/tsconfig.test.json');
+  check('node-no-playwright-config',!toolInputs.some(p=>p.endsWith('/playwright.config.ts')),true);
+  check('node-no-playwright-declarations',!toolInputs.some(p=>/\/node_modules\/(?:playwright(?:-core)?|@playwright)\//.test(p)),true);
+  check('node-no-dom-libs',!toolInputs.some(p=>/\/lib\.dom(?:\.[a-z]+)?\.d\.ts$/.test(p)),true);
+  check('e2e-config-included',browserInputs.some(p=>p.endsWith('/playwright.config.ts')),true);
+  check('e2e-spec-included',browserInputs.some(p=>p.endsWith('/tests/e2e/bootstrap.spec.ts')),true);
+  check('e2e-dom-libs',browserInputs.filter(p=>/\/lib\.dom(?:\.[a-z]+)?\.d\.ts$/.test(p)).length,2);
+  console.log('F06_E2E_TYPE_INPUTS '+JSON.stringify({node:toolInputs.length,e2e:browserInputs.length}));
+
   assert.equal(run('vite/bin/vite.js',['build','--config',join(sandbox,'apps/client/vite.config.ts')]),0);
   const artifact=inspectStaticArtifact(out);
   check('artifact-scan',artifact.status,'STATIC_ARTIFACT_SCOPE_PASS');

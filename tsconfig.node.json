@@ -13,5 +13,8 @@
     "*.config.mts",
     "apps/client/vite.config.ts",
     "apps/client/vite.config.mts"
+  ],
+  "exclude": [
+    "playwright.config.ts"
   ]
 }
