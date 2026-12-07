@@ -1,0 +1,103 @@
+name: F07 final clean checkout qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f07-verification
+    paths:
+      - .github/workflows/f07-final-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f07-final-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: be5f63b7f088b8a8af00ae9b7a09d26581920ffe
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install unchanged qualified dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f07-cache"
+          test "$(git rev-parse HEAD)" = "be5f63b7f088b8a8af00ae9b7a09d26581920ffe"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f07-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+      - name: Record actual environment and provision pinned browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          npm --version
+          uname -srm
+          cat /etc/os-release
+          node node_modules/@playwright/test/cli.js --version
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+          test -z "$(git status --porcelain=v1)"
+          test ! -e dist
+      - name: Actual root quality gate on clean checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run check
+          npm run test:e2e
+          test ! -e dist
+          sha256sum -c "$RUNNER_TEMP/f07-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F07_FINAL_ROOT_CHECKS PASS'
+      - name: Full Foundation regression and negative controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/foundation/root-commands.fixtures.mjs
+          node tests/foundation/style-qualification.fixtures.mjs
+          node tests/architecture/boundary-policy.fixtures.mjs
+          node tests/architecture/boundary-resolver.fixtures.mjs
+          node tests/architecture/boundary-sfc.fixtures.mjs
+          node tests/architecture/boundary-graph.fixtures.mjs
+          node tests/architecture/boundary-declarations.fixtures.mjs
+          node tests/architecture/boundary-cross-resolver.fixtures.mjs
+          node tests/architecture/boundary-gate.fixtures.mjs
+          node tests/foundation/static-bootstrap.fixtures.mjs
+          node tests/foundation/static-subpath.fixtures.mjs
+          node tests/foundation/static-artifact.fixtures.mjs
+          node tests/foundation/static-browser.fixtures.mjs
+          node tests/foundation/test-runner.fixtures.mjs
+          node tests/foundation/test-type-contexts.fixtures.mjs
+          node tests/foundation/test-config-integration.fixtures.mjs
+          node tests/foundation/test-e2e.fixtures.mjs --qualify
+          node tests/foundation/required-vitest.fixtures.mjs
+          node tests/foundation/quality-gate.fixtures.mjs
+          node tests/foundation/artifact-qualification.fixtures.mjs
+          test ! -e dist
+          sha256sum -c "$RUNNER_TEMP/f07-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F07_FINAL_REGRESSION PASS'
+      - name: Actual root build and artifact evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run artifact:check
+          npm run artifact:inventory
+          find dist -type f -print | sort
+          sha256sum -c "$RUNNER_TEMP/f07-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          test -z "$(git ls-files dist)"
+          echo 'F07_FINAL_BUILD PASS'
+          echo 'F07_DISPOSITION FINAL_FOUNDATION_CANDIDATE_PASS (M00 review pending; gameplay, actual headless and release NOT_RUN)'
