@@ -1,0 +1,112 @@
+name: F02 artifact and advisory review (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f02-lock
+    paths:
+      - .github/workflows/f02-artifact-review.yml
+permissions:
+  contents: read
+concurrency:
+  group: f02-artifact-review
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 99baac8af05d6474d7110f6072956ec5984a9e43
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Verify archived bytes and inspect package contents without execution
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "99baac8af05d6474d7110f6072956ec5984a9e43"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' 2a4f3ab3dc61f62fd39994ea96788607fbf91dfd534bb8c939d7eebd70ad9c20 package-lock.json | sha256sum -c -
+          python3 - <<'PY'
+          import base64, concurrent.futures, hashlib, io, json, pathlib, re, tarfile, urllib.parse, urllib.request
+          entries=[(p,v) for p,v in json.loads(pathlib.Path('package-lock.json').read_text())['packages'].items() if p]
+          def official(url):
+              u=urllib.parse.urlsplit(url)
+              return u.scheme=='https' and u.netloc=='registry.npmjs.org' and not u.username and not u.password
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  if not official(newurl): raise ValueError('unapproved redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          opener=urllib.request.build_opener(SafeRedirect())
+          def inspect(item):
+              p,v=item
+              try:
+                  url=v['resolved']
+                  if not official(url): raise ValueError('origin')
+                  with opener.open(url,timeout=45) as response:
+                      data=response.read(100*1024*1024+1)
+                  if len(data)>100*1024*1024: raise ValueError('archive limit')
+                  integrity=v['integrity']
+                  algo,expected=integrity.split('-',1)
+                  if algo not in ('sha512','sha384','sha256'): raise ValueError('integrity algorithm')
+                  actual=base64.b64encode(hashlib.new(algo,data).digest()).decode()
+                  if actual!=expected: raise ValueError('integrity mismatch')
+                  with tarfile.open(fileobj=io.BytesIO(data),mode='r:gz') as t:
+                      members=t.getmembers()
+                      manifests=[m for m in members if m.isfile() and len(pathlib.PurePosixPath(m.name).parts)==2 and m.name.endswith('/package.json')]
+                      if len(manifests)!=1: raise ValueError('package.json ambiguity')
+                      manifest=manifests[0]
+                      m=json.load(t.extractfile(manifest))
+                      expected_name=v.get('name',p.rsplit('node_modules/',1)[-1])
+                      if m['version']!=v['version'] or m['name']!=expected_name: raise ValueError('manifest identity')
+                      root=manifest.name.split('/')[0]+'/'
+                      notices=[]
+                      excerpts=[]
+                      for f in members:
+                          if not f.isfile() or not f.name.startswith(root): continue
+                          rel=f.name[len(root):]
+                          basename=pathlib.PurePosixPath(rel).name.lower()
+                          if re.match(r'^(license|licence|copying|notice|unlicense|copyright)([._-]|$)',basename) and f.size<=1024*1024:
+                              raw=t.extractfile(f).read()
+                              txt=raw.decode('utf-8','replace')
+                              low=txt.lower()
+                              hints=[k for k,pattern in [('MIT','permission is hereby granted'),('Apache-2.0','apache license'),('ISC','permission to use, copy, modify'),('BSD','redistribution and use in source and binary forms'),('MPL-2.0','mozilla public license'),('BlueOak-1.0.0','blue oak model license')] if pattern in low]
+                              notices.append(dict(file=rel,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest(),hints=hints,preview=txt[:250]))
+                          if '/' not in rel and basename.startswith('readme') and f.size<=1024*1024:
+                              txt=t.extractfile(f).read().decode('utf-8','replace')
+                              matches=list(re.finditer(r'(?im)^.{0,30}(?:licen[cs]e|copyright).{0,80}$',txt))
+                              excerpts.extend(txt[max(0,a.start()-30):min(len(txt),a.end()+500)] for a in matches[:4])
+                      scripts={k:s for k,s in m.get('scripts',{}).items() if k in ('preinstall','install','postinstall','prepare','prepublish','preprepare','postprepare')}
+                      return dict(path=p,name=m['name'],version=m['version'],bytes=len(data),verified=True,dev=v.get('dev',False),optional=v.get('optional',False),os=v.get('os'),cpu=v.get('cpu'),libc=v.get('libc'),license=m.get('license'),lockLicense=v.get('license'),notices=notices,readmeLicense=excerpts if not notices else [],scripts=scripts,hasInstallScript=v.get('hasInstallScript',False),nativeFiles=[a.name[len(root):] for a in members if a.isfile() and a.name.endswith('.node')][:10],repository=m.get('repository'),gitHead=m.get('gitHead'))
+              except Exception as e:
+                  return dict(path=p,version=v.get('version'),verified=False,error=str(e))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              records=list(pool.map(inspect,entries))
+          for rec in records: print('F02_ARTIFACT '+json.dumps(rec,separators=(',',':'),ensure_ascii=True))
+          print('F02_ARTIFACT_SUMMARY '+json.dumps(dict(total=len(records),verified=sum(r['verified'] for r in records),withNotices=sum(bool(r.get('notices')) for r in records),missingNotices=sum(r['verified'] and not r.get('notices') for r in records),lifecycleCandidates=sum(bool(r.get('scripts')) or r.get('hasInstallScript',False) for r in records),bytes=sum(r.get('bytes',0) for r in records))))
+          if not all(r['verified'] for r in records): raise SystemExit(1)
+          PY
+      - name: Review production advisories and compatible repair candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-review-cache"
+          export npm_config_ignore_scripts=true
+          rc=0
+          npm audit --omit=dev --json --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f02-prod-audit.json" || rc=$?
+          node --input-type=commonjs - "$RUNNER_TEMP/f02-prod-audit.json" "$rc" <<'JS'
+          const fs=require('node:fs'), x=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          console.log('F02_PROD_AUDIT '+JSON.stringify({exit:Number(process.argv[3]),metadata:x.metadata??null,error:x.error??null,vulnerabilities:x.vulnerabilities??null}));
+          if(!x.metadata||x.error)process.exitCode=1;
+          JS
+          for spec in '@vue/test-utils@2.6.0' '@vue/test-utils@2.4.11' 'js-beautify@2.0.3' 'editorconfig@3.0.2' 'glob@13.0.7' 'glob@14.0.6' 'minimatch@10.2.6' 'minimatch@11.0.11' 'minimatch@11.0.8'; do
+            echo "F02_CANDIDATE $spec"
+            npm view "$spec" version engines dependencies peerDependencies license dist.integrity --json --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=10000 || echo "F02_CANDIDATE_UNAVAILABLE $spec"
+          done
+          test -z "$(git status --porcelain=v1)"
+          echo 'F02_DISPOSITION REVIEW_REQUIRED (not F02 acceptance)'
