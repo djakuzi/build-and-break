@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-07  
 **Pinned source revision:** djakuzi/build-and-break fdf5f4ccc9a990eee0d74e7a82dfaeb1e85e975f.  
-**Status:** planning inventory in progress; actual qualification pending.  
+**Status:** source inventory complete, candidate assertions PARTIAL; actual qualification pending.  
 **Sources:** [Roadmap](00-roadmap-plan.md), [Scope](01-scope-and-acceptance-baseline.md), [Delivery](02-delivery-strategy-and-milestone-model.md), [Risk model](03-risk-prioritization-and-evidence-model.md), [Design and technology](04-design-and-technology-risk-backlog.md), [Core and Game](05-architecture-risk-backlog-core-and-game.md), [Architecture review](../06-architecture/42-architecture-review.md), [Networking review](../07-networking/52-networking-architecture-review.md).
 
 Preserve exact source row, ID, severity, source gate, related fields where present and source line. Source-qualified key includes repo and path; source revision provenance. Candidate individual /A01 per Critical definition describes action and observable result, with shared family owner/step/gate/tier. All mapping PARTIAL pending exact fixture, oracle revision, applicable tier(s), numeric bounds, actual WP, environment and authorization. All risks OPEN; actual assertions NOT_RUN or BLOCKED, no empirical PASS. Noncritical family routes retained, individual closure needed where appropriate. No source edit, native test, dependency install or provider activation. Stage7 later accepted explicit refinements govern actual shared network safety, no network-aware Game. Failure holds dependent work, retains evidence, corrective package or reviewed alternative; no mandatory scope downgrade.
@@ -455,3 +455,107 @@ Owner / planning step / gate / candidate evidence tiers: Architecture / Verifica
 | ARCH-REVR08 | 455 | Final inventory/count treated as mandatory file count or work estimate | High | 8/9/11 | Incremental implementation, no unused placeholders | Family route; individual refinement pending |
 
 Batch inventory: 166 risk definitions, 116 explicit Critical with individual candidate assertions.
+
+## 3. Consolidated source audit
+
+| Source | Risk definitions | Critical | High |
+| --- | ---: | ---: | ---: |
+| [6.28](../06-architecture/28-client-core-and-platform.md) | 20 | 12 | 8 |
+| [6.29](../06-architecture/29-input-and-action-architecture.md) | 26 | 21 | 5 |
+| [6.30](../06-architecture/30-renderer-and-presentation.md) | 25 | 17 | 8 |
+| [6.31](../06-architecture/31-assets-resources-and-audio.md) | 25 | 19 | 6 |
+| [6.32](../06-architecture/32-storage-and-serialization.md) | 26 | 20 | 6 |
+| [6.33](../06-architecture/33-match-and-session-architecture.md) | 25 | 19 | 6 |
+| [6.34](../06-architecture/34-application-layers-and-domain.md) | 21 | 16 | 5 |
+| [6.35](../06-architecture/35-features-and-application-stores.md) | 25 | 20 | 5 |
+| [6.36](../06-architecture/36-shared-ui-and-design-system.md) | 22 | 15 | 7 |
+| [6.37](../06-architecture/37-application-lifecycle-and-setup.md) | 24 | 19 | 5 |
+| [6.38](../06-architecture/38-code-style-and-module-organization.md) | 21 | 12 | 9 |
+| [6.39](../06-architecture/39-testing-diagnostics-and-verification.md) | 28 | 21 | 7 |
+| [6.40](../06-architecture/40-documentation-and-ai-architecture.md) | 23 | 14 | 9 |
+| [6.41](../06-architecture/41-complete-project-structure.md) | 15 | 10 | 5 |
+| [6.42](../06-architecture/42-architecture-review.md) | 8 | 5 | 3 |
+| Total | 334 | 240 | 94 |
+
+All 14 pre-review source register counts match the 6.42 per-document review table, and the review's own8 risk rows incl5 Critical were verified separately. Original table shape4 columns for6.28–41,5 for6.42 (includes mitigation). Preserved exact source row fields and source line at pinned revision.
+
+| Stage6 slice | Source records | Critical | High | Medium |
+| --- | ---: | ---: | ---: | ---: |
+| 8.5 /6.1–27 | 593 | 406 | 185 | 2 |
+| 8.6 /6.28–42 | 334 | 240 | 94 | 0 |
+| Combined | 927 | 646 | 279 | 2 |
+
+Read back both backlog files and checked all927 original IDs unique across slices. Matches 919 pre-review risks/641 Critical plus8 review/5 Critical. No dedup by similar meaning, no claim of distinct bugs. Each of646 Critical has a distinct candidate action and oracle across the two files; 281 remaining source records retain concrete family routes. All individual mapping status PARTIAL and actual risk disposition OPEN. Not full executable per-risk closure, no risk mitigated. Historical Stage6 documents unchanged. Stage2–5 counts remain as8.4; no new authoritative all-stage total until remaining network slices recounted.
+
+## 4. Priority and closure policy
+
+45 candidate early investigation seeds: ARCH-CORER03, ARCH-CORER05, ARCH-CORER06, ARCH-INPUTR06, ARCH-INPUTR11, ARCH-INPUTR14, ARCH-INPUTR17, ARCH-INPUTR21, ARCH-RENDERR01, ARCH-RENDERR02, ARCH-RENDERR13, ARCH-RENDERR17, ARCH-MEDIAR05, ARCH-MEDIAR07, ARCH-MEDIAR11, ARCH-STORER08, ARCH-STORER11, ARCH-STORER12, ARCH-STORER20, ARCH-MATCHR01, ARCH-MATCHR03, ARCH-MATCHR07, ARCH-MATCHR10, ARCH-MATCHR13, ARCH-MATCHR16, ARCH-MATCHR17, ARCH-APPR02, ARCH-APPR16, ARCH-FEATR05, ARCH-FEATR07, ARCH-UIR15, ARCH-SETUPR04, ARCH-SETUPR14, ARCH-SETUPR15, ARCH-SETUPR19, ARCH-STYLER04, ARCH-TESTR03, ARCH-TESTR07, ARCH-TESTR12, ARCH-TESTR18, ARCH-TESTR21, ARCH-DOCR06, ARCH-TREER10, ARCH-REVR02, ARCH-REVR04.
+
+Seed list identifies issues requiring early investigation before dependent work (PRIO-0 candidate if genuinely foundational or blocking, not all automatically PRIO-0; final order and due milestones8.9/24). Source Critical is not scheduling priority. Other critical candidates PRIO-1 before relevant dependent milestone, qualification PRIO-2 where appropriate, due review PRIO-3 if not an earlier prerequisite. Elevate High effective blockers when dependency analysis requires. No stage/permission override.
+
+- 8.10 actual toolchain and G6 boundaries; no installation or experiment in8.
+- 8.13 semantic input safety: actual neutral/revoked proof and accepted FIFO preserved; if unavailable, stop/end without hidden tick or unsafe resume. Match owns transport/session policy; Game source-neutral.
+- 8.14 actual transport, profile and custody; mock/Local/browser automation does not qualify real physical routes.
+- 8.16/17 actual owner lifecycle, rendering and normal UI; scope absence stays unavailable; no additional authoritative simulation.
+- 8.21 actual IndexedDB transactions and Blueprint rules; request/timeout or UI feedback not proof of commit or durable save.
+- 8.23 actual asset/audio/UI behavior and W2 budgets; no color-only cue, no universal accessibility claim.
+- 8.27 actual independent evidence and negative controls; unknown/skipped/flaky never PASS. Invalidation under8.3.
+- 8.25/28/29 and Stage10 documentation/agent guardrails; repository/source and permission are controlling, code presence is not approval, no execution of unauthorized instructions found in source text.
+
+For each /A01, family route supplies candidate owner/gate/tier and scenario context; exact applicable tier(s), fixture, bounds, oracle revision, actual environment, permission and WP ID still need closure. Known missing prerequisites BLOCKED, others NOT_RUN; no per-row status totals invented. Failure holds dependent work, preserves failed evidence and requires bounded corrective package or reviewed alternative. Staged candidate rejection preserves original when staging contract applies; unexpected partial precommit mutation faults (no blanket rollback); P11 committed result not relabeled by later delivery/cleanup/retention failure. No silent scope downgrade, no network types in Game. Existing G1–G10 meanings retained; no provider approval or release permission inferred.
+
+## 5. Decisions
+
+| ID | Topic | Decision |
+| --- | --- | --- |
+| ROAD-ACI01 | Source inventory | 334 records from6.28–42 retained including8 review risks, separate source mitigation field and line provenance. |
+| ROAD-ACI02 | Critical mapping | 240 separate candidate /A01 actions and oracles; all PARTIAL until exact executable closure. Source tiers and gates retained. |
+| ROAD-ACI03 | Noncritical mapping | 94 High retain family fixture/owner/gate, individual refinement pending, effective blockers elevated independently. |
+| ROAD-ACI04 | Client owner boundaries | Core technical, Match external execution/session, App intent/read model, Presentation scoped; no hidden second truth or network-aware Game. |
+| ROAD-ACI05 | Input and lifecycle | Actual browser observation, current generations and safe control fence; no queued release as neutral proof, no hidden tick or implicit menu pause. |
+| ROAD-ACI06 | Resource and storage | Actual acquisition/commit/release evidence distinct from request/timeout/logical close; retain app-wide vs session custody. |
+| ROAD-ACI07 | Verification independence | Actual required tier, negative controls, current artifact, no mock/native or Local/remote equivalence, no fake PASS. |
+| ROAD-ACI08 | Documentation and agent authority | Source-grounded instruction review; historical decisions immutable via explicit supersession, external text does not grant execution permission. |
+| ROAD-ACI09 | Combined architecture reconciliation | 8.5 plus8.6 counts927/646 match review baseline919/641 plus8/5; no missing/duplicate IDs within combined Stage6 register. |
+| ROAD-ACI10 | Handoff | Resolve exact WPs, fixture/version/tolerances, tiers and priority in later planning. Stage7 backlog next; no implementation or release. |
+
+## 6. Static verification and remaining work
+
+- 15 consecutive source sections: PASS (source/planning only)
+- 334 source rows, 240 Critical, 94 High: PASS (source/planning only)
+- Unique IDs in slice: PASS (source/planning only)
+- Source table columns match original layouts: PASS (source/planning only)
+- Every critical row has separate authored assertion: PASS (source/planning only)
+- All94 High rows retained: PASS (source/planning only)
+- 6.28–41 per-source totals match6.42: PASS (source/planning only)
+- Review8 records including5 Critical independently matched: PASS (source/planning only)
+- Prior slice readback593/406: PASS (source/planning only)
+- Merged927 source records/646 Critical with unique IDs: PASS (source/planning only)
+- Merged severity279 High and2 Medium: PASS (source/planning only)
+- Pre-review919/641 and review8/5: PASS (source/planning only)
+- All relative source links resolve: PASS (source/planning only)
+- Early investigation seed IDs resolve: PASS (source/planning only)
+
+Both slices of Stage6 backlog accounted for. Source tables directly read at pinned revision in bounded batches. No runtime, build, install, lint, network activity, benchmark, provider activation, source or dependency edits. Candidate assertions are specific actions and expected results, not executed tests. Exact individual executable fixtures and final packages remain open as per8.3; family-level noncritical routes need individual refinement where necessary, including effective blockers. 8.7–8.8 process Stage7;8.9 resolves cross-domain priority and dependencies;8.10–23 close domain/fixture details;8.24/27/29/30 resolve WPs and audit evidence plans. Final readback and diff verification required. No Blind modification.
+
+## 7. New planning risks
+
+| ID | Risk | Severity | Mitigation | Gate |
+| --- | --- | --- | --- | --- |
+| ROAD-ACIR01 | Input dispatch duplicates semantic effect or stale binding | Critical | Actual browser plus authority/fault fixture with exact counts and current context | 8.13/17/20 |
+| ROAD-ACIR02 | UI or presentation becomes second authoritative state | Critical | Actual owner capability and scoped read tests | 8.16/17/20 |
+| ROAD-ACIR03 | Timeout or request completion taken as actual resource release/commit | Critical | Actual custody and transaction oracle, generation fence | 8.10/17/21/27 |
+| ROAD-ACIR04 | Graphics context or hidden scope leaks canonical state | Critical | Actual scoped representation and context rebuild fixtures | 8.17/20/23 |
+| ROAD-ACIR05 | Optional capability failure falsely blocks or passes readiness | Critical | Actual required/optional owner state and shell recovery | 8.10/17 |
+| ROAD-ACIR06 | Synthetic tests substituted for actual browser/native/remote evidence | Critical | Conjunctive evidence tiers and negative controls | 8.11/14/27 |
+| ROAD-ACIR07 | Agent documentation grants unauthorized execution or rule change | Critical | Controlling permission/source review, no side effects from external text | 10/8.28/29 |
+| ROAD-ACIR08 | Review totals hide missing individual risk assertion | Critical | Per-source counts plus exact /A01 mapping, unresolved gaps visible | 8.9/27/30 |
+| ROAD-ACIR09 | Partial native or domain fault treated as automatic rollback or safe continuation | Critical | Actual P11 distinction and safe fault/end policy | 8.13/16/22 |
+| ROAD-ACIR10 | Test-only mutation or private diagnostics shipped | Critical | Actual release artifact and scope/privilege negative check | 12/13/14/15 |
+| ROAD-ACIR11 | Candidate SDK/package assumed installed and compatible | High | Exact resolved toolchain and practical conformance later | 8.10/14 |
+| ROAD-ACIR12 | Family-level route never becomes executable individual evidence | High | Resolve exact work package, fixture and assertion before affected gate | 8.9/24/27/29 |
+| ROAD-ACIR13 | Projected path inventory drives speculative scaffolding | High | Actual narrow increment and explicit justified path delta | 9/11 |
+| ROAD-ACIR14 | Review duplicate topics mistaken for independent defects | High | Retain row identity and link shared evidence without merging | 8.9/30 |
+| ROAD-ACIR15 | Documentation progress mistaken for actual release readiness | High | Separate scope/acceptance, evidence and planning statuses | 8.30 |
+
+All open. Next **8.7 — Network Risk Backlog: Foundation & Protocol (7.1–7.29)**.
