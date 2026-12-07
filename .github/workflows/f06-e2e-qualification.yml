@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9135a94be63c75952f02c9ce49bbd97051a9e828
+          ref: 086c3d34ec03c85cf165643a5885f8df09bfaa1f
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           export npm_config_cache="$RUNNER_TEMP/f06-cache"
-          test "$(git rev-parse HEAD)" = "9135a94be63c75952f02c9ce49bbd97051a9e828"
+          test "$(git rev-parse HEAD)" = "086c3d34ec03c85cf165643a5885f8df09bfaa1f"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -48,6 +48,7 @@ jobs:
           node node_modules/vitest/vitest.mjs --version
           node --check tests/foundation/test-runner.fixtures.mjs
           node node_modules/typescript/bin/tsc -p tsconfig.node.json --pretty false
+          node tests/architecture/type-contexts.mjs
           node tests/foundation/test-runner.fixtures.mjs
           node --check tests/foundation/test-type-contexts.fixtures.mjs
           node tests/foundation/test-type-contexts.fixtures.mjs
