@@ -1,0 +1,42 @@
+# Module boundaries
+
+**Status:** Stage 10 consolidation; reviewed historical design remains normative until explicit mapped supersession. This page does not approve a new contract or claim runtime implementation.
+
+**Owner:** Project Architecture. Direction is default-deny; permission in this matrix is necessary, not sufficient. Every edge must also respect owner-level capabilities and actual export allowlists.
+
+## Cross-owner graph (ARCH-MD01–09, 14–20)
+
+| From / To | Bootstrap | App | Match | Presentation | Core | Game | Engine | Config | Assets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bootstrap | — | + | + | + | + | + | × | + | + |
+| App | × | — | + | × | + | T/P | × | + | + |
+| Match | × | × | — | + | + | + | × | + | × |
+| Presentation | × | × | × | — | + | T | × | + | + |
+| Core | × | × | × | × | — | × | × | × | × |
+| Game | × | × | × | × | × | — | + | × | × |
+| Engine | × | × | × | × | × | × | — | × | × |
+| Config | × | × | × | × | × | × | × | — | × |
+| Assets | × | × | × | × | × | × | × | × | — |
+
++ = allowed public API subject to capabilities; T = type-only; T/P = type-only or explicitly allowlisted pure public definitions/config getters; × = forbidden; — = owner-local rules. Until exact pure export allowlist exists, App→Game is type-only. Bootstrap is main.ts, not App.vue or app/setup. Core is generic; Config and Assets are passive leaf areas relative to these owners.
+
+Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints are designed, not present at the pinned M00 revision.
+
+Match owns coordination and external session lifetime, not semantic rules; Presentation uses only Game public types, read data/events supplied by consumers, no Game instance or mutation capability. App operates through Match, with only approved pure read/type exceptions. Do not retain native handles or mutable simulation objects in UI stores. Solo must not initialize transport. Network specifics require Stage 7 sources and Client owner review.
+
+## Local layers (ARCH-MD10–13)
+
+Core platform/tool may depend on its neutral runtime; runtime cannot depend back on a tool. Feature peers and feature→overlay imports are forbidden; Shared cannot import business layers. UI lower-layer dependencies are directional: atoms/effects no component-layer dependencies; elements→atoms; interaction→atoms/effects/elements; ui→lower/ui; widgets→lower/widgets. Same-layer ui/widgets still require acyclicity. Use the exact App matrix in 6.3 §6 for a concrete task; this summary is not a broader permission.
+
+## Verification and change
+
+Resolve actual paths and aliases in the appropriate compiler context. Scan every production source, including unused files and SFC scripts; check type-inclusive cycles, runtime closure, external declaration closure and environment restrictions separately. Owner tests may inspect owner internals; cross-owner tests use public APIs. Production cannot import tooling, docs or fixtures. New edges require owner, purpose, exact target, kind, cycle/closure review and tests. No allowlist relaxation for convenience.
+
+Foundation boundary harness is qualified; actual complete graph is BLOCKED by missing Engine/Game roots. Run the commands in [code verification](../../code/rules/codeVerification.md); a fixture pass is not actual headless evidence.
+
+## Source trace
+
+- [6.3 ARCH-MD01–20 (matrix §§5–8)](../../../stages/06-architecture/03-module-and-dependency-architecture.md)
+- [6.1 principles](../../../stages/06-architecture/01-architecture-principles.md)
+- [6.42 reconciliation](../../../stages/06-architecture/42-architecture-review.md)
+- [M00 actual scope and limitations](../../foundation/11-foundation-verification.md)

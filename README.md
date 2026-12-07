@@ -1,1 +1,33 @@
-# build-and-break
+# Rivet Paradox
+
+Rivet Paradox is a planned browser game centered on Build–Test–Use–Break–Improve. The repository currently contains a qualified minimal static Vue bootstrap and Foundation tooling, not playable gameplay.
+
+**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents in progress in the isolated working branch. Engine/Game runtime, physics, transport and release remain unimplemented/unqualified.
+
+## Setup
+
+Use root Node 24.23.0 and npm 11.21.3, the exact qualified versions in package.json. Run commands from repository root. Review environment/lock evidence before installation; do not auto-upgrade.
+
+```sh
+npm ci
+npm run dev
+```
+
+Local quality check: `npm run check`. Browser verification, build and artifact checks are separate; see the linked command contract for requirements and evidence scope. Browser provisioning must match the pinned Playwright environment; M00 evidence is actual Chromium on hosted Linux, not a cross-platform promise.
+
+## Navigation
+
+- [Project architecture](docs/project/architecture/index.md)
+- [Code standards and verification](docs/project/code/index.md)
+- [Workflow](docs/project/workflow/index.md)
+- [AI agent rules](docs/project/agents/index.md)
+- [Foundation qualification report](docs/project/foundation/11-foundation-verification.md)
+- [Project plan](docs/stages/00-project-plan.md)
+- [Contributing](CONTRIBUTING.md)
+
+No deployed game or release readiness is asserted.
+
+## Source trace
+
+- [Actual package manifest](package.json)
+- [Accepted M00 evidence](docs/project/foundation/11-foundation-verification.md)
