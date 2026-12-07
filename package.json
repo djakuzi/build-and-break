@@ -39,6 +39,9 @@
     "typecheck:tests": "node tests/foundation/typecheck.mjs tests",
     "typecheck": "node tests/foundation/typecheck.mjs foundation",
     "test": "node tests/foundation/required-vitest.mjs",
-    "test:e2e": "node tests/foundation/test-e2e.fixtures.mjs"
+    "test:e2e": "node tests/foundation/test-e2e.fixtures.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check \"**/*.{ts,mts,vue,mjs,js,json,html}\"",
+    "format": "prettier --write \"**/*.{ts,mts,vue,mjs,js,json,html}\""
   }
 }

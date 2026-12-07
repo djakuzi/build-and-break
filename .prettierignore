@@ -1,0 +1,18 @@
+# Historical design and evidence are not mass-reformatted.
+docs/
+README.md
+.ai-core/
+.github/
+# Generated output, dependency lock, local data and binary assets.
+**/node_modules/
+**/dist/
+**/coverage/
+**/test-results/
+**/playwright-report/
+**/.vite/
+package-lock.json
+**/*.tsbuildinfo
+**/.env*
+**/*.wasm
+**/*.glb
+**/*.blend
