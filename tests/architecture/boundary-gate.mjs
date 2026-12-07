@@ -6,35 +6,76 @@ import { analyzeDependencyGraph } from './boundary-graph.mjs';
 import { inspectHeadlessDeclarations } from './boundary-declarations.mjs';
 import { compareResolvers } from './boundary-cross-resolver.mjs';
 
-const required=['engine/src/index.ts','game/src/index.ts','apps/client/src/main.ts','apps/client/src/App.vue'];
-export async function inspectArchitecture({root:input,viteEnvironment,vitestEnvironment}){
-  const root=realpathSync(input),resolver=createBoundaryResolver(root);
-  const scan=resolver.scan(),graph=analyzeDependencyGraph(scan);
-  const declarations=inspectHeadlessDeclarations(root,scan);
-  const issues=[...graph.issues,...declarations.issues];
-  const blockers=[],comparisons=[],externalEdges=[];
-  for(const path of required)if(!scan.files.includes(path))blockers.push({code:'REQUIRED_ROOT_MISSING',path});
-  const ready=[viteEnvironment,vitestEnvironment].every(e=>typeof e?.pluginContainer?.resolveId==='function');
-  if(!ready)blockers.push({code:'RESOLVER_CONTEXT_MISSING'});
-  for(const edge of scan.edges){
-    if(!edge.allowed)continue;
-    if(edge.external){
+const required = [
+  'engine/src/index.ts',
+  'game/src/index.ts',
+  'apps/client/src/main.ts',
+  'apps/client/src/App.vue',
+];
+export async function inspectArchitecture({ root: input, viteEnvironment, vitestEnvironment }) {
+  const root = realpathSync(input),
+    resolver = createBoundaryResolver(root);
+  const scan = resolver.scan(),
+    graph = analyzeDependencyGraph(scan);
+  const declarations = inspectHeadlessDeclarations(root, scan);
+  const issues = [...graph.issues, ...declarations.issues];
+  const blockers = [],
+    comparisons = [],
+    externalEdges = [];
+  for (const path of required)
+    if (!scan.files.includes(path)) blockers.push({ code: 'REQUIRED_ROOT_MISSING', path });
+  const ready = [viteEnvironment, vitestEnvironment].every(
+    (e) => typeof e?.pluginContainer?.resolveId === 'function',
+  );
+  if (!ready) blockers.push({ code: 'RESOLVER_CONTEXT_MISSING' });
+  for (const edge of scan.edges) {
+    if (!edge.allowed) continue;
+    if (edge.external) {
       // TS declaration entry and actual runtime export need distinct checks.
       // Keep every external edge visible; F05/F06/F07 qualify actual consumers.
       externalEdges.push(edge);
       continue;
     }
-    if(!ready)continue;
-    try{
-      const r=await compareResolvers({root,resolver,viteEnvironment,vitestEnvironment,
-        from:edge.from,specifier:edge.specifier,kind:edge.kind});
+    if (!ready) continue;
+    try {
+      const r = await compareResolvers({
+        root,
+        resolver,
+        viteEnvironment,
+        vitestEnvironment,
+        from: edge.from,
+        specifier: edge.specifier,
+        kind: edge.kind,
+      });
       comparisons.push(r);
-      if(r.code!=='ALLOW')issues.push({...r,line:edge.line,column:edge.column});
-    }catch(error){issues.push({code:'RESOLVER_EXECUTION_ERROR',from:edge.from,specifier:edge.specifier,message:String(error)});}
+      if (r.code !== 'ALLOW') issues.push({ ...r, line: edge.line, column: edge.column });
+    } catch (error) {
+      issues.push({
+        code: 'RESOLVER_EXECUTION_ERROR',
+        from: edge.from,
+        specifier: edge.specifier,
+        message: String(error),
+      });
+    }
   }
-  if(declarations.status==='NOT_RUN')blockers.push({code:'HEADLESS_CONTEXT_NOT_RUN'});
-  if(!comparisons.length)blockers.push({code:'NO_PROJECT_RESOLVER_COMPARISONS'});
-  const status=issues.length?'FAIL':!scan.files.length?'NOT_RUN':blockers.length?'BLOCKED':'FOUNDATION_FIXTURE_SCOPE_PASS';
-  return {status,scope:'FOUNDATION_SOURCE_AND_CANDIDATE_RESOLVERS',files:scan.files,issues,blockers,
-    graph:graph.metrics,declarations:declarations.contexts,comparisons,externalEdges};
+  if (declarations.status === 'NOT_RUN') blockers.push({ code: 'HEADLESS_CONTEXT_NOT_RUN' });
+  if (!comparisons.length) blockers.push({ code: 'NO_PROJECT_RESOLVER_COMPARISONS' });
+  const status = issues.length
+    ? 'FAIL'
+    : !scan.files.length
+      ? 'NOT_RUN'
+      : blockers.length
+        ? 'BLOCKED'
+        : 'FOUNDATION_FIXTURE_SCOPE_PASS';
+  return {
+    status,
+    scope: 'FOUNDATION_SOURCE_AND_CANDIDATE_RESOLVERS',
+    files: scan.files,
+    issues,
+    blockers,
+    graph: graph.metrics,
+    declarations: declarations.contexts,
+    comparisons,
+    externalEdges,
+  };
 }

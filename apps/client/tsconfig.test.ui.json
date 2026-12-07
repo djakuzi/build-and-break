@@ -1,25 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [
-      "node",
-      "vite/client"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
     "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@game": [
-        "../../game/src/index.ts"
-      ],
-      "@engine": [
-        "../../engine/src/index.ts"
-      ]
+      "@/*": ["./src/*"],
+      "@game": ["../../game/src/index.ts"],
+      "@engine": ["../../engine/src/index.ts"]
     }
   },
   "include": [

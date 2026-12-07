@@ -30,27 +30,41 @@ export default defineConfig({
     projects: [
       defineProject({
         root,
-        test: testOptions('engine', 'node', ['tests/foundation/runner/engine/**/*.test.ts', 'engine/tests/**/*.test.ts']),
+        test: testOptions('engine', 'node', [
+          'tests/foundation/runner/engine/**/*.test.ts',
+          'engine/tests/**/*.test.ts',
+        ]),
       }),
       defineProject({
         root,
         resolve: { alias: [engineAlias] },
-        test: testOptions('game', 'node', ['tests/foundation/runner/game/**/*.test.ts', 'game/tests/**/*.test.ts']),
+        test: testOptions('game', 'node', [
+          'tests/foundation/runner/game/**/*.test.ts',
+          'game/tests/**/*.test.ts',
+        ]),
       }),
       defineProject({
         root,
         resolve: { alias: [engineAlias, gameAlias, clientAlias] },
-        test: testOptions('client-pure', 'node', ['tests/foundation/runner/client-pure/**/*.test.ts', 'apps/client/tests/unit/**/*.test.ts']),
+        test: testOptions('client-pure', 'node', [
+          'tests/foundation/runner/client-pure/**/*.test.ts',
+          'apps/client/tests/unit/**/*.test.ts',
+        ]),
       }),
       defineProject({
         root,
         plugins: [vue()],
         resolve: { alias: [engineAlias, gameAlias, clientAlias] },
-        test: testOptions('client-ui', 'jsdom', ['tests/foundation/runner/client-ui/**/*.test.ts', 'apps/client/tests/component/**/*.test.ts']),
+        test: testOptions('client-ui', 'jsdom', [
+          'tests/foundation/runner/client-ui/**/*.test.ts',
+          'apps/client/tests/component/**/*.test.ts',
+        ]),
       }),
       defineProject({
         root,
-        test: testOptions('architecture', 'node', ['tests/foundation/runner/architecture/**/*.test.mjs']),
+        test: testOptions('architecture', 'node', [
+          'tests/foundation/runner/architecture/**/*.test.mjs',
+        ]),
       }),
     ],
   },

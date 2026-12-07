@@ -20,21 +20,20 @@ export default defineConfig({
   timeout: 15000,
   expect: { timeout: 3000 },
   outputDir: join(root, 'test-results'),
-  reporter: [
-    ['list'],
-    ['json', { outputFile: join(root, 'test-results', 'foundation-e2e.json') }],
-  ],
-  projects: [{
-    name: 'chromium',
-    use: {
-      ...devices['Desktop Chrome'],
-      browserName: 'chromium',
-      headless: true,
-      baseURL: origin.origin + '/build-and-break/',
-      serviceWorkers: 'block',
-      trace: 'off',
-      screenshot: 'off',
-      video: 'off',
+  reporter: [['list'], ['json', { outputFile: join(root, 'test-results', 'foundation-e2e.json') }]],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        browserName: 'chromium',
+        headless: true,
+        baseURL: origin.origin + '/build-and-break/',
+        serviceWorkers: 'block',
+        trace: 'off',
+        screenshot: 'off',
+        video: 'off',
+      },
     },
-  }],
+  ],
 });
