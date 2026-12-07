@@ -46,7 +46,9 @@ try {
     readFileSync(join(root, 'tests/foundation/artifact-license-baseline.json'), 'utf8'),
   );
   const expected = Object.entries(lock.packages)
-    .filter(([p, v]) => p && (!v.dev || p === 'node_modules/vite'))
+    .filter(
+      ([p, v]) => p && (!v.dev || ['node_modules/vite', 'node_modules/@vitejs/plugin-vue'].includes(p)),
+    )
     .map(([p]) => p)
     .sort();
   if (JSON.stringify(baseline.map((r) => r.path).sort()) !== JSON.stringify(expected)) {
@@ -105,6 +107,11 @@ try {
         modules.push({ id: id.slice(1), kind: 'VITE_GENERATED_HELPER', renderedLength });
         continue;
       }
+      if (id === '\0plugin-vue:export-helper') {
+        generated.push({ id: id.slice(1), package: '@vitejs/plugin-vue', renderedLength });
+        modules.push({ id: id.slice(1), kind: 'VUE_GENERATED_HELPER', renderedLength });
+        continue;
+      }
       let canonical;
       try {
         canonical = realpathSync(id.split('?')[0]);
@@ -124,7 +131,10 @@ try {
         });
       } else if (within(sandbox, canonical)) {
         const path = relative(sandbox, canonical).replaceAll('\\', '/');
-        if (!/^(?:apps\/client\/src|engine\/src|game\/src)\//.test(path)) {
+        if (
+          path !== 'apps/client/index.html' &&
+          !/^(?:apps\/client\/src|engine\/src|game\/src)\//.test(path)
+        ) {
           issues.push({ code: 'UNREVIEWED_PROJECT_MODULE', path });
         }
         modules.push({ id: path, kind: 'PROJECT_SOURCE', renderedLength });

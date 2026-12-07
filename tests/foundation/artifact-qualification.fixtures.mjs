@@ -91,7 +91,28 @@ try {
     attribution.report.status,
     'FOUNDATION_ARTIFACT_INVENTORY_SCOPE_PASS',
   );
-  check('notice-count', attribution.report.notices.length, 26);
+  check('notice-count', attribution.report.notices.length, 27);
+  check(
+    'vue-helper-attribution',
+    attribution.report.generated.some(
+      (m) => m.id === 'plugin-vue:export-helper' && m.package === '@vitejs/plugin-vue',
+    ),
+    true,
+  );
+  check(
+    'vue-helper-notice',
+    attribution.report.notices.some(
+      (n) => n.path === 'node_modules/@vitejs/plugin-vue' && n.actualSha256 === n.sha256,
+    ),
+    true,
+  );
+  check(
+    'html-entry-attribution',
+    attribution.report.chunks.some((c) =>
+      c.modules.some((m) => m.id === 'apps/client/index.html' && m.kind === 'PROJECT_SOURCE'),
+    ),
+    true,
+  );
   check('artifact-equality', attribution.report.rebuilt, clean.report);
   check('release-not-run', attribution.report.release, 'NOT_RUN');
   check('inventory-nonmutating', inspectStaticArtifact(out), clean.report);
