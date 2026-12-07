@@ -40,14 +40,15 @@ try{
     const probe=dir+'/negative.test.ts';
     put(probe,'export const probe: number = "wrong";\n');
     const invalid=run(bin,config);
-    check(name+'-type-error',invalid.status!==0&&invalid.output.includes('TS2322'),true);
+    check(name+'-type-error',invalid.status!==0&&invalid.output.includes('negative.test.ts')&&invalid.output.includes('TS2322'),true);
+    check(name+'-type-error-no-unrelated-diagnostics',invalid.output.split('\n').filter(l=>/error TS\d+/.test(l)).every(l=>l.includes('negative.test.ts')),true);
     put(probe,'expect(1).toBe(1);\nexport {};\n');
     const implicit=run(bin,config);
-    check(name+'-no-implicit-test-global',implicit.status!==0&&/TS2593|TS2304|TS2582/.test(implicit.output),true);
+    check(name+'-no-implicit-test-global',implicit.status!==0&&implicit.output.includes('negative.test.ts')&&/TS2593|TS2304|TS2582/.test(implicit.output),true);
     if(name!=='client-ui'){
       put(probe,'export const node = document.createElement("div");\n');
       const browser=run(bin,config);
-      check(name+'-no-dom-type',browser.status!==0&&/TS2584|TS2304/.test(browser.output),true);
+      check(name+'-no-dom-type',browser.status!==0&&browser.output.includes('negative.test.ts')&&/TS2584|TS2304/.test(browser.output),true);
     }
     rmSync(join(sandbox,probe));
     check(name+'-recovery',run(bin,config).status,0);

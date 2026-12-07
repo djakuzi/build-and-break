@@ -26,10 +26,14 @@ it('reports a failing property, shrinks its counterexample and replays seed/path
   expect(failure.failed).toBe(true);
   if (!failure.failed) throw new Error('Expected deliberate counterexample');
   expect(failure.counterexample).toEqual([1]);
-  expect(failure.counterexamplePath).not.toBe('');
+  const path = failure.counterexamplePath;
+  if (typeof path !== 'string' || path.length === 0) {
+    throw new Error('Missing replay path for deliberate counterexample');
+  }
+  expect(failure.numShrinks).toBeGreaterThan(0);
   const replay = fc.check(impossible, {
     seed: failure.seed,
-    path: failure.counterexamplePath,
+    path,
     numRuns,
     endOnFailure: true,
   });
@@ -37,7 +41,7 @@ it('reports a failing property, shrinks its counterexample and replays seed/path
   expect(replay.counterexample).toEqual(failure.counterexample);
   console.log('F06_PROPERTY_EVIDENCE ' + JSON.stringify({
     seed: failure.seed,
-    path: failure.counterexamplePath,
+    path,
     counterexample: failure.counterexample,
     shrinks: failure.numShrinks,
     replayFailed: replay.failed,
