@@ -2,10 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createGame } from '../../src/index';
 import type { iHeadlessGameConfig } from '../../src/index';
 
-function config(
-  participantIds: readonly number[] = [1, 2],
-  tickRateHz = 60,
-): iHeadlessGameConfig {
+function config(participantIds: readonly number[] = [1, 2], tickRateHz = 60): iHeadlessGameConfig {
   return {
     profile: 'headlessQualification',
     tickRateHz,
@@ -22,7 +19,9 @@ async function makeGame(input = config()) {
 
 it('F09 real public imports do not access browser or transport globals', async () => {
   const names = ['window', 'document', 'localStorage', 'RTCPeerConnection', 'WebSocket'];
-  const original = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+  const original = names.map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  );
   let accesses = 0;
   try {
     for (const name of names) {
@@ -115,8 +114,14 @@ it('F09 invalid configurations reject before returning a capability', async () =
     config([NaN]),
     config([Number.MAX_SAFE_INTEGER + 1]),
     config([1], 0),
-    { ...config(), history: { kind: 'enabled', intervalTicks: 0, maxSnapshots: 3, maxRetainedBytes: 240 } } as const,
-    { ...config(), history: { kind: 'enabled', intervalTicks: 1, maxSnapshots: 21, maxRetainedBytes: 240 } } as const,
+    {
+      ...config(),
+      history: { kind: 'enabled', intervalTicks: 0, maxSnapshots: 3, maxRetainedBytes: 240 },
+    } as const,
+    {
+      ...config(),
+      history: { kind: 'enabled', intervalTicks: 1, maxSnapshots: 21, maxRetainedBytes: 240 },
+    } as const,
   ]) {
     expect(await createGame(invalid)).toEqual({ status: 'rejected', reason: 'invalidConfig' });
   }

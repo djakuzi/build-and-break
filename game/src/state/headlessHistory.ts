@@ -1,5 +1,26 @@
-import type { tHeadlessHistoryPolicy } from '../game/gameConfig.types';
-import type { iHeadlessHistoryInfo, iHeadlessState } from '../game/game.types';
+export type tHeadlessHistoryPolicy =
+  | { readonly kind: 'disabled' }
+  | {
+      readonly kind: 'enabled';
+      readonly intervalTicks: number;
+      readonly maxSnapshots: number;
+      readonly maxRetainedBytes: number;
+    };
+
+export interface iHeadlessState {
+  readonly completedTick: number;
+  readonly continuationRevision: number;
+  readonly tickRateHz: number;
+  readonly elapsedSeconds: number;
+  readonly participantIds: readonly number[];
+}
+
+export interface iHeadlessHistoryInfo {
+  readonly kind: 'enabled' | 'disabled';
+  readonly retainedBytes: number;
+  readonly entries: readonly iHeadlessState[];
+  readonly lastCapture: 'none' | 'retained' | 'oversized' | 'failed';
+}
 
 // Logical accounting for the bounded fixture, not JS heap measurement.
 function charge(state: iHeadlessState): number {
@@ -23,10 +44,7 @@ export function createHeadlessHistory(policy: tHeadlessHistoryPolicy) {
 
       const candidate = [...entries];
       let total = retainedBytes;
-      while (
-        candidate.length >= policy.maxSnapshots ||
-        total + bytes > policy.maxRetainedBytes
-      ) {
+      while (candidate.length >= policy.maxSnapshots || total + bytes > policy.maxRetainedBytes) {
         const oldest = candidate.shift();
         if (!oldest) throw Error('Inconsistent fixture history accounting');
         total -= charge(oldest);

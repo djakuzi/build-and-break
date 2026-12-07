@@ -1,9 +1,9 @@
 import { createFixedStep, getNextTick } from '@engine';
 import { createHeadlessHistory } from '../state/headlessHistory';
+import type { iHeadlessState } from '../state/headlessHistory';
 import type { iHeadlessGameConfig } from './gameConfig.types';
 import type {
   iHeadlessGame,
-  iHeadlessState,
   tHeadlessCreationResult,
   tHeadlessStatus,
   tHeadlessStepResult,

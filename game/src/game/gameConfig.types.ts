@@ -1,11 +1,4 @@
-export type tHeadlessHistoryPolicy =
-  | { readonly kind: 'disabled' }
-  | {
-      readonly kind: 'enabled';
-      readonly intervalTicks: number;
-      readonly maxSnapshots: number;
-      readonly maxRetainedBytes: number;
-    };
+import type { tHeadlessHistoryPolicy } from '../state/headlessHistory';
 
 // Qualification-only empty-world fixture. Not a complete scenario schema.
 export interface iHeadlessGameConfig {

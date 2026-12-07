@@ -1,5 +1,6 @@
 import { createFixedStep } from '@engine';
-import type { iHeadlessGameConfig, tHeadlessHistoryPolicy } from './gameConfig.types';
+import type { tHeadlessHistoryPolicy } from '../state/headlessHistory';
+import type { iHeadlessGameConfig } from './gameConfig.types';
 
 function boundedInteger(value: number, max: number): boolean {
   return Number.isSafeInteger(value) && value > 0 && value <= max;
@@ -24,9 +25,7 @@ function validateHistory(policy: tHeadlessHistoryPolicy): tHeadlessHistoryPolicy
   });
 }
 
-export function validateGameConfig(
-  config: iHeadlessGameConfig,
-): iHeadlessGameConfig | undefined {
+export function validateGameConfig(config: iHeadlessGameConfig): iHeadlessGameConfig | undefined {
   if (
     typeof config !== 'object' ||
     config === null ||
