@@ -1,0 +1,49 @@
+name: F04 Vue SFC and dynamic edge qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f04-boundaries
+    paths:
+      - .github/workflows/f04-sfc-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f04-sfc-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 08ac7e28f7ab6024ba1b12b22fe9cc97088a803c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install qualified dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f04-ts-cache"
+          test "$(git rev-parse HEAD)" = "08ac7e28f7ab6024ba1b12b22fe9cc97088a803c"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f04-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node node_modules/typescript/bin/tsc --version
+      - name: Execute AST and actual resolver fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in tests/architecture/boundary-*.mjs; do node --check "$file"; done
+          node tests/architecture/boundary-policy.fixtures.mjs
+          node tests/architecture/boundary-resolver.fixtures.mjs
+          node tests/architecture/boundary-sfc.fixtures.mjs
+          sha256sum -c "$RUNNER_TEMP/f04-before.sha"
+          git diff --exit-code
+          echo 'F04_DISPOSITION SFC_AND_DYNAMIC_EDGES_ONLY (graph, declaration closure, asset/style and cross-resolver checks pending)'
