@@ -1,0 +1,23 @@
+# Engine documentation
+
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. Runtime not implemented or qualified.
+
+**Owner:** Engine. Scope: headless Math, ECS, Physics and Time. Game is the semantic composition owner. Client consumes Game, not direct Engine or raw solver/ECS state.
+
+- [Engine flow and public boundary](sections/engine-flow.md)
+- [Mathematics and geometry](sections/mathematics.md)
+- [ECS world and membership](sections/ecs.md)
+- [Physics world and solver boundary](sections/physics.md)
+- [Time and fixed-step infrastructure](sections/time.md)
+- [Verification and open gates](sections/verification.md)
+
+Actual Engine contains only compiler contexts as of F08.2 revision 678d678c1893f26368f71244b45e1e0ca91234bd. The six topics consolidate ARCH-ENG01–18, ARCH-MATH01–20, ARCH-ECS01–22, ARCH-PHY01–26 and ARCH-TIME01–21 (107 source decision IDs), without minting new normative IDs or superseding unresolved source decisions. See exact historical sections for detailed APIs, candidate file inventories, examples, risk rows and numerical thresholds. Project-wide authority remains in [Project architecture](../project/architecture/index.md) and [documentation rules](../project/workflow/rules/docsRule.md). Engine AGENTS and engine-architecture skill are planned F08.6/F08.7, not existing files.
+
+## Source trace
+
+- [6.5 Engine](../stages/06-architecture/05-engine-core.md)
+- [6.6 Math](../stages/06-architecture/06-mathematics-and-geometry.md)
+- [6.7 ECS](../stages/06-architecture/07-ecs-architecture.md)
+- [6.8 Physics](../stages/06-architecture/08-physics-architecture.md)
+- [6.9 Time](../stages/06-architecture/09-time-and-simulation-infrastructure.md)
+- [6.42 reconciliation](../stages/06-architecture/42-architecture-review.md)
