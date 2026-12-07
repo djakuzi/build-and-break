@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "*.config.ts",
+    "*.config.mts",
+    "apps/client/vite.config.ts",
+    "apps/client/vite.config.mts"
+  ]
+}

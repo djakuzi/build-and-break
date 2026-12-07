@@ -1,0 +1,17 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./engine/tsconfig.json"
+    },
+    {
+      "path": "./game/tsconfig.json"
+    },
+    {
+      "path": "./apps/client/tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.node.json"
+    }
+  ]
+}
