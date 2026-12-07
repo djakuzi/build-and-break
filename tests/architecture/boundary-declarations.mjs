@@ -16,6 +16,9 @@ const slash=p=>p.split(sep).join('/');
 const canonical=p=>realpathSync(p);
 const configPaths={engine:'engine/tsconfig.json',game:'game/tsconfig.json'};
 const allowedOwners={engine:['engine'],game:['engine','game']};
+// Exact built-in declaration exceptions observed in TS 6.0.3 ES2022 closure.
+// This does not authorize decorator syntax or any third-party declaration.
+const standardExceptions=new Set(['lib.decorators.d.ts','lib.decorators.legacy.d.ts']);
 const esLib=/^lib\.(?:es\d*|esnext)(?:\.[a-z0-9.]+)?\.d\.ts$/i;
 
 // No external headless declarations admitted by F02. Future package admission
@@ -24,7 +27,7 @@ function reasonFor(path,root,modules,context) {
   if(within(tsLib,path)){
     const name=slash(relative(tsLib,path));
     if(/^lib\.(?:dom|webworker)(?:\.|$)/i.test(name))return ['HEADLESS_BROWSER_LIB',name];
-    if(!esLib.test(name))return ['HEADLESS_UNREVIEWED_LIB',name];
+    if(!esLib.test(name)&&!standardExceptions.has(name))return ['HEADLESS_UNREVIEWED_LIB',name];
     return null;
   }
   const normalized=slash(path);

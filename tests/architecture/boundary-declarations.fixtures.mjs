@@ -33,6 +33,15 @@ try{
   console.log('F04_DECL_BASELINE '+JSON.stringify({id:'clean',contexts:clean.contexts,issues:clean.issues}));
   check('clean-headless',clean.status,'HEADLESS_DECLARATIONS_ONLY');
   check('public-local-exports',run().contexts.engine.exportsChecked,2);
+  check('standard-decorators-closure-engine',clean.contexts.engine.files,59);
+  check('standard-decorators-closure-game',clean.contexts.game.files,60);
+  check('standard-decorators-no-false-rejection',clean.issues.filter(e=>e.code==='HEADLESS_UNREVIEWED_LIB').length,0);
+  // A file named like a standard declaration outside the compiler directory
+  // is not covered by the exact exception.
+  put('probe/lib.decorators.d.ts','export type T=number;');
+  put(E+'spoof.ts','import type {T} from "../../probe/lib.decorators"; export type X=T;');
+  check('decorators-filename-spoof',has(run(),'HEADLESS_PROJECT_CLOSURE','engine'),true);
+  remove(E+'spoof.ts');remove('probe/lib.decorators.d.ts');
   for(const context of ['engine','game']){
     const prefix=context+'/src/',leaf=prefix+'leaf.d.ts',probe=prefix+'unused.ts';
     for(const [id,reference,code] of [
