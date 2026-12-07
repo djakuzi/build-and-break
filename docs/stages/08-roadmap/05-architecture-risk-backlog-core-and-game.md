@@ -250,3 +250,251 @@ Owner / planning step / gate / candidate evidence tier: Game Core · 8.13/16 · 
 | ARCH-GAMER22 | 585 | Design mistaken for verified implementation | High | ARCH-PR17 | 9/11/13 | Family route; individual refinement pending |
 
 Batch inventory: 168 source definitions; 95 explicit Critical, each with a distinct candidate assertion.
+
+## 2. World, commands, construction and machines (6.11–6.18)
+
+### [6.11 11-game-world-and-entities.md](../06-architecture/11-game-world-and-entities.md)
+
+Owner / planning step / gate / candidate evidence tier: Game World / Engine · 8.16/18 · G3/G6 · I/P/F. Shared fixture and closure route: Create/recycle/remove/restore semantic entities and native associations in independent worlds; inspect actual P11 and scope. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-WORLDR01 | 518 | Stable ID coupled to eid/native handle | Critical | 6.17/25/11 | Recycle eid/native body after semantic removal; new entity gets distinct stable identity, old ID cannot target it. |
+| ARCH-WORLDR02 | 519 | Stale future ID after restore targets new entity | Critical | 6.13/26/27 | Restore prior checkpoint after future entity created; old future reference rejected and no accidental identity collision. |
+| ARCH-WORLDR03 | 520 | Incorrect allocator restore or overflow | Critical | 6.25/26/11 | Capture allocator near boundary, restore and allocate; exact expected valid IDs, overflow rejected without wrap/reuse. |
+| ARCH-WORLDR04 | 521 | Registry↔ECS mapping diverges | Critical | 6.14/11 | Create/destroy and restore mapped entities; registry/ECS bijection for applicable kinds, no dangling tokens. |
+| ARCH-WORLDR05 | 522 | Shared mutable registration/storage across Game instances | Critical | 6.12/11 | Instantiate two worlds with different mutable entities, dispose one; other unaffected. |
+| ARCH-WORLDR06 | 523 | Duplicate authoritative pose or stale local frame | Critical | 6.17/30/11 | Move shared body and rebuild; semantic pose derived from actual current owner/frame, no stale duplicate writer. |
+| ARCH-WORLDR07 | 524 | Collider reverse mapping assigns impact to wrong part | Critical | 6.17/21/11 | Contact one collider in multipart body; reverse map attributes actual hit to correct semantic part only. |
+| ARCH-WORLDR08 | 525 | Removing one part deletes surviving shared body members | Critical | 6.17/21/11 | Remove one component from still-connected group; surviving members remain with correct native mapping, no wholesale deletion. |
+| ARCH-WORLDR09 | 526 | Partial creation/removal publishes invalid state | Critical | 6.14/16/11 | Inject creation/removal failure after allocation; no partial successful publication, actual resources accounted. |
+| ARCH-WORLDR10 | 527 | Graph/functional relations incorrectly cascade or dangle | Critical | 6.17/19/20 | Remove entity with rigid, mechanical and functional edges; exact appropriate cascade, no dangling or unrelated deletion. |
+| ARCH-WORLDR11 | 528 | Scope revoke treated as destruction or hidden ID leaked | Critical | 6.27/7 | Revoke scoped entity visibility; unavailable rather than destroyed, no hidden identifiers in output. |
+| ARCH-WORLDR12 | 529 | Snapshot lacks association/allocator data | Critical | 6.25/26/11 | Capture registry, allocator and associations, restore and allocate next entity; exact semantic continuation. |
+| ARCH-WORLDR13 | 530 | Public world capability bypasses semantic rules | Critical | 6.13/24/41 | Attempt direct public world mutation bypassing command validation; no exposed capability changes canonical state. |
+| ARCH-WORLDR14 | 531 | Kind/definition/config/capability semantics conflated | High | 6.12/16 | Family route; individual refinement pending |
+| ARCH-WORLDR15 | 532 | Overgeneral factory/context or reverse domain dependency | High | 6.14/41 | Family route; individual refinement pending |
+| ARCH-WORLDR16 | 533 | Sparse ID array, registry/cache or allocation overhead | High | 6.39/11/13 | Family route; individual refinement pending |
+| ARCH-WORLDR17 | 534 | Query ordering/phase invalidation changes outcomes | High | 6.14/11 | Family route; individual refinement pending |
+| ARCH-WORLDR18 | 535 | Multi-body support promised without actual owner/solver evidence | High | 6.15/17/11 | Family route; individual refinement pending |
+| ARCH-WORLDR19 | 536 | Resource bounds or invariant audit cost excessive | High | 6.39/8/13 | Family route; individual refinement pending |
+| ARCH-WORLDR20 | 537 | Limited ID allocation invents full-world identity | High | 6.27/7 | Family route; individual refinement pending |
+
+### [6.12 12-game-definitions-and-catalog.md](../06-architecture/12-game-definitions-and-catalog.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Catalog · 8.13/18/23 · G3/G5 · U/I/P. Shared fixture and closure route: Validate immutable definition/config revisions, physical catalog and semantic mount/port relationships, invalid inputs and costs. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-DEFR01 | 525 | Definition state mutable/shared between instances | Critical | 6.14/11 | Instantiate two Games from same catalog and mutate caller-owned definition input; immutable accepted definition and other Game unchanged. |
+| ARCH-DEFR02 | 526 | Revision/manifest mismatch silently alters restored rules | Critical | 6.24–26 | Restore checkpoint under different definition revision; incompatible rejected rather than silently change rules. |
+| ARCH-DEFR03 | 527 | Unsupported capability silently executes or disappears | Critical | 6.14/18–22 | Request unsupported capability on otherwise valid component; explicit rejection/unavailable, no hidden action. |
+| ARCH-DEFR04 | 528 | Mass duplicated across material/equipment/collider policy | Critical | 6.17/11 | Assemble weighted component with equipment/colliders; independent total mass and COM oracle, no duplicate count. |
+| ARCH-DEFR05 | 529 | Invalid geometry or transform enters solver | Critical | 6.16/11 | Feed invalid geometry/transform into definition validation; no solver allocation/mutation for rejected input. |
+| ARCH-DEFR06 | 530 | Config edit leaves occupied mount/port dangling | Critical | 6.16–20 | Change config of occupied mount/port; reject or perform explicitly allowed coherent change, no dangling relation. |
+| ARCH-DEFR07 | 531 | Mechanical, energy and signal links conflated | Critical | 6.17/19/20 | Connect same nodes with mechanical, energy and signal relations; only correct domain topology changes per relation. |
+| ARCH-DEFR08 | 532 | Catalog validation bypasses context/resource rules | Critical | 6.16/24 | Valid catalog item placed in forbidden phase or over budget; Game denies despite definition validity. |
+| ARCH-DEFR09 | 533 | Unbounded imported definitions or executable content | Critical | 6.24/39 | Import bounded synthetic definition with excessive expansion or executable field; reject before execution/unsafe allocation. |
+| ARCH-DEFR10 | 534 | Hidden definition or availability leaks | Critical | 6.27/35 | Request catalog/availability outside participant scope; no hidden names, counts or reasons exposed. |
+| ARCH-DEFR11 | 535 | Definition ID tied to UI name/array order | High | 6.24/35 | Family route; individual refinement pending |
+| ARCH-DEFR12 | 536 | Category mistaken for capability or entity kind | High | 6.14/16 | Family route; individual refinement pending |
+| ARCH-DEFR13 | 537 | Definition→domain runtime or World cycle | High | 6.41/12 | Family route; individual refinement pending |
+| ARCH-DEFR14 | 538 | Generic parameter/capability DSL overengineered | High | 6.41 | Family route; individual refinement pending |
+| ARCH-DEFR15 | 539 | Derived description/cache stale after config change | High | 6.16/21 | Family route; individual refinement pending |
+| ARCH-DEFR16 | 540 | Material substitution bypasses damage or costs | Critical | 6.16/21 | Attempt substitution of damaged material to bypass cost/damage; actual validated outcome preserves applicable state and debit. |
+| ARCH-DEFR17 | 541 | Candidate catalog promises unavailable solver capability | High | 9/11 | Family route; individual refinement pending |
+| ARCH-DEFR18 | 542 | Compatibility manifest mistaken for proof of exact data | High | 6.25/39 | Family route; individual refinement pending |
+| ARCH-DEFR19 | 543 | Composite recipe cycle/expansion or incorrect entity role | High | 6.24 | Family route; individual refinement pending |
+| ARCH-DEFR20 | 544 | Catalog scope grows beyond MVP without justification | High | 6.42 | Family route; individual refinement pending |
+
+### [6.13 13-participants-commands-and-events.md](../06-architecture/13-participants-commands-and-events.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Commands / Match · 8.13/16/20 · G3/G4/G7/G8 · I/F/P. Shared fixture and closure route: Actual participant permissions, FIFO, P11 and scoped events; duplicate/revoked input, failed delivery and bounded work. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-PCER01 | 575 | Participant conflated with external identity/role | Critical | 6.33/7/12 | Provide same semantic roster from local and remote-style sources; Game participant type/source-neutral behavior equal, no auth inferred. |
+| ARCH-PCER02 | 576 | Ownership incorrectly grants all control/permissions | Critical | 6.15/16/18/23 | Owned object controlled by another permitted participant or restricted phase; ownership alone never grants all actions. |
+| ARCH-PCER03 | 577 | Old incarnation or binding targets new object/operator | Critical | 6.26/27/11 | Revoke and reassign binding/incarnation then submit old reference; new operator untouched. |
+| ARCH-PCER04 | 578 | Held state persists after semantic revocation | Critical | 6.15/18/20/11 | Revoke semantic control with accepted held action; actual safe state or no advancing tick, no implicit extra step. |
+| ARCH-PCER05 | 579 | Admission treated as committed result | Critical | 6.14/35 | Accept command without step; no committed result until actual P11. |
+| ARCH-PCER06 | 580 | Conflicting edits double-spend or inconsistent topology | Critical | 6.14/16/17 | Competing edits target same limited resource/mount; deterministic permitted outcome and exact one debit per effect. |
+| ARCH-PCER07 | 581 | Discrete action repeated per tick/substep or lost on zero tick | Critical | 6.14/29/11 | Submit one discrete action across zero/multiple ticks/substeps; no loss or duplicate P11 effect. |
+| ARCH-PCER08 | 582 | Partial mutation reported as successful outcome | Critical | 6.14/11 | Inject unexpected partial mutation precommit; fault, no successful result or coherent live read. |
+| ARCH-PCER09 | 583 | Events published before coherent state | Critical | 6.14/11 | Subscribe to event, observe state after P11; event cannot precede coherent committed state. |
+| ARCH-PCER10 | 584 | Hidden IDs/reasons/global order leak in scoped output | Critical | 6.27/7 | Compare two recipient scopes on hidden event/failure; no hidden identifiers/global ordering detail. |
+| ARCH-PCER11 | 585 | Checkpoint omits pending/held/counters or stale correlation context | Critical | 6.25/26 | Restore checkpoint with accepted pending/held state and counters; retain continuation and reject stale correlation context. |
+| ARCH-PCER12 | 586 | Listener reentrancy or postcommit fault repeats step | Critical | 6.14/33/39 | Throw and attempt reentry in postcommit listener; no extra step, committed result unchanged. |
+| ARCH-PCER13 | 587 | Queue/complexity unbounded or accepted commands silently dropped | Critical | 6.14/24/39 | Fill queue/work cap and offer above bound; explicit reject before accept, accepted FIFO not silently discarded. |
+| ARCH-PCER14 | 588 | Release reserve exhausted; consumer assumes release succeeded | High | 6.29/33/11 | Family route; individual refinement pending |
+| ARCH-PCER15 | 589 | Single participant dominates admission or expensive command exceeds budget | High | 6.14/8/11 | Family route; individual refinement pending |
+| ARCH-PCER16 | 590 | Global sequence/counter overflow or wrong correlation mapping | High | 6.25/27/11 | Family route; individual refinement pending |
+| ARCH-PCER17 | 591 | Event buffer pressure or excessive copies/listener work | High | 6.14/39/11 | Family route; individual refinement pending |
+| ARCH-PCER18 | 592 | Restore replays old events or stale subscriber survives | Critical | 6.26/27/33 | Restore trusted checkpoint while old subscriber pending; no historical event replay or stale callback effect. |
+| ARCH-PCER19 | 593 | Generic dispatcher/global bus introduces reverse dependency | High | 6.14/41/12 | Family route; individual refinement pending |
+| ARCH-PCER20 | 594 | Scope insufficient for limited operation but result claimed complete | Critical | 6.27/7 | Request operation with incomplete Limited scope; explicit unavailable/insufficient, never claim complete actual outcome. |
+| ARCH-PCER21 | 595 | Public command schema overgeneralized or final payloads assumed | High | 6.15–24/41 | Family route; individual refinement pending |
+| ARCH-PCER22 | 596 | Automation/direct control arbitration implicitly overrides another owner | High | 6.18/20 | Family route; individual refinement pending |
+
+### [6.14 14-game-systems-and-execution.md](../06-architecture/14-game-systems-and-execution.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Systems · 8.13/16/19 · G3/G4/G5 · I/F/B. Shared fixture and closure route: Instrument actual phase order, energy/signal/physics integration, P11, fault and restore; workload and bounded queues. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-SYSR01 | 535 | Hidden scheduler or wall time affects Game rules | Critical | 6.41/12 | Execute same explicit ticks with distinct external elapsed schedules; no wall time changes Game rules. |
+| ARCH-SYSR02 | 536 | Phase ordering permits mutation while traversing or stepping | Critical | 6.17/11 | Trace actual phase sequence with mutation attempt during traversal/physics step; reject illegal phase/reentry. |
+| ARCH-SYSR03 | 537 | FIFO validation uses stale world or double debits resources | Critical | 6.16/17 | Queue conflicting valid-at-admission edits; execution revalidates current world and charges actual effect once. |
+| ARCH-SYSR04 | 538 | Derived topology/query stale after structural change | Critical | 6.17/19/20/11 | Break/rebuild topology then use query; correct current graph/native mapping before dependent systems. |
+| ARCH-SYSR05 | 539 | Signal feedback cyclic or order-dependent | Critical | 6.20/11 | Run cyclic signal graph with permuted iteration order; defined registered latency and bounded causal result, no incidental order. |
+| ARCH-SYSR06 | 540 | Energy work exceeds grant or accounting hides excess | Critical | 6.18/19/11 | Grant finite energy and actuate under varying load; actual work/consumption within declared grant and accounting. |
+| ARCH-SYSR07 | 541 | Mechanical generation double counted or creates circular energy | Critical | 6.19/11 | Couple generator and motor in closed cycle; no duplicated mechanical energy or unsupported free work. |
+| ARCH-SYSR08 | 542 | Force reset/accumulation or duplicate substep impulse | Critical | 6.15/18/22/11 | Apply one impulse and held force over native substeps; no accidental reset or repeated impulse. |
+| ARCH-SYSR09 | 543 | Contact observations mistaken for internal structural load | Critical | 6.17/21/11 | Inject contact observation without joint reaction evidence; no false exact structural load or duplicate damage. |
+| ARCH-SYSR10 | 544 | End-of-tick break latency invalid for required mechanics | High | 6.17/21/11 | Family route; individual refinement pending |
+| ARCH-SYSR11 | 545 | Unbounded cascade or accepted required work silently lost | Critical | 6.21/24/39 | Trigger large cascade at configured work boundary; bounded processing or explicit fault, no accepted required work silently lost. |
+| ARCH-SYSR12 | 546 | Control persists after destroyed/revoked binding | Critical | 6.15/18/11 | Destroy or revoke controlled device during tick sequence; no subsequent unauthorized actuation. |
+| ARCH-SYSR13 | 547 | Deadline/mode outcome processed twice or in wrong phase | High | 6.23/11 | Family route; individual refinement pending |
+| ARCH-SYSR14 | 548 | Multiple writers or broad mutable context bypass owner | Critical | 6.41/12 | Attempt cross-owner write through coordinator/readonly context; only declared owner mutates actual state. |
+| ARCH-SYSR15 | 549 | Step failure and postcommit delivery fault conflated | Critical | 6.26/33/39 | Fail precommit versus postcommit subscriber; faulted coherence distinct from delivery, committed tick once. |
+| ARCH-SYSR16 | 550 | Required event or checkpoint continuation missing | Critical | 6.25–27/11 | Capture with pending event/command state and restore; required continuation retained, no historical duplicate event. |
+| ARCH-SYSR17 | 551 | Limited step assumes unknown interactions | Critical | 6.27/7 | Limited lacks hidden collision/interaction state; no speculative canonical step or invented fact. |
+| ARCH-SYSR18 | 552 | Registered signal latency unacceptable in feedback/control | High | 6.18/20/11 | Family route; individual refinement pending |
+| ARCH-SYSR19 | 553 | Workload budget/queue limits fail real performance | Critical | 8/11/13 | Actual W1/W2 runner and queue stress; meet predeclared CPU/work limits or explicitly block profile. |
+| ARCH-SYSR20 | 554 | Incidental backend iteration/RNG alters gameplay ties | High | 6.20/25/39 | Family route; individual refinement pending |
+| ARCH-SYSR21 | 555 | Coordinator becomes god system / cyclic domain graph | High | 6.41/12 | Family route; individual refinement pending |
+| ARCH-SYSR22 | 556 | Excessive allocations or history/event copy cost | High | 6.26/39/11 | Family route; individual refinement pending |
+| ARCH-SYSR23 | 557 | Partial restore or stale generation corrupts subsequent execution | Critical | 6.26/27/11 | Fail staged restore and invoke old-generation callback after successful restore; no current corruption, actual ownership preserved. |
+| ARCH-SYSR24 | 558 | Design order mistaken for verified runtime feasibility | High | 9/11/13 | Family route; individual refinement pending |
+
+### [6.15 15-character-and-world-interaction.md](../06-architecture/15-character-and-world-interaction.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Character / Interaction · 8.11/12/18 · G3/G5 · I/E/B. Shared fixture and closure route: Actual controller/platform/seat/grab and gravity fixtures, semantic permissions and custody; normal UI and declared physical tolerances. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-CHARR01 | 584 | Character imports device/camera/transport or source-specific rules | Critical | 6.29/41/12 | Inspect Character imports/declarations and use same intent from different input sources; no device/camera/transport rule. |
+| ARCH-CHARR02 | 585 | Controller candidate fails required moving platform/impact interaction | Critical | 8/11 | Actual moving/rotating platform, impact and fall recovery fixtures; required controller behavior within predefined tolerance or reject candidate. |
+| ARCH-CHARR03 | 586 | Support velocity counted twice or stale mapping after split | Critical | 6.17/11 | Ride platform then split underlying group; relative support velocity applied once and stale mapping cleared. |
+| ARCH-CHARR04 | 587 | Gravity frame invalid or grounding assumes global up | Critical | 6.22/11 | Enter/exit local gravity field incl near-zero vector; valid grounding frame and explicit degenerate policy, not global-up assumption. |
+| ARCH-CHARR05 | 588 | Jump/throw impulse repeated or applied after revoked control | Critical | 6.14/21/11 | Issue one jump/throw then revoke before next eligible step; one authorized impulse only, no postrevocation repeat. |
+| ARCH-CHARR06 | 589 | Unbounded velocity correction erases physical response | Critical | 8/11 | Apply collision impulse while movement controller active; bounded correction does not erase legitimate dynamic response. |
+| ARCH-CHARR07 | 590 | Camera/target request bypasses reach or visibility | Critical | 6.16/27/29 | Submit target outside semantic reach/visibility but camera sees it; reject independent of client pick. |
+| ARCH-CHARR08 | 591 | Manipulation unstable, unbounded, wrong torque or free energy | Critical | 6.19/11 | Grab offset heavy object and vary dt/load; bounded torque/work and stable response, no free energy under declared policy. |
+| ARCH-CHARR09 | 592 | Grab/session survives destroyed target or revoked binding | Critical | 6.17/21/11 | Destroy target or revoke actor during grab; actual session released and no further force. |
+| ARCH-CHARR10 | 593 | Item custody duplicate/lost or state reset after transfer | Critical | 6.16/23/11 | Transfer item between custody states; exactly one owner, persistent condition and no duplication/loss. |
+| ARCH-CHARR11 | 594 | Mass counted twice across storage/equipment/installed body | Critical | 6.17/18/11 | Move item from storage to equipment/installed state; independent total mass counted once. |
+| ARCH-CHARR12 | 595 | Seat transition dangling attachment or unsafe exit | Critical | 6.18/21/11 | Enter seat, destroy or exit under obstruction; no dangling constraint, safe explicit allowed/denied transition. |
+| ARCH-CHARR13 | 596 | Seated actor invisible to damage or operator mass lost | Critical | 6.18/21/11 | Seated operator takes eligible hit; correct target/mass accounting and actual damage. |
+| ARCH-CHARR14 | 597 | Deferred effect reported applied before actual execution | Critical | 6.16/19/39 | Queue deferred interaction; no applied result before actual execution/P11. |
+| ARCH-CHARR15 | 598 | Missing continuation or hidden target/support fabricated | Critical | 6.25–27 | Restore with active support/control state and apply limited projection lacking target; no invented support/hidden identity, actual continuation where trusted. |
+| ARCH-CHARR16 | 599 | Recovery/respawn bypasses mode or duplicates equipment | Critical | 6.21/23 | Request respawn/recovery in disallowed mode phase; reject, no duplicated or reset equipment beyond finalized policy. |
+| ARCH-CHARR17 | 600 | Character and Interaction cyclic dependency or duplicate owner | High | 6.41/12 | Family route; individual refinement pending |
+| ARCH-CHARR18 | 601 | Orthogonal states permit contradictory combinations | High | 6.21/39 | Family route; individual refinement pending |
+| ARCH-CHARR19 | 602 | Full GDD equipment/inventory/parkour expands MVP | High | 6.42 | Family route; individual refinement pending |
+| ARCH-CHARR20 | 603 | Multiple manipulators/control conflict unresolved | High | 6.18/20/23 | Family route; individual refinement pending |
+| ARCH-CHARR21 | 604 | Storage/queries/session work unbounded | High | 6.39/11 | Family route; individual refinement pending |
+| ARCH-CHARR22 | 605 | Numeric gains, thresholds, body geometry unverified | High | 8/11 | Family route; individual refinement pending |
+| ARCH-CHARR23 | 606 | Scope-safe hints mistaken for permission or definitive physics | High | 6.27/35 | Family route; individual refinement pending |
+| ARCH-CHARR24 | 607 | Abstract tests substitute for actual solver feasibility | High | 9/11/13 | Family route; individual refinement pending |
+
+### [6.16 16-construction-architecture.md](../06-architecture/16-construction-architecture.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Construction / Engine · 8.11/13/18 · G3/G5 · I/P/F. Shared fixture and closure route: Actual legal and invalid placement/edit/removal, current collision and graph, cost, occupied links, P11 and cleanup. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-BUILDR01 | 489 | Grid becomes authoritative topology | Critical | 6.17/41 | Place parts off grid and valid snapped parts; authoritative topology follows semantic relations, not grid coincidence. |
+| ARCH-BUILDR02 | 490 | Wrong frame / mating transform on moving part | Critical | 6.17/11 | Attach to moving rotated part; independent mating transform and actual relative frame within tolerance. |
+| ARCH-BUILDR03 | 491 | AABB-only or broad self-filter permits overlap | Critical | 9/11 | Construct overlapping non-AABB shape and allowed self contacts; actual narrow validation denies illegal penetration, not broad filter shortcut. |
+| ARCH-BUILDR04 | 492 | Stale preview bypasses current validation | Critical | 6.27/35 | Change target after valid preview before command execution; current validation denies stale placement. |
+| ARCH-BUILDR05 | 493 | Physical and functional edge semantics conflated | Critical | 6.17/19/20 | Add cable and mechanical joint and rigid connection between same parts; correct separate graph effects. |
+| ARCH-BUILDR06 | 494 | Item duplicated or repaired by install/removal | Critical | 6.23/11 | Remove/reinstall damaged item; preserved custody/condition and exact single item, no implicit repair. |
+| ARCH-BUILDR07 | 495 | Resource debit/refund duplicated under conflict | Critical | 6.23/11 | Competing edits exhaust budget; exact cost/refund policy per committed operation, no double spend. |
+| ARCH-BUILDR08 | 496 | Partial native mutation reported successful | Critical | 6.17/11 | Inject partial native edit failure; no success/P11 coherent publication, actual cleanup tracked. |
+| ARCH-BUILDR09 | 497 | Occupied mount/port invalid after reconfiguration | Critical | 6.17/19/20 | Reconfigure occupied mount or port; reject or atomically valid reconnection, no dangling link. |
+| ARCH-BUILDR10 | 498 | Moving edit invalidates physics/control consistency | Critical | 6.17/18/11 | Edit moving assembly with active control; pose/mapping/control remain coherent or explicit safe rejection. |
+| ARCH-BUILDR11 | 499 | Disconnect destroys still-connected rigid group | Critical | 6.17/11 | Remove one alternate rigid edge; surviving connected group not destroyed; last-path split correct. |
+| ARCH-BUILDR12 | 500 | Editor/camera bypasses permission or pauses world | Critical | 6.23/29/33 | Use editor/free camera in forbidden phase; Game rejects mutation, shared world not implicitly paused. |
+| ARCH-BUILDR13 | 501 | Hidden geometry leaked through diagnostics | Critical | 6.27/7 | Attempt placement touching hidden geometry; denial reason does not reveal unauthorized shape/ID. |
+| ARCH-BUILDR14 | 502 | Live undo rewinds unrelated actions/resources | Critical | 6.26/35 | Request undo after another participant action; no world rewind or unrelated resource reversal; explicit supported operation only. |
+| ARCH-BUILDR15 | 503 | Batch expansion and query work unbounded | Critical | 6.24/39 | Submit bounded oversized batch/query fixture; reject before excess work/alloc, no partial success. |
+| ARCH-BUILDR16 | 504 | Candidate joint/shape unavailable in actual SDK | Critical | 9/11 | Exercise actual pinned SDK joint/shape used by catalog; supported native construction or explicit unavailable and reviewed alternative. |
+| ARCH-BUILDR17 | 505 | Floating tie / snap tolerance inconsistent | High | 6.39 | Family route; individual refinement pending |
+| ARCH-BUILDR18 | 506 | Surface alignment degeneracy or improper mirror | High | 6.30/39 | Family route; individual refinement pending |
+| ARCH-BUILDR19 | 507 | Overspecified editor tools expand MVP | High | 6.42 | Family route; individual refinement pending |
+| ARCH-BUILDR20 | 508 | Persistent reservation/lock unnecessary complexity | High | 6.23/35 | Family route; individual refinement pending |
+| ARCH-BUILDR21 | 509 | Operation coordinator duplicates owner logic | High | 6.41/12 | Family route; individual refinement pending |
+| ARCH-BUILDR22 | 510 | Full-world query/rebuild on every small edit | High | 6.17/13 | Family route; individual refinement pending |
+| ARCH-BUILDR23 | 511 | Warnings misrepresent actual structural safety | High | 6.17/21 | Family route; individual refinement pending |
+| ARCH-BUILDR24 | 512 | Powered deferred edit violates FIFO/outcome contract | Critical | 6.19/39 | Queue powered deferred edit, then revoke/conflict; exact FIFO and actual committed/denied outcome, no speculative apply or replay. |
+
+### [6.17 17-structural-graph-and-assemblies.md](../06-architecture/17-structural-graph-and-assemblies.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Structure / Engine · 8.11/19 · G3/G5 · I/P/F/B. Shared fixture and closure route: Actual cyclic multigraph and native topology, mass/inertia/velocity/load fixtures, structural damage and W1/W2; independent oracle. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-STRUCTR01 | 493 | Functional/physical/nonrigid relations incorrectly unioned | Critical | 6.18/19/20/11 | Graph with rigid, joint, cable and signal relations; independent rigid component oracle unions only rigid edges. |
+| ARCH-STRUCTR02 | 494 | Alternate path or parallel edge missed on deletion | Critical | 11 | Cycle and parallel rigid edges; remove one then last alternative path; split only after connectivity lost. |
+| ARCH-STRUCTR03 | 495 | Affected set omits old members or new rigid neighbors | Critical | 11 | Edit joins old group to new neighbor then splits; affected set includes all old and new connected members, unrelated groups unchanged. |
+| ARCH-STRUCTR04 | 496 | Group identity reuse or stale binding | Critical | 6.25–27/11 | Rebuild/split then use old group binding; stale handle rejected, stable entity IDs correctly remapped. |
+| ARCH-STRUCTR05 | 497 | Body frame/COM/principal inertia confused | Critical | 11 | Asymmetric group body frame vs COM/principal axes; analytic transform and inertia oracle within tolerance. |
+| ARCH-STRUCTR06 | 498 | Collider loses semantic hit owner | Critical | 6.21/11 | Hit one collider among multipart group; exact semantic owner attribution after rebuild. |
+| ARCH-STRUCTR07 | 499 | Mass counted twice or cargo/occupant omitted | Critical | 6.18/11 | Add cargo/seated occupant and component mass; analytic total mass/COM, no omitted or duplicated mass. |
+| ARCH-STRUCTR08 | 500 | Invalid tensor or unsupported solver mass policy | Critical | 9/11 | Provide invalid tensor and unsupported native mass policy; reject/fault explicitly rather than approximate silently. |
+| ARCH-STRUCTR09 | 501 | Split loses rigid velocity field/momentum | Critical | 11 | Split moving rotating assembly; each child gets rigid point velocity field and aggregate momentum within tolerance. |
+| ARCH-STRUCTR10 | 502 | Merge creates spurious energy or loses angular momentum | Critical | 11 | Merge moving asymmetric groups; declared conservation/loss policy and no spurious energy/angular momentum beyond tolerance. |
+| ARCH-STRUCTR11 | 503 | Mixed body kind silently anchors/freezes | Critical | 6.23/11 | Attempt join mixed body kinds; explicit permitted conversion or reject, no silent anchor/freeze. |
+| ARCH-STRUCTR12 | 504 | Joint remap resets axes/limits/control state | Critical | 6.18/11 | Rebuild group with active constrained actuator; remapped axes/limits/control continuation correct or explicit unsupported. |
+| ARCH-STRUCTR13 | 505 | Partial native rebuild corrupts mapping/resources | Critical | 11 | Inject failure during native rebuild; no coherent mapping publication, actual acquired resource custody tracked. |
+| ARCH-STRUCTR14 | 506 | Stale query or copied contact misattributed after rebuild | Critical | 6.21/11 | Retain query/contact then rebuild; stale result cannot target wrong new body/part. |
+| ARCH-STRUCTR15 | 507 | Internal load inferred from unavailable reaction API | Critical | 8/11 | Exercise native API for reaction/load; missing evidence explicitly unavailable, no invented force per link. |
+| ARCH-STRUCTR16 | 508 | Tree/cycle model fails gravity/support/motor loads | Critical | 8/11 | Tree and cyclic supported beam fixtures under gravity/motor load; approximate model validated against declared reference and limitations. |
+| ARCH-STRUCTR17 | 509 | Cyclic solver fails bounded equilibrium/cost | Critical | 8/11/13 | Cycle with bounded solver workload; convergence/error and cost meet declared limits or explicit unavailable/fault. |
+| ARCH-STRUCTR18 | 510 | Missing load evidence treated as safe or exact | Critical | 6.21/11 | Remove load evidence from otherwise eligible fixture; unknown never interpreted as safe or exact, declared fallback applied. |
+| ARCH-STRUCTR19 | 511 | Load damage double counted or unbounded cascade | Critical | 6.21/11 | One contact/load event and cascading break; each eligible damage effect once, bounded cascade or explicit fault. |
+| ARCH-STRUCTR20 | 512 | Unaffected groups rebuilt or excessive WASM high-water | High | 13 | Family route; individual refinement pending |
+| ARCH-STRUCTR21 | 513 | Native warm-start discontinuity destabilizes mechanism | High | 6.18/11 | Family route; individual refinement pending |
+| ARCH-STRUCTR22 | 514 | Semantic dependencies not updated after split | Critical | 6.18–21/11 | Split occupied controlled assembly; actual seat, energy and signal dependencies updated to current graph. |
+| ARCH-STRUCTR23 | 515 | Visible subset falsely presented as full group/load | Critical | 6.27/7 | Project subset of rigid group; no hidden members, full group/load inference or complete claim. |
+| ARCH-STRUCTR24 | 516 | Group revision/derived indexes become second authority | High | 6.25/41 | Family route; individual refinement pending |
+| ARCH-STRUCTR25 | 517 | Graph/assembly/editor cycle or oversized coordinator | High | 6.41/12 | Family route; individual refinement pending |
+| ARCH-STRUCTR26 | 518 | Unverified local rebuild workload exceeds budget | Critical | 8/11/13 | Measure actual local rebuild under W1/W2 topology change; measured tick/heap budget or block candidate. |
+| ARCH-STRUCTR27 | 519 | Numeric tolerances and stiffness weights uncalibrated | High | 6.21/11 | Family route; individual refinement pending |
+| ARCH-STRUCTR28 | 520 | Abstract equations treated as verified native behavior | High | 9/11 | Family route; individual refinement pending |
+
+### [6.18 18-machines-and-mechanical-systems.md](../06-architecture/18-machines-and-mechanical-systems.md)
+
+Owner / planning step / gate / candidate evidence tier: Game Machines / Engine · 8.11/18/19 · G3/G5 · I/B/P. Shared fixture and closure route: Actual actuator/joint/wheel/seat mechanisms, energy and signal causal behavior, limits and continuation; declared physical tolerances. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
+
+| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| ARCH-MACHR01 | 460 | Machine class/category grants artificial capabilities | Critical | 6.41/12 | Give category label without required mechanical capability; no artificial actuation; valid capability works independent of class. |
+| ARCH-MACHR02 | 461 | Mechanical axis/coordinate/reference incorrect | Critical | 11 | Rotate joint/device frames, command known sign; actual axis, reference and movement match analytic oracle. |
+| ARCH-MACHR03 | 462 | Actuator effort applied twice or missing reaction | Critical | 11 | One actuator effort over substeps; correct reaction and one integrated effort, no duplicate impulse. |
+| ARCH-MACHR04 | 463 | Native motor limits/feedback unsupported | Critical | 8/9/11 | Test actual native motor target/limits/feedback through pinned SDK; supported measurements or explicit unavailable. |
+| ARCH-MACHR05 | 464 | Actual work exceeds granted energy | Critical | 6.19/8/11 | Grant finite energy, vary load; actual mechanical work within grant under declared efficiency and tolerance. |
+| ARCH-MACHR06 | 465 | Target speed assumed actual bound | Critical | 6.19/11 | Command target speed with external load; measured actual velocity distinct from target and safety bounds. |
+| ARCH-MACHR07 | 466 | Stall/backdrive/regen double count or free energy | Critical | 6.19/11 | Stall/backdrive/regen cycle; measured work and energy ledger no double credit or free work. |
+| ARCH-MACHR08 | 467 | Grant reused per substep | Critical | 6.19/11 | Split one energy grant across multiple substeps; total consumption never exceeds original grant. |
+| ARCH-MACHR09 | 468 | Transmission duplicates contact or loses reflected load | Critical | 8/11 | Driven wheel/transmission contact; independent torque/load reference, no duplicate contact work or lost reaction. |
+| ARCH-MACHR10 | 469 | Cyclic mechanical coupling unbounded/inconsistent | Critical | 11/13 | Mechanical cycle with bounded iteration; stable defined solution or explicit unsupported, no unbounded traversal. |
+| ARCH-MACHR11 | 470 | Wheel contact/traction unstable or artificial duplicate | Critical | 8/11 | Actual wheel contact and traction under load; declared handling tolerance, no artificial duplicate force. |
+| ARCH-MACHR12 | 471 | Spring/servo/limits create unstable or free motion | Critical | 11 | Actual spring/servo at limits and load; stable bounded movement and no free energy per declared model. |
+| ARCH-MACHR13 | 472 | Physical and control/energy topology conflated | Critical | 6.19/20 | Add/remove mechanical vs signal/energy edges; separate topology and correct device behavior. |
+| ARCH-MACHR14 | 473 | Unauthorized control or incidental arbitration | Critical | 6.20/23 | Competing direct/automatic control and revoked owner; declared permission/arbitration, no incidental winner. |
+| ARCH-MACHR15 | 474 | Seat occupancy/mass/hit representation inconsistent | Critical | 6.21/11 | Seat entry/exit and hit on moving assembly; correct occupant identity, mass and hit representation. |
+| ARCH-MACHR16 | 475 | Joint remap loses device reference/state | Critical | 6.17/11 | Split/rebuild actuated joint; correct device mapping and supported control state continuation. |
+| ARCH-MACHR17 | 476 | Disabled or revoked device continues effect | Critical | 6.21/11 | Disable/revoke powered device; no later unauthorized effort or energy use. |
+| ARCH-MACHR18 | 477 | Diagnostic/limited calculation fabricates data | Critical | 6.27/7 | Limited view lacks feedback; diagnostics explicit unavailable, not invented native output. |
+| ARCH-MACHR19 | 478 | Recovery refills health/resources or rewinds world | Critical | 6.23/26 | Recover machine/character control under mode restrictions; no free resource/health or rewind. |
+| ARCH-MACHR20 | 479 | Missing servo/control continuation after restore | Critical | 6.25/26 | Capture trusted checkpoint with active servo/control; actual restored continuation under declared tolerance. |
+| ARCH-MACHR21 | 480 | Advanced mobility/gearbox scope expands MVP | High | 6.42 | Family route; individual refinement pending |
+| ARCH-MACHR22 | 481 | Cross-domain imports become cyclic | High | 6.41/12 | Family route; individual refinement pending |
+| ARCH-MACHR23 | 482 | Excessive per-device queries/allocations/solver cost | High | 13 | Family route; individual refinement pending |
+| ARCH-MACHR24 | 483 | Numerical gains/efficiencies/loss limits uncalibrated | High | 6.19/11 | Family route; individual refinement pending |
+| ARCH-MACHR25 | 484 | Mathematical reference mistaken for actual SDK proof | High | 9/11 | Family route; individual refinement pending |
+| ARCH-MACHR26 | 485 | Unclear multi-turn/zero-rate representation | High | 11/39 | Family route; individual refinement pending |
+
+Batch inventory: 188 source definitions; 131 explicit Critical, each with a distinct candidate assertion.
