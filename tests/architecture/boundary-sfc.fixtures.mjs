@@ -51,8 +51,8 @@ try{
   put(C+'main.ts','import App from "./App.vue"; export {App};');
   put(C+'App.vue','<script setup lang="ts">import X from "@/app/shared/components/atoms/X.vue";</script><template><X/></template>');
   put(C+'app/shared/components/atoms/X.vue','<template><p>ok</p></template>');
-  put(C+'app/shared/components/atoms/helper.ts','export default {};');
-  put(C+'app/shared/components/atoms/External.vue','<script lang="ts" src="./helper.ts"></script>');
+  put(C+'app/shared/components/atoms/External/helper.ts','export default {};');
+  put(C+'app/shared/components/atoms/External/External.vue','<script lang="ts" src="./helper.ts"></script>');
   const resolver=createBoundaryResolver(sandbox);
   const pos=resolver.scan();
   check('positive-project',pos.issues.map(e=>e.code),[]);
