@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-07  
 **Pinned source revision:** djakuzi/build-and-break 6271339f3fc285480c97b46be3209c9c030bad96.  
-**Status:** inventory in progress; no practical qualification.  
+**Status:** source inventory complete, candidate assertions PARTIAL; no practical qualification.  
 **Sources:** [Roadmap](00-roadmap-plan.md), [Scope](01-scope-and-acceptance-baseline.md), [Delivery](02-delivery-strategy-and-milestone-model.md), [Risk model](03-risk-prioritization-and-evidence-model.md), [Prior network slice](07-network-risk-backlog-foundation-and-protocol.md), [Testing](../07-networking/51-network-testing-architecture.md), [Review](../07-networking/52-networking-architecture-review.md).
 
 Preserve source-qualified key, original ID/fields, pinned revision and line; add canonical aliases explicitly where 7.52 controls. Every Critical receives a separate candidate /A01 (source-qualified) action/oracle, not an executable fixture or observed result. All PARTIAL pending exact applicable tier(s), fixture/version, quantitative bounds, oracle revision, WP ID and authorized environment. High retains family route and original mitigation when supplied. All OPEN; actual NOT_RUN or BLOCKED, never empirical PASS. Failure holds dependent work, retains evidence, bounded corrective or reviewed alternative. No scope reduction, actual provider access, installation, source edits or tests in8. Source gates historical; later explicit supersessions control. Game/Engine remain network-agnostic, trusted history never network checkpoint. Actual P11 only; unexpected partial mutation faults, not blanket rollback; later delivery failure does not undo commit.
@@ -890,3 +890,111 @@ Owner / roadmap step / gate families / candidate evidence: Architecture / Verifi
 | NET-REVR24 | 406 | Document progress presented as game progress | High | Separate milestone and release evidence | 8/16 | Family route; individual refinement pending |
 
 Batch inventory: 236 definitions, 185 Critical.
+
+## 4. Consolidated source audit
+
+| Source | Risk definitions | Critical | High |
+| --- | ---: | ---: | ---: |
+| [7.30](../07-networking/30-state-synchronization-architecture.md) | 29 | 26 | 3 |
+| [7.31](../07-networking/31-participant-state-and-full-snapshot.md) | 28 | 25 | 3 |
+| [7.32](../07-networking/32-delta-snapshot-and-baselines.md) | 27 | 24 | 3 |
+| [7.33](../07-networking/33-entity-and-component-synchronization.md) | 28 | 25 | 3 |
+| [7.34](../07-networking/34-structural-and-physics-synchronization.md) | 29 | 26 | 3 |
+| [7.35](../07-networking/35-gameplay-state-and-event-synchronization.md) | 29 | 26 | 3 |
+| [7.36](../07-networking/36-state-validation-and-resynchronization.md) | 28 | 25 | 3 |
+| [7.37](../07-networking/37-latency-and-network-adaptation.md) | 28 | 20 | 8 |
+| [7.38](../07-networking/38-snapshot-interpolation-and-extrapolation.md) | 28 | 22 | 6 |
+| [7.39](../07-networking/39-client-prediction-and-reconciliation.md) | 28 | 22 | 6 |
+| [7.40](../07-networking/40-lag-compensation-and-host-advantage.md) | 29 | 22 | 7 |
+| [7.41](../07-networking/41-connection-failure-architecture.md) | 30 | 25 | 5 |
+| [7.42](../07-networking/42-reconnection-and-session-recovery.md) | 32 | 28 | 4 |
+| [7.43](../07-networking/43-match-interruption-and-host-failure.md) | 32 | 27 | 5 |
+| [7.44](../07-networking/44-browser-lifecycle-and-network-cleanup.md) | 32 | 26 | 6 |
+| [7.45](../07-networking/45-network-security-and-privacy.md) | 36 | 30 | 6 |
+| [7.46](../07-networking/46-network-resource-protection-and-diagnostics.md) | 40 | 32 | 8 |
+| [7.47](../07-networking/47-network-performance-and-infrastructure-budgets.md) | 36 | 26 | 10 |
+| [7.48](../07-networking/48-complete-network-integration.md) | 36 | 31 | 5 |
+| [7.49](../07-networking/49-complete-protocol-and-public-contracts.md) | 36 | 30 | 6 |
+| [7.50](../07-networking/50-complete-networking-project-structure.md) | 30 | 23 | 7 |
+| [7.51](../07-networking/51-network-testing-architecture.md) | 34 | 26 | 8 |
+| [7.52](../07-networking/52-networking-architecture-review.md) | 24 | 17 | 7 |
+| Total | 709 | 584 | 125 |
+
+Original risk rows and source locators retained. 7.30–38 original four fields, 7.39–44/46–52 original five fields, 7.45 severity precedes risk statement. During review the candidate assertions of all30 Critical 7.45 entries were realigned to their exact source statements; original rows unchanged. Counts match 7.52, including its own24/17 review definitions verified independently. Source-gate references are not current execution permissions.
+
+| Networking slice | Definitions | Critical | High |
+| --- | ---: | ---: | ---: |
+| 8.7 / 7.1–29 | 807 | 685 | 122 |
+| 8.8 / 7.30–52 | 709 | 584 | 125 |
+| Combined | 1516 | 1269 | 247 |
+
+All1516 canonical identities unique. 7.36 NET-RESR01..28 remains unchanged. 7.46 original NET-RESR01..40 mapped to NET-RSRCR01..40 in explicit per-row canonical column. 28 historical bare-ID collisions, no lost records. All40 risk aliases checked against7.52; 19 decision aliases NET-RES01..19→NET-RSRC01..19 remain controlling, not additional risk records. Source path/ID mandatory for historical overlap. No historical source edits. Counts represent registered obligations, not observed defects. All1269 candidate critical assertions across both slices PARTIAL, all247 High family routes retained; no actual mitigation or fully executable per-risk claim.
+
+## 5. Priority and controlling supersessions
+
+Candidate early investigation seeds (78): NET-SYNCR02, NET-SYNCR05, NET-SYNCR11, NET-SYNCR15, NET-SYNCR28, NET-FULLR10, NET-FULLR13, NET-FULLR24, NET-DELTAR01, NET-DELTAR10, NET-DELTAR21, NET-DELTAR23, NET-ENTR01, NET-ENTR18, NET-STRUCTR05, NET-STRUCTR12, NET-STRUCTR25, NET-GAMER12, NET-GAMER15, NET-GAMER18, NET-RESR01, NET-RESR02, NET-RESR09, NET-RESR21, NET-LATR15, NET-LATR19, NET-VISR01, NET-VISR05, NET-PREDR18, NET-LAGR01, NET-FAILR06, NET-FAILR13, NET-FAILR15, NET-FAILR16, NET-RECOR01, NET-RECOR05, NET-RECOR09, NET-RECOR11, NET-RECOR22, NET-RECOR23, NET-RECOR25, NET-STOPR01, NET-STOPR11, NET-STOPR14, NET-STOPR22, NET-BROWR02, NET-BROWR15, NET-BROWR16, NET-BROWR22, NET-SECR03, NET-SECR11, NET-SECR19, NET-SECR27, NET-RSRCR01, NET-RSRCR06, NET-RSRCR13, NET-RSRCR15, NET-RSRCR17, NET-RSRCR32, NET-PERFR02, NET-PERFR03, NET-PERFR06, NET-PERFR09, NET-PERFR11, NET-PERFR14, NET-PERFR18, NET-INTR01, NET-INTR25, NET-CONR01, NET-CONR17, NET-TREER04, NET-TESTR01, NET-TESTR12, NET-TESTR20, NET-REVR04, NET-REVR06, NET-REVR10, NET-REVR14.
+
+These are candidates, not all necessarily PRIO-0; assign by actual blocking reach and due gate in8.9/24. Other Critical records provisionally PRIO-1 before dependent milestone; qualification PRIO-2 and later due review PRIO-3 when appropriate. High risks may be effective blockers. Source severity unchanged. Exact readiness depends on hard prerequisites and authorization.
+
+- G1/G2: actual pinned SDK public capability, viable approved profile and physical devices, no unapproved default/paid service. Native allocation and HOL unknown blocks hard qualification, not zero. Logical close and timeout do not prove actual release; one unresolved retired group blocks new remote acquisition under7.44.
+- G3/G6: default-deny unresolved semantic leaves; Game source-neutral, one authoritative Full, two Limited players, Solo no transport acquisition. Actual P11 only; unexpected partial precommit mutation faults, no blanket rollback. Scoped Full is not trusted checkpoint, Delta only exact applied-and-retained pin. Event-time and current scope required. No hidden data or unauthorized truncation. Visual interpolation display-only; prediction/extrapolation disabled by default, historical lag compensation not MVP.
+- G4/G7: same surviving original Authority and verified current proof; no migration/reload recovery. Exact Q rotation and receipt, no R until1007 observed. Fresh scoped state and704 appliedAndRetained not sufficient for consumer readiness;1009 is arm only, both activation observations, actual safe neutral/revoked proof and absence of conflicting accepted FIFO, current context/deadline before actual runner activation. No hidden step or FIFO erase/replay. 603/604 current own exact status only after actual recovery active, per7.52 correction of7.49. If safety impossible, nonadvancing terminal transition; committed result preserved, unknown not no-result or winner.
+- Exact numeric candidates from7.47/52: ordinary8KiB complete frame,64KiB/s and96 units/s sender ordinary,32KiB/32 sender burst, receiver192KiB/128 token cap, ingress128KiB/128 incl16 reserve, out256KiB/256 incl32 reserve. Bulk32KiB/s and16/s,4KiB frame/3072 raw,903 metadata<=512B. Remote document<=2.5MiB plus conservative encoded charge and10s margin within clipped120s/parent deadline, Blueprint<=2MiB; Local4MiB and deadline. Source and reassembly each4MiB aggregate. No compression. Logical budgets distinct from native peak. 60Hz Game,10/8/5Hz publication opportunities, no hidden catchup,250ms input lease unchanged. Exact profile feasibility measured later.
+- W1 100 components/25 dynamic bodies/12 active joints; W2 300/75/40 with two participants, topology churn and actual authorized projections. W3 600/150/80 exploratory. Actual encoded bytes, CPU/memory and HOL required; hypothetical scalar calculation not measured JSON. W2 failure blocks affected profile, not permission to cut scope. Full-only first, Delta conditional immutable profile if qualified.
+- All584 Critical plans have distinct action/oracle but exact executable fixture, oracle revision, applicable conjunctive tiers, numeric tolerances, actual environment and WP ID/permission still need closure. 125 High family routes likewise require refinement when fixture does not distinguish individual failure. Known missing prerequisite BLOCKED, others NOT_RUN; no per-row empirical status counts invented. No mitigation or accepted residual. Failure holds dependent work, retains evidence, bounded rework or reviewed alternative.
+
+## 6. Decisions
+
+| ID | Topic | Decision |
+| --- | --- | --- |
+| ROAD-NSR01 | Source inventory | 709 original source definitions from7.30–52 preserved, including severity-first security table and review risks. |
+| ROAD-NSR02 | Critical assertions | 584 individually authored candidate action/oracle pairs; all PARTIAL, no empirical evidence. |
+| ROAD-NSR03 | Noncritical routing | 125 High records retained, family route and original mitigation where present; individual refinement and effective blocker triage pending. |
+| ROAD-NSR04 | Alias fidelity | 7.36 NET-RESR unchanged; all40 7.46 risks mapped to NET-RSRCR, preserve original source and 28 bare-ID collisions. 19 decision aliases remain controlling, not new rows. |
+| ROAD-NSR05 | Scoped state and visual truth | One committed boundary, exact per-recipient base/ACK, revoked facts unavailable; visual interpolation separate, prediction/extrapolation off by default. |
+| ROAD-NSR06 | Failure and recovery | Same surviving Authority, current proof, exact bounded Q transaction, preserved semantic high-water/FIFO and actual consumer/activation barrier; no hidden tick or migration. |
+| ROAD-NSR07 | Safety and privacy | Actual neutral/revoked proof and absence of conflicting pending accepted FIFO, or nonadvancing end; bounded codec and ledger, no secret/hidden facts. |
+| ROAD-NSR08 | Performance and provider gate | Actual W1/W2 complete scoped encoding and measured CPU/native/HOL, approved profile, final numeric supersessions; W3 exploratory. |
+| ROAD-NSR09 | Merged networking inventory | 1516 canonical definitions,1269 Critical,247 High; per-source review counts agree, no loss from aliases or duplicate counting. |
+| ROAD-NSR10 | Handoff | 8.9 cross-domain effective blockers and dependencies, later exact executable fixtures/packages/evidence; no source or provider changes. |
+
+## 7. Verification and remaining gaps
+
+- 23 consecutive source sections: PASS (source/planning only)
+- 709 source definitions,584 Critical,125 High: PASS (source/planning only)
+- Source-specific table layouts retained: PASS (source/planning only)
+- Each Critical row has separate authored candidate assertion: PASS (source/planning only)
+- All High rows retain family closure: PASS (source/planning only)
+- 22 pre-review per-document totals agree with7.52: PASS (source/planning only)
+- 24 review definitions/17 Critical verified separately: PASS (source/planning only)
+- All40 risk aliases match7.52, 19 decision aliases acknowledged: PASS (source/planning only)
+- 28 historical bare-ID collisions preserved, no canonical collision: PASS (source/planning only)
+- Prior slice readback807/685/122: PASS (source/planning only)
+- Merged1516 unique canonical risks,1269 Critical,247 High: PASS (source/planning only)
+- All relative links resolve: PASS (source/planning only)
+- Early candidate identifiers resolve: PASS (source/planning only)
+- No actual PASS in assertion rows: PASS (source/planning only)
+
+All source documents read at pinned revision in three bounded batches. Static checks validate structure and counts, not exhaustive semantic review or implementation. G9 remains blocked. No runtime, native/SDK execution, network traffic, install, compile, benchmark, provider activation, source changes, spend or release. 8.9 consolidates cross-domain dependencies including Roadmap risks and unresolved mapping gaps; 8.10–23 exact fixture/contracts;8.24/27/29/30 actual package graph and evidence-plan audit. No Blind modification. Final file readback and diff verified separately.
+
+## 8. New planning risks
+
+| ID | Risk | Severity | Mitigation | Gate |
+| --- | --- | --- | --- | --- |
+| ROAD-NSRR01 | Historical NET-RESR collision overwrites state or resource risk | Critical | Source-qualified identity and all40 canonical aliases verified | 8.9/30 |
+| ROAD-NSRR02 | Scoped Full mistaken for trusted full continuation | Critical | Independent capability and recipient validation, no native checkpoint transfer | 8.13/20 |
+| ROAD-NSRR03 | Delta acknowledgement implies unknown retained base | Critical | Exact appliedAndRetained pin and ordered promotion fixture | 8.13/20 |
+| ROAD-NSRR04 | Scope revocation leaks through cache/visual/event | Critical | Recheck eligibility at offer/use, purge revoked samples | 8.13/17/20 |
+| ROAD-NSRR05 | Resync used to skip wire sequence | Critical | Exact current route fault and no705 repair | 8.13/20 |
+| ROAD-NSRR06 | Recovery arm or queued release treated as actual safe activation | Critical | Actual neutral/revoked proof plus no conflicting FIFO and both observed barriers | 8.13/22 |
+| ROAD-NSRR07 | Guest promotes or invents terminal outcome | Critical | Original surviving authority only, actual committed terminal fact or unknown | 8.22 |
+| ROAD-NSRR08 | Logical close or timeout masks unresolved SDK custody | Critical | Actual release evidence and one unresolved retired-group limit | 8.14/27 |
+| ROAD-NSRR09 | W2 size/CPU/HOL failure hidden by truncation or unapproved profile | Critical | Measure actual W1/W2 and preserve mandatory scope | 8.14/15 |
+| ROAD-NSRR10 | Unresolved semantic leaf enabled in registry | Critical | Default deny and exact owner contract before enable | 8.13/20 |
+| ROAD-NSRR11 | Risk source row receives unrelated assertion due column/order drift | Critical | Preserve source layout and semantic review against original wording; explicit correction | 8.9/27/30 |
+| ROAD-NSRR12 | Optional prediction or historical compensation enabled by test plan | High | Negative/conditional fixture only, reviewed change required | 8.17/20 |
+| ROAD-NSRR13 | Family route remains without exact test package | High | Resolve individual obligations and WPs before due gate | 8.9/24/29 |
+| ROAD-NSRR14 | Design checks counted as practical release proof | High | Separate evidence status, current artifact and actual required tier | 8.27/30 |
+| ROAD-NSRR15 | Repeated risk topics counted as separate observed bugs | High | Preserve row provenance and shared causal links, no defect count claim | 8.9/30 |
+
+All open. Next **8.9 — Cross-Domain Risk Dependencies & Blockers**.
