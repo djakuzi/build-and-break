@@ -2893,7 +2893,313 @@ Exact line references in linked pinned 8.4–8.8. Oracle line means existing **c
 
 ## Appendix B — Roadmap risk obligation index (pre-8.27)
 
-PENDING ROADMAP INDEX
+### [01 Roadmap risks](01-scope-and-acceptance-baseline.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-SCPR01 | 250 | Critical |
+| ROAD-SCPR02 | 251 | Critical |
+| ROAD-SCPR03 | 252 | Critical |
+| ROAD-SCPR04 | 253 | Critical |
+| ROAD-SCPR05 | 254 | Critical |
+| ROAD-SCPR06 | 255 | Critical |
+| ROAD-SCPR07 | 256 | Critical |
+| ROAD-SCPR08 | 257 | Critical |
+| ROAD-SCPR09 | 258 | Critical |
+| ROAD-SCPR10 | 259 | Critical |
+| ROAD-SCPR11 | 260 | High |
+| ROAD-SCPR12 | 261 | High |
+| ROAD-SCPR13 | 262 | High |
+| ROAD-SCPR14 | 263 | High |
+| ROAD-SCPR15 | 264 | High |
+| ROAD-SCPR16 | 265 | High |
+
+### [02 Roadmap risks](02-delivery-strategy-and-milestone-model.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-DELR01 | 287 | Critical |
+| ROAD-DELR02 | 288 | Critical |
+| ROAD-DELR03 | 289 | Critical |
+| ROAD-DELR04 | 290 | Critical |
+| ROAD-DELR05 | 291 | Critical |
+| ROAD-DELR06 | 292 | Critical |
+| ROAD-DELR07 | 293 | Critical |
+| ROAD-DELR08 | 294 | Critical |
+| ROAD-DELR09 | 295 | Critical |
+| ROAD-DELR10 | 296 | Critical |
+| ROAD-DELR11 | 297 | Critical |
+| ROAD-DELR12 | 298 | Critical |
+| ROAD-DELR13 | 299 | Critical |
+| ROAD-DELR14 | 300 | High |
+| ROAD-DELR15 | 301 | High |
+| ROAD-DELR16 | 302 | High |
+| ROAD-DELR17 | 303 | High |
+| ROAD-DELR18 | 304 | High |
+| ROAD-DELR19 | 305 | High |
+| ROAD-DELR20 | 306 | High |
+
+### [03 Roadmap risks](03-risk-prioritization-and-evidence-model.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-RISKR01 | 352 | Critical |
+| ROAD-RISKR02 | 353 | Critical |
+| ROAD-RISKR03 | 354 | Critical |
+| ROAD-RISKR04 | 355 | Critical |
+| ROAD-RISKR05 | 356 | Critical |
+| ROAD-RISKR06 | 357 | Critical |
+| ROAD-RISKR07 | 358 | Critical |
+| ROAD-RISKR08 | 359 | Critical |
+| ROAD-RISKR09 | 360 | Critical |
+| ROAD-RISKR10 | 361 | Critical |
+| ROAD-RISKR11 | 362 | Critical |
+| ROAD-RISKR12 | 363 | Critical |
+| ROAD-RISKR13 | 364 | Critical |
+| ROAD-RISKR14 | 365 | Critical |
+| ROAD-RISKR15 | 366 | Critical |
+| ROAD-RISKR16 | 367 | Critical |
+| ROAD-RISKR17 | 368 | Critical |
+| ROAD-RISKR18 | 369 | High |
+| ROAD-RISKR19 | 370 | High |
+| ROAD-RISKR20 | 371 | High |
+| ROAD-RISKR21 | 372 | High |
+| ROAD-RISKR22 | 373 | High |
+| ROAD-RISKR23 | 374 | High |
+| ROAD-RISKR24 | 375 | High |
+
+### [04 Roadmap risks](04-design-and-technology-risk-backlog.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-DTRR01 | 1918 | Critical |
+| ROAD-DTRR02 | 1919 | Critical |
+| ROAD-DTRR03 | 1920 | Critical |
+| ROAD-DTRR04 | 1921 | Critical |
+| ROAD-DTRR05 | 1922 | Critical |
+| ROAD-DTRR06 | 1923 | Critical |
+| ROAD-DTRR07 | 1924 | Critical |
+| ROAD-DTRR08 | 1925 | Critical |
+| ROAD-DTRR09 | 1926 | Critical |
+| ROAD-DTRR10 | 1927 | High |
+| ROAD-DTRR11 | 1928 | High |
+| ROAD-DTRR12 | 1929 | High |
+| ROAD-DTRR13 | 1930 | High |
+| ROAD-DTRR14 | 1931 | High |
+| ROAD-DTRR15 | 1932 | High |
+
+### [05 Roadmap risks](05-architecture-risk-backlog-core-and-game.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-ACGR01 | 888 | Critical |
+| ROAD-ACGR02 | 889 | Critical |
+| ROAD-ACGR03 | 890 | Critical |
+| ROAD-ACGR04 | 891 | Critical |
+| ROAD-ACGR05 | 892 | Critical |
+| ROAD-ACGR06 | 893 | Critical |
+| ROAD-ACGR07 | 894 | Critical |
+| ROAD-ACGR08 | 895 | Critical |
+| ROAD-ACGR09 | 896 | Critical |
+| ROAD-ACGR10 | 897 | Critical |
+| ROAD-ACGR11 | 898 | High |
+| ROAD-ACGR12 | 899 | High |
+| ROAD-ACGR13 | 900 | High |
+| ROAD-ACGR14 | 901 | High |
+| ROAD-ACGR15 | 902 | High |
+
+### [06 Roadmap risks](06-architecture-risk-backlog-client-and-integration.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-ACIR01 | 545 | Critical |
+| ROAD-ACIR02 | 546 | Critical |
+| ROAD-ACIR03 | 547 | Critical |
+| ROAD-ACIR04 | 548 | Critical |
+| ROAD-ACIR05 | 549 | Critical |
+| ROAD-ACIR06 | 550 | Critical |
+| ROAD-ACIR07 | 551 | Critical |
+| ROAD-ACIR08 | 552 | Critical |
+| ROAD-ACIR09 | 553 | Critical |
+| ROAD-ACIR10 | 554 | Critical |
+| ROAD-ACIR11 | 555 | High |
+| ROAD-ACIR12 | 556 | High |
+| ROAD-ACIR13 | 557 | High |
+| ROAD-ACIR14 | 558 | High |
+| ROAD-ACIR15 | 559 | High |
+
+### [07 Roadmap risks](07-network-risk-backlog-foundation-and-protocol.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-NFPR01 | 1122 | Critical |
+| ROAD-NFPR02 | 1123 | Critical |
+| ROAD-NFPR03 | 1124 | Critical |
+| ROAD-NFPR04 | 1125 | Critical |
+| ROAD-NFPR05 | 1126 | Critical |
+| ROAD-NFPR06 | 1127 | Critical |
+| ROAD-NFPR07 | 1128 | Critical |
+| ROAD-NFPR08 | 1129 | Critical |
+| ROAD-NFPR09 | 1130 | Critical |
+| ROAD-NFPR10 | 1131 | Critical |
+| ROAD-NFPR11 | 1132 | Critical |
+| ROAD-NFPR12 | 1133 | High |
+| ROAD-NFPR13 | 1134 | High |
+| ROAD-NFPR14 | 1135 | High |
+| ROAD-NFPR15 | 1136 | High |
+
+### [08 Roadmap risks](08-network-risk-backlog-sync-and-recovery.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-NSRR01 | 984 | Critical |
+| ROAD-NSRR02 | 985 | Critical |
+| ROAD-NSRR03 | 986 | Critical |
+| ROAD-NSRR04 | 987 | Critical |
+| ROAD-NSRR05 | 988 | Critical |
+| ROAD-NSRR06 | 989 | Critical |
+| ROAD-NSRR07 | 990 | Critical |
+| ROAD-NSRR08 | 991 | Critical |
+| ROAD-NSRR09 | 992 | Critical |
+| ROAD-NSRR10 | 993 | Critical |
+| ROAD-NSRR11 | 994 | Critical |
+| ROAD-NSRR12 | 995 | High |
+| ROAD-NSRR13 | 996 | High |
+| ROAD-NSRR14 | 997 | High |
+| ROAD-NSRR15 | 998 | High |
+
+### [09 Roadmap risks](09-cross-domain-risk-dependencies-and-gates.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-XDGR01 | 343 | Critical |
+| ROAD-XDGR02 | 344 | Critical |
+| ROAD-XDGR03 | 345 | Critical |
+| ROAD-XDGR04 | 346 | Critical |
+| ROAD-XDGR05 | 347 | Critical |
+| ROAD-XDGR06 | 348 | Critical |
+| ROAD-XDGR07 | 349 | Critical |
+| ROAD-XDGR08 | 350 | Critical |
+| ROAD-XDGR09 | 351 | Critical |
+| ROAD-XDGR10 | 352 | Critical |
+| ROAD-XDGR11 | 353 | Critical |
+| ROAD-XDGR12 | 354 | High |
+| ROAD-XDGR13 | 355 | High |
+| ROAD-XDGR14 | 356 | High |
+| ROAD-XDGR15 | 357 | High |
+| ROAD-XDGR16 | 358 | High |
+| ROAD-XDGR17 | 359 | Critical |
+| ROAD-XDGR18 | 360 | High |
+
+### [10 Roadmap risks](10-foundation-and-toolchain-qualification-plan.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-FTQR01 | 226 | Critical |
+| ROAD-FTQR02 | 227 | Critical |
+| ROAD-FTQR03 | 228 | High |
+| ROAD-FTQR04 | 229 | Critical |
+| ROAD-FTQR05 | 230 | Critical |
+| ROAD-FTQR06 | 231 | High |
+| ROAD-FTQR07 | 232 | Critical |
+| ROAD-FTQR08 | 233 | Critical |
+| ROAD-FTQR09 | 234 | Critical |
+| ROAD-FTQR10 | 235 | Critical |
+| ROAD-FTQR11 | 236 | Critical |
+| ROAD-FTQR12 | 237 | Critical |
+| ROAD-FTQR13 | 238 | Critical |
+| ROAD-FTQR14 | 239 | Critical |
+| ROAD-FTQR15 | 240 | Critical |
+| ROAD-FTQR16 | 241 | High |
+| ROAD-FTQR17 | 242 | Critical |
+| ROAD-FTQR18 | 243 | High |
+| ROAD-FTQR19 | 244 | Critical |
+| ROAD-FTQR20 | 245 | High |
+
+### [11 Roadmap risks](11-physics-and-structural-feasibility-plan.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-PFQR01 | 212 | Critical |
+| ROAD-PFQR02 | 213 | Critical |
+| ROAD-PFQR03 | 214 | Critical |
+| ROAD-PFQR04 | 215 | Critical |
+| ROAD-PFQR05 | 216 | Critical |
+| ROAD-PFQR06 | 217 | Critical |
+| ROAD-PFQR07 | 218 | Critical |
+| ROAD-PFQR08 | 219 | Critical |
+| ROAD-PFQR09 | 220 | Critical |
+| ROAD-PFQR10 | 221 | High |
+| ROAD-PFQR11 | 222 | Critical |
+| ROAD-PFQR12 | 223 | Critical |
+| ROAD-PFQR13 | 224 | Critical |
+| ROAD-PFQR14 | 225 | Critical |
+| ROAD-PFQR15 | 226 | Critical |
+| ROAD-PFQR16 | 227 | Critical |
+| ROAD-PFQR17 | 228 | Critical |
+| ROAD-PFQR18 | 229 | Critical |
+| ROAD-PFQR19 | 230 | Critical |
+| ROAD-PFQR20 | 231 | Critical |
+| ROAD-PFQR21 | 232 | Critical |
+| ROAD-PFQR22 | 233 | High |
+| ROAD-PFQR23 | 234 | High |
+| ROAD-PFQR24 | 235 | Critical |
+
+### [12 Roadmap risks](12-gameplay-prototype-plan.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-GPPR01 | 167 | Critical |
+| ROAD-GPPR02 | 168 | High |
+| ROAD-GPPR03 | 169 | Critical |
+| ROAD-GPPR04 | 170 | Critical |
+| ROAD-GPPR05 | 171 | Critical |
+| ROAD-GPPR06 | 172 | Critical |
+| ROAD-GPPR07 | 173 | Critical |
+| ROAD-GPPR08 | 174 | Critical |
+| ROAD-GPPR09 | 175 | Critical |
+| ROAD-GPPR10 | 176 | Critical |
+| ROAD-GPPR11 | 177 | Critical |
+| ROAD-GPPR12 | 178 | Critical |
+| ROAD-GPPR13 | 179 | Critical |
+| ROAD-GPPR14 | 180 | High |
+| ROAD-GPPR15 | 181 | High |
+| ROAD-GPPR16 | 182 | High |
+| ROAD-GPPR17 | 183 | Critical |
+| ROAD-GPPR18 | 184 | High |
+| ROAD-GPPR19 | 185 | Critical |
+| ROAD-GPPR20 | 186 | High |
+
+### [13 Roadmap risks](13-domain-contract-and-input-safety-plan.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-DCQR01 | 198 | Critical |
+| ROAD-DCQR02 | 199 | Critical |
+| ROAD-DCQR03 | 200 | Critical |
+| ROAD-DCQR04 | 201 | Critical |
+| ROAD-DCQR05 | 202 | Critical |
+| ROAD-DCQR06 | 203 | Critical |
+| ROAD-DCQR07 | 204 | Critical |
+| ROAD-DCQR08 | 205 | Critical |
+| ROAD-DCQR09 | 206 | Critical |
+| ROAD-DCQR10 | 207 | Critical |
+| ROAD-DCQR11 | 208 | Critical |
+| ROAD-DCQR12 | 209 | Critical |
+| ROAD-DCQR13 | 210 | Critical |
+| ROAD-DCQR14 | 211 | Critical |
+| ROAD-DCQR15 | 212 | Critical |
+| ROAD-DCQR16 | 213 | Critical |
+| ROAD-DCQR17 | 214 | Critical |
+| ROAD-DCQR18 | 215 | Critical |
+| ROAD-DCQR19 | 216 | Critical |
+| ROAD-DCQR20 | 217 | High |
+| ROAD-DCQR21 | 218 | Critical |
+| ROAD-DCQR22 | 219 | High |
+| ROAD-DCQR23 | 220 | Critical |
+| ROAD-DCQR24 | 221 | High |
+
+PENDING ROADMAP INDEX PART 2
 
 ## Appendix C — Unnumbered question-section register
 
