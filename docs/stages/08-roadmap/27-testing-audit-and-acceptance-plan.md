@@ -122,7 +122,7 @@ Exact original IDs8.1. All NOT_RUN/BLOCKED as source, no acceptance passed. Q19 
 
 ## 7. Individual risk record and closure workflow
 
-Appendix A is an exhaustive individual obligation **index**, not completed oracle design. Each canonical risk ID defines unique RA-<canonical risk ID> (same source identity, not new source risk). Resolve exact pinned backlog definition line, source original doc heading and original source line; canonical NET-RSRCR01–40 only for7.46,7.36 NET-RESR unchanged. Source severity/owner/due priority/route/mitigation from exact row and section, not overwritten. Definition and candidate oracle line distinct for39 TS critical assertions; all other critical candidate oracle in same row. 27 GDD/Art/UX named entries have individual route in row; REFINE denotes remaining noncritical source family route. Existing linked assertions candidate additional evidence, not sufficient closure. For each RA, review actual risk consequence, current owner and due WP/Q/G, exact source assertion/route, allocate concrete scenario assertions with fixture, independent expected facts, tolerance/cap, required tiers and exact scope/revision/status. REFINE requires source risk text and source mitigation/route, concrete reproducer and independent oracle with owner before applicable implementation/qualification; no generic family PASS or automatically inverted risk text as valid oracle. Direct link must explicitly prove individual invariant. Gap BLOCKED if required oracle/cap/leaf not defined or actual evidence unavailable. All mappings remain PARTIAL and assertions NOT_RUN or already BLOCKED; risks OPEN. 2695 risks, 1954 Critical; 714 require further individual source-oracle refinement. 221 question sections separate QSEC-8.4-L<line>, preserve original quoted heading/range/item; before due gate enumerate each item and record scope/owner/decision or exact assertion, not automatically merge repeated questions. Roadmap obligations RR-<ID> resolve exact source mitigation and due-stage check; static PLAN/A if actual document/process invariant only, never substitutes native/route/owner proof.
+Appendix A is an exhaustive individual obligation **index**, not completed oracle design. Each canonical risk ID defines unique RA-<canonical risk ID> (same source identity, not new source risk). Resolve exact pinned backlog definition line, source original doc heading and original source line; canonical NET-RSRCR01–40 only for7.46,7.36 NET-RESR unchanged. Source severity/owner/due priority/route/mitigation from exact row and section, not overwritten. Definition and candidate oracle line distinct for39 TS critical assertions; all other critical candidate oracle in same row. 27 GDD/Art/UX named entries have individual route in row; REFINE denotes remaining noncritical source family route. Existing linked assertions candidate additional evidence, not sufficient closure. For each RA, review actual risk consequence, current owner and due WP/Q/G, exact source assertion/route, allocate concrete scenario assertions with fixture, independent expected facts, tolerance/cap, required tiers and exact scope/revision/status. REFINE requires source risk text and source mitigation/route, concrete reproducer and independent oracle with owner before applicable implementation/qualification; no generic family PASS or automatically inverted risk text as valid oracle. Direct link must explicitly prove individual invariant. Gap BLOCKED if required oracle/cap/leaf not defined or actual evidence unavailable. All mappings remain PARTIAL and assertions NOT_RUN or already BLOCKED; risks OPEN. 2695 risks, 1954 Critical; 714 require further individual source-oracle refinement. 221 question sections separate QSEC-8.4-L<line>, preserve original quoted heading/range/item; before due gate enumerate each item and record scope/owner/decision or exact assertion, not automatically merge repeated questions. All 534 prior Roadmap risks (426 Critical) are indexed individually in Appendix B, with 18 new risks in §9, total 552 (441 Critical). Roadmap obligations RR-<ID> resolve exact source mitigation and due-stage check; static PLAN/A if actual document/process invariant only, never substitutes native/route/owner proof.
 
 **Direct assertion validation:** 276 exact source assertion rows from8.10–23, 797 distinct direct original risk IDs, all resolve in Appendix A; 1898 original rows have no direct subplan assertion link, not necessarily no source oracle. Exact links extracted from assertion row risk columns, not from cross-product union in8.25. Existing source candidates remain PARTIAL / NOT_RUN / BLOCKED; all actual coverage unproven.
 
@@ -3199,7 +3199,363 @@ Exact line references in linked pinned 8.4–8.8. Oracle line means existing **c
 | ROAD-DCQR23 | 220 | Critical |
 | ROAD-DCQR24 | 221 | High |
 
-PENDING ROADMAP INDEX PART 2
+### [14 Roadmap risks](14-transport-and-infrastructure-feasibility-plan.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-TFQR01 | 177 | Critical |
+| ROAD-TFQR02 | 178 | Critical |
+| ROAD-TFQR03 | 179 | Critical |
+| ROAD-TFQR04 | 180 | Critical |
+| ROAD-TFQR05 | 181 | Critical |
+| ROAD-TFQR06 | 182 | Critical |
+| ROAD-TFQR07 | 183 | Critical |
+| ROAD-TFQR08 | 184 | Critical |
+| ROAD-TFQR09 | 185 | Critical |
+| ROAD-TFQR10 | 186 | Critical |
+| ROAD-TFQR11 | 187 | Critical |
+| ROAD-TFQR12 | 188 | Critical |
+| ROAD-TFQR13 | 189 | High |
+| ROAD-TFQR14 | 190 | Critical |
+| ROAD-TFQR15 | 191 | Critical |
+| ROAD-TFQR16 | 192 | High |
+| ROAD-TFQR17 | 193 | Critical |
+| ROAD-TFQR18 | 194 | Critical |
+| ROAD-TFQR19 | 195 | Critical |
+| ROAD-TFQR20 | 196 | High |
+| ROAD-TFQR21 | 197 | Critical |
+| ROAD-TFQR22 | 198 | Critical |
+| ROAD-TFQR23 | 199 | High |
+| ROAD-TFQR24 | 200 | High |
+
+### [15 Roadmap risks](15-state-sync-and-performance-feasibility-plan.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-SPQR01 | 188 | Critical |
+| ROAD-SPQR02 | 189 | Critical |
+| ROAD-SPQR03 | 190 | Critical |
+| ROAD-SPQR04 | 191 | Critical |
+| ROAD-SPQR05 | 192 | Critical |
+| ROAD-SPQR06 | 193 | Critical |
+| ROAD-SPQR07 | 194 | Critical |
+| ROAD-SPQR08 | 195 | Critical |
+| ROAD-SPQR09 | 196 | Critical |
+| ROAD-SPQR10 | 197 | Critical |
+| ROAD-SPQR11 | 198 | High |
+| ROAD-SPQR12 | 199 | Critical |
+| ROAD-SPQR13 | 200 | Critical |
+| ROAD-SPQR14 | 201 | Critical |
+| ROAD-SPQR15 | 202 | Critical |
+| ROAD-SPQR16 | 203 | Critical |
+| ROAD-SPQR17 | 204 | Critical |
+| ROAD-SPQR18 | 205 | Critical |
+| ROAD-SPQR19 | 206 | High |
+| ROAD-SPQR20 | 207 | Critical |
+| ROAD-SPQR21 | 208 | Critical |
+| ROAD-SPQR22 | 209 | Critical |
+| ROAD-SPQR23 | 210 | Critical |
+| ROAD-SPQR24 | 211 | Critical |
+
+### [16 Roadmap risks](16-game-foundation-and-headless-slice.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-GFQR01 | 200 | Critical |
+| ROAD-GFQR02 | 201 | Critical |
+| ROAD-GFQR03 | 202 | Critical |
+| ROAD-GFQR04 | 203 | Critical |
+| ROAD-GFQR05 | 204 | Critical |
+| ROAD-GFQR06 | 205 | Critical |
+| ROAD-GFQR07 | 206 | Critical |
+| ROAD-GFQR08 | 207 | Critical |
+| ROAD-GFQR09 | 208 | Critical |
+| ROAD-GFQR10 | 209 | Critical |
+| ROAD-GFQR11 | 210 | Critical |
+| ROAD-GFQR12 | 211 | Critical |
+| ROAD-GFQR13 | 212 | Critical |
+| ROAD-GFQR14 | 213 | Critical |
+| ROAD-GFQR15 | 214 | Critical |
+| ROAD-GFQR16 | 215 | Critical |
+| ROAD-GFQR17 | 216 | Critical |
+| ROAD-GFQR18 | 217 | Critical |
+| ROAD-GFQR19 | 218 | High |
+| ROAD-GFQR20 | 219 | Critical |
+| ROAD-GFQR21 | 220 | High |
+| ROAD-GFQR22 | 221 | Critical |
+
+### [17 Roadmap risks](17-client-and-presentation-foundation.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-CFQR01 | 166 | Critical |
+| ROAD-CFQR02 | 167 | Critical |
+| ROAD-CFQR03 | 168 | Critical |
+| ROAD-CFQR04 | 169 | Critical |
+| ROAD-CFQR05 | 170 | Critical |
+| ROAD-CFQR06 | 171 | Critical |
+| ROAD-CFQR07 | 172 | Critical |
+| ROAD-CFQR08 | 173 | Critical |
+| ROAD-CFQR09 | 174 | Critical |
+| ROAD-CFQR10 | 175 | Critical |
+| ROAD-CFQR11 | 176 | Critical |
+| ROAD-CFQR12 | 177 | Critical |
+| ROAD-CFQR13 | 178 | Critical |
+| ROAD-CFQR14 | 179 | Critical |
+| ROAD-CFQR15 | 180 | Critical |
+| ROAD-CFQR16 | 181 | Critical |
+| ROAD-CFQR17 | 182 | Critical |
+| ROAD-CFQR18 | 183 | Critical |
+| ROAD-CFQR19 | 184 | Critical |
+| ROAD-CFQR20 | 185 | Critical |
+| ROAD-CFQR21 | 186 | High |
+| ROAD-CFQR22 | 187 | High |
+
+### [18 Roadmap risks](18-construction-physics-and-control-slice.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-CPQR01 | 195 | Critical |
+| ROAD-CPQR02 | 196 | Critical |
+| ROAD-CPQR03 | 197 | Critical |
+| ROAD-CPQR04 | 198 | Critical |
+| ROAD-CPQR05 | 199 | Critical |
+| ROAD-CPQR06 | 200 | Critical |
+| ROAD-CPQR07 | 201 | Critical |
+| ROAD-CPQR08 | 202 | Critical |
+| ROAD-CPQR09 | 203 | Critical |
+| ROAD-CPQR10 | 204 | Critical |
+| ROAD-CPQR11 | 205 | Critical |
+| ROAD-CPQR12 | 206 | Critical |
+| ROAD-CPQR13 | 207 | Critical |
+| ROAD-CPQR14 | 208 | Critical |
+| ROAD-CPQR15 | 209 | Critical |
+| ROAD-CPQR16 | 210 | Critical |
+| ROAD-CPQR17 | 211 | Critical |
+| ROAD-CPQR18 | 212 | Critical |
+| ROAD-CPQR19 | 213 | Critical |
+| ROAD-CPQR20 | 214 | Critical |
+| ROAD-CPQR21 | 215 | Critical |
+| ROAD-CPQR22 | 216 | High |
+| ROAD-CPQR23 | 217 | High |
+| ROAD-CPQR24 | 218 | High |
+
+### [19 Roadmap risks](19-energy-signals-combat-and-destruction.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-EDQR01 | 184 | Critical |
+| ROAD-EDQR02 | 185 | Critical |
+| ROAD-EDQR03 | 186 | Critical |
+| ROAD-EDQR04 | 187 | Critical |
+| ROAD-EDQR05 | 188 | High |
+| ROAD-EDQR06 | 189 | Critical |
+| ROAD-EDQR07 | 190 | Critical |
+| ROAD-EDQR08 | 191 | Critical |
+| ROAD-EDQR09 | 192 | Critical |
+| ROAD-EDQR10 | 193 | Critical |
+| ROAD-EDQR11 | 194 | Critical |
+| ROAD-EDQR12 | 195 | Critical |
+| ROAD-EDQR13 | 196 | Critical |
+| ROAD-EDQR14 | 197 | Critical |
+| ROAD-EDQR15 | 198 | Critical |
+| ROAD-EDQR16 | 199 | Critical |
+| ROAD-EDQR17 | 200 | Critical |
+| ROAD-EDQR18 | 201 | Critical |
+| ROAD-EDQR19 | 202 | Critical |
+| ROAD-EDQR20 | 203 | Critical |
+| ROAD-EDQR21 | 204 | Critical |
+| ROAD-EDQR22 | 205 | Critical |
+| ROAD-EDQR23 | 206 | High |
+| ROAD-EDQR24 | 207 | Critical |
+| ROAD-EDQR25 | 208 | High |
+
+### [20 Roadmap risks](20-early-shared-vertical-slice.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-SVQR01 | 205 | Critical |
+| ROAD-SVQR02 | 206 | Critical |
+| ROAD-SVQR03 | 207 | Critical |
+| ROAD-SVQR04 | 208 | Critical |
+| ROAD-SVQR05 | 209 | Critical |
+| ROAD-SVQR06 | 210 | Critical |
+| ROAD-SVQR07 | 211 | Critical |
+| ROAD-SVQR08 | 212 | Critical |
+| ROAD-SVQR09 | 213 | Critical |
+| ROAD-SVQR10 | 214 | Critical |
+| ROAD-SVQR11 | 215 | Critical |
+| ROAD-SVQR12 | 216 | Critical |
+| ROAD-SVQR13 | 217 | Critical |
+| ROAD-SVQR14 | 218 | Critical |
+| ROAD-SVQR15 | 219 | Critical |
+| ROAD-SVQR16 | 220 | Critical |
+| ROAD-SVQR17 | 221 | Critical |
+| ROAD-SVQR18 | 222 | Critical |
+| ROAD-SVQR19 | 223 | Critical |
+| ROAD-SVQR20 | 224 | Critical |
+| ROAD-SVQR21 | 225 | Critical |
+| ROAD-SVQR22 | 226 | Critical |
+| ROAD-SVQR23 | 227 | High |
+| ROAD-SVQR24 | 228 | Critical |
+| ROAD-SVQR25 | 229 | High |
+
+### [21 Roadmap risks](21-singleplayer-and-blueprint-completion.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-SBQR01 | 206 | Critical |
+| ROAD-SBQR02 | 207 | Critical |
+| ROAD-SBQR03 | 208 | Critical |
+| ROAD-SBQR04 | 209 | Critical |
+| ROAD-SBQR05 | 210 | Critical |
+| ROAD-SBQR06 | 211 | Critical |
+| ROAD-SBQR07 | 212 | Critical |
+| ROAD-SBQR08 | 213 | Critical |
+| ROAD-SBQR09 | 214 | Critical |
+| ROAD-SBQR10 | 215 | Critical |
+| ROAD-SBQR11 | 216 | Critical |
+| ROAD-SBQR12 | 217 | Critical |
+| ROAD-SBQR13 | 218 | Critical |
+| ROAD-SBQR14 | 219 | Critical |
+| ROAD-SBQR15 | 220 | Critical |
+| ROAD-SBQR16 | 221 | Critical |
+| ROAD-SBQR17 | 222 | Critical |
+| ROAD-SBQR18 | 223 | Critical |
+| ROAD-SBQR19 | 224 | Critical |
+| ROAD-SBQR20 | 225 | Critical |
+| ROAD-SBQR21 | 226 | Critical |
+| ROAD-SBQR22 | 227 | Critical |
+| ROAD-SBQR23 | 228 | High |
+| ROAD-SBQR24 | 229 | Critical |
+| ROAD-SBQR25 | 230 | High |
+| ROAD-SBQR26 | 231 | High |
+
+### [22 Roadmap risks](22-multiplayer-and-arena-completion.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-MAQR01 | 210 | Critical |
+| ROAD-MAQR02 | 211 | Critical |
+| ROAD-MAQR03 | 212 | Critical |
+| ROAD-MAQR04 | 213 | Critical |
+| ROAD-MAQR05 | 214 | Critical |
+| ROAD-MAQR06 | 215 | Critical |
+| ROAD-MAQR07 | 216 | Critical |
+| ROAD-MAQR08 | 217 | Critical |
+| ROAD-MAQR09 | 218 | Critical |
+| ROAD-MAQR10 | 219 | Critical |
+| ROAD-MAQR11 | 220 | Critical |
+| ROAD-MAQR12 | 221 | Critical |
+| ROAD-MAQR13 | 222 | Critical |
+| ROAD-MAQR14 | 223 | Critical |
+| ROAD-MAQR15 | 224 | Critical |
+| ROAD-MAQR16 | 225 | Critical |
+| ROAD-MAQR17 | 226 | Critical |
+| ROAD-MAQR18 | 227 | Critical |
+| ROAD-MAQR19 | 228 | Critical |
+| ROAD-MAQR20 | 229 | Critical |
+| ROAD-MAQR21 | 230 | Critical |
+| ROAD-MAQR22 | 231 | Critical |
+| ROAD-MAQR23 | 232 | Critical |
+| ROAD-MAQR24 | 233 | Critical |
+| ROAD-MAQR25 | 234 | High |
+| ROAD-MAQR26 | 235 | High |
+| ROAD-MAQR27 | 236 | High |
+
+### [23 Roadmap risks](23-mvp-content-ui-audio-and-polish.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-MPQR01 | 280 | High |
+| ROAD-MPQR02 | 281 | Critical |
+| ROAD-MPQR03 | 282 | Critical |
+| ROAD-MPQR04 | 283 | Critical |
+| ROAD-MPQR05 | 284 | Critical |
+| ROAD-MPQR06 | 285 | Critical |
+| ROAD-MPQR07 | 286 | Critical |
+| ROAD-MPQR08 | 287 | Critical |
+| ROAD-MPQR09 | 288 | Critical |
+| ROAD-MPQR10 | 289 | Critical |
+| ROAD-MPQR11 | 290 | Critical |
+| ROAD-MPQR12 | 291 | Critical |
+| ROAD-MPQR13 | 292 | Critical |
+| ROAD-MPQR14 | 293 | Critical |
+| ROAD-MPQR15 | 294 | Critical |
+| ROAD-MPQR16 | 295 | Critical |
+| ROAD-MPQR17 | 296 | Critical |
+| ROAD-MPQR18 | 297 | Critical |
+| ROAD-MPQR19 | 298 | Critical |
+| ROAD-MPQR20 | 299 | Critical |
+| ROAD-MPQR21 | 300 | Critical |
+| ROAD-MPQR22 | 301 | High |
+| ROAD-MPQR23 | 302 | Critical |
+| ROAD-MPQR24 | 303 | High |
+| ROAD-MPQR25 | 304 | High |
+| ROAD-MPQR26 | 305 | Critical |
+| ROAD-MPQR27 | 306 | High |
+
+### [24 Roadmap risks](24-production-dependency-graph-and-critical-path.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-PDGR01 | 443 | Critical |
+| ROAD-PDGR02 | 444 | Critical |
+| ROAD-PDGR03 | 445 | Critical |
+| ROAD-PDGR04 | 446 | Critical |
+| ROAD-PDGR05 | 447 | Critical |
+| ROAD-PDGR06 | 448 | Critical |
+| ROAD-PDGR07 | 449 | Critical |
+| ROAD-PDGR08 | 450 | Critical |
+| ROAD-PDGR09 | 451 | Critical |
+| ROAD-PDGR10 | 452 | Critical |
+| ROAD-PDGR11 | 453 | High |
+| ROAD-PDGR12 | 454 | High |
+| ROAD-PDGR13 | 455 | High |
+| ROAD-PDGR14 | 456 | Critical |
+| ROAD-PDGR15 | 457 | Critical |
+
+### [25 Roadmap risks](25-iteration-backlog-and-definition-of-done.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-IBDR01 | 377 | Critical |
+| ROAD-IBDR02 | 378 | Critical |
+| ROAD-IBDR03 | 379 | Critical |
+| ROAD-IBDR04 | 380 | Critical |
+| ROAD-IBDR05 | 381 | Critical |
+| ROAD-IBDR06 | 382 | Critical |
+| ROAD-IBDR07 | 383 | Critical |
+| ROAD-IBDR08 | 384 | High |
+| ROAD-IBDR09 | 385 | Critical |
+| ROAD-IBDR10 | 386 | Critical |
+| ROAD-IBDR11 | 387 | Critical |
+| ROAD-IBDR12 | 388 | Critical |
+| ROAD-IBDR13 | 389 | Critical |
+| ROAD-IBDR14 | 390 | Critical |
+| ROAD-IBDR15 | 391 | Critical |
+| ROAD-IBDR16 | 392 | High |
+
+### [26 Roadmap risks](26-effort-estimation-and-change-control.md)
+
+| Risk ID | Definition / mitigation line | Severity |
+| --- | ---: | --- |
+| ROAD-ECCR01 | 419 | High |
+| ROAD-ECCR02 | 420 | Critical |
+| ROAD-ECCR03 | 421 | Critical |
+| ROAD-ECCR04 | 422 | High |
+| ROAD-ECCR05 | 423 | High |
+| ROAD-ECCR06 | 424 | Critical |
+| ROAD-ECCR07 | 425 | High |
+| ROAD-ECCR08 | 426 | High |
+| ROAD-ECCR09 | 427 | Critical |
+| ROAD-ECCR10 | 428 | Critical |
+| ROAD-ECCR11 | 429 | Critical |
+| ROAD-ECCR12 | 430 | Critical |
+| ROAD-ECCR13 | 431 | Critical |
+| ROAD-ECCR14 | 432 | Critical |
+| ROAD-ECCR15 | 433 | High |
+| ROAD-ECCR16 | 434 | Critical |
 
 ## Appendix C — Unnumbered question-section register
 
@@ -3431,4 +3787,4 @@ All 221 exact quoted locators from [8.4](04-design-and-technology-risk-backlog.m
 
 ## 10. Static validation and handoff
 
-Reopened original five backlogs: 2695 original rows with 1954 Critical, 221 separate question locators,39 TS critical separate oracle rows. Individual index complete for source identities, not executable oracle closure; 714 noncritical refinements and 221 sections item-level review remain, critical candidate oracles and direct links require actual scope/fixture/tolerance/evidence confirmation. New 17 audit/testing packages and 30 hard pairs including Q18/Q19 bridge, no cycle in extension; actual full DAG and estimates rebaseline8.29. All new risks OPEN. Actual devices/testers/approved routes, exact implementation and evidence unknown. No practical gate advanced, no source/tests/CI/asset/provider/Blind modifications. Next **8.28 — CI, Release & Final Documentation Plan**.
+Reopened all 26 prior roadmap subdocuments across the verification passes. Indexed all 534 prior Roadmap risks, 426 Critical; 276 exact source assertions and 797 direct risk keys resolved. Original five backlogs: 2695 original rows with 1954 Critical, 221 separate question locators,39 TS critical separate oracle rows. Individual index complete for source identities, not executable oracle closure; 714 noncritical refinements and 221 sections item-level review remain, critical candidate oracles and direct links require actual scope/fixture/tolerance/evidence confirmation. New 17 audit/testing packages and 30 hard pairs including Q18/Q19 bridge, no cycle in extension; actual full DAG and estimates rebaseline8.29. All new risks OPEN. Actual devices/testers/approved routes, exact implementation and evidence unknown. No practical gate advanced, no source/tests/CI/asset/provider/Blind modifications. Next **8.28 — CI, Release & Final Documentation Plan**.
