@@ -18,7 +18,7 @@ jobs:
       - name: Checkout pinned foundation evidence
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: aceaa468adbcd10a0baf1139a79666eff7053938
+          ref: 7e158c9901ebb44828175844fcf787a441e90106
           fetch-depth: 0
           persist-credentials: false
       - name: Provision pinned candidate Node.js
@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "aceaa468adbcd10a0baf1139a79666eff7053938"
+          test "$(git rev-parse HEAD)" = "7e158c9901ebb44828175844fcf787a441e90106"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
           uname -sm
           git --version
@@ -43,10 +43,17 @@ jobs:
           const {spawnSync} = require('node:child_process');
           const candidates = [
             ['three','0.187.0'],['@dimforge/rapier3d-compat','0.21.0'],['bitecs','0.4.0'],['gl-matrix','3.4.4'],['vue','3.5.47'],['reka-ui','2.12.0'],['@lucide/vue','1.88.0'],['pinia','4.1.0'],['@vue/devtools-api','8.2.1'],['idb','8.0.4'],['zod','4.6.7'],['trystero','0.27.0'],['vue-i18n','11.4.25'],
-            ['typescript','6.0.3'],['vite','8.4.1'],['@vitejs/plugin-vue','6.1.1'],['vue-tsc','3.4.0'],['@types/three','0.187.0'],['eslint','10.16.0'],['typescript-eslint','8.74.0'],['eslint-plugin-vue','10.13.0'],['prettier','3.10.2'],['eslint-config-prettier','10.1.9'],['vitest','5.1.0'],['@vitest/coverage-v8','5.1.0'],['@playwright/test','1.65.2'],['@vue/test-utils','2.6.0'],['jsdom','31.0.1'],['fast-check','4.10.2'],['@axe-core/playwright','4.14.1']
+            ['typescript','6.0.3'],['vite','8.4.1'],['@vitejs/plugin-vue','6.1.1'],['vue-tsc','3.4.0'],['@types/three','0.187.0'],['eslint','10.16.0'],['typescript-eslint','8.74.0'],['eslint-plugin-vue','10.13.0'],['prettier','3.10.2'],['eslint-config-prettier','10.1.9'],['vitest','5.1.0'],['@vitest/coverage-v8','5.1.0'],['@playwright/test','1.65.2'],['@vue/test-utils','2.6.0'],['jsdom','31.0.1'],['fast-check','4.10.2'],['@axe-core/playwright','4.14.1'],['@types/node','24.19.4'],['vue-eslint-parser','10.4.2'],['@vue/compiler-dom','3.5.47'],['playwright-core','1.65.2']
           ];
           const flags=['--json','--registry=https://registry.npmjs.org/','--fetch-retries=0','--fetch-timeout=10000','--prefer-online'];
           const run=(args)=>spawnSync('npm',['view',...args,...flags],{encoding:'utf8',timeout:20000,maxBuffer:4*1024*1024});
+          const fs=require('node:fs');
+          const path=require('node:path');
+          const npmPath=fs.realpathSync(spawnSync('which',['npm'],{encoding:'utf8'}).stdout.trim());
+          const semver=require(path.join(path.dirname(npmPath),'../node_modules/semver'));
+          const pins=new Map(candidates);
+          const findings=[];
+          const issues=[];
           let count=0;
           for(const [name,version] of candidates){
             const r=run([name+'@'+version,'version','engines','peerDependencies','peerDependenciesMeta','license','dist.integrity','dist.tarball']);
@@ -54,13 +61,29 @@ jobs:
             const integrity=value?.['dist.integrity']??value?.dist?.integrity;
             const tarball=value?.['dist.tarball']??value?.dist?.tarball;
             const ok=r.status===0&&value?.version===version&&typeof integrity==='string'&&/^sha(512|384|256)-/.test(integrity)&&typeof tarball==='string'&&tarball.startsWith('https://registry.npmjs.org/');
-            if(ok)count++;
+            if(ok){
+              count++;
+              if(value.engines?.node) {
+                const fits=semver.satisfies(process.version,value.engines.node);
+                findings.push({package:name,kind:'node-engine',range:value.engines.node,actual:process.version,fits});
+                if(!fits) issues.push(name+': node engine mismatch');
+              }
+              if(value.engines?.npm) {
+                const fits=semver.satisfies('11.21.3',value.engines.npm);
+                findings.push({package:name,kind:'npm-engine',range:value.engines.npm,actual:'11.21.3',fits});
+                if(!fits) issues.push(name+': npm engine mismatch');
+              }
+              for(const [peer,range] of Object.entries(value.peerDependencies??{})){
+                const optional=value.peerDependenciesMeta?.[peer]?.optional===true;
+                const actual=pins.get(peer);
+                const fits=actual?semver.satisfies(actual,range):optional?null:false;
+                findings.push({package:name,kind:'peer',peer,range,actual:actual??null,optional,fits});
+                if(fits===false) issues.push(name+': '+peer+' '+range);
+              }
+            }
             console.log(JSON.stringify({name,version,ok,exit:r.status,metadata:ok?value:null,error:r.error?.code??null}));
           }
-          const types=run(['@types/node@24','version']);
-          let versions=null;try{versions=JSON.parse(types.stdout)}catch{}
-          console.log(JSON.stringify({unresolved:'@types/node@24 exact patch',availableVersions:types.status===0?versions:null}));
-          console.log(JSON.stringify({expected:candidates.length,collected:count,disposition:count===candidates.length&&types.status===0&&versions?'REVIEW_REQUIRED':'BLOCKED'}));
-          process.exitCode=count===candidates.length&&types.status===0&&versions?0:1;
+          console.log(JSON.stringify({rangeFindings:findings,issues,expected:candidates.length,collected:count,disposition:count===candidates.length&&issues.length===0?'DIRECT_RANGES_PASS':'REVIEW_REQUIRED'}));
+          process.exitCode=count===candidates.length&&issues.length===0?0:1;
           F01_SCRIPT
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
