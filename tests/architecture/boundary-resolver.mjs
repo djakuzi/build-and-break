@@ -14,7 +14,7 @@ const within = (base, p) => {
   const r = relative(base,p);
   return r === '' || !isAbsolute(r) && r !== '..' && !r.startsWith('..'+sep);
 };
-const codeFile = /\.(?:[cm]?[jt]sx?|vue)$/i;
+const codeFile = /\.(?:[cm]?[jt]sx?|vue|css|scss|sass|less|styl|stylus|html|htm|wasm)$/i;
 const isTs = p => p.endsWith('.ts');
 const packageRoot = s => s.startsWith('@') ? s.split('/').slice(0,2).join('/') : s.split('/')[0];
 const bare = s => !s.startsWith('.') && !s.startsWith('/') && !s.startsWith('@/') &&
@@ -101,7 +101,7 @@ export function createBoundaryResolver(rootPath) {
     const issue=(from,code,extra={})=>issues.push({from,code,...extra});
     function walk(folder) {
       if (!existsSync(folder)) return;
-      if (lstatSync(folder).isSymbolicLink()) {issue(slash(relative(root,folder)),'SYMLINK_SOURCE');return;}
+      if (!exactProjectPath(folder)) {issue(slash(relative(root,folder)),'NONCANONICAL_SOURCE_ROOT');return;}
       for (const name of readdirSync(folder).sort()) {
         const full=join(folder,name), rel=slash(relative(root,full)), st=lstatSync(full);
         if (st.isSymbolicLink()) {issue(rel,'SYMLINK_SOURCE');continue;}

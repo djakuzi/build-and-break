@@ -41,7 +41,7 @@ const deny = (code) => ({ allowed: false, code });
 const canonical = (p) => typeof p === 'string' && p.length > 0 &&
   !p.includes('\\') && !p.includes('\0') && !posix.isAbsolute(p) &&
   !p.split('/').some(s => !s || s === '.' || s === '..') && posix.normalize(p) === p;
-const nonproduction = (parts) => parts.some(s => ['tests','test','fixtures','__tests__','__fixtures__','__mocks__','debug','node_modules'].includes(s)) ||
+const nonproduction = (parts) => parts.some(s => ['tests','test','fixtures','__tests__','__fixtures__','__mocks__','node_modules'].includes(s)) ||
   /\.(?:test|spec)\.[^.]+$/.test(parts.at(-1));
 
 export function classify(path) {
@@ -86,6 +86,7 @@ export function checkProjectEdge({ from, to, specifier, kind }) {
     if (['engine','game'].includes(b.owner) && specifier !== '@' + b.owner) return deny('PUBLIC_SPECIFIER');
     return allow();
   }
+  if (publicEntry(b) && !publicEntry(a)) return deny('OWN_PUBLIC_BARREL');
   if (a.owner === 'app') {
     if (a.layer !== b.layer && !has(layers,a.layer,b.layer)) return deny('APP_LAYER_EDGE');
     if (a.layer === 'features' && b.layer === 'features' && a.feature !== b.feature) return deny('FEATURE_PEER');

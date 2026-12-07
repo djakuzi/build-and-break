@@ -77,6 +77,15 @@ try {
   put(E+'unused.ts','import type {Y} from "../../game/src/index"; export type X=Y;');
   check('unused-file-rejected',resolver.scan().issues.some(x=>x.from===E+'unused.ts'&&x.code==='OWNER_EDGE'),true);
   rmSync(join(sandbox,E+'unused.ts'));
+  put(E+'debug/unused.ts','import type {Y} from "../../../game/src/index"; export type X=Y;');
+  check('debug-source-not-excluded',resolver.scan().issues.some(x=>x.from===E+'debug/unused.ts'&&x.code==='OWNER_EDGE'),true);
+  rmSync(join(sandbox,E+'debug'),{recursive:true});
+  put(E+'back.ts','import {x} from "./index"; export const b=x;');
+  check('own-public-barrel-rejected',resolver.scan().issues.some(x=>x.from===E+'back.ts'&&x.code==='OWN_PUBLIC_BARREL'),true);
+  rmSync(join(sandbox,E+'back.ts'));
+  put(C+'app/shared/unused.css','@import "./unknown.css";');
+  check('standalone-style-fails-closed',resolver.scan().issues.some(x=>x.code==='SOURCE_FORMAT_PENDING'&&x.from===C+'app/shared/unused.css'),true);
+  rmSync(join(sandbox,C+'app/shared/unused.css'));
   put(C+'app/features/a/illegal.ts','export type {X} from "@engine";');
   check('type-reexport-rejected',resolver.scan().issues.some(x=>x.code==='OWNER_EDGE'&&x.syntax==='reexport'),true);
   rmSync(join(sandbox,C+'app/features/a/illegal.ts'));
@@ -91,6 +100,11 @@ try {
   rmSync(join(sandbox,C+'App.vue'));
   for(const p of ['engine/src','game/src','apps/client/src'])rmSync(join(sandbox,p),{recursive:true,force:true});
   check('empty-not-green',resolver.scan().status,'NOT_RUN');
+  put('outside/client/src/main.ts','export {};');
+  rmSync(join(sandbox,'apps/client'),{recursive:true,force:true});
+  symlinkSync(join(sandbox,'outside/client'),join(sandbox,'apps/client'),'dir');
+  check('ancestor-root-symlink-rejected',resolver.scan().issues.some(x=>x.code==='NONCANONICAL_SOURCE_ROOT'&&x.from==='apps/client/src'),true);
+  rmSync(join(sandbox,'apps/client'));
 } finally {rmSync(sandbox,{recursive:true,force:true})}
 console.log('F04_TS_SUMMARY '+JSON.stringify({cases:cases.length,passed:cases.filter(c=>c.pass).length,scope:'TS_AST_AND_RESOLUTION_ONLY'}));
 assert.ok(cases.every(c=>c.pass),'one or more TypeScript edge fixtures failed');
