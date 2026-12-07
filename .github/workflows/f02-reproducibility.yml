@@ -1,0 +1,124 @@
+name: F02 reproducibility and supplemental review (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f02-lock
+    paths:
+      - .github/workflows/f02-reproducibility.yml
+permissions:
+  contents: read
+concurrency:
+  group: f02-reproducibility
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 1e148cd378bb48181276d1bedd8d68883e8fcc2a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Second independent clean install (no scripts)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-clean-cache"
+          test "$(git rev-parse HEAD)" = "1e148cd378bb48181276d1bedd8d68883e8fcc2a"
+          test -z "$(git status --porcelain=v1)"
+          test ! -d node_modules
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          test "$(npm config get ignore-scripts)" = true
+          test "$(npm config get strict-peer-deps)" = true
+          test "$(npm config get engine-strict)" = true
+          printf '%s  %s\n' 2a4f3ab3dc61f62fd39994ea96788607fbf91dfd534bb8c939d7eebd70ad9c20 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f02-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          sha256sum -c "$RUNNER_TEMP/f02-before.sha"
+          npm ls --all --json > "$RUNNER_TEMP/f02-tree.json"
+          python3 - <<'PY'
+          import json,pathlib
+          lock=json.loads(pathlib.Path('package-lock.json').read_text())
+          records=[(p,v,(pathlib.Path(p)/'package.json').is_file()) for p,v in lock['packages'].items() if p]
+          for p,v,installed in records:
+              if not installed and not v.get('optional'): raise RuntimeError('missing required '+p)
+              if installed and json.loads((pathlib.Path(p)/'package.json').read_text())['version']!=v['version']: raise RuntimeError('version '+p)
+          print('F02_CLEAN2 '+json.dumps(dict(entries=len(records),installed=sum(i for _,_,i in records),absentOptional=sum(not i for _,_,i in records),status='PASS')))
+          PY
+          git diff --exit-code -- package.json package-lock.json .npmrc
+      - name: Inspect supplemental notice evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64,hashlib,io,json,pathlib,re,tarfile,urllib.parse,urllib.request
+          entries=json.loads(pathlib.Path('package-lock.json').read_text())['packages']
+          targets=['node_modules/@humanfs/types','node_modules/boolbase','node_modules/esrecurse','node_modules/imurmurhash','node_modules/natural-compare','node_modules/saxes','node_modules/rolldown','node_modules/@rolldown/binding-linux-x64-gnu']
+          def official(url):
+              u=urllib.parse.urlsplit(url)
+              return u.scheme=='https' and u.netloc=='registry.npmjs.org'
+          class SafeRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  if not official(newurl): raise ValueError('origin redirect')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          opener=urllib.request.build_opener(SafeRedirect())
+          for p in targets:
+              v=entries[p]
+              if not official(v['resolved']): raise ValueError('origin')
+              with opener.open(v['resolved'],timeout=45) as response:
+                  raw=response.read(100*1024*1024+1)
+              if len(raw)>100*1024*1024: raise ValueError('archive limit')
+              algo,expected=v['integrity'].split('-',1)
+              if base64.b64encode(hashlib.new(algo,raw).digest()).decode()!=expected: raise ValueError('SRI '+p)
+              with tarfile.open(fileobj=io.BytesIO(raw),mode='r:gz') as t:
+                  sources=[]
+                  for f in t.getmembers():
+                      if not f.isfile() or not (0<f.size<=2*1024*1024) or not re.search(r'(?i)\.(?:[cm]?js|[cm]?ts|md|txt|json)$|/(?:license|licence|notice|readme)$',f.name): continue
+                      b=t.extractfile(f).read(); s=b.decode('utf-8','replace')
+                      matches=list(re.finditer(r'(?im)^.{0,30}(?:copyright|@license|licen[cs]e\s*\(?MIT|\bISC license|\bApache license|redistribution and use|permission is hereby granted|permission to use, copy, modify).{0,180}$',s))
+                      if matches:
+                          sources.append(dict(file=f.name,sha256=hashlib.sha256(b).hexdigest(),excerpts=[s[max(0,a.start()-10):min(len(s),a.end()+500)] for a in matches[:2]]))
+                  print('F02_NOTICE_SUPPLEMENT '+json.dumps(dict(path=p,version=v['version'],files=[f.name for f in t.getmembers() if f.isfile()][:80],sources=sources[:12]),ensure_ascii=True))
+          PY
+      - name: Resolve bounded remediation candidate without installing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f02-remediation-cache"
+          export npm_config_ignore_scripts=true
+          for spec in '@vue/test-utils@2' 'js-beautify@^2.0.0' 'editorconfig@^3.0.2' 'glob@^13.0.6' 'minimatch@~10.2.4'; do
+            echo "F02_AVAILABLE $spec"
+            npm view "$spec" version --json --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=10000 || echo "F02_AVAILABLE_FAILED $spec"
+          done
+          dir="$(mktemp -d "$RUNNER_TEMP/f02-variant.XXXXXX")"
+          cp package.json .npmrc "$dir/"
+          (
+            cd "$dir"
+            node --input-type=commonjs <<'JS'
+          const fs=require('node:fs'),m=JSON.parse(fs.readFileSync('package.json'));
+          m.devDependencies['@vue/test-utils']='2.4.11';
+          fs.writeFileSync('package.json',JSON.stringify(m,null,2)+'\n');
+          JS
+            rc=0
+            npm install --package-lock-only --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000 || rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "F02_VARIANT_RESOLUTION_FAILED $rc"
+              exit 0
+            fi
+            test ! -d node_modules
+            rc=0
+            npm audit --json --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f02-variant-audit.json" || rc=$?
+            node --input-type=commonjs - "$RUNNER_TEMP/f02-variant-audit.json" "$rc" <<'JS'
+          const fs=require('node:fs'),a=JSON.parse(fs.readFileSync(process.argv[2])),l=JSON.parse(fs.readFileSync('package-lock.json'));
+          console.log('F02_VARIANT '+JSON.stringify({vtVersion:l.packages['node_modules/@vue/test-utils']?.version,exit:Number(process.argv[3]),metadata:a.metadata??null,error:a.error??null,vulnerabilities:a.vulnerabilities??null,relevant:Object.entries(l.packages).filter(([p])=>/(?:\/|^)(?:glob|minimatch|editorconfig|js-beautify)$/.test(p)).map(([p,v])=>({path:p,version:v.version,dev:v.dev??false}))}));
+          if(!a.metadata||a.error)process.exitCode=1;
+          JS
+          )
+          sha256sum -c "$RUNNER_TEMP/f02-before.sha"
+          git diff --exit-code -- package.json package-lock.json .npmrc
+          echo 'F02_DISPOSITION REVIEW_REQUIRED (original lock unchanged; variant not accepted)'
