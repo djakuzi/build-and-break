@@ -1,0 +1,89 @@
+name: F09 headless qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/f09-hosted-verification
+    paths:
+      - .github/workflows/f09-headless-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f09-headless-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: a510d6adb053455d29c3038bc73caf3696ceda6f
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Qualified lock and toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f09-cache"
+          test "$(git rev-parse HEAD)" = "a510d6adb053455d29c3038bc73caf3696ceda6f"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f09-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --version
+          npm --version
+          uname -srm
+      - name: Independent actual tests and scoped gates
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            "$@"
+            local code=$?
+            printf 'F09_EXEC %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          run typecheck npm run typecheck
+          run architecture-actual npm run architecture:check:actual
+          run lint npm run lint
+          run format npm run format:check
+          run required-headless node tests/foundation/f09-headless-qualification.mjs
+          run root-check npm run check
+          if [ "$fail" -ne 0 ]; then
+            node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          const paths=execFileSync('git',['diff','--name-only','6b1246b0d251a52e7ec339359a3a1df76c43e2ee','HEAD'],{encoding:'utf8'}).trim().split('\n').filter(p=>/\.(?:ts|mjs)$/.test(p));
+          for (const path of paths) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('F09_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          fi
+          sha256sum -c "$RUNNER_TEMP/f09-before.sha" || exit 1
+          git diff --exit-code || exit 1
+          test -z "$(git status --porcelain=v1)" || exit 1
+          exit "$fail"
+      - name: Actual browser and artifact regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+          npm run test:e2e
+          npm run build
+          npm run artifact:check
+          npm run artifact:inventory
+          sha256sum -c "$RUNNER_TEMP/f09-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F09_SCOPED_EXECUTION_PASS'
