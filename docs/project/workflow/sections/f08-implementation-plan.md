@@ -1,7 +1,7 @@
 # F08 — Documentation & AI Agents: implementation plan
 
 **Stage:** 10 / IT01 / M01. **WP:** WP-FOUND-AGENT-GUARDRAILS (F08).
-**Status:** implementation planning; M01 open. This page is a coordination record, not a new normative architecture decision.
+**Status:** F08.1–F08.7 completed; F08.8 audit recorded, M01 acceptance pending F08.9. This page is a coordination record, not a new normative architecture decision.
 **Baseline:** `d0a061bde58cff11200f7a82df1d343c83295efd` (accepted M00), tree `00cc3f8f6bcf844fff102b5508eadd354577086d`.
 **Working branch:** `stage10/f08-documentation-agents`.
 
@@ -56,11 +56,17 @@ Check actual candidate content against the immutable baseline. Maintain exact so
 
 Final evidence must include branch and exact revision, changed leaf paths, exact commands and observed exits, source/owner mapping, unresolved risks and limitations, negative controls and gate disposition. If required tooling unavailable, record BLOCKED/NOT_RUN with affected step. Hold M01 until all mandatory evidence is reviewed; no release or production authorization implied.
 
-## 5. Current task packet
+## 5. Initial F08.1 task packet (historical)
 
 - ID: F08.1; owner Documentation / AI; scopeRefs S17; acceptanceRefs AC03, AC13.
 - Allowed changed leaf: `docs/project/workflow/sections/f08-implementation-plan.md` only. No competing writer observed in this isolated branch; other branches are not modified.
 - Inputs: pinned remote main/tree, project plan, 6.40–42, 8.10/25/29, actual manifest and inherited M00 report.
 - Expected: one new planning document, 288 baseline blobs unchanged, all nine local source link targets exist, no source/config/lock changes, no main ref change.
-- Verify via remote tree comparison and exact content readback after writing. F08.1 remains in progress until those checks pass. No npm or runtime assertion performed by this planning step.
+- Verify via remote tree comparison and exact content readback after writing. This was the original F08.1 exit condition; its readback was completed in the planning commit. No npm or runtime assertion performed by this planning step.
 - Next eligible task after readback: F08.2, with exact leaf list and source inspection before implementation.
+
+## 6. Integrated verification handoff
+
+- [F08.8 evidence and risk disposition](f08-integrated-verification.md).
+- Static documentation and source-policy review completed against F08.7 input; correction readback and final candidate review required before M01 acceptance.
+- Fresh runtime/build/actual artifact checks not run: local qualified environment unavailable. Optional provider integration not configured. Preserve these limitations; F08.9 decides scoped M01 acceptance against exact source exit.
