@@ -1,0 +1,20 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022"
+    ],
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@engine": [
+        "../engine/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "tests/**/*.test.ts",
+    "../tests/foundation/runner/game/**/*.test.ts"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@game": [
+        "../../game/src/index.ts"
+      ],
+      "@engine": [
+        "../../engine/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "tests/component/**/*.test.ts",
+    "../../tests/foundation/runner/client-ui/**/*.test.ts",
+    "src/**/*.vue"
+  ]
+}

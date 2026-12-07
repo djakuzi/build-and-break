@@ -25,16 +25,22 @@ try{
   symlinkSync(join(root,'node_modules'),join(sandbox,'node_modules'),'dir');
   const all=run([]);
   check('all-projects-exit',all.status,0);
+  check('property-fixture-collected',all.output.includes('property.test.ts')&&all.output.includes('F06_PROPERTY_EVIDENCE'),true);
   for(const name of names){
     const r=run(['--project',name]);
     check(name+'-exit',r.status,0);
-    check(name+'-collected',/Test Files\s+1 passed/.test(r.output),true);
+    check(name+'-collected',new RegExp('Test Files\\s+'+(name==='engine'?2:1)+' passed').test(r.output),true);
   }
   const probe=join(sandbox,'tests/foundation/runner/engine/negative.test.ts');
   writeFileSync(probe,"import {expect,it} from 'vitest'; it('deliberate failure',()=>expect(1).toBe(2));\n");
   const negative=run(['--project','engine']);
   check('deliberate-failure-nonzero',negative.status!==0,true);
   check('deliberate-failure-collected',negative.output.includes('deliberate failure')&&negative.output.includes('AssertionError'),true);
+  rmSync(probe);
+  writeFileSync(probe,"import fc from 'fast-check'; import {it} from 'vitest'; it('deliberate property failure',()=>fc.assert(fc.property(fc.integer({min:1,max:1000}),n=>n===0),{seed:20261207,numRuns:100}));\n");
+  const propertyFailure=run(['--project','engine']);
+  check('property-failure-nonzero',propertyFailure.status!==0,true);
+  check('property-failure-diagnostic',propertyFailure.output.includes('deliberate property failure')&&/Counterexample/i.test(propertyFailure.output)&&/seed/i.test(propertyFailure.output),true);
   rmSync(probe);
   const empty=run(['--project','engine','no-such-fixture-f06']);
   check('empty-selection-nonzero',empty.status!==0,true);
