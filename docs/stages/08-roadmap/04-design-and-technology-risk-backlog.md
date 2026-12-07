@@ -1388,3 +1388,232 @@ Source [2.19](../02-game-design/19-gdd-review.md); original Russian severity ret
 | R-GDD09 | 174 | Юридическая доступность названия | Открытый | Проверка перед публичным релизом (15) | PRIO-3 | 8.28 | Release / brand | G10 | Authorized actual name availability/legal review before publication; unresolved blocks affected release. |
 
 9 named definitions retained. No explicit Critical severity in source; High risks with foundational consequence scheduled PRIO-0, not reclassified. All individual critical-effective oracle details and exact WPs pending8.9/10–15/24/27.
+
+## 9. Art Direction unnumbered sections
+
+Source plan3.0 scanned, no named/unnumbered risk section; 3.1–16 reread below. Same locator method as §6. Named review table excluded from section count. No historical severity inferred where absent.
+
+### [3.1 01-visual-style.md](../03-art-direction/01-visual-style.md)
+
+Owner / step / gate: Art / Presentation · 8.23 · G5/G8. Topic closure: Render dense and sparse assemblies with authored style, readability, device profile and actual frame budget; compare approved visual reference. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L184–L194:** 14. Риски и следующие вопросы
+
+> - Сохранение читаемости при большом числе компонентов и перекрывающихся эффектах.
+> - Согласованность произвольных пользовательских композиций.
+> - Производительность визуальных ресурсов в браузере и трудоёмкость их создания.
+> - Доступность различения функций без зависимости только от цвета.
+> - 3.2 Visual Identity — собственные узнаваемые признаки и визуальная иерархия.
+> - 3.3–3.15 — палитра, формы, персонаж, компоненты, машины, окружение, материалы, освещение, эффекты, разрушение, аномалии, анимации и брендинг.
+> 
+> Техническое прототипирование не проводилось. Финальные модели, текстуры, логотип и технический стек не утверждены. Создание игровых ассетов и исходного кода не выполнялось.
+
+### [3.2 02-visual-identity.md](../03-art-direction/02-visual-identity.md)
+
+Owner / step / gate: Art / UX · 8.23 · G8. Topic closure: Check recognizable identity and semantic hierarchy in normal scene/HUD and small-scale assets; compare visual references, no color-only identification. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L189–L199:** 14. Риски и следующие вопросы
+
+> - Визуальный шум при большом числе компонентов и одновременных эффектах.
+> - Различение функций, принадлежности и состояния без опоры только на цвет.
+> - Согласованность визуального языка при пользовательском окрашивании и произвольных сборках.
+> - Читаемость маркировки на разных дистанциях и её трудоёмкость.
+> - 3.3 Color Palette — конкретная цветовая система, акценты и контраст.
+> - Последующие подэтапы — формы, модели, материалы, освещение, эффекты, анимации и брендинг.
+> 
+> Окончательные цвета, символы, маркировка, игровые модели и технические бюджеты не утверждены. Технические проверки и создание финальных ассетов не проводились.
+
+### [3.3 03-color-palette.md](../03-art-direction/03-color-palette.md)
+
+Owner / step / gate: Art / UX · 8.23/27 · G8. Topic closure: Test actual palette semantic contrast and distinguishability without color alone, lighting variants and overlay states. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L200–L210:** 19. Риски и следующие вопросы
+
+> - Проверить цвета в реальном 3D-окружении, при разных материалах и освещении.
+> - Проверить доступность цветовых признаков при нарушениях цветовосприятия и читаемость в насыщенных пользовательских конструкциях.
+> - Уточнить различимость близких акцентов (Mechanical / Energy / Warning и Anomalous / Anomaly Active), не полагаясь исключительно на оттенок.
+> - Развести косметическое окрашивание, принадлежность игроку, функциональную маркировку и текущие состояния.
+> - Не утверждены конкретные цвета игроков, точная палитра окружения по зонам, цветовое пространство технических ресурсов, шейдеры и постобработка.
+> - Следующий подэтап: 3.4 Shape Language.
+> 
+> Финальные модели, текстуры, техническая реализация и результаты проверок отсутствуют. Исходный код не изменяется в рамках этого художественного решения.
+
+### [3.4 04-shape-language.md](../03-art-direction/04-shape-language.md)
+
+Owner / step / gate: Art / Game Catalog · 8.18/23 · G3/G5. Topic closure: Check actual silhouettes, sockets, orientations and dimensions against semantic catalog; authored visual budget and placement. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L221–L230:** 16. Риски и следующие вопросы
+
+> - Читаемость функциональных силуэтов при разных ракурсах и в составе произвольных пользовательских машин.
+> - Согласованность визуальных и физических границ объекта, разъёмов и рабочих областей.
+> - Трудоёмкость моделирования и стоимость геометрии при большом количестве экземпляров.
+> - Конкретные размеры, пропорции, стандарты крепления, фаски, полигональные бюджеты, LOD и форматы ресурсов открыты.
+> - Следующий подэтап: 3.5 Character Design — внешний вид оператора, экипировка и идентификация игроков.
+> 
+> Финальные 3D-модели не создавались, технические проверки не проводились. Исходный код не изменяется.
+
+### [3.5 05-character-design.md](../03-art-direction/05-character-design.md)
+
+Owner / step / gate: Character Art / Presentation · 8.17/23 · G5/G8. Topic closure: Actual operator movement, two-player distinction and readable pose/camera across normal interaction. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L240–L248:** 17. Риски и открытые вопросы
+
+> - Читаемость персонажа, экипировки и принадлежности на разных дистанциях, в первом и третьем лице, на фоне окружения.
+> - Соответствие визуальных состояний реальным игровым данным, включая повреждения и оборудование.
+> - Различимость игроков при одинаковых цветах и нарушениях цветовосприятия.
+> - Уточнить пропорции, геометрию, визуальные точки размещения модулей, полигональный бюджет, скелет и анимации.
+> - Техническая осуществимость и производительность не проверены. Финальные 3D-модели, материалы и текстуры не созданы. Исходный код не изменяется.
+> - Следующий подэтап: 3.6 Component Design — дизайн строительных и функциональных компонентов.
+
+### [3.6 06-component-design.md](../03-art-direction/06-component-design.md)
+
+Owner / step / gate: Assets / Catalog · 8.18/23 · G3/G5. Topic closure: Load actual component geometry, correct scale/axes/sockets, variants, instancing and semantic separation; no mesh-derived rules. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L291–L300:** 20. Инварианты и открытые вопросы
+
+> - Визуализация следует фактической конфигурации, соединениям, движению и состоянию. Game не зависит от визуальных ресурсов, способа рендеринга, UI и сети.
+> - Функциональные признаки различимы не только по цвету; косметическая окраска не скрывает значимую информацию.
+> - Видимые поверхности соединения помогают игроку, но совместимость и допустимость определяет Game.
+> - Параметрическая геометрия поддерживает разрешённые конфигурации без искажения функциональных признаков, где это возможно.
+> - Открыты размеры, геометрические стандарты, бюджет полигонов, форматы моделей, методы генерации, визуализация связей и правила детализации.
+> - Проверить читаемость в сложных пользовательских машинах, соответствие визуальной и физической геометрии, производительность массовых компонентов.
+> - Финальные 3D-ассеты не созданы; техническое прототипирование не проводилось. Исходный код не изменяется.
+
+### [3.7 07-machine-design.md](../03-art-direction/07-machine-design.md)
+
+Owner / step / gate: Presentation / Machines · 8.18/23 · G5/G8. Topic closure: Assemble moving machine, demonstrate functional connections and control/damage feedback under camera and load. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L249–L257:** 18. Риски и открытые вопросы
+
+> - Читаемость сложных сборок, скрытых рабочих элементов и перекрывающихся эффектов.
+> - Согласованность большого количества компонентов, в том числе при различных пропорциях и окраске.
+> - Корректное визуальное обновление после разрыва соединений и разделения физических сборок.
+> - Производительность массовых компонентов и визуализации связей; технические бюджеты не утверждены.
+> - Финальные модели и технические прототипы не созданы. Исходный код не изменяется.
+> - Следующий подэтап: 3.8 Environment Design — внешний вид мира и испытательного полигона.
+
+### [3.8 08-environment-design.md](../03-art-direction/08-environment-design.md)
+
+Owner / step / gate: Environment Art / Game · 8.23 · G5/G7. Topic closure: Author RP-01 playable zones, correct collision, spawns and visibility, verify traversal/construction and Arena constraints. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L259–L267:** 22. Риски и открытые вопросы
+
+> - Проверить достаточность пространства для строительства и использования наземных машин.
+> - Проверить баланс Battle Arena, видимость, доступность зон и понятность границ.
+> - Определить фактические размеры, геометрию, количество объектов, коллизии и технические бюджеты.
+> - Проверить читаемость объектов окружения и пользовательских машин при разных условиях освещения.
+> - Финальные ассеты, карта, технические прототипы и исходный код не созданы.
+> - Следующий подэтап: 3.9 Materials & Textures — визуальные материалы и текстуры.
+
+### [3.9 09-materials-and-textures.md](../03-art-direction/09-materials-and-textures.md)
+
+Owner / step / gate: Assets / Presentation · 8.15/23 · G5. Topic closure: Real asset pipeline, texture/material color space and memory/frame measurements in W1/W2; licenses and fallback. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L312–L319:** 22. Риски и открытые вопросы
+
+> - Проверить визуальную различимость материалов при согласованном освещении и пользовательской окраске.
+> - Проверить читаемость индикаторов, бликов, свечения и аномальных эффектов в сложных сборках.
+> - Определить численные пресеты, размеры и бюджеты текстур, цветовые пространства, форматы, сжатие, методы переиспользования и шейдерную реализацию на соответствующих этапах.
+> - Финальные материалы и текстуры не созданы. Техническое прототипирование и проверки производительности не проводились. Исходный код не изменяется.
+> - Следующий подэтап: 3.10 Lighting — освещение и визуальная атмосфера.
+
+### [3.10 10-lighting.md](../03-art-direction/10-lighting.md)
+
+Owner / step / gate: Presentation · 8.15/23 · G5/G8. Topic closure: Compare actual daylight preset and lower quality options, visibility and shadows with W1/W2 measured overhead. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L257–L265:** 19. Риски и открытые вопросы
+
+> - Проверить читаемость конструкций и персонажей на фоне RP-01, при различном освещении, на разных дистанциях и уровнях качества.
+> - Проверить согласованную палитру, различимость материалов и индикаторов, включая отключённые декоративные эффекты.
+> - Проверить производительность динамических теней, локальных источников, отражений, контактного затенения и постобработки при большом числе деталей.
+> - Определить численные параметры света, алгоритмы, бюджеты источников и теней, поддерживаемые эффекты, графические пресеты и техническую реализацию после согласования стека и проверок.
+> - Финальные ассеты, освещение карты и технические прототипы не созданы. Исходный код не изменяется.
+> - Следующий подэтап: 3.11 Visual Effects — общие принципы игровых эффектов.
+
+### [3.11 11-visual-effects.md](../03-art-direction/11-visual-effects.md)
+
+Owner / step / gate: Presentation / Game Events · 8.19/23 · G5/G8. Topic closure: Real burst effects from committed events, capped lifetimes, cleanup and readability; comfort settings do not hide required facts. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L300–L308:** 22. Риски и открытые вопросы
+
+> - Проверить читаемость событий при множественных одновременных столкновениях, разрушениях и активных устройствах.
+> - Проверить соответствие эффектов фактическому состоянию, их завершение и корректное отображение при изменении или восстановлении состояния.
+> - Проверить настройки комфорта, визуальную доступность и читаемость при снижении качества.
+> - Определить численные бюджеты, методы генерации, переиспользования и ограничения эффектов, шейдеры и техническую архитектуру после выбора стека.
+> - Финальные эффекты, ассеты и технические прототипы не созданы. Производительность не проверена. Исходный код не изменяется.
+> - Следующий подэтап: 3.12 Damage & Destruction Visuals.
+
+### [3.12 12-damage-and-destruction-visuals.md](../03-art-direction/12-damage-and-destruction-visuals.md)
+
+Owner / step / gate: Presentation / Structure · 8.19/23 · G3/G5/G8. Topic closure: Actual committed damage/link break and physical split; visual states track actual identity and remove obsolete effects after restore. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L286–L294:** 21. Риски и открытые вопросы
+
+> - Проверить соответствие визуальных признаков индивидуальным повреждениям, функциональным отказам, разрывам связей и фактической топологии.
+> - Проверить восстановление визуального представления при ремонте, изменении и восстановлении состояния.
+> - Проверить читаемость сложных повреждённых конструкций без обязательных декоративных эффектов.
+> - Уточнить отображение отдельных типов повреждений и материалов, пороги визуальных признаков, допустимую визуальную деформацию и технические бюджеты.
+> - Финальные ассеты, визуальная реализация и технические прототипы не созданы. Производительность не проверена. Исходный код не изменяется.
+> - Следующий подэтап: 3.13 Anomaly Visuals.
+
+### [3.13 13-anomaly-visuals.md](../03-art-direction/13-anomaly-visuals.md)
+
+Owner / step / gate: Presentation / Anomaly · 8.19/23 · G3/G8. Topic closure: Actual local gravity field activation/boundary, visible accessible cue and lower effects setting, no visual-driven rules. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L289–L298:** 21. Риски и открытые вопросы
+
+> - Проверить соответствие визуальной области реальной области воздействия, направления и интенсивности фактическим игровым данным.
+> - Проверить различимость нескольких одновременных воздействий, функциональных индикаторов, постоянной маркировки и активного состояния.
+> - Проверить читаемость обычного и диагностического представлений на разных уровнях качества, без bloom и необязательных частиц.
+> - Уточнить отображение неравномерных полей, допустимые признаки границ и направление, включая конкретные возможности генератора MVP.
+> - Проверить комфорт и доступность пространственных эффектов, ограничение вспышек и визуальных искажений.
+> - Конкретные шейдеры, алгоритмы, параметры эффектов и технические бюджеты не утверждены. Производительность не проверена. Финальные ассеты и исходный код не созданы.
+> - Следующий подэтап: 3.14 Animation Direction.
+
+### [3.14 14-animation-direction.md](../03-art-direction/14-animation-direction.md)
+
+Owner / step / gate: Animation / Presentation · 8.17/23 · G5/G8. Topic closure: Verify character pose and moving machine parts reflect actual authorized states, no stale animation after restore/dispose; budget. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L308–L316:** 22. Риски и открытые вопросы
+
+> - Проверить соответствие визуальных движений фактическому состоянию, в том числе на движущихся конструкциях и при разделении машин.
+> - Проверить плавность переходов, корректное прерывание и обновление представления при восстановлении состояния.
+> - Проверить читаемость первого и третьего лица, инструментов, физически обусловленных реакций и анимаций повреждения.
+> - Определить формат ресурсов, визуальный скелет, методы IK, смешивания и интерполяции, способы организации анимаций и технические бюджеты после выбора технологий.
+> - Анимационные ресурсы и технические прототипы не созданы. Производительность не проверена. Исходный код не изменяется.
+> - Следующий подэтап: 3.15 Logo & Branding.
+
+### [3.15 15-logo-and-branding.md](../03-art-direction/15-logo-and-branding.md)
+
+Owner / step / gate: Brand / Release · 8.23/28 · G10. Topic closure: Check logo legibility at target sizes and actual license/name availability before publication; no legal clearance inferred. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+**Source L254–L261:** 19. Риски и открытые вопросы
+
+> - Проверить узнаваемость, читаемость и контраст в малых размерах, на светлом и тёмном фоне и в монохромном варианте.
+> - Уточнить точную геометрию эмблемы, типографику, необходимые варианты и правила использования.
+> - Проверить лицензии шрифта и ресурсов; юридическую уникальность названия и символа следует проверять отдельно.
+> - Финальные логотипы, файлы и техническая реализация не созданы. Исходный код и название репозитория не изменяются.
+> - Следующий подэтап: 3.16 Art Direction Review.
+
+### [3.16 16-art-direction-review.md](../03-art-direction/16-art-direction-review.md)
+
+Owner / step / gate: Art / Verification · 8.9/23/27 · G5/G8/G10. Topic closure: Reconcile named review rows with authored asset/UI scenarios, preserve separate evidence and no scope expansion. All source sections PARTIAL / OPEN; not individual assertion closure.
+
+
+
+Batch: 16 documents plus previously scanned plan; 15 nonempty unnumbered sections.
+
+## 10. Named Art Direction review risks
+
+Source [3.16](../03-art-direction/16-art-direction-review.md). No source severity column: all8 UNCLASSIFIED, not Low. Preserve original action/gate. Scheduling priority separate. All PARTIAL / OPEN; evidence pending.
+
+| Source ID | Line | Original statement | Source gate | Source action | Planning priority | Step | Owner | Gate | Concrete closure |
+| --- | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
+| AD-R01 | 155 | Читаемость цветов, индикаторов, принадлежности объектов; различимость без опоры только на цвет | 4 UI/UX; 13 Testing & Audit | Проверить смысловые признаки, контраст, цветовую доступность и перегруженные сцены. | PRIO-2 | 8.23/27 | Art / UX | G8 | Normal dense HUD and assembly; non-color semantic cues, contrast and distinguishability under actual settings. |
+| AD-R02 | 156 | Производительность массовых компонентов и произвольных сборок | 5 Tech Stack; 8 Roadmap; 11 Production; 13 Testing & Audit | Определить сценарии измерения и подтвердить бюджет после разрешённых прототипов. | PRIO-0 | 8.15 | Presentation | G5 | Measure actual W1/W2 frame, CPU/GPU and memory using dense dynamic components. |
+| AD-R03 | 157 | Бюджеты полигонов, текстур, теней, отражений и частиц | 5 Tech Stack; 8 Roadmap; 11 Production | Определить целевое оборудование, качество и ограничения; проверить на браузерных сценах. | PRIO-0 | 8.15/23 | Assets / Presentation | G5 | Predeclare hardware and asset budgets then measure geometry/textures/shadows/particles separately. |
+| AD-R04 | 158 | Корректное обновление визуального представления после восстановления состояния, разделения сборок и изменения событий | 6 Architecture; 11 Production; 13 Testing & Audit | Согласовать контракты представления и жизненные циклы; проверить отсутствие устаревших эффектов. | PRIO-1 | 8.16/19/23 | Presentation / Game | G3/G8 | Restore and split actual Game assembly; obsolete identity/effects removed and visual state matches scoped facts. |
+| AD-R05 | 159 | Масштаб, геометрия, доступность зон и баланс RP-01 | 8 Roadmap; 11 Production; 13 Testing & Audit | Уточнить размеры и планировку, проверить строительство и Battle Arena. | PRIO-1 | 8.23 | Environment / Game | G7 | Authored RP-01 layout, valid spawn, traversable surfaces and Arena construction/combat scenarios. |
+| AD-R06 | 160 | Трудоёмкость создания игровых ресурсов | 8 Roadmap; 11 Production | Определить минимальный набор ресурсов и переиспользуемые шаблоны, согласовывать изменения MVP. | PRIO-2 | 8.23/26 | Art | G9 | Inventory minimum authored assets and reuse templates, assess relative effort; no silent reduction. |
+| AD-R07 | 161 | Уникальность названия и эмблемы, лицензии шрифтов и ресурсов | 11 Production; 15 Release | Проверить юридическую уникальность, лицензии и необходимые разрешения до публикации. | PRIO-3 | 8.28 | Brand / Release | G10 | Actual license manifest for fonts/assets and name/emblem review before permissioned publication. |
+| AD-R08 | 162 | Визуальная доступность и комфорт; вспышки, тряска, пространственные искажения | 4 UI/UX; 13 Testing & Audit | Предусмотреть настройки комфорта и проверить сохранение значимых признаков при снижении качества. | PRIO-2 | 8.23/27 | Art / UX | G8 | Actual comfort settings reduce effects without suppressing necessary feedback; accessibility scenario. |
