@@ -1,0 +1,67 @@
+name: F07 build artifact and notice inventory qualification (temporary)
+'on':
+  push:
+    branches:
+      - foundation/f07-verification
+    paths:
+      - .github/workflows/f07-artifact-qualification.yml
+permissions:
+  contents: read
+concurrency:
+  group: f07-artifact-qualification
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 8ab6db2c3bd8dc4c6f6f098c1a4c8f4e076edc7f
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install unchanged qualified dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export npm_config_cache="$RUNNER_TEMP/f07-cache"
+          test "$(git rev-parse HEAD)" = "8ab6db2c3bd8dc4c6f6f098c1a4c8f4e076edc7f"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/f07-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+      - name: Qualify artifact and notice inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run lint
+          if ! npm run format:check; then
+            node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import prettier from 'prettier';
+          for (const path of ['apps/client/vite.config.ts','tests/foundation/artifact-check.mjs','tests/foundation/artifact-inventory.mjs','tests/foundation/artifact-license-baseline.json','tests/foundation/artifact-qualification.fixtures.mjs']) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted){
+              const hash=s=>createHash('sha256').update(s).digest('hex');
+              console.log('F07_FORMAT_CANDIDATE '+JSON.stringify({path,before:hash(source),after:hash(formatted),content:formatted}));
+            }
+          }
+          JS
+            exit 1
+          fi
+          npm run typecheck:tools
+          node tests/foundation/artifact-qualification.fixtures.mjs
+          node tests/foundation/static-bootstrap.fixtures.mjs
+          node tests/foundation/static-subpath.fixtures.mjs
+          node tests/foundation/static-artifact.fixtures.mjs
+          sha256sum -c "$RUNNER_TEMP/f07-before.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          echo 'F07_DISPOSITION BUILD_ARTIFACT_AND_NOTICE_INVENTORY_ONLY (final acceptance and release gates pending)'
