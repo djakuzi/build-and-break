@@ -7,7 +7,7 @@ Scope: engine/ and Engine-owned docs, tests, skills and contracts; root [AGENTS.
 - [Engine index](../docs/engine/index.md) and [technical boundary](../docs/engine/sections/engine-flow.md).
 - [Math](../docs/engine/sections/mathematics.md), [ECS](../docs/engine/sections/ecs.md), [Physics](../docs/engine/sections/physics.md), [Time](../docs/engine/sections/time.md).
 - [Engine verification](../docs/engine/sections/verification.md), [shared contracts](../docs/project/architecture/sections/contracts-and-ownership.md).
-- Skill: `.ai-core/engine/skills/engine-architecture/SKILL.md` for technical Engine tasks. Until created in F08.7, or when discovery is unavailable, use actual owner docs and direct canonical read when present; do not claim the skill loaded.
+- Skill: [engine-architecture](../.ai-core/engine/skills/engine-architecture/SKILL.md) for technical Engine tasks. Canonical file created in F08.7; direct canonical read when discovery unavailable/stale, owner docs remain required. Do not claim provider loading.
 
 ## Non-negotiable boundary
 

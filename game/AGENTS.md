@@ -7,7 +7,7 @@ Scope: game/ and Game-owned docs, tests, skills and semantic contracts. Root [AG
 - [Game index](../docs/game/index.md), [Game flow/P0–P11](../docs/game/sections/game-flow.md), [world/definitions](../docs/game/sections/world-and-definitions.md), [participants/commands/events](../docs/game/sections/participants-and-commands.md).
 - [Gameplay](../docs/game/sections/gameplay.md), [MVP/GDD](../docs/stages/02-game-design/17-mvp.md), [GDD review](../docs/stages/02-game-design/19-gdd-review.md); select owner topic from index before changing mechanics.
 - [Full state/history](../docs/game/sections/state-and-history.md), [Participant State](../docs/game/sections/participant-state.md), [Blueprint](../docs/game/sections/blueprints.md), [verification](../docs/game/sections/verification.md).
-- Skills: `.ai-core/game/skills/game-architecture/SKILL.md` for semantic architecture, contracts, lifecycle and state; `.ai-core/game/skills/game-design/SKILL.md` for mechanics/balance/GDD. Until F08.7 files exist, use exact owner docs; direct canonical read when present if discovery is unavailable. Neither skill changes approved mechanics or scope.
+- Skills: [game-architecture](../.ai-core/game/skills/game-architecture/SKILL.md) for semantic architecture, contracts, lifecycle and state; [game-design](../.ai-core/game/skills/game-design/SKILL.md) for mechanics/balance/GDD. Canonical files created in F08.7; direct canonical read if discovery unavailable/stale. Neither skill changes approved mechanics or scope.
 
 ## Non-negotiable boundary
 

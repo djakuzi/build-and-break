@@ -11,14 +11,14 @@ Scope: apps/client/ and Client-owned docs, tests, skills and contracts. Root [AG
 
 | Skill (canonical under .ai-core/client/skills/<name>/SKILL.md) | Use |
 | --- | --- |
-| match-architecture | Session/runner/intent/authority/sync |
-| platform-bridge | Browser tool/capability/lifetime, not native bridge |
-| ui-ux-design | User scenarios, screens, Shared UI, accessibility |
-| ui-animation | Functional motion/transitions and comfort |
-| visual-asset-design | Authored assets, manifests, provenance, resource budget |
-| visual-review | Actual rendered artifact and viewport review |
+| [match-architecture](../../.ai-core/client/skills/match-architecture/SKILL.md) | Session/runner/intent/authority/sync |
+| [platform-bridge](../../.ai-core/client/skills/platform-bridge/SKILL.md) | Browser tool/capability/lifetime, not native bridge |
+| [ui-ux-design](../../.ai-core/client/skills/ui-ux-design/SKILL.md) | User scenarios, screens, Shared UI, accessibility |
+| [ui-animation](../../.ai-core/client/skills/ui-animation/SKILL.md) | Functional motion/transitions and comfort |
+| [visual-asset-design](../../.ai-core/client/skills/visual-asset-design/SKILL.md) | Authored assets, manifests, provenance, resource budget |
+| [visual-review](../../.ai-core/client/skills/visual-review/SKILL.md) | Actual rendered artifact and viewport review |
 
-F08.7 creates the six files; until present use owner docs, then direct canonical read if discovery unavailable/stale. Skills never grant permissions.
+F08.7 creates the six canonical files; direct canonical read if discovery unavailable/stale, with owner docs. No provider loading is claimed. Skills never grant permissions.
 
 ## Non-negotiable boundary
 

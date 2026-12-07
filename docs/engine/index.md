@@ -11,7 +11,7 @@
 - [Time and fixed-step infrastructure](sections/time.md)
 - [Verification and open gates](sections/verification.md)
 
-Actual Engine contains only compiler contexts as of F08.2 revision 678d678c1893f26368f71244b45e1e0ca91234bd. The six topics consolidate ARCH-ENG01–18, ARCH-MATH01–20, ARCH-ECS01–22, ARCH-PHY01–26 and ARCH-TIME01–21 (107 source decision IDs), without minting new normative IDs or superseding unresolved source decisions. See exact historical sections for detailed APIs, candidate file inventories, examples, risk rows and numerical thresholds. Project-wide authority remains in [Project architecture](../project/architecture/index.md) and [documentation rules](../project/workflow/rules/docsRule.md). [Engine AGENTS](../../engine/AGENTS.md) is created in F08.6; engine-architecture skill remains planned for F08.7.
+Actual Engine contains only compiler contexts as of F08.2 revision 678d678c1893f26368f71244b45e1e0ca91234bd. The six topics consolidate ARCH-ENG01–18, ARCH-MATH01–20, ARCH-ECS01–22, ARCH-PHY01–26 and ARCH-TIME01–21 (107 source decision IDs), without minting new normative IDs or superseding unresolved source decisions. See exact historical sections for detailed APIs, candidate file inventories, examples, risk rows and numerical thresholds. Project-wide authority remains in [Project architecture](../project/architecture/index.md) and [documentation rules](../project/workflow/rules/docsRule.md). [Engine AGENTS](../../engine/AGENTS.md) is created in F08.6; [engine-architecture skill](../../.ai-core/engine/skills/engine-architecture/SKILL.md) is created in F08.7.
 
 ## Source trace
 
