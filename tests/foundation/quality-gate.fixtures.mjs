@@ -53,7 +53,9 @@ function snapshot() {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full, path + '/');
       else if (entry.isFile()) {
-        h.update(JSON.stringify([path, createHash('sha256').update(readFileSync(full)).digest('hex')]));
+        h.update(
+          JSON.stringify([path, createHash('sha256').update(readFileSync(full)).digest('hex')]),
+        );
       } else throw Error('Unexpected nonregular fixture: ' + path);
     }
   }
@@ -93,32 +95,55 @@ try {
   const actual = run('architecture:check:actual', arch);
   check('strict-blocked', [actual.exit, actual.report.status], [2, 'BLOCKED']);
   const scoped = run('architecture:check', arch);
-  check('scoped-pass', [scoped.exit, scoped.report.status], [0, 'FOUNDATION_ARCHITECTURE_SCOPE_PASS']);
+  check(
+    'scoped-pass',
+    [scoped.exit, scoped.report.status],
+    [0, 'FOUNDATION_ARCHITECTURE_SCOPE_PASS'],
+  );
   check('underlying-blocked', scoped.report.actual.status, 'BLOCKED');
   check('client-resolver-agreement', scoped.report.actual.comparisons.length > 0, true);
   const quality = run('check', aggregate);
   check('aggregate-exit', quality.exit, 0);
   check('aggregate-scope', quality.report.status, 'FOUNDATION_LOCAL_CHECK_SCOPE_PASS');
-  check('aggregate-order', quality.report.results.map((r) => r.command), [
-    'typecheck', 'architecture:check', 'lint', 'format:check', 'test',
-  ]);
-  check('aggregate-all-pass', quality.report.results.every((r) => r.status === 'PASS'), true);
+  check(
+    'aggregate-order',
+    quality.report.results.map((r) => r.command),
+    ['typecheck', 'architecture:check', 'lint', 'format:check', 'test'],
+  );
+  check(
+    'aggregate-all-pass',
+    quality.report.results.every((r) => r.status === 'PASS'),
+    true,
+  );
   check('aggregate-headless-not-run', quality.report.results[0].actualHeadless, 'NOT_RUN');
-  check('aggregate-actual-architecture-blocked', quality.report.results[1].actualArchitecture, 'BLOCKED');
+  check(
+    'aggregate-actual-architecture-blocked',
+    quality.report.results[1].actualArchitecture,
+    'BLOCKED',
+  );
   check('aggregate-nonmutating', snapshot(), clean);
   const helper = 'tests/foundation/quality-probe.ts';
   const unused = 'apps/client/src/app/shared/lib/forbidden-probe.ts';
   put(helper, 'export const marker = 1;\n');
-  put(unused, "import { marker } from '../../../../../../tests/foundation/quality-probe';\nexport { marker };\n");
+  put(
+    unused,
+    "import { marker } from '../../../../../../tests/foundation/quality-probe';\nexport { marker };\n",
+  );
   const forbidden = run('architecture:check', arch);
   check('unused-test-import-fails', [forbidden.exit, forbidden.report.status], [1, 'FAIL']);
-  check('unused-test-import-witness', forbidden.report.actual.issues.some((i) => i.from === unused), true);
+  check(
+    'unused-test-import-witness',
+    forbidden.report.actual.issues.some((i) => i.from === unused),
+    true,
+  );
   const beforeFail = snapshot();
   const rejected = run('check', aggregate);
   check('aggregate-forbidden-exit', rejected.exit, 1);
-  check('aggregate-first-failure', rejected.report.results.map((r) => r.status), [
-    'PASS', 'FAIL', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN',
-  ]);
+  check(
+    'aggregate-first-failure',
+    rejected.report.results.map((r) => r.status),
+    ['PASS', 'FAIL', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
+  );
   check('aggregate-failure-nonmutating', snapshot(), beforeFail);
   rmSync(join(sandbox, unused));
   rmSync(join(sandbox, helper));
@@ -145,4 +170,7 @@ console.log(
       scope: 'FOUNDATION_LOCAL_QUALITY_GATE',
     }),
 );
-assert.ok(cases.every((c) => c.pass), 'quality gate fixture failure');
+assert.ok(
+  cases.every((c) => c.pass),
+  'quality gate fixture failure',
+);

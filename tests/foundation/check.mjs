@@ -5,8 +5,16 @@ import { spawnSync } from 'node:child_process';
 
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 const stages = [
-  ['typecheck', 'F07_TYPECHECK_SUMMARY ', ['FOUNDATION_TYPE_CONTEXT_SCOPE_PASS', 'ACTUAL_TYPECHECK_PASS']],
-  ['architecture:check', 'F07_ARCHITECTURE_REPORT ', ['FOUNDATION_ARCHITECTURE_SCOPE_PASS', 'ACTUAL_ARCHITECTURE_SCOPE_PASS']],
+  [
+    'typecheck',
+    'F07_TYPECHECK_SUMMARY ',
+    ['FOUNDATION_TYPE_CONTEXT_SCOPE_PASS', 'ACTUAL_TYPECHECK_PASS'],
+  ],
+  [
+    'architecture:check',
+    'F07_ARCHITECTURE_REPORT ',
+    ['FOUNDATION_ARCHITECTURE_SCOPE_PASS', 'ACTUAL_ARCHITECTURE_SCOPE_PASS'],
+  ],
   ['lint', null, []],
   ['format:check', null, []],
   ['test', 'F06_REQUIRED_REPORT ', ['REQUIRED_VITEST_PASS']],
@@ -52,7 +60,9 @@ for (const [command, marker, accepted] of stages) {
     exit: r.status,
     evidence: evidence?.status ?? null,
     ...(command === 'typecheck' ? { actualHeadless: evidence?.actualHeadless ?? null } : {}),
-    ...(command === 'architecture:check' ? { actualArchitecture: evidence?.actual?.status ?? null } : {}),
+    ...(command === 'architecture:check'
+      ? { actualArchitecture: evidence?.actual?.status ?? null }
+      : {}),
   });
 }
 console.log(

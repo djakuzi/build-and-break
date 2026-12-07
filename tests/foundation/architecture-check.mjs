@@ -49,9 +49,7 @@ if (process.argv.length !== 3 || !['--foundation', '--actual'].includes(mode)) {
       viteEnvironment: vite.environments.client,
       vitestEnvironment: project.vite.environments.ssr,
     });
-    const blockers = result.blockers
-      .map((b) => b.code + (b.path ? ':' + b.path : ''))
-      .sort();
+    const blockers = result.blockers.map((b) => b.code + (b.path ? ':' + b.path : '')).sort();
     const plannedAbsence =
       absent('engine/src') &&
       absent('game/src') &&
@@ -70,11 +68,18 @@ if (process.argv.length !== 3 || !['--foundation', '--actual'].includes(mode)) {
       status = result.status;
     }
   } catch (error) {
-    result = { status: 'FAIL', issues: [{ code: 'ARCHITECTURE_EXECUTION_ERROR', message: String(error) }] };
+    result = {
+      status: 'FAIL',
+      issues: [{ code: 'ARCHITECTURE_EXECUTION_ERROR', message: String(error) }],
+    };
   } finally {
     const closed = await Promise.allSettled([vitest?.close(), vite?.close()]);
     if (closed.some((x) => x.status === 'rejected')) status = 'FAIL';
   }
   console.log('F07_ARCHITECTURE_REPORT ' + JSON.stringify({ status, mode, actual: result }));
-  process.exitCode = status.endsWith('_PASS') ? 0 : status === 'BLOCKED' || status === 'NOT_RUN' ? 2 : 1;
+  process.exitCode = status.endsWith('_PASS')
+    ? 0
+    : status === 'BLOCKED' || status === 'NOT_RUN'
+      ? 2
+      : 1;
 }
