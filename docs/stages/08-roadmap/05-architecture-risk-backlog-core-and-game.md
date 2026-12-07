@@ -4,7 +4,7 @@
 
 **Date:** 2026-12-07  
 **Pinned source revision:** djakuzi/build-and-break 1ef296dcf6993b989eb8f183cacaebb0375bef42.  
-**Status:** planning inventory in progress; no implementation, qualification or risk closure.  
+**Status:** source inventory complete, candidate assertion plans PARTIAL; no implementation, qualification or risk closure.  
 **Sources:** [Roadmap](00-roadmap-plan.md), [Scope](01-scope-and-acceptance-baseline.md), [Delivery](02-delivery-strategy-and-milestone-model.md), [Risk model](03-risk-prioritization-and-evidence-model.md), [Design and technology risks](04-design-and-technology-risk-backlog.md), [Architecture review](../06-architecture/42-architecture-review.md), [Networking review](../07-networking/52-networking-architecture-review.md).
 
 Source-key = pinned repository + original relative path + original ID; line locator at pinned revision. Preserve original statements, severity, related references and gate. Normalize Russian severity only in totals. No merging overlapping failure modes, no source edit. Each critical /A01 is a planning identifier qualified by source risk; oracle and action are individually specified, shared route provides owner, gate, step and candidate evidence tiers. Exact fixture, applicable tier(s), tolerance, package ID and authorization still need closure. If absent, PARTIAL remains, not PASS. No risk deemed mitigated. All practical work later authorized stage9/11/12/13; no external/provider activity. Failure holds dependent work, records evidence, owner reviews corrective package/alternative; no scope deletion.
@@ -257,8 +257,8 @@ Batch inventory: 168 source definitions; 95 explicit Critical, each with a disti
 
 Owner / planning step / gate / candidate evidence tier: Game World / Engine · 8.16/18 · G3/G6 · I/P/F. Shared fixture and closure route: Create/recycle/remove/restore semantic entities and native associations in independent worlds; inspect actual P11 and scope. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-WORLDR01 | 518 | Stable ID coupled to eid/native handle | Critical | 6.17/25/11 | Recycle eid/native body after semantic removal; new entity gets distinct stable identity, old ID cannot target it. |
 | ARCH-WORLDR02 | 519 | Stale future ID after restore targets new entity | Critical | 6.13/26/27 | Restore prior checkpoint after future entity created; old future reference rejected and no accidental identity collision. |
 | ARCH-WORLDR03 | 520 | Incorrect allocator restore or overflow | Critical | 6.25/26/11 | Capture allocator near boundary, restore and allocate; exact expected valid IDs, overflow rejected without wrap/reuse. |
@@ -284,8 +284,8 @@ Owner / planning step / gate / candidate evidence tier: Game World / Engine · 8
 
 Owner / planning step / gate / candidate evidence tier: Game Catalog · 8.13/18/23 · G3/G5 · U/I/P. Shared fixture and closure route: Validate immutable definition/config revisions, physical catalog and semantic mount/port relationships, invalid inputs and costs. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-DEFR01 | 525 | Definition state mutable/shared between instances | Critical | 6.14/11 | Instantiate two Games from same catalog and mutate caller-owned definition input; immutable accepted definition and other Game unchanged. |
 | ARCH-DEFR02 | 526 | Revision/manifest mismatch silently alters restored rules | Critical | 6.24–26 | Restore checkpoint under different definition revision; incompatible rejected rather than silently change rules. |
 | ARCH-DEFR03 | 527 | Unsupported capability silently executes or disappears | Critical | 6.14/18–22 | Request unsupported capability on otherwise valid component; explicit rejection/unavailable, no hidden action. |
@@ -311,8 +311,8 @@ Owner / planning step / gate / candidate evidence tier: Game Catalog · 8.13/18/
 
 Owner / planning step / gate / candidate evidence tier: Game Commands / Match · 8.13/16/20 · G3/G4/G7/G8 · I/F/P. Shared fixture and closure route: Actual participant permissions, FIFO, P11 and scoped events; duplicate/revoked input, failed delivery and bounded work. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-PCER01 | 575 | Participant conflated with external identity/role | Critical | 6.33/7/12 | Provide same semantic roster from local and remote-style sources; Game participant type/source-neutral behavior equal, no auth inferred. |
 | ARCH-PCER02 | 576 | Ownership incorrectly grants all control/permissions | Critical | 6.15/16/18/23 | Owned object controlled by another permitted participant or restricted phase; ownership alone never grants all actions. |
 | ARCH-PCER03 | 577 | Old incarnation or binding targets new object/operator | Critical | 6.26/27/11 | Revoke and reassign binding/incarnation then submit old reference; new operator untouched. |
@@ -340,8 +340,8 @@ Owner / planning step / gate / candidate evidence tier: Game Commands / Match ·
 
 Owner / planning step / gate / candidate evidence tier: Game Systems · 8.13/16/19 · G3/G4/G5 · I/F/B. Shared fixture and closure route: Instrument actual phase order, energy/signal/physics integration, P11, fault and restore; workload and bounded queues. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-SYSR01 | 535 | Hidden scheduler or wall time affects Game rules | Critical | 6.41/12 | Execute same explicit ticks with distinct external elapsed schedules; no wall time changes Game rules. |
 | ARCH-SYSR02 | 536 | Phase ordering permits mutation while traversing or stepping | Critical | 6.17/11 | Trace actual phase sequence with mutation attempt during traversal/physics step; reject illegal phase/reentry. |
 | ARCH-SYSR03 | 537 | FIFO validation uses stale world or double debits resources | Critical | 6.16/17 | Queue conflicting valid-at-admission edits; execution revalidates current world and charges actual effect once. |
@@ -371,8 +371,8 @@ Owner / planning step / gate / candidate evidence tier: Game Systems · 8.13/16/
 
 Owner / planning step / gate / candidate evidence tier: Game Character / Interaction · 8.11/12/18 · G3/G5 · I/E/B. Shared fixture and closure route: Actual controller/platform/seat/grab and gravity fixtures, semantic permissions and custody; normal UI and declared physical tolerances. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-CHARR01 | 584 | Character imports device/camera/transport or source-specific rules | Critical | 6.29/41/12 | Inspect Character imports/declarations and use same intent from different input sources; no device/camera/transport rule. |
 | ARCH-CHARR02 | 585 | Controller candidate fails required moving platform/impact interaction | Critical | 8/11 | Actual moving/rotating platform, impact and fall recovery fixtures; required controller behavior within predefined tolerance or reject candidate. |
 | ARCH-CHARR03 | 586 | Support velocity counted twice or stale mapping after split | Critical | 6.17/11 | Ride platform then split underlying group; relative support velocity applied once and stale mapping cleared. |
@@ -402,8 +402,8 @@ Owner / planning step / gate / candidate evidence tier: Game Character / Interac
 
 Owner / planning step / gate / candidate evidence tier: Game Construction / Engine · 8.11/13/18 · G3/G5 · I/P/F. Shared fixture and closure route: Actual legal and invalid placement/edit/removal, current collision and graph, cost, occupied links, P11 and cleanup. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-BUILDR01 | 489 | Grid becomes authoritative topology | Critical | 6.17/41 | Place parts off grid and valid snapped parts; authoritative topology follows semantic relations, not grid coincidence. |
 | ARCH-BUILDR02 | 490 | Wrong frame / mating transform on moving part | Critical | 6.17/11 | Attach to moving rotated part; independent mating transform and actual relative frame within tolerance. |
 | ARCH-BUILDR03 | 491 | AABB-only or broad self-filter permits overlap | Critical | 9/11 | Construct overlapping non-AABB shape and allowed self contacts; actual narrow validation denies illegal penetration, not broad filter shortcut. |
@@ -433,8 +433,8 @@ Owner / planning step / gate / candidate evidence tier: Game Construction / Engi
 
 Owner / planning step / gate / candidate evidence tier: Game Structure / Engine · 8.11/19 · G3/G5 · I/P/F/B. Shared fixture and closure route: Actual cyclic multigraph and native topology, mass/inertia/velocity/load fixtures, structural damage and W1/W2; independent oracle. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-STRUCTR01 | 493 | Functional/physical/nonrigid relations incorrectly unioned | Critical | 6.18/19/20/11 | Graph with rigid, joint, cable and signal relations; independent rigid component oracle unions only rigid edges. |
 | ARCH-STRUCTR02 | 494 | Alternate path or parallel edge missed on deletion | Critical | 11 | Cycle and parallel rigid edges; remove one then last alternative path; split only after connectivity lost. |
 | ARCH-STRUCTR03 | 495 | Affected set omits old members or new rigid neighbors | Critical | 11 | Edit joins old group to new neighbor then splits; affected set includes all old and new connected members, unrelated groups unchanged. |
@@ -468,8 +468,8 @@ Owner / planning step / gate / candidate evidence tier: Game Structure / Engine 
 
 Owner / planning step / gate / candidate evidence tier: Game Machines / Engine · 8.11/18/19 · G3/G5 · I/B/P. Shared fixture and closure route: Actual actuator/joint/wheel/seat mechanisms, energy and signal causal behavior, limits and continuation; declared physical tolerances. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-MACHR01 | 460 | Machine class/category grants artificial capabilities | Critical | 6.41/12 | Give category label without required mechanical capability; no artificial actuation; valid capability works independent of class. |
 | ARCH-MACHR02 | 461 | Mechanical axis/coordinate/reference incorrect | Critical | 11 | Rotate joint/device frames, command known sign; actual axis, reference and movement match analytic oracle. |
 | ARCH-MACHR03 | 462 | Actuator effort applied twice or missing reaction | Critical | 11 | One actuator effort over substeps; correct reaction and one integrated effort, no duplicate impulse. |
@@ -505,8 +505,8 @@ Batch inventory: 188 source definitions; 131 explicit Critical, each with a dist
 
 Owner / planning step / gate / candidate evidence tier: Game Energy / Machines · 8.13/19 · G3/G5 · I/P/B. Shared fixture and closure route: Finite source/storage, parallel directed network, grants, actual work and settlement, destruction and continuation; exact ledger and declared physical tolerance. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-ENERR01 | 475 | J/W confusion or invalid numeric balance | Critical | 6.39/11 | Give known watts over fixed dt and invalid numeric inputs; independent joule balance and reject nonfinite/negative invalid values. |
 | ARCH-ENERR02 | 476 | Duplicate canonical store or carrier energy | Critical | 6.25/41 | Move energy between two stores/carriers and rebuild; one canonical ledger per quantity, no duplicate credit. |
 | ARCH-ENERR03 | 477 | Physical connection implies free power | Critical | 6.17/11 | Join parts physically without an energy edge; no supply until actual permitted energy connection. |
@@ -540,8 +540,8 @@ Owner / planning step / gate / candidate evidence tier: Game Energy / Machines �
 
 Owner / planning step / gate / candidate evidence tier: Game Signals / Automation · 8.13/19 · G3/G4 · I/P/F. Shared fixture and closure route: Actual registered signal graph, permission, causal latency, bounded feedback, stale binding, restore and safe inhibition. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-AUTOR01 | 493 | Signal confers authorization or direct mutation | Critical | 6.41/12 | Send active signal from unauthorized source; receiver permission still required, no direct mutation. |
 | ARCH-AUTOR02 | 494 | Implicit conversion or unknown interpreted as false/zero | Critical | 6.27/11 | Feed unknown and wrong signal types to controller; explicit unavailable/invalid, no implicit zero/false conversion. |
 | ARCH-AUTOR03 | 495 | Port identity/occupancy invalid after config | Critical | 6.24/11 | Reconfigure occupied signal port; valid atomic remap or reject, no dangling binding. |
@@ -573,8 +573,8 @@ Owner / planning step / gate / candidate evidence tier: Game Signals / Automatio
 
 Owner / planning step / gate / candidate evidence tier: Game Combat / Damage / Structure · 8.11/19/22 · G3/G5/G7 · I/P/F. Shared fixture and closure route: Actual hit, impact, defense, break/split and resource/seat cleanup; explicit permission, identity, single committed effect and native tolerance. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-DMGR01 | 523 | Capability or category bypasses permission | Critical | 6.23/11 | Use combat-capable item in forbidden phase/without permission; reject despite category/capability. |
 | ARCH-DMGR02 | 524 | Stale control/target remains effective | Critical | 6.20/11 | Revoke or replace control/target after intent accepted; no later effect on new or unauthorized identity. |
 | ARCH-DMGR03 | 525 | Duplicate discrete activation or cost across substeps | Critical | 11 | One attack across allowed substeps; one activation and cost at actual committed effect. |
@@ -608,8 +608,8 @@ Owner / planning step / gate / candidate evidence tier: Game Combat / Damage / S
 
 Owner / planning step / gate / candidate evidence tier: Game Anomalies / Engine · 8.11/13/19 · G3/G5 · I/P/B. Shared fixture and closure route: Authored local gravity field, actual body/character force, torque, overlap and power/source policy, boundary and restore. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-ANOMR01 | 446 | Field mutates nominal properties or leaks into Engine rules | Critical | 6.41/12 | Apply local field to body then leave; nominal mass/properties unchanged, Game owns field rule, Engine technical force only. |
 | ARCH-ANOMR02 | 447 | Source identity tied to stale aggregate handle | Critical | 11 | Split/remap field source group; semantic source identity correct, stale aggregate handle rejected. |
 | ARCH-ANOMR03 | 448 | World/local frame or acceleration direction wrong | Critical | 11 | Rotate moving field and compare known world/local acceleration vectors; direction/frame matches independent analytic oracle. |
@@ -640,8 +640,8 @@ Owner / planning step / gate / candidate evidence tier: Game Anomalies / Engine 
 
 Owner / planning step / gate / candidate evidence tier: Game Environment / Modes / Resources · 8.13/21/22/23 · G3/G4/G7 · I/P/E. Shared fixture and closure route: Actual RP-01 semantic geometry, spawn and mode phase rules; cost/custody, defeat/draw/restart and scoped outcomes. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-MODER01 | 509 | World description shares mutable state across instances | Critical | 6.25/11 | Load same environment description into two Games, mutate one; independent mutable worlds and immutable definitions. |
 | ARCH-MODER02 | 510 | Render geometry/LOD used as physical authority | Critical | 6.30/11 | Replace visual mesh/LOD while same semantic geometry; actual collisions/spawn and Game facts unchanged. |
 | ARCH-MODER03 | 511 | Invalid environment geometry or spawn candidate | Critical | 8/11 | Load invalid semantic geometry/spawn and valid candidate; invalid rejected without partial publication, valid actual collision/spawn check. |
@@ -674,8 +674,8 @@ Owner / planning step / gate / candidate evidence tier: Game Environment / Modes
 
 Owner / planning step / gate / candidate evidence tier: Game Blueprint / Core Storage · 8.13/21 · G3/G8 · U/P/I/F. Shared fixture and closure route: Bounded synthetic import, semantic validation, fresh IDs/current costs, relation/frame roundtrip, atomic rejection and no hidden state. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-BPR01 | 461 | Blueprint confused with snapshot or resource entitlement | Critical | 6.25/11 | Import valid Blueprint with snapshot/entitlement fields; only allowed definition recreation, no authority or free resources. |
 | ARCH-BPR02 | 462 | World/native IDs copied or reused | Critical | 11 | Export and recreate twice; distinct new semantic/native IDs, no source IDs reused. |
 | ARCH-BPR03 | 463 | Local identity or edge reference ambiguous | Critical | 11 | Duplicate local IDs and dangling edge references in candidate; explicit rejection without live mutation. |
@@ -707,8 +707,8 @@ Owner / planning step / gate / candidate evidence tier: Game Blueprint / Core St
 
 Owner / planning step / gate / candidate evidence tier: Game State / Engine · 8.13/16/21 · G3/G6/G8 · I/P/F. Shared fixture and closure route: Trusted exact-build checkpoint at coherent P11, distinct scoped data, staged candidate, owned resources and next-step continuation. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-STATER01 | 442 | Read/participant/Blueprint data treated as complete checkpoint | Critical | 6.27/11 | Pass read/participant/Blueprint data to full restore; deny as incomplete trusted checkpoint. |
 | ARCH-STATER02 | 443 | Owner state duplicated or omitted | Critical | 6.41/11 | Capture all declared owner state; independent owner inventory confirms each required field exactly once. |
 | ARCH-STATER03 | 444 | Capture during partial mutation or unresolved grant | Critical | 11 | Request capture midmutation/unsettled grant; no trusted capture until actual safe coherent boundary. |
@@ -742,8 +742,8 @@ Owner / planning step / gate / candidate evidence tier: Game State / Engine · 8
 
 Owner / planning step / gate / candidate evidence tier: Game History / Recovery · 8.16/21 · G3/G6/G8 · I/P/F/B. Shared fixture and closure route: Bounded trusted history, retention and branch lineage, failed/successful restore, pending FIFO and actual native continuation. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-HISTR01 | 396 | Capture at unsafe boundary or before command retirement | Critical | 11 | Request history capture midstep and before command retirement; only coherent safe boundary accepted. |
 | ARCH-HISTR02 | 397 | History failure relabels successful tick or suppresses events | Critical | 11 | Fail history retention after successful P11; committed tick/result/events unchanged, history failure distinct. |
 | ARCH-HISTR03 | 398 | Retention count or byte arithmetic overflow | Critical | 11 | Exercise count/byte arithmetic at cap and overflow; reject invalid counts without wrap or overcommit. |
@@ -773,8 +773,8 @@ Owner / planning step / gate / candidate evidence tier: Game History / Recovery 
 
 Owner / planning step / gate / candidate evidence tier: Game Projection / Match · 8.13/20/22 · G3/G6/G7/G8 · I/P/F. Shared fixture and closure route: Two unequal authorized scopes, current coherent boundary, scoped replace/revoke, event eligibility and limited capabilities; exact discrete facts. Each critical row /A01 candidate assertion, PARTIAL / OPEN / NOT_RUN subject to explicit prerequisites. Noncritical rows retain family closure and require individual refinement where needed.
 
-| Original ID | Source line | Source statement | Source severity | Related | Source gate | Candidate individual assertion (critical only) |
-| --- | ---: | --- | --- | --- | --- | --- |
+| Original ID | Source line | Source statement | Source severity | Source gate | Candidate individual assertion (critical only) |
+| --- | ---: | --- | --- | --- | --- |
 | ARCH-PROJR01 | 421 | Source-specific technical roles enter Game | Critical | 6.41/7 | Build Game from semantic roster via two external sources; identical source-neutral API, no Host/Client/transport concepts. |
 | ARCH-PROJR02 | 422 | Projection leaks private field of visible entity | Critical | 7/11 | Visible entity with private field; compare allowed projection and actual serialized output, private field absent. |
 | ARCH-PROJR03 | 423 | Hidden relationship endpoint or count disclosed | Critical | 7/11 | Visible relation to hidden endpoint; no hidden identifier/count or unauthorized edge disclosure. |
@@ -802,3 +802,103 @@ Owner / planning step / gate / candidate evidence tier: Game Projection / Match 
 | ARCH-PROJR25 | 445 | Abstract policy/DAG mistaken for runtime proof | High | 9/11 | Family route; individual refinement pending |
 
 Batch inventory: 237 source definitions; 180 explicit Critical, each with a distinct candidate assertion.
+
+## 4. Consolidated source audit
+
+| Source | All risk records | Critical | High | Medium |
+| --- | ---: | ---: | ---: | ---: |
+| [6.1](../06-architecture/01-architecture-principles.md) | 14 | 8 | 6 | 0 |
+| [6.2](../06-architecture/02-repository-and-package-architecture.md) | 12 | 4 | 6 | 2 |
+| [6.3](../06-architecture/03-module-and-dependency-architecture.md) | 14 | 7 | 7 | 0 |
+| [6.4](../06-architecture/04-contracts-and-ownership.md) | 16 | 10 | 6 | 0 |
+| [6.5](../06-architecture/05-engine-core.md) | 14 | 9 | 5 | 0 |
+| [6.6](../06-architecture/06-mathematics-and-geometry.md) | 16 | 8 | 8 | 0 |
+| [6.7](../06-architecture/07-ecs-architecture.md) | 18 | 11 | 7 | 0 |
+| [6.8](../06-architecture/08-physics-architecture.md) | 24 | 15 | 9 | 0 |
+| [6.9](../06-architecture/09-time-and-simulation-infrastructure.md) | 18 | 9 | 9 | 0 |
+| [6.10](../06-architecture/10-game-core-and-public-api.md) | 22 | 14 | 8 | 0 |
+| [6.11](../06-architecture/11-game-world-and-entities.md) | 20 | 13 | 7 | 0 |
+| [6.12](../06-architecture/12-game-definitions-and-catalog.md) | 20 | 11 | 9 | 0 |
+| [6.13](../06-architecture/13-participants-commands-and-events.md) | 22 | 15 | 7 | 0 |
+| [6.14](../06-architecture/14-game-systems-and-execution.md) | 24 | 17 | 7 | 0 |
+| [6.15](../06-architecture/15-character-and-world-interaction.md) | 24 | 16 | 8 | 0 |
+| [6.16](../06-architecture/16-construction-architecture.md) | 24 | 17 | 7 | 0 |
+| [6.17](../06-architecture/17-structural-graph-and-assemblies.md) | 28 | 22 | 6 | 0 |
+| [6.18](../06-architecture/18-machines-and-mechanical-systems.md) | 26 | 20 | 6 | 0 |
+| [6.19](../06-architecture/19-energy-architecture.md) | 28 | 20 | 8 | 0 |
+| [6.20](../06-architecture/20-signals-and-automation.md) | 26 | 20 | 6 | 0 |
+| [6.21](../06-architecture/21-combat-damage-and-destruction.md) | 28 | 22 | 6 | 0 |
+| [6.22](../06-architecture/22-anomalies-and-field-systems.md) | 25 | 19 | 6 | 0 |
+| [6.23](../06-architecture/23-environment-modes-and-resources.md) | 27 | 21 | 6 | 0 |
+| [6.24](../06-architecture/24-blueprint-architecture.md) | 26 | 20 | 6 | 0 |
+| [6.25](../06-architecture/25-game-state-and-snapshots.md) | 28 | 22 | 6 | 0 |
+| [6.26](../06-architecture/26-state-history-and-recovery.md) | 24 | 17 | 7 | 0 |
+| [6.27](../06-architecture/27-participant-state-and-external-projections.md) | 25 | 19 | 6 | 0 |
+| Total | 593 | 406 | 185 | 2 |
+
+Direct count of definition rows at pinned revision, compared to 6.42 per-document totals, all27 match. Original source formats differ:6.1–10 include related-reference column;6.11–27 have source gate only. Preserved source-specific columns and line references. Review counts 919 prior records/641 Critical through6.41 plus8/5 review; remaining slice6.28–42 expected334 records/240 Critical, verify independently in8.6, not treated as a new count. Current source risks may overlap technology and network records, no dedup or count of confirmed defects.
+
+## 5. Priority and closure policy
+
+Early PRIO-0 investigation seeds below reflect unresolved foundation/native/semantic prerequisites (not a claim that all are independent blockers, not a final sorted schedule). Source severity unchanged. Other Critical rows provisionally PRIO-1 before affected milestone; integration/qualification work PRIO-2 where no earlier dependency; High/Medium source rows triaged independently, promote if mandatory prerequisite. 8.9 and8.24 resolve actual readiness, due milestone and exact priority; unknown potential mandatory harm gets investigation first. Source stage references are historical, not authorization.
+
+- Early candidate risk IDs: ARCH-PRR01, ARCH-PRR05, ARCH-PRR07, ARCH-PRR10, ARCH-PRR11, ARCH-RPR01, ARCH-RPR03, ARCH-MDR01, ARCH-MDR02, ARCH-MDR03, ARCH-MDR09, ARCH-ENGR05, ARCH-ENGR09, ARCH-ENGR12, ARCH-MATHR07, ARCH-ECSR03, ARCH-ECSR07, ARCH-PHYR01, ARCH-PHYR02, ARCH-PHYR03, ARCH-PHYR05, ARCH-PHYR06, ARCH-PHYR10, ARCH-PHYR14, ARCH-PHYR15, ARCH-GAMER01, ARCH-GAMER10, ARCH-GAMER11, ARCH-PCER04, ARCH-SYSR06, ARCH-SYSR12, ARCH-CHARR02, ARCH-BUILDR16, ARCH-STRUCTR02, ARCH-STRUCTR09, ARCH-STRUCTR10, ARCH-STRUCTR15, ARCH-STRUCTR17, ARCH-MACHR04, ARCH-MACHR05, ARCH-ENERR13, ARCH-DMGR04, ARCH-DMGR13, ARCH-STATER06, ARCH-STATER10, ARCH-STATER11, ARCH-STATER16, ARCH-HISTR16, ARCH-PROJR02, ARCH-PROJR03, ARCH-PROJR12.
+- G6 actual boundaries/toolchain: 8.10/16, before dependent source integration.
+- G5 physics and structural feasibility: 8.11, early actual fixture for native load, split/merge, mass and constraints, W1/W2 later8.15.
+- G3/G4 exact semantic leaves, FIFO, safety, resource rules and trusted/scoped state: 8.13 before dependent work. Actual neutral/revoked proof required for recovery; otherwise stop/end safely, no hidden tick.
+- Shared slice only after qualified appropriate evidence, G7 later8.20/22; Game remains source-neutral.
+- All 406 individual candidate assertions PARTIAL; no PASS, fixture/version, exact applicable tiers, owner-defined numerical tolerances, actual environment, permission, WP ID and any unsupported capability still require closure. Where required prerequisite known absent (native qualification, exact schemas, safe recovery, actual source) dependent execution BLOCKED; otherwise NOT_RUN. Not a per-row empirical status count. No risk marked MITIGATED or ACCEPTED_RESIDUAL. All187 noncritical records retain family routes; exact individual refinement pending. No fully executable plan claimed.
+- Expected oracle language in rows is a target, not a verified property. For actual unexpected partial mutation before coherent P11, fault and forbid coherent live read/step; do not infer rollback or reverse internal cost. For staged restore or import that has not mutated original, rejection keeps original unchanged. Postcommit delivery/retention/cleanup failure must not relabel actual committed result. Source-specific controlling decisions and 7.52 refinements remain normative.
+
+## 6. Decision register
+
+| ID | Topic | Decision |
+| --- | --- | --- |
+| ROAD-ACG01 | Source inventory | Preserve all 593 source records, qualified path/ID and line; severity mapping only for totals, no duplicate definition count. |
+| ROAD-ACG02 | Critical mapping | 406 source Critical records each have an authored candidate /A01 fixture/action and observable oracle. All PARTIAL until executable parameters, owner and scope are fixed. |
+| ROAD-ACG03 | Noncritical mapping | 185 High and2 Medium remain open with source-family concrete route; effective blockers promoted in8.9 without changing original severity. |
+| ROAD-ACG04 | Early feasibility | Prioritize actual dependency/SDK, topology, control/energy, checkpoint and projection unknowns before dependent work; seed list not exclusive. |
+| ROAD-ACG05 | Physical evidence | Analytic reference plus actual native integration and predeclared tolerances; do not fabricate force/feedback or claim universal determinism. |
+| ROAD-ACG06 | Commit and failure semantics | Actual coherent P11 only. Failed staged candidate leaves original unchanged when atomic staging contract applies. Unexpected precommit partial mutation faults and forbids coherent read/advance; no blanket rollback or guarantee of undoing internal debit. |
+| ROAD-ACG07 | Resource ownership | Exact owner/generation/handle and actual release evidence, not logical close or unknown zero; retained copies independent. |
+| ROAD-ACG08 | Source neutrality and scope | Game and Engine remain network-agnostic; source identity and authority outside Game; no hidden facts, invented Limited state, replay or unsafe recovery. |
+| ROAD-ACG09 | Gate trace | Preserve source gate separately from current roadmap route and permission. G1–G10 retain existing meanings; tiers/fixtures scoped by applicable assertion. |
+| ROAD-ACG10 | Handoff | Map actual WPs and exact fixtures in8.9/10–23/24/27/29; all risks open and no practical evidence. |
+
+## 7. Static verification and remaining gaps
+
+- 27 consecutive source sections: PASS (source/planning only)
+- 593 source risk definitions: PASS (source/planning only)
+- Unique local risk IDs in slice: PASS (source/planning only)
+- 406 Critical,185 High,2 Medium: PASS (source/planning only)
+- 406 individually authored candidate assertions: PASS (source/planning only)
+- 187 other definitions retained with family route: PASS (source/planning only)
+- Per-source review totals independently matched: PASS (source/planning only)
+- Source table columns match source layouts: PASS (source/planning only)
+- Relative links resolve: PASS (source/planning only)
+- No empirical assertion marked PASS: PASS (source/planning only)
+- 51 early investigation seeds resolve: PASS (source/planning only)
+
+Source row content copied from actual files in three bounded batches; per-doc counts match historical review. No compile/lint, native execution, network test, benchmark, source or dependency changes. No claim of actual independent architecture compliance. The critical mapping identifies a specific action and oracle per ID, with source-family owner/step/gate/evidence route. It is not fully individualized executable fixtures, quantitative tolerances or final WP binding; 8.9/10–23/24/27/29 must close those gaps. Initial audit found table header mismatch in sections6.11–27; corrected headers to original four-column register plus locator and assertion, no row altered. No test run. Subsequent step8.6 handles remaining Stage6 risks including final review. No source code or infrastructure change.
+
+## 8. New planning risks
+
+| ID | Risk | Severity | Mitigation | Gate |
+| --- | --- | --- | --- | --- |
+| ROAD-ACGR01 | Source layout drift misaligns gate or assertion column | Critical | Keep 6.1–10 seven-column and6.11–27 six-column output; verify per-source counts/shape | 8.6/30 |
+| ROAD-ACGR02 | Critical row mapped to generic family rather than distinct oracle | Critical | One /A01 per source ID plus fixture/action and observable result | 8.6–8.9/27 |
+| ROAD-ACGR03 | Native feasibility assumed from analytic model | Critical | Actual native fixture and declared tolerance before qualification | 8.11/15 |
+| ROAD-ACGR04 | State fault interpreted as automatic rollback | Critical | Distinguish staged rejection from partial precommit fault; no unsafe live read/step | 8.13/16 |
+| ROAD-ACGR05 | Queued safety action treated as actual neutral state | Critical | Actual proof or fail-closed end; preserve accepted FIFO | 8.13/20/22 |
+| ROAD-ACGR06 | Structural load unknown treated as actual force | Critical | Explicit unavailable and reviewed approximation with native reference | 8.11/19 |
+| ROAD-ACGR07 | Owner/custody proof omitted from cleanup | Critical | Actual acquired resource accounting and release, quarantine where applicable | 8.16/27 |
+| ROAD-ACGR08 | Projection hides required scope or leaks private data | Critical | Exact authorized projection and default deny unresolved leaves | 8.13/20 |
+| ROAD-ACGR09 | Mandatory gameplay feature cut after failed experiment | Critical | Explicit alternative review and blocked dependent scope | 8.9/24/29 |
+| ROAD-ACGR10 | Source severity lowered by schedule | Critical | Independent source severity and planning priority, dependency-driven promotion | 8.9 |
+| ROAD-ACGR11 | Candidate evidence tier treated as exact final requirement | High | Refine per assertion and explicit conjunctive evidence tiers | 8.11–23/27 |
+| ROAD-ACGR12 | Noncritical family route never refined | High | Individual closure before affected gate, audit exact gaps | 8.9/29/30 |
+| ROAD-ACGR13 | Multiple overlapping risks counted as distinct defects | High | Retain records and link shared cause without deduplication | 8.9/30 |
+| ROAD-ACGR14 | Large planning file interpreted as code completion | High | Separate document and empirical status, diff verified | 8.30 |
+| ROAD-ACGR15 | Provisional owner/outcome not resolved to actual work package | High | Stable package keys and graph closure later | 8.24/29 |
+
+All open. Next **8.6 — Architecture Risk Backlog: Client & Integration (6.28–6.42)**.
