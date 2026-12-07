@@ -563,36 +563,36 @@ Owner / roadmap step / gate families / candidate evidence: Match Security / Core
 
 | Original ID | Source line | Source severity | Original risk | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
 | --- | ---: | --- | --- | --- | --- | --- |
-| NET-SECR01 | 200 | Critical | DTLS treated as gameplay authorization | Independent admission and domain gates | 7.51 | DTLS-authenticated peer sends illegal action; independent application admission and Game validation deny. |
-| NET-SECR02 | 201 | Critical | Unverified SDK origin becomes admitted seat | Observed credential and actual context | 7.51 | Spoof expected creator/sender in payload; actual verified endpoint and binding required. |
-| NET-SECR03 | 202 | Critical | SDK crypto/source assumption wrong for shipped artifact | Pin and audit artifact/transcript | 7.47 | Review pinned credential binding and negative fingerprint fixture; unsupported assurance remains unknown. |
-| NET-SECR04 | 203 | Critical | Signaling replay or metadata treated as authenticated admission | Verified endpoint and challenge | 7.51 | Guess valid room identifier without secret/admission; no authorization. |
-| NET-SECR05 | 204 | Critical | Invitation supplies arbitrary service endpoint | Fixed approved profile allowlist | 7.49 | Weak/reused invite and invalid grammar fixture; reject, independent random generation. |
-| NET-SECR06 | 205 | Critical | Invite secret leaked through URL/log/store | Memory-only owner and fragment consumption | 7.51 | Synthetic invite in fragment then explicit join; no query/router/log/persistence leakage. |
-| NET-SECR07 | 206 | Critical | Leaked invite alone grants player seat | Explicit admission and identity | 7.51 | Revoke consumed invite after disclosure; no claim SDK key changed, fresh group needed for compromise. |
-| NET-SECR08 | 207 | Critical | Resume proof sent outside restricted channel | Exact Q context and redaction | 7.51 | Same-user duplicate candidate; no second seat or user-wide admitted ban. |
-| NET-SECR09 | 208 | Critical | Old and new resume proof both valid | Atomic rotation and bounded receipt | 7.51 | Provisional endpoint sends private roster/state request; no disclosure. |
-| NET-SECR10 | 209 | Critical | Claimed participant or role trusted | Actual binding mapping | 7.51 | Resume proof replay outside current verified context; deny. |
-| NET-SECR11 | 210 | Critical | Malformed frame allocates unbounded memory | Preflight caps and bounded scanner | 7.46 | Rotate proof and lose receipt; exact txn only, old proof not active. |
-| NET-SECR12 | 211 | Critical | Duplicate JSON keys bypass schema | Decoded key preflight | 7.51 | Capture synthetic secret in raw error/status; sanitized bounded outputs. |
-| NET-SECR13 | 212 | Critical | Prototype pollution via arbitrary merge | Closed DTO fields and no merge | 7.51 | Malformed/oversized frame before parse; strict bounded preflight and current context. |
-| NET-SECR14 | 213 | Critical | Numeric coercion bypasses limits | Canonical finite range checks | 7.51 | Schema-valid wrong direction or unauthorized command; reject independent of type. |
-| NET-SECR15 | 214 | Critical | Old binding replay accepted | Exact context/generation/seq | 7.51 | Queue valid work then revoke; dispatch recheck denies. |
-| NET-SECR16 | 215 | Critical | Discrete ordinal reset reexecutes effect | Run-scoped high-water | 7.51 | Replay prior run/generation or accepted ordinal; no effect. |
-| NET-SECR17 | 216 | Critical | Stale input lease reactivates machine | Exact current lease/revision | 7.51 | Guest claims canonical hit/outcome; Game owner only. |
-| NET-SECR18 | 217 | Critical | Client claims authoritative hit/resource state | Game-owned effect validation | 7.51 | Compare unequal scoped payloads; no hidden relation or global metadata. |
-| NET-SECR19 | 218 | Critical | Visible entity exposes private field group | Explicit scoped owner projector | 7.51 | Event-time authorized then revoked current; no leak via queued/cached event. |
-| NET-SECR20 | 219 | Critical | Hidden relation endpoint/count leaks | Authorized closure or omit | 7.51 | Request hidden ID and observe denial; generic scoped reason, no enumeration claim. |
-| NET-SECR21 | 220 | Critical | Forbidden target rejection reveals existence | Generic scoped denial | 7.51 | Untrusted native checkpoint/general transfer; reject purpose and content. |
-| NET-SECR22 | 221 | Critical | Scope-revoked cached facts sent | Recheck before offer and use | 7.51 | Staged Blueprint verified but not semantically admitted; no construction, strict one-use policy. |
-| NET-SECR23 | 222 | Critical | Full checkpoint disclosed through transfer | Purpose and recipient allowlist | 7.51 | Malicious display text/markup/URL fixture; literal safe rendering, no executable fetch. |
-| NET-SECR24 | 223 | Critical | Blueprint content treated as executable code | Portable DTO validation only | 7.51 | Actual deployed CSP and dependency candidate review; unsupported unsafe execution blocked. |
-| NET-SECR25 | 224 | Critical | Remote label executes HTML/script | Safe text binding | 7.51 | Unapproved relay/ICE URL or TURN credential in invite/config; no activation. |
-| NET-SECR26 | 225 | Critical | Compromised dependency reads secrets | Provenance and deployment audit | 15 | Inspect production artifact and diagnostic export for synthetic private data; absent. |
-| NET-SECR27 | 226 | Critical | CSP assumed to prevent all WebRTC traffic | Separate actual ICE/provider audit | 7.47 | Require pre-create/join disclosure and explicit intent; no anonymity promise or hidden service. |
-| NET-SECR28 | 227 | Critical | Modified Host advertised as trustworthy referee | Explicit no competitive integrity claim | 7.52 | Modified Host claims fair result; no trusted anti-cheat/ranking assurance. |
-| NET-SECR29 | 228 | Critical | Security fault bypassed through recovery | Classify fatal faults and fence | 7.51 | Abuse current ordered frame; explicit protocol fault not silent drop or lag ban. |
-| NET-SECR30 | 229 | Critical | Private data persisted or logged by network path | Minimized custody and redaction | 7.46 | Fatal security fault then recovery; no bypass. |
+| NET-SECR01 | 200 | Critical | DTLS treated as gameplay authorization | Independent admission and domain gates | 7.51 | Authenticated DTLS endpoint sends unauthorized game action; independent admission and Game permission gates deny. |
+| NET-SECR02 | 201 | Critical | Unverified SDK origin becomes admitted seat | Observed credential and actual context | 7.51 | Unverified SDK origin claims admitted seat; actual credential and current context required. |
+| NET-SECR03 | 202 | Critical | SDK crypto/source assumption wrong for shipped artifact | Pin and audit artifact/transcript | 7.47 | Compare shipped SDK artifact/pin and actual signed transcript binding to reviewed source; unsupported assumption blocks qualification. |
+| NET-SECR04 | 203 | Critical | Signaling replay or metadata treated as authenticated admission | Verified endpoint and challenge | 7.51 | Replay signaling metadata without verified endpoint/challenge; no admission. |
+| NET-SECR05 | 204 | Critical | Invitation supplies arbitrary service endpoint | Fixed approved profile allowlist | 7.49 | Invite supplies arbitrary relay/ICE endpoint; fixed locally approved allowlist only. |
+| NET-SECR06 | 205 | Critical | Invite secret leaked through URL/log/store | Memory-only owner and fragment consumption | 7.51 | Consume synthetic invite fragment after explicit intent; no URL/router/log/store secret, memory-only custody. |
+| NET-SECR07 | 206 | Critical | Leaked invite alone grants player seat | Explicit admission and identity | 7.51 | Possess leaked invite alone with wrong verified origin or failed admission; no seat solely by possession. |
+| NET-SECR08 | 207 | Critical | Resume proof sent outside restricted channel | Exact Q context and redaction | 7.51 | Attempt resume proof in signaling or outside exact restricted Q context; deny, no proof exposure. |
+| NET-SECR09 | 208 | Critical | Old and new resume proof both valid | Atomic rotation and bounded receipt | 7.51 | Commit proof rotation with lost receipt; exactly one active proof, exact bounded receipt recovery. |
+| NET-SECR10 | 209 | Critical | Claimed participant or role trusted | Actual binding mapping | 7.51 | Claim participant/role in payload; actual current binding determines eligibility. |
+| NET-SECR11 | 210 | Critical | Malformed frame allocates unbounded memory | Preflight caps and bounded scanner | 7.46 | Oversized/malformed frame with large length/depth; bounded preflight before unsafe owned allocation. |
+| NET-SECR12 | 211 | Critical | Duplicate JSON keys bypass schema | Decoded key preflight | 7.51 | Escaped duplicate JSON keys; decoded-key preflight rejects before schema. |
+| NET-SECR13 | 212 | Critical | Prototype pollution via arbitrary merge | Closed DTO fields and no merge | 7.51 | Synthetic prototype keys/unsafe object merge; strict closed DTO, no state pollution. |
+| NET-SECR14 | 213 | Critical | Numeric coercion bypasses limits | Canonical finite range checks | 7.51 | Wrong numeric type, nonfinite/range/rounding boundaries; canonical validation rejects coercion. |
+| NET-SECR15 | 214 | Critical | Old binding replay accepted | Exact context/generation/seq | 7.51 | Replay old binding/run/gen/seq; no current dispatch or effect. |
+| NET-SECR16 | 215 | Critical | Discrete ordinal reset reexecutes effect | Run-scoped high-water | 7.51 | Retry discrete ordinal after rebind; run-scoped high-water prevents second effect. |
+| NET-SECR17 | 216 | Critical | Stale input lease reactivates machine | Exact current lease/revision | 7.51 | Stale input lease/revision after expiry/rebind; no machine reactivation. |
+| NET-SECR18 | 217 | Critical | Client claims authoritative hit/resource state | Game-owned effect validation | 7.51 | Client claims canonical hit/resource result; actual Game owner validates and commits only legal effect. |
+| NET-SECR19 | 218 | Critical | Visible entity exposes private field group | Explicit scoped owner projector | 7.51 | Visible entity with private field group; independent recipient projection excludes private group. |
+| NET-SECR20 | 219 | Critical | Hidden relation endpoint/count leaks | Authorized closure or omit | 7.51 | Visible relation to hidden endpoint; authorized closure or omit, no ID/count disclosure. |
+| NET-SECR21 | 220 | Critical | Forbidden target rejection reveals existence | Generic scoped denial | 7.51 | Guess forbidden hidden target; generic denial without existence enumeration. |
+| NET-SECR22 | 221 | Critical | Scope-revoked cached facts sent | Recheck before offer and use | 7.51 | Revoke scope between cache/offer/use; current recheck prevents stale disclosure. |
+| NET-SECR23 | 222 | Critical | Full checkpoint disclosed through transfer | Purpose and recipient allowlist | 7.51 | Request Full checkpoint via transfer; strict purpose/recipient allowlist rejects. |
+| NET-SECR24 | 223 | Critical | Blueprint content treated as executable code | Portable DTO validation only | 7.51 | Blueprint contains executable field or code; portable data only, no execution. |
+| NET-SECR25 | 224 | Critical | Remote label executes HTML/script | Safe text binding | 7.51 | Remote label contains HTML/script; literal safe text, no code execution. |
+| NET-SECR26 | 225 | Critical | Compromised dependency reads secrets | Provenance and deployment audit | 15 | Audit actual dependency provenance and deployment artifact; compromised/unqualified origin assumption blocks, no security guarantee. |
+| NET-SECR27 | 226 | Critical | CSP assumed to prevent all WebRTC traffic | Separate actual ICE/provider audit | 7.47 | CSP permits/blocks particular connection fixture; actual ICE/provider approval assessed independently, not inferred from CSP. |
+| NET-SECR28 | 227 | Critical | Modified Host advertised as trustworthy referee | Explicit no competitive integrity claim | 7.52 | Modified Host advertises trusted referee; no competitive integrity assertion from client-side architecture. |
+| NET-SECR29 | 228 | Critical | Security fault bypassed through recovery | Classify fatal faults and fence | 7.51 | Fatal security fault followed by recovery; fenced, cannot bypass through rebind. |
+| NET-SECR30 | 229 | Critical | Private data persisted or logged by network path | Minimized custody and redaction | 7.46 | Inspect network path persistence/log/export with synthetic private facts and proof; minimized memory custody and redaction, no private data. |
 | NET-SECR31 | 230 | High | IP metadata exposure surprises users | P2P disclosure before connect | 7.50 | Family route; individual refinement pending |
 | NET-SECR32 | 231 | High | Stable IDs or timing reveal hidden patterns | Residual side-channel review | 7.52 | Family route; individual refinement pending |
 | NET-SECR33 | 232 | High | Static meta CSP mistaken for frame protection | Header and deployment gate | 15 | Family route; individual refinement pending |
@@ -601,3 +601,292 @@ Owner / roadmap step / gate families / candidate evidence: Match Security / Core
 | NET-SECR36 | 235 | High | Memory reference release mistaken for secure erase | Document residual custody limits | 7.46 | Family route; individual refinement pending |
 
 Batch inventory: 247 definitions, 202 Critical.
+
+## 3. Resource protection, performance, integration, registry, project structure, tests and final review (7.46–7.52)
+
+### [7.46 46-network-resource-protection-and-diagnostics.md](../07-networking/46-network-resource-protection-and-diagnostics.md)
+
+Owner / roadmap step / gate families / candidate evidence: Core Transport / Match Protocol · 8.14/15/20/27 · G1/G3/G5/G8 · U/P/I/F/N/B. Shared fixture: Bounded synthetic ingress and work fixtures, exact owned ledger and actual native custody, sanitized diagnostics and retired groups. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. Canonical alias assigned to every historical source ID per7.52; no renaming of source.
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Canonical ID | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| NET-RESR01 | 233 | Unbounded native allocation before RP ingress | Critical | Actual SDK/browser peak qualification | 7.47 | NET-RSRCR01 | Measure actual SDK/browser allocation before application ingress using bounded authorized fixture; native peak unknown blocks qualification, not inferred from app ledger. |
+| NET-RESR02 | 234 | Unknown peer flood creates unbounded records | Critical | Fixed aggregate counters, no peer map | 7.51 | NET-RSRCR02 | Flood unknown provisional endpoint keys within isolated fixture; fixed aggregate records/count/rate, no per-attacker-key unbounded map. |
+| NET-RESR03 | 235 | Declared length controls allocation | Critical | Actual span and reservation | 7.51 | NET-RSRCR03 | Declare huge length in small frame; reject before owned allocation/reservation. |
+| NET-RESR04 | 236 | Tiny frames evade byte-rate gate | Critical | Independent count budget | 7.51 | NET-RSRCR04 | Burst tiny frames under byte cap but above count/rate; bounded denial or required route fault. |
+| NET-RESR05 | 237 | Bulk disguised to borrow ordinary allowance | Critical | Registry-derived class and exact purpose | 7.49 | NET-RSRCR05 | Mislabel bulk as ordinary or forge class; registry and shared allowance prevent borrowing. |
+| NET-RESR06 | 238 | Current ordered overlimit frame silently dropped | Critical | Fence continuity | 7.51 | NET-RSRCR06 | Overlimit exact-next current ordered frame; explicit route fault/fence, no silent skip. |
+| NET-RESR07 | 239 | Duplicate/invalid input avoids charging | Critical | Ingress attempted work accounting | 7.51 | NET-RSRCR07 | Duplicate or malformed input flood; count/byte/work charges include rejected work at applicable gate. |
+| NET-RESR08 | 240 | Rebind resets abuse reservation quotas | Critical | App-wide rolling budget | 7.51 | NET-RSRCR08 | Rebind repeatedly during abuse incident; aggregate owner quotas/cooldowns not reset. |
+| NET-RESR09 | 241 | Duplicate same-user ban removes valid participant | Critical | Bound logical rejection, close if needed | 7.47 | NET-RSRCR09 | Same-user duplicate candidate; no user-wide ban removing admitted user. |
+| NET-RESR10 | 242 | Queue cap exceeded via Local path | Critical | Shared aggregate ledger | 7.51 | NET-RSRCR10 | Fill encoded Local and Remote paths; same aggregate bound, no local bypass. |
+| NET-RESR11 | 243 | Critical reserve treated as extra capacity | Critical | Reserve inside total | 7.51 | NET-RSRCR11 | Fill ordinary plus reserved Control; reserve inside total, no extra capacity. |
+| NET-RESR12 | 244 | Header claims critical priority | Critical | Trusted registry and actual context | 7.51 | NET-RSRCR12 | Forge critical header/class; only registry/phase policy assigns priority. |
+| NET-RESR13 | 245 | Timeout releases unresolved actual send | Critical | Charge until settlement | 7.51 | NET-RSRCR13 | Delay SDK action beyond timeout; actual unresolved send remains charged, no parallel bypass. |
+| NET-RESR14 | 246 | Rejected work omitted from pump budget | Critical | Count attempts and bytes | 7.51 | NET-RSRCR14 | Repeat rejected validation/admission work; bounded pump accounting includes it. |
+| NET-RESR15 | 247 | Synchronous parser exceeds CPU feasibility | Critical | Bound preflight and qualify measured worst case | 7.47 | NET-RSRCR15 | Measure synchronous parser worst legal and bounded invalid fixtures; CPU budget or explicit failure, wall target not hard preemption. |
+| NET-RESR16 | 248 | Malformed JSON causes unbounded recursion | Critical | Iterative lexical cap and closed schema | 7.51 | NET-RSRCR16 | Deep malformed JSON/token flood; bounded scanner rejects without unbounded recursion. |
+| NET-RESR17 | 249 | Semantic compound work inferred from frame size | Critical | Independent Game cost/closure | 7.51 | NET-RSRCR17 | Small wire action with large compound work; independent semantic complexity/cost limits. |
+| NET-RESR18 | 250 | Safety release dropped under quota | Critical | Mandatory escalation before unsafe tick | 7.51 | NET-RSRCR18 | Saturate ordinary queue with mandatory safety release; preserve legal causal service or stop, no silent drop. |
+| NET-RESR19 | 251 | Peer manifest creates unbounded reassembly | Critical | Exact purpose and aggregate reservation | 7.51 | NET-RSRCR19 | Manifest above size/count cap; reject before reassembly allocation. |
+| NET-RESR20 | 252 | Sparse/overlapping chunks increase allocation | Critical | Exact next index and span | 7.51 | NET-RSRCR20 | Sparse/overlap/overflow chunk offsets; reject before copying, bounded staging. |
+| NET-RESR21 | 253 | Transfer verify treated as Game apply | Critical | Separate evidence and consumer lease | 7.51 | NET-RSRCR21 | Verified transfer with failed actual apply; no applied receipt. |
+| NET-RESR22 | 254 | Compression bomb via unsupported codec | Critical | Reject compressed formats before decode | 7.51 | NET-RSRCR22 | Unsupported compressed codec fixture; reject before decode, compression disabled. |
+| NET-RESR23 | 255 | Old and new state candidates overlap unbounded | Critical | Actual custody and candidate gate | 7.47 | NET-RSRCR23 | Overlap old/new/raw/decoded/pinned state; charge actual copies under shared cap. |
+| NET-RESR24 | 256 | Backpressure discards accepted sequence | Critical | Only approved unaccepted coalescing | 7.51 | NET-RSRCR24 | Accepted ordered seq with backpressure; no silent discard/reuse, fault if required. |
+| NET-RESR25 | 257 | Mandatory transfer silently canceled as optional | Critical | Parent deadline and explicit fault | 7.51 | NET-RSRCR25 | Pressure during mandatory initial/recovery transfer; cannot silently cancel as optional. |
+| NET-RESR26 | 258 | Rate limit changes Game tick or rules | Critical | External publication only | 7.51 | NET-RSRCR26 | Rate limit pressure; Game dt/rules unchanged, explicit safe interruption as applicable. |
+| NET-RESR27 | 259 | Negative reply amplification | Critical | Bounded exact eligible response | 7.51 | NET-RSRCR27 | Bounded invalid request flood; no response amplification beyond policy. |
+| NET-RESR28 | 260 | Fatal protocol abuse bypassed by recovery | Critical | Classify and fence | 7.51 | NET-RSRCR28 | Fatal protocol abuse followed by Q attempt; cannot recover same run through fault bypass. |
+| NET-RESR29 | 261 | Diagnostic fields expose secret or hidden fact | Critical | Closed redacted schema | 7.51 | NET-RSRCR29 | Inject synthetic secret and hidden fact into diagnostic path; fixed redacted output. |
+| NET-RESR30 | 262 | Diagnostic ring evicts required command receipt | Critical | Independent ledgers | 7.51 | NET-RSRCR30 | Fill diagnostic ring and required result ledger separately; diagnostic eviction never erases required receipt. |
+| NET-RESR31 | 263 | Late callback releases or mutates wrong owner | Critical | Generation and actual custody | 7.51 | NET-RSRCR31 | Late old-generation cleanup callback; only original actual custody touched, no current mutation. |
+| NET-RESR32 | 264 | Quarantine bypass accumulates groups | Critical | One unresolved group cap | 7.51 | NET-RSRCR32 | Retired group unresolved; new acquisition blocked, no quarantine accumulation. |
+| NET-RESR33 | 265 | Sender-compliant burst trips ingress limit | High | Measure batching and revise explicitly | 7.47 | NET-RSRCR33 | Family route; individual refinement pending |
+| NET-RESR34 | 266 | Pressure oscillates and harms usability | High | Hysteresis and measured W2/W3 | 7.47 | NET-RSRCR34 | Family route; individual refinement pending |
+| NET-RESR35 | 267 | Soft CPU target mistaken for hard preemption | High | Individual synchronous cost measurement | 7.47 | NET-RSRCR35 | Family route; individual refinement pending |
+| NET-RESR36 | 268 | Logical bytes advertised as process heap cap | High | Physical copy/native peak separately | 7.47 | NET-RSRCR36 | Family route; individual refinement pending |
+| NET-RESR37 | 269 | Histogram reports false exact percentile | High | Bucket estimate and sample count | 7.47 | NET-RSRCR37 | Family route; individual refinement pending |
+| NET-RESR38 | 270 | Unknown native stats displayed as zero | High | Explicit evidence quality | 7.50 | NET-RSRCR38 | Family route; individual refinement pending |
+| NET-RESR39 | 271 | Probe nonresponse labeled packet loss | High | Metric source semantics | 7.50 | NET-RSRCR39 | Family route; individual refinement pending |
+| NET-RESR40 | 272 | Diagnostic sampling itself causes overload | High | Fixed series/ring and 1Hz gauge cap | 7.47 | NET-RSRCR40 | Family route; individual refinement pending |
+
+### [7.47 47-network-performance-and-infrastructure-budgets.md](../07-networking/47-network-performance-and-infrastructure-budgets.md)
+
+Owner / roadmap step / gate families / candidate evidence: Performance / Core Transport / Match · 8.14/15/27 · G1/G2/G5/G8 · PLAN/I/F/N/B. Shared fixture: Actual authorized SDK/profile and W1/W2 scope, encoded frames, timing and resource measurement; W3 exploratory. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. 
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-PERFR01 | 214 | Candidate transport treated as production-approved | Critical | Hard independent gates | 7.52 | Attempt production enable with candidate-only SDK/profile; independent G1/G2/G5 gates remain blocked until actual evidence. |
+| NET-PERFR02 | 215 | W2 full frame exceeds inline cap | Critical | Measure actual complete encoding and qualified Delta | 7.51 | Serialize actual W2 complete authorized Full with envelope; <=8192B and cadence/rate or profile fails. |
+| NET-PERFR03 | 216 | Dense motion defeats Delta at5Hz | Critical | Explicit feasibility fault and reviewed codec | 7.51 | Measure dense-motion W2 Delta at5Hz with exact retained base; complete bytes/rate and freshness fit or fail. |
+| NET-PERFR04 | 217 | Scope truncated to fit bandwidth | Critical | No unauthorized representation reduction | 7.49 | Oversized required projection; no truncation of authorized scope, review lossless representation or block. |
+| NET-PERFR05 | 218 | Hypothetical scalar cost treated as measured JSON | Critical | Actual UTF8 byte fixture | 7.51 | Compare hypothetical scalar arithmetic to actual UTF8 encoding; report measured bytes separately, no fabricated result. |
+| NET-PERFR06 | 219 | Sender burst causes conforming ingress overflow | Critical | Reduced burst and actual batching qualification | 7.51 | Send revised conforming32KiB/32-unit ordinary burst into declared receiver occupancy; verify actual ingress service/cap, no historical sender burst. |
+| NET-PERFR07 | 220 | Receiver fault silently skips reliable sequence | Critical | Fence continuity | 7.51 | Receiver exact-next overflow; fault/fence, no sequence skip. |
+| NET-PERFR08 | 221 | Remote document exceeds deadline | Critical | 2.5MiB cap and clipped preflight | 7.49 | Remote manifest near clipped parent deadline and encoded cost; reject infeasible despite fitting memory. |
+| NET-PERFR09 | 222 | Required Full larger than revised cap | Critical | Block and review representation | 7.51 | Required W2 Full refresh above2.5MiB/purpose bound; block startup/recovery, no split apply or hidden reduction. |
+| NET-PERFR10 | 223 | Token cap treated as achieved throughput | Critical | Actual service and parent timing | 7.51 | Rate cap vs actual delivered throughput under authorized profile; measure, never infer cap achieved. |
+| NET-PERFR11 | 224 | Bulk HOL blocks mandatory control | Critical | Measure p95/p99 and reserve transport review | 7.51 | Interleave bulk with mandatory Control/input and measure actual HOL; required service or profile fails. |
+| NET-PERFR12 | 225 | Network CPU allowance added to full frame budget | Critical | Whole-frame attribution | 7.51 | Measure network CPU with Game/render on same frame; within overall budget, no extra allowance added. |
+| NET-PERFR13 | 226 | Synchronous parser blocks safety | Critical | Actual worst-case per-operation measurement | 7.51 | Max legal and bounded malformed parser fixtures; actual latency/pump budget and safety deadline qualified or block. |
+| NET-PERFR14 | 227 | Native/SDK allocation unbounded | Critical | Hard resource evidence gate | 7.51 | Observe actual SDK/browser native allocation under bounded load and cleanup; unknown blocks hard claim. |
+| NET-PERFR15 | 228 | Logical pools advertised as physical heap limit | Critical | Actual owned copies and native evidence | 7.51 | Measure actual JS/WASM/native known charge and peak, separately logical pools; no physical heap cap inference. |
+| NET-PERFR16 | 229 | Recovery cleanup leaks groups | Critical | 100 cycles and actual custody | 7.51 | Run repeated actual lifecycle/recovery and retired custody fixture; no unresolved group accumulation, unknown explicit. |
+| NET-PERFR17 | 230 | Input lease relaxed for performance | Critical | Independent unchanged safety | 7.51 | Degrade publication tier under load; 250ms candidate lease unchanged, actual safety gate. |
+| NET-PERFR18 | 231 | Provider default list activated without permission | Critical | Explicit approved profile | 7.52 | Omit configured provider profile; zero unapproved default endpoint activation. |
+| NET-PERFR19 | 232 | Free STUN assumed universal connectivity | Critical | Physical route qualification | 7.51 | Try approved physical route matrix incl restrictive path; STUN availability not universal connectivity. |
+| NET-PERFR20 | 233 | TURN secret shipped in static app | Critical | No TURN baseline; trusted issuer only | 7.52 | Scan actual static build/invite/log for synthetic TURN master key; absent. |
+| NET-PERFR21 | 234 | Unapproved paid service automatically activated | Critical | No billing/provider activation | 7.52 | Fail free candidate and offer paid fallback; no unapproved account/service/cost activation. |
+| NET-PERFR22 | 235 | Fallback transport bypasses identity/order | Critical | Explicit requalification | 7.52 | Propose fallback adapter with incompatible origin/order; same conformance required before use. |
+| NET-PERFR23 | 236 | Modified Host treated as fair due low latency | Critical | Trust model unchanged | 7.52 | Modified Host manipulates simulation despite low latency; no trusted fairness claim. |
+| NET-PERFR24 | 237 | Unknown result omitted from latency/success denominator | Critical | Report counts and unknown separately | 7.51 | Drop result observation in measured run; unknown/failure retained in latency/success denominator. |
+| NET-PERFR25 | 238 | W3 stress failure silently changes gameplay | Critical | Safe explicit failure only | 7.51 | W3 stress failure; exploratory result does not silently alter required gameplay or W2 scope. |
+| NET-PERFR26 | 239 | Compression or precision change silently enabled | Critical | Explicit compatible review | 7.49 | Enable unapproved compression/precision change; incompatible profile rejected, separate review and qualification. |
+| NET-PERFR27 | 240 | CPU target p95 misread as hard synchronous cap | High | Measure individual cost and tail | 7.51 | Family route; individual refinement pending |
+| NET-PERFR28 | 241 | Setup p95 hides failed connections | High | Success denominator and profile | 7.51 | Family route; individual refinement pending |
+| NET-PERFR29 | 242 | Role fairness measured on unequal hardware | High | Paired swap and controlled fixture | 7.51 | Family route; individual refinement pending |
+| NET-PERFR30 | 243 | Network provider terms/retention unresolved | High | Operator review before enable | 7.52 | Family route; individual refinement pending |
+| NET-PERFR31 | 244 | Pages soft limit interpreted as guaranteed capacity | High | Traffic estimates and terms review | 15 | Family route; individual refinement pending |
+| NET-PERFR32 | 245 | TURN cost model omits topology/overhead/shared usage | High | Actual billing and issuer costs | 15 | Family route; individual refinement pending |
+| NET-PERFR33 | 246 | 100-cycle soak interpreted as exact GC recovery | High | Owned counts and trends | 7.51 | Family route; individual refinement pending |
+| NET-PERFR34 | 247 | W3 treated as supported game ceiling | High | Exploratory only | 7.52 | Family route; individual refinement pending |
+| NET-PERFR35 | 248 | Current public SDK docs mistaken for pinned artifact evidence | High | Pinned version tests | 7.51 | Family route; individual refinement pending |
+| NET-PERFR36 | 249 | Low/Target profile acceptance assumed from arithmetic | High | Actual hardware runs | 7.51 | Family route; individual refinement pending |
+
+### [7.48 48-complete-network-integration.md](../07-networking/48-complete-network-integration.md)
+
+Owner / roadmap step / gate families / candidate evidence: Architecture / Match / App · 8.10/13/16/17/20/22 · G1/G3/G4/G6/G7/G8 · A/I/F/E/N. Shared fixture: Actual source graph and public interfaces, Solo and paired encoded Local then qualified Remote, lifecycle and safety. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. 
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-INTR01 | 268 | Network types leak into Game or Engine | Critical | Exact dependency and semantic port checks | 7.50 | Seed network/SDK role type or runtime import in Game/Engine; actual dependency/headless check rejects. |
+| NET-INTR02 | 269 | Input treated as new root dependency area | Critical | Core tool and existing matrix | 7.50 | Propose root Input package or prohibited dependency area; exact approved graph rejects, Core Input retained. |
+| NET-INTR03 | 270 | App mutates Full Game or owns Session secret | Critical | Narrow Match port | 7.50 | Inspect App API and attempt Full mutation or read secret; no capability. |
+| NET-INTR04 | 271 | Core imports Match protocol or Config | Critical | Neutral injected transport config | 7.50 | Seed Core→Match protocol/Config import; actual closure rejects. |
+| NET-INTR05 | 272 | Presentation reads live canonical handles | Critical | Owned scoped read DTO | 7.51 | Inspect Presentation read model and mutate caller-owned copy; no live canonical/native handle access. |
+| NET-INTR06 | 273 | Import graph cycle via types or barrel | Critical | Check every edge | 7.50 | Seed type-only/barrel/reexport cycle; actual resolved graph catches. |
+| NET-INTR07 | 274 | Invite fragment reaches router or logs | Critical | Private pre-router scrub | 7.51 | Consume synthetic invite fragment; no router/log/secret leakage. |
+| NET-INTR08 | 275 | Startup/route navigation activates network | Critical | Explicit approved create/join only | 7.51 | Import/start shell or navigate route without join intent; zero network acquisition. |
+| NET-INTR09 | 276 | Solo depends on SDK/provider | Critical | Direct path with throwing transport fixture | 7.51 | Solo transport/provider factories throw if called; actual Solo runs without acquisition. |
+| NET-INTR10 | 277 | Host local bypasses protocol | Critical | Owned encoded FIFO local pair | 7.51 | Host-local malformed encoded frame; same protocol/semantic rejection as Guest. |
+| NET-INTR11 | 278 | Full and Limited share mutable world | Critical | Independent instances | 7.51 | Mutate/dispose one Full/Limited owner; independent worlds, no shared mutable state. |
+| NET-INTR12 | 279 | Multiple drain owners duplicate processing | Critical | Exclusive route lease | 7.51 | Competing drain consumers during handoff; one designated drain, exact dispatch. |
+| NET-INTR13 | 280 | Transport identity accepted as seat | Critical | Observed admission mapping | 7.51 | SDK identity alone claims seat; application admission required. |
+| NET-INTR14 | 281 | First tick before both startup observations/acceptances | Critical | Exact startup gate | 7.49 | Delay one startup observation/acceptance; no first ordinary P11. |
+| NET-INTR15 | 282 | Early activation receipt permits authority admission | Critical | Gate until both local acceptances | 7.51 | Arm/early activation receipt only; no ordinary authority admission. |
+| NET-INTR16 | 283 | Callback reentrantly mutates Game | Critical | Bounded wake and idle owner dispatch | 7.51 | Callback during protected step; bounded ingress, no direct Game mutation. |
+| NET-INTR17 | 284 | Network waits for remote input each tick | Critical | Independent runner | 7.51 | Delay remote input under safe active context; no per-tick lockstep wait. |
+| NET-INTR18 | 285 | P11 result lost or replayed after send failure | Critical | Actual commit evidence | 7.51 | Fail send after actual P11; preserve result, no replay. |
+| NET-INTR19 | 286 | Wire seq reset also resets semantic ordinal | Critical | Separate ledger scope | 7.51 | Rebind new wire seq; semantic high-water remains. |
+| NET-INTR20 | 287 | Full projection confused with checkpoint | Critical | Scoped public Game contract | 7.49 | Pass network Full to native checkpoint restore; deny. |
+| NET-INTR21 | 288 | State apply ACK treated as consumer ready | Critical | Distinct actual readiness | 7.51 | Actual state apply ACK without consumer readiness; no activation. |
+| NET-INTR22 | 289 | Invalid sequence gap repaired via705 | Critical | Recovery/fault not resync | 7.51 | Wire gap and705 request; no state-only repair. |
+| NET-INTR23 | 290 | Visual pose becomes authority target fact | Critical | Game current revalidation | 7.51 | Interpolated pose picks target; actual Game current facts decide. |
+| NET-INTR24 | 291 | Heartbeat extends input lease | Critical | Independent safety | 7.51 | Heartbeat near lease expiry; no renewal. |
+| NET-INTR25 | 292 | Recovery resumes on arm receipt only | Critical | Both observations plus actual postgate grant | 7.49 | Recovery1009 arm without both observations and safety; no resume. |
+| NET-INTR26 | 293 | Unsafe accepted FIFO cleared or stepped to neutralize | Critical | Fail closed and early end | 7.51 | Pending accepted unsafe FIFO; no clear/reorder/hidden tick to force neutralization. |
+| NET-INTR27 | 294 | Host failure fabricates winner or migration | Critical | Actual scoped outcome only | 7.51 | Host lost; no guest promotion or fabricated winner. |
+| NET-INTR28 | 295 | BFCache revives terminal Run | Critical | Shell-only return | 7.51 | pagehide persisted then pageshow; shell only, terminal Run not revived. |
+| NET-INTR29 | 296 | Logical close releases actual unresolved custody | Critical | Quarantine and generation guard | 7.51 | Logical close before SDK settles; actual unresolved custody retained. |
+| NET-INTR30 | 297 | Old budget values reintroduced in schemas | Critical | Explicit supersession register | 7.49 | Encode with historical burst/cap; later reviewed profile overrides and rejects. |
+| NET-INTR31 | 298 | Unapproved provider enabled by default | Critical | No remote acquisition without profile | 7.52 | Default remote provider not approved; no activation. |
+| NET-INTR32 | 299 | Full-first small fixture claimed W2 feasibility | High | Actual W2 profile measurement | 7.51 | Family route; individual refinement pending |
+| NET-INTR33 | 300 | Network CPU targets added to app total | High | Attribution within existing envelope | 7.51 | Family route; individual refinement pending |
+| NET-INTR34 | 301 | Conceptual diagrams mistaken for import or execution graph | High | Explicit diagram semantics | 7.50 | Family route; individual refinement pending |
+| NET-INTR35 | 302 | Local path treated as native RTC qualification | High | Real physical and fault adapter tests | 7.51 | Family route; individual refinement pending |
+| NET-INTR36 | 303 | Integration review interpreted as all risk closure | High | Separate design and measured gates | 7.52 | Family route; individual refinement pending |
+
+### [7.49 49-complete-protocol-and-public-contracts.md](../07-networking/49-complete-protocol-and-public-contracts.md)
+
+Owner / roadmap step / gate families / candidate evidence: Match Protocol / Game contracts · 8.13/14/20/22/27 · G1/G3/G4/G6/G8 · A/U/P/I/F. Shared fixture: Exact registry and runtime variants, direction/current context, canonical field leaves, transfer and recovery gates, bounded codec. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. 
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-CONR01 | 481 | Unknown or unresolved leaf dispatched | Critical | Default deny and explicit manifest | 7.51 | Unknown/unresolved registry leaf; default deny before dispatch. |
+| NET-CONR02 | 482 | ID collision or reuse | Critical | Stable ID audit | 7.52 | Duplicate or recycled ID in manifest; static registry audit rejects. |
+| NET-CONR03 | 483 | Wrong B/Q ordered body accepted | Critical | Exact contexts | 7.51 | B/Q body includes forbidden seq or wrong context; strict variant reject. |
+| NET-CONR04 | 484 | Duplicate keys or coercion | Critical | Strict preflight | 7.51 | Escaped duplicate keys and wrong scalar; scanner rejects, no coercion. |
+| NET-CONR05 | 485 | Claimed origin selects handler | Critical | Actual binding | 7.51 | Payload claims origin; actual binding determines eligibility. |
+| NET-CONR06 | 486 | Seq gap silently skipped | Critical | Fence | 7.51 | Future exact-next gap; explicit fault, no skip/reset. |
+| NET-CONR07 | 487 | Duplicated transfer identity | Critical | X context only | 7.51 | Repeat conflicting manifest identity; no second allocation/apply. |
+| NET-CONR08 | 488 | Chunk metadata exceeds512B | Critical | Max fixture | 7.51 | Encode maximum903 metadata incl final fields; <=512B and frame<=4096B. |
+| NET-CONR09 | 489 | Proof leaks in status/log | Critical | Restricted fields | 7.51 | Synthetic resume proof in status/log; no disclosure. |
+| NET-CONR10 | 490 | Agreement digest treated as identity | Critical | Observed credential | 7.51 | Matching agreement digest with wrong endpoint; no identity authorization. |
+| NET-CONR11 | 491 | Ready replay toggles | Critical | Op and desired state | 7.51 | Replay Ready transaction; no second toggle or stale consent. |
+| NET-CONR12 | 492 | Partial startup starts step | Critical | Both barriers | 7.51 | Partial startup observation; no ordinary step. |
+| NET-CONR13 | 493 | Clock mapping grants input | Critical | Advisory only | 7.51 | Clock estimate/sender timestamp; no Game permission or target tick. |
+| NET-CONR14 | 494 | Missing input lease on502/503 | Critical | Exact schema | 7.51 | 502/503 missing or stale lease; closed runtime validation denies. |
+| NET-CONR15 | 495 | Unknown result becomes rejection | Critical | Discriminated evidence | 7.51 | Evicted/unknown result; not known rejection, no new execution. |
+| NET-CONR16 | 496 | 605 treated as cumulative ACK | Critical | Exact sample | 7.51 | 605 exact status with missing revisions; no cumulative ACK inference. |
+| NET-CONR17 | 497 | Permissive owner leaf | Critical | Closed schema gate | 7.52 | Unresolved Game owner leaf; default deny until exact semantic contract approved. |
+| NET-CONR18 | 498 | Apply ACK treated as ready | Critical | Distinct evidence | 7.51 | 704 actual apply without consumer readiness; no ready inference. |
+| NET-CONR19 | 499 | Delta base guessed | Critical | Exact retained identity | 7.51 | Delta missing retained exact base; reject. |
+| NET-CONR20 | 500 | 705 repairs seq gap | Critical | Intact route only | 7.51 | 705 after wire gap; cannot repair continuity. |
+| NET-CONR21 | 501 | Arbitrary transfer purpose | Critical | Closed parent and cap | 7.51 | Unknown transfer purpose/direction; reject before reservation. |
+| NET-CONR22 | 502 | 904 implies apply | Critical | Separate evidence | 7.51 | 904 verified bytes with failed apply; distinct outcomes. |
+| NET-CONR23 | 503 | Old proof remains valid | Critical | Atomic rotation | 7.51 | Old proof after committed rotation; rejected. |
+| NET-CONR24 | 504 | 1009 enables early input | Critical | Both observed plus actual grant | 7.51 | 1009 arm before actual activation; no early input. |
+| NET-CONR25 | 505 | Disconnect fabricates outcome | Critical | Actual scoped outcome | 7.51 | Disconnect without actual terminal P11; unknown/no-result only with evidence, no fabricated outcome. |
+| NET-CONR26 | 506 | Error amplification | Critical | Exact eligible bounded reply | 7.51 | Bounded invalid error flood; sanitized nonamplifying response. |
+| NET-CONR27 | 507 | Earlier budget reintroduced | Critical | 7.47 supersession | 7.52 | Historical sender burst/remote cap fixture; final reviewed constraints enforced. |
+| NET-CONR28 | 508 | Core exposes game protocol | Critical | Neutral API | 7.50 | Inspect Core public types; no game protocol semantics. |
+| NET-CONR29 | 509 | App accesses Full Game | Critical | Narrow Match port | 7.50 | Inspect App public capability; no Full Game or maintenance. |
+| NET-CONR30 | 510 | TS types replace runtime checks | Critical | Independent validator | 7.51 | Compile valid TS shape then feed invalid runtime value; actual strict checks still reject. |
+| NET-CONR31 | 511 | Size fixture overclaimed | High | Actual maximal leaves | 7.51 | Family route; individual refinement pending |
+| NET-CONR32 | 512 | Design API mistaken for implemented | High | Explicit status | 7.52 | Family route; individual refinement pending |
+| NET-CONR33 | 513 | Reason enum too broad | High | Owner subset and privacy | 7.51 | Family route; individual refinement pending |
+| NET-CONR34 | 514 | Status traffic collides with mandatory | High | HOL qualification | 7.51 | Family route; individual refinement pending |
+| NET-CONR35 | 515 | Unqualified manifest advertised | High | No production profile | 7.52 | Family route; individual refinement pending |
+| NET-CONR36 | 516 | Outer schema mistaken for full semantic schema | High | Open leaf closure gate | 7.52 | Family route; individual refinement pending |
+
+### [7.50 50-complete-networking-project-structure.md](../07-networking/50-complete-networking-project-structure.md)
+
+Owner / roadmap step / gate families / candidate evidence: Architecture / Foundation · 8.10/16/17/24/29 · G3/G6/G9 · PLAN/A/I. Shared fixture: Exact source/candidate path and actual resolved dependency graph, ownership and negative imports, no speculative tree generation. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. 
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-TREER01 | 2512 | Stage6 path omitted | Critical | Exact merge preservation | 7.52 | Compare actual candidate union to pinned Stage6 inventory; every prior canonical path retained or explicit reviewed refinement. |
+| NET-TREER02 | 2513 | Actual vs candidate confused | Critical | Pinned tree and tags | 7.52 | Compare projected tree to actual repo blobs; candidate not marked implemented. |
+| NET-TREER03 | 2514 | New root network area | Critical | Core/Match only | 7.50 | Propose new root networking package; reject unapproved root area. |
+| NET-TREER04 | 2515 | Game/Engine imports transport | Critical | Unchanged root DAG | 7.51 | Seed Game/Engine→transport import; actual resolver rejects. |
+| NET-TREER05 | 2516 | Trystero outside web adapter | Critical | Private adapter allowlist | 7.51 | Seed Trystero import outside web adapter; actual graph rejects. |
+| NET-TREER06 | 2517 | Core imports Config/Match | Critical | Injected options | 7.51 | Seed Core→Config/Match; injected technical config only. |
+| NET-TREER07 | 2518 | Registry imports feature handlers | Critical | Typed injection | 7.51 | Seed registry→feature handler dependency; explicit owner binding no reverse import. |
+| NET-TREER08 | 2519 | Unresolved leaf dispatched | Critical | Enabled registry gate | 7.51 | Unresolved leaf wired to permissive handler; default deny. |
+| NET-TREER09 | 2520 | Internal owner cycle | Critical | Grouped and actual graph checks | 7.51 | Seed internal owner cycle; actual import graph rejects. |
+| NET-TREER10 | 2521 | Barrel bypass | Critical | Named public exports | 7.51 | Access forbidden internal via barrel/alias/type; actual resolver rejects. |
+| NET-TREER11 | 2522 | App gets secret or Full handle | Critical | Narrow facade | 7.51 | Inspect App public API; no secret/Full handle. |
+| NET-TREER12 | 2523 | Router receives invite secret | Critical | Pre-router private intake | 7.51 | Synthetic fragment into router; secret absent. |
+| NET-TREER13 | 2524 | Startup implicitly acquires RTC | Critical | Explicit lazy factory | 7.51 | Start shell without explicit remote intent; no RTC acquire. |
+| NET-TREER14 | 2525 | Second authority runner | Critical | Reuse existing runner | 7.51 | Instantiate competing authority runners; one actual P11 owner. |
+| NET-TREER15 | 2526 | Host local bypasses wire | Critical | Same protocol | 7.51 | Host-local bypass codec; negative fixture rejected. |
+| NET-TREER16 | 2527 | Full/Limited share mutable state | Critical | Separate owners | 7.51 | Mutate one Full/Limited instance; no shared mutable world. |
+| NET-TREER17 | 2528 | Sync directly mutates canonical world | Critical | Controlled semantic API | 7.51 | Call Sync with arbitrary direct ECS mutation; no exposed capability. |
+| NET-TREER18 | 2529 | Transfer general upload | Critical | Purpose gate | 7.51 | Generic file upload through transfer; purpose allowlist denies. |
+| NET-TREER19 | 2530 | Presentation imports Match | Critical | Source-neutral visual samples | 7.51 | Seed Presentation→Match import; actual graph rejects. |
+| NET-TREER20 | 2531 | Early actual resource release | Critical | Custody and quarantine | 7.51 | Timeout unresolved acquisition/send; actual charge retained, no early release. |
+| NET-TREER21 | 2532 | Duplicate ledger/state owners | Critical | Unique responsibility | 7.51 | Competing ledger/state owners; designated owner only. |
+| NET-TREER22 | 2533 | Old budget in config | Critical | 7.47 latest | 7.52 | Old budget in generated config; exact final profile audit fails. |
+| NET-TREER23 | 2534 | Unapproved remote activation | Critical | Default deny | 7.52 | Attempt unapproved remote activation; zero external acquire. |
+| NET-TREER24 | 2535 | File explosion per message | High | Family grouping | 11 | Family route; individual refinement pending |
+| NET-TREER25 | 2536 | Grouped graph mistaken for actual imports | High | Design only | 7.52 | Family route; individual refinement pending |
+| NET-TREER26 | 2537 | Naming drift | High | Retain stage6 leaves | 11 | Family route; individual refinement pending |
+| NET-TREER27 | 2538 | Test scaffold conflated with source | High | 7.51 design | 7.51 | Family route; individual refinement pending |
+| NET-TREER28 | 2539 | Private types leak via export | High | Declaration closure | 7.51 | Family route; individual refinement pending |
+| NET-TREER29 | 2540 | Merged tree difficult to maintain | High | One inventory plus delta | 7.52 | Family route; individual refinement pending |
+| NET-TREER30 | 2541 | Path count implies implementation | High | Explicit tags | 7.52 | Family route; individual refinement pending |
+
+### [7.51 51-network-testing-architecture.md](../07-networking/51-network-testing-architecture.md)
+
+Owner / roadmap step / gate families / candidate evidence: Verification / domain owners · 8.10/11/14/15/20/27 · G1/G3/G4/G5/G6/G7/G8/G9 · A/U/P/I/F/E/N/B. Shared fixture: Independent oracles, explicit evidence tier, synthetic faults vs actual browser/native/physical evidence, release exclusions. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. 
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-TESTR01 | 383 | Fake transport success certifies WebRTC | Critical | Separate evidence tiers | 7.52 | Fake adapter passes but actual SDK unqualified; N gate cannot pass. |
+| NET-TESTR02 | 384 | Unresolved schema accepted by permissive validator | Critical | Concrete enabled manifest gate | 11 | Feed unresolved schema fixture into registry; default deny, no permissive validator. |
+| NET-TESTR03 | 385 | Architecture tests omit unreachable/type imports | Critical | Actual AST and closure | 9/11 | Seed forbidden unreachable/type-only import; actual checked roots include it. |
+| NET-TESTR04 | 386 | Fixture uses production debug mutation bypass | Critical | Public owner API and test-only fixtures | 11 | Normal user fixture attempts debug direct mutation; prohibited, test seam isolated from release. |
+| NET-TESTR05 | 387 | Property expected value computed by same implementation | Critical | Independent model oracle | 11 | Perturb actual implementation while independent expected oracle fixed; detects error, no self-oracle. |
+| NET-TESTR06 | 388 | Fuzz generator exhausts resources | Critical | Bound cases and input, local only | 11 | Bound generated cases/depth/bytes/seed and run budget; no unbounded fuzz allocation. |
+| NET-TESTR07 | 389 | Fake drop mistaken for RTC application delivery | Critical | Named injection boundary | 13 | Fake dropped message fixture; not claim RTC actual delivery behavior. |
+| NET-TESTR08 | 390 | Fake clock proof of real browser deadlines | Critical | Actual browser/physical tests | 13 | Fake clock deadline test separate from actual browser suspension/continuity; E/N evidence needed. |
+| NET-TESTR09 | 391 | Cross-device clocks directly subtracted | Critical | Calibration or unknown | 13 | Compare unrelated device timestamps; only same-clock or calibrated uncertainty, otherwise unknown. |
+| NET-TESTR10 | 392 | Lost startup observation starts runner | Critical | Partial barrier assertions | 11 | Lose startup observation; actual P11 count remains zero until barrier. |
+| NET-TESTR11 | 393 | Duplicate effect or debit not detected | Critical | Actual P11 and resource oracle | 11 | Duplicate operation around lost ACK; actual cost/effect count exactly once. |
+| NET-TESTR12 | 394 | Neutralization test assumes missing Game capability | Critical | Fail closed until proven | 11 | Queue release without actual Game neutral capability; no invented proof, safe end if unavailable. |
+| NET-TESTR13 | 395 | Full projection compared with unauthorized full world | Critical | Recipient-specific oracle | 11 | Compare scoped Full against independent authorized projection oracle, not full hidden world. |
+| NET-TESTR14 | 396 | Delta reconstruction ignores exact pin | Critical | Exact lineage/equality fixture | 11 | Delta with wrong/evicted pin; no apply. |
+| NET-TESTR15 | 397 | Recovery proof rotates twice | Critical | Exact commit and stale proof tests | 11 | Duplicate recovery Accept with lost receipt; one committed proof rotation. |
+| NET-TESTR16 | 398 | Old callback mutates current run | Critical | Generation and actual custody | 11 | Invoke delayed old callback after replacement; current state unchanged. |
+| NET-TESTR17 | 399 | Wire gap repaired by resync | Critical | Intact route assertion | 11 | Inject wire gap then705; no continuity repair. |
+| NET-TESTR18 | 400 | Unknown domain outcome recorded as winner | Critical | Scoped terminal evidence | 11 | Unknown terminal domain result; no fabricated winner. |
+| NET-TESTR19 | 401 | Queue reserve or bulk test misses exact boundary | Critical | Bound±1 and clipped deadlines | 11 | Test equality/one-over queue, reserve and chunk caps; reserve within total, reject/fault per context. |
+| NET-TESTR20 | 402 | Native allocation unknown treated as bounded | Critical | Physical qualification required | 13 | Native allocation cannot be observed/bounded; hard gate blocked, not zero. |
+| NET-TESTR21 | 403 | Test logs contain secret or hidden state | Critical | Closed redacted evidence | 13 | Synthetic secret/private state in test artifact; redacted bounded evidence. |
+| NET-TESTR22 | 404 | Live provider probed without approval | Critical | Approved isolated profile only | 15 | No approved live profile/permission; no external probe. |
+| NET-TESTR23 | 405 | Release includes fault adapter/debug hooks | Critical | Artifact inspection | 14 | Inspect actual release bundle and negative hook access; fault adapter/debug mutation absent. |
+| NET-TESTR24 | 406 | Risk ID collision loses row | Critical | Document-qualified key and canonical mapping | 7.52 | Preserve source-qualified IDs and all40 RSRC aliases; no overwrite. |
+| NET-TESTR25 | 407 | Family trace declared per-risk assertion complete | Critical | Explicit individual closure gate | 13 | Family-only risk route; audit reports individual assertion gaps, no full coverage claim. |
+| NET-TESTR26 | 408 | Skipped mandatory tests count as pass | Critical | Evidence status policy | 15 | Skipped mandatory test; required gate nonpassing. |
+| NET-TESTR27 | 409 | Unbounded property shrinking or flaky tests | High | Reproducible seed and bounded harness | 11 | Family route; individual refinement pending |
+| NET-TESTR28 | 410 | W3 treated as gameplay limit | High | Exploratory only | 13 | Family route; individual refinement pending |
+| NET-TESTR29 | 411 | Percentiles averaged or failures excluded | High | Raw counts and per-run reporting | 13 | Family route; individual refinement pending |
+| NET-TESTR30 | 412 | Mock CPU/heap claimed as actual | High | Physical measurement | 13 | Family route; individual refinement pending |
+| NET-TESTR31 | 413 | Browser engine treated as retail device | High | Separate qualification | 13 | Family route; individual refinement pending |
+| NET-TESTR32 | 414 | New tests imply implemented source | High | Candidate file tags | 7.52 | Family route; individual refinement pending |
+| NET-TESTR33 | 415 | Repeated setup samples overstate global success | High | Route-specific denominator | 13 | Family route; individual refinement pending |
+| NET-TESTR34 | 416 | Thresholds silently loosened after failure | High | Explicit versioned review | 13 | Family route; individual refinement pending |
+
+### [7.52 52-networking-architecture-review.md](../07-networking/52-networking-architecture-review.md)
+
+Owner / roadmap step / gate families / candidate evidence: Architecture / Verification · 8.9/13/14/15/24/27/29/30 · G1/G2/G3/G4/G5/G6/G7/G8/G9/G10 · PLAN/A/I/F/N/B. Shared fixture: Actual source and scope review, alias mapping, explicit supersessions and mandatory gate evidence; no design-only qualification. All source risks OPEN; mapping PARTIAL, actual assertion NOT_RUN or BLOCKED. 
+
+| Original ID | Source line | Original risk | Source severity | Source mitigation | Source gate | Candidate individual /A01 (Critical only) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| NET-REVR01 | 383 | Design completion treated as production-ready | Critical | Require separate actual release gates | 8/13/15 | Document review complete with practical evidence absent; no production-ready/release status. |
+| NET-REVR02 | 384 | Canonical alias resolution loses historical risk | Critical | Source-qualified keys and exact bijection | 8/13 | Resolve all40 7.46 risk and19 decision aliases to original paths; no lost historical record. |
+| NET-REVR03 | 385 | Old 7.46 ID interpreted as 7.36 | Critical | Canonical RSRC namespace, explicit source | 8/11 | Resolve 7.36 and7.46 NET-RESR01 separately; canonical IDs distinct, bare overlap ambiguous. |
+| NET-REVR04 | 386 | 603/604 queried before actual recovery active | Critical | Explicit phase supersession and negative fixture | 11/13 | Issue603/604 during Q/refresh/arm before actual active; denied, exact own status only active. |
+| NET-REVR05 | 387 | Incomplete Game semantic leaves enabled | Critical | Closed schema/owner predicates and exact size gates | 8/11 | Unresolved Game semantic leaf reaches handler; default deny. |
+| NET-REVR06 | 388 | Neutralization unavailable but recovery treated successful | Critical | Actual proof or fail-closed end, domain review | 8/11/13 | Recovery with queued release but no actual neutral/revoked proof or conflicting FIFO; no success, safe end. |
+| NET-REVR07 | 389 | Required shared modes silently reduced to Solo | Critical | Physical two-device Sandbox/Arena acceptance | 11/13 | Solo works but shared physical acceptance absent; mandatory shared scope remains blocked. |
+| NET-REVR08 | 390 | Unapproved provider autoactivated | Critical | Explicit profile approval and no defaults | 11/15 | Unapproved default provider available; no automatic activation. |
+| NET-REVR09 | 391 | Native resource/HOL unknown treated as qualified | Critical | Actual pinned SDK measurement | 8/11/13 | Native peak/HOL unknown; G1/G5 not qualified. |
+| NET-REVR10 | 392 | W2 scoped state cannot fit inline or refresh cap | Critical | Actual Full/Delta benchmark and reviewed optimization | 8/11/13 | Measure actual W2 complete scoped inline and refresh caps; fail if exceeds, no truncation. |
+| NET-REVR11 | 393 | Authority and Game boundary broken by implementation | Critical | AST, declaration and real headless tests | 9/11/12 | Seed forbidden network authority/type/SDK import in Game; actual graph and headless proof required. |
+| NET-REVR12 | 394 | Logical close assumed physical release | Critical | Actual custody and quarantine qualification | 11/13 | Logical close before actual release; unresolved custody retained. |
+| NET-REVR13 | 395 | Pending FIFO erased on rebind | Critical | Exact actual ledger/commit and safe gate | 11/13 | Rebind with pending Game FIFO; no clear/replay and high-water preserved. |
+| NET-REVR14 | 396 | Risk-family routing treated as per-risk test completion | Critical | Individual assertion/evidence matrix | 8/13 | Risk family route without individual required assertion; G9 gap visible, no completion. |
+| NET-REVR15 | 397 | Candidate profile benchmark failure ignored | Critical | Block release, explicit review not downgrade | 13/15 | Fail actual required candidate benchmark; block affected profile, reviewed alternative only. |
+| NET-REVR16 | 398 | Peer loss treated as committed victory | Critical | Independent actual scoped result | 11/13 | Peer loss without committed terminal result; no victory inference. |
+| NET-REVR17 | 399 | Roadmap bypasses permission and starts production | Critical | Plan only; later stage gates | 8/9 | Propose production execution during Stage8 or unauthorized service; no side effect, permission/stage gate. |
+| NET-REVR18 | 400 | Compare totals mistaken for physical line count | High | Content recount and explicit discrepancy | 7.52 | Family route; individual refinement pending |
+| NET-REVR19 | 401 | Markdown filename link check treated as all anchors/external evidence | High | Separate later audit | 8/10 | Family route; individual refinement pending |
+| NET-REVR20 | 402 | Candidate path count treated as implemented files | High | Actual tree vs projected inventory | 9/11 | Family route; individual refinement pending |
+| NET-REVR21 | 403 | Historical references renamed without provenance | High | Canonical alias table and immutable prior docs | 10 | Family route; individual refinement pending |
+| NET-REVR22 | 404 | W3 stress treated as gameplay cap | High | Exploratory only, no silent scope limit | 8/13 | Family route; individual refinement pending |
+| NET-REVR23 | 405 | Overgrown architecture delays thin real gameplay slice | High | Risk-first small verified milestones | 8 | Family route; individual refinement pending |
+| NET-REVR24 | 406 | Document progress presented as game progress | High | Separate milestone and release evidence | 8/16 | Family route; individual refinement pending |
+
+Batch inventory: 236 definitions, 185 Critical.
