@@ -1,0 +1,12 @@
+# Local dependencies and generated output
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.vite/
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
