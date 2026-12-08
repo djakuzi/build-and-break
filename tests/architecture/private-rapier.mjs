@@ -124,6 +124,7 @@ function inspectPublicSeam(root, issue) {
     'getPhysicsRuntimeStatus',
     'createPhysicsWorld',
     'createPhysicsGeometryWorld',
+    'createPhysicsSimulationWorld',
     'restorePhysicsWorld',
   ];
   const types = [
@@ -149,6 +150,18 @@ function inspectPublicSeam(root, issue) {
     'iGeometryColliderDescriptor',
     'iGeometryMassProperties',
     'iPhysicsGeometryWorld',
+    'iSimulationConfig',
+    'iSimulationBodyRef',
+    'iSimulationColliderRef',
+    'iSimulationGroups',
+    'iSimulationColliderDescriptor',
+    'iSimulationBodyDescriptor',
+    'iSimulationBodyState',
+    'iSimulationCollisionObservation',
+    'iSimulationForceObservation',
+    'iSimulationManifoldObservation',
+    'iSimulationStepObservation',
+    'iPhysicsSimulationWorld',
   ];
   const paths = [
     publicPhysicsConsumer,
@@ -189,6 +202,7 @@ function inspectPublicSeam(root, issue) {
     !same(named(generated[0].importClause?.namedBindings), [
       'createOwnedWorld',
       'createOwnedGeometryWorld',
+      'createOwnedSimulationWorld',
       'getRuntimeStatus',
       'prepareRuntime',
       'restoreOwnedWorld',
@@ -198,6 +212,8 @@ function inspectPublicSeam(root, issue) {
     !same(named(authored[0].importClause?.namedBindings), [
       'iPhysicsRestoredWorld',
       'iPhysicsGeometryWorld',
+      'iPhysicsSimulationWorld',
+      'iSimulationConfig',
       'iPhysicsSnapshot',
       'iPhysicsWorld',
       'tPhysicsProfile',
@@ -210,6 +226,7 @@ function inspectPublicSeam(root, issue) {
     getPhysicsRuntimeStatus: 'tPhysicsRuntimeStatus',
     createPhysicsWorld: 'iPhysicsWorld',
     createPhysicsGeometryWorld: 'iPhysicsGeometryWorld',
+    createPhysicsSimulationWorld: 'iPhysicsSimulationWorld',
     restorePhysicsWorld: 'iPhysicsRestoredWorld',
   };
   const exported = [];
