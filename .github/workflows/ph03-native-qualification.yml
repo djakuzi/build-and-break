@@ -1,4 +1,4 @@
-name: PH03 adapter baseline regression (temporary)
+name: PH03 full public simulation qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 3f221c83a5084ea7d720ae187ef51951cb33e10a
+          ref: 64d5b6abbf80893bd6eba4b5987aa73fb5e1db22
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "3f221c83a5084ea7d720ae187ef51951cb33e10a"
+          test "$(git rev-parse HEAD)" = "64d5b6abbf80893bd6eba4b5987aa73fb5e1db22"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -111,6 +111,7 @@ jobs:
           run handle-reuse node engine/tests/qualification/ph01HandleReuse.mjs
           run public-physics node engine/tests/qualification/ph01PublicPhysics.mjs
           run public-geometry node engine/tests/qualification/ph02PublicGeometry.mjs
+          run public-simulation node engine/tests/qualification/ph03PublicSimulation.mjs
           run f09 node tests/foundation/f09-headless-qualification.mjs
           run boundary-fixtures node tests/architecture/boundary-gate.fixtures.mjs
           run declaration-fixtures node tests/architecture/boundary-declarations.fixtures.mjs
@@ -130,7 +131,7 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const paths=['engine/src/physics/backend/rapier.adapter.ts','engine/tests/qualification/ph03FilterGravity.mjs','engine/tests/qualification/ph03ContactObservation.mjs','engine/tests/qualification/ph03ForceSubsteps.mjs','engine/tests/qualification/ph02PublicGeometry.mjs','game/tests/qualification/ph02PublicGeometryConsumer.ts','engine/tests/qualification/ph01WorldLifetime.mjs','engine/src/physics/backend/rapier.adapter.ts','engine/tests/qualification/ph02DirectQuery.mjs','engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
+          const paths=['engine/tests/qualification/ph03PublicSimulation.mjs','game/tests/qualification/ph03PublicSimulationConsumer.ts','engine/tests/qualification/ph03FilterGravity.mjs','engine/tests/qualification/ph03ContactObservation.mjs','engine/tests/qualification/ph03ForceSubsteps.mjs','engine/tests/qualification/ph02PublicGeometry.mjs','game/tests/qualification/ph02PublicGeometryConsumer.ts','engine/tests/qualification/ph01WorldLifetime.mjs','engine/src/physics/backend/rapier.adapter.ts','engine/tests/qualification/ph02DirectQuery.mjs','engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
           for (const path of paths) {
             const source=readFileSync(path,'utf8');
             const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
