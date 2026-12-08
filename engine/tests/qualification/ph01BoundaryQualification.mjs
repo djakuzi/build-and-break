@@ -12,7 +12,8 @@ import { chromium } from '@playwright/test';
 
 const scratch = mkdtempSync(join(tmpdir(), 'rivet-ph01-boundary-'));
 const name = '@dimforge/rapier3d-compat';
-const integrity = 'sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==';
+const integrity =
+  'sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==';
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const emit = (label, value) => console.log('PH01_BOUNDARY_' + label + ' ' + JSON.stringify(value));
 const write = (path, text) => writeFileSync(join(scratch, path), text);
@@ -133,16 +134,43 @@ function audit(result) {
   const source = result.program.getSourceFile(result.source);
   const checker = result.program.getTypeChecker();
   const issues = [];
-  const denied = new Set(['globalThis', 'window', 'document', 'navigator', 'process', 'require', 'fetch', 'WebAssembly', 'Date', 'performance', 'crypto', 'eval', 'Function', 'setTimeout', 'setInterval']);
+  const denied = new Set([
+    'globalThis',
+    'window',
+    'document',
+    'navigator',
+    'process',
+    'require',
+    'fetch',
+    'WebAssembly',
+    'Date',
+    'performance',
+    'crypto',
+    'eval',
+    'Function',
+    'setTimeout',
+    'setInterval',
+  ]);
   function visit(node) {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier && (!ts.isStringLiteral(node.moduleSpecifier) || node.moduleSpecifier.text !== name)) issues.push('IMPORT');
+      if (
+        node.moduleSpecifier &&
+        (!ts.isStringLiteral(node.moduleSpecifier) || node.moduleSpecifier.text !== name)
+      )
+        issues.push('IMPORT');
     }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) issues.push('DYNAMIC_IMPORT');
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
+      issues.push('DYNAMIC_IMPORT');
     if (ts.isIdentifier(node)) {
       const symbol = checker.getSymbolAtLocation(node);
       const declarations = symbol?.getDeclarations() ?? [];
-      if (denied.has(node.text) || declarations.some((d) => /lib\.(?:dom|webworker)|@types\/node\//i.test(d.getSourceFile().fileName))) issues.push('PLATFORM:' + node.text);
+      if (
+        denied.has(node.text) ||
+        declarations.some((d) =>
+          /lib\.(?:dom|webworker)|@types\/node\//i.test(d.getSourceFile().fileName),
+        )
+      )
+        issues.push('PLATFORM:' + node.text);
     }
     ts.forEachChild(node, visit);
   }
@@ -152,14 +180,25 @@ function audit(result) {
 }
 
 function summarize(result) {
-  return { errors: result.diagnostics.length, diagnostics: result.diagnostics.slice(0, 10), files: result.files.length, vendor: result.vendor.length, platform: result.platform.map((file) => file.split('/').at(-1)) };
+  return {
+    errors: result.diagnostics.length,
+    diagnostics: result.diagnostics.slice(0, 10),
+    files: result.files.length,
+    vendor: result.vendor.length,
+    platform: result.platform.map((file) => file.split('/').at(-1)),
+  };
 }
 function emitBridge(result) {
   assert.deepEqual(result.diagnostics, []);
   assert.equal(result.program.emit().emitSkipped, false);
 }
 function run(command, args) {
-  const r = spawnSync(command, args, { cwd: scratch, encoding: 'utf8', timeout: 120000, maxBuffer: 8 * 1024 * 1024 });
+  const r = spawnSync(command, args, {
+    cwd: scratch,
+    encoding: 'utf8',
+    timeout: 120000,
+    maxBuffer: 8 * 1024 * 1024,
+  });
   assert.equal(r.error, undefined);
   assert.equal(r.status, 0, r.stderr);
   return r.stdout;
@@ -169,8 +208,24 @@ let browser;
 let server;
 try {
   assert.equal(process.version, 'v24.23.0');
-  write('package.json', JSON.stringify({ name: 'rivet-ph01-boundary', version: '0.0.0', private: true, type: 'module', dependencies: { [name]: '0.21.0' } }));
-  const args = ['--registry=https://registry.npmjs.org', '--ignore-scripts', '--no-audit', '--no-fund', '--fetch-retries=1', '--fetch-timeout=30000'];
+  write(
+    'package.json',
+    JSON.stringify({
+      name: 'rivet-ph01-boundary',
+      version: '0.0.0',
+      private: true,
+      type: 'module',
+      dependencies: { [name]: '0.21.0' },
+    }),
+  );
+  const args = [
+    '--registry=https://registry.npmjs.org',
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+    '--fetch-retries=1',
+    '--fetch-timeout=30000',
+  ];
   run('npm', ['install', '--package-lock-only', '--save-exact', ...args]);
   const lock = readFileSync(join(scratch, 'package-lock.json'));
   const packages = JSON.parse(lock).packages;
@@ -178,8 +233,14 @@ try {
   assert.equal(packages['node_modules/' + name].integrity, integrity);
   run('npm', ['ci', ...args]);
   assert.equal(hash(readFileSync(join(scratch, 'package-lock.json'))), hash(lock));
-  assert.equal(hash(readFileSync(join(scratch, 'node_modules', name, 'dist/rapier.mjs'))), '02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0');
-  assert.equal(hash(readFileSync(join(scratch, 'node_modules', name, 'dist/rapier_wasm3d.d.ts'))), '2f6b7f3ed27b9d94695969a3592548e15dd3550f03031fd90b6badcbf5b1bd63');
+  assert.equal(
+    hash(readFileSync(join(scratch, 'node_modules', name, 'dist/rapier.mjs'))),
+    '02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0',
+  );
+  assert.equal(
+    hash(readFileSync(join(scratch, 'node_modules', name, 'dist/rapier_wasm3d.d.ts'))),
+    '2f6b7f3ed27b9d94695969a3592548e15dd3550f03031fd90b6badcbf5b1bd63',
+  );
   emit('LOCK', { sha256: hash(lock), integrity });
 
   write('adapter.ts', sdkSource);
@@ -191,7 +252,12 @@ try {
   emitBridge(adapter);
   const generated = readFileSync(join(scratch, 'bridge/adapter.d.ts'), 'utf8');
   assert.ok(!/import|RAPIER|reference|WebAssembly|RequestInfo/.test(generated));
-  emit('OUTPUT', { source: hash(sdkSource), js: hash(readFileSync(join(scratch, 'bridge/adapter.js'))), declaration: hash(generated), text: generated });
+  emit('OUTPUT', {
+    source: hash(sdkSource),
+    js: hash(readFileSync(join(scratch, 'bridge/adapter.js'))),
+    declaration: hash(generated),
+    text: generated,
+  });
   write('consumer.ts', neutralSource);
   const consumer = compile('consumer.ts', false);
   emit('CONSUMER', summarize(consumer));
@@ -201,13 +267,23 @@ try {
   assert.ok(consumer.files.some((file) => file.endsWith('/bridge/adapter.d.ts')));
 
   // Negative controls: one independently changed input per compile.
-  write('direct.ts', "import RAPIER from '@dimforge/rapier3d-compat'; export const bad = RAPIER.World;");
+  write(
+    'direct.ts',
+    "import RAPIER from '@dimforge/rapier3d-compat'; export const bad = RAPIER.World;",
+  );
   const direct = compile('direct.ts', false);
   assert.ok(direct.diagnostics.length > 0 && direct.vendor.length > 0);
-  write('leak.ts', sdkSource + '\nexport function leak(): RAPIER.World { return new RAPIER.World({x:0,y:0,z:0}); }\n');
+  write(
+    'leak.ts',
+    sdkSource +
+      '\nexport function leak(): RAPIER.World { return new RAPIER.World({x:0,y:0,z:0}); }\n',
+  );
   const leaked = compile('leak.ts', true, 'leak-output');
   emitBridge(leaked);
-  write('leak-consumer.ts', "import {leak} from './leak-output/leak.js'; export const escaped = leak();");
+  write(
+    'leak-consumer.ts',
+    "import {leak} from './leak-output/leak.js'; export const escaped = leak();",
+  );
   const leakConsumer = compile('leak-consumer.ts', false);
   assert.ok(leakConsumer.diagnostics.length > 0 && leakConsumer.vendor.length > 0);
   write('dom.ts', sdkSource + '\nexport function badDom(): string { return document.title; }\n');
@@ -218,33 +294,66 @@ try {
   write('bad-sdk.ts', sdkSource.replace('.setLinvel(velocity, 0, 0)', ".setLinvel('wrong', 0, 0)"));
   const badSdk = compile('bad-sdk.ts', true, 'bad-output');
   assert.ok(badSdk.diagnostics.some((d) => d.code === 2345));
-  emit('NEGATIVE', { direct: summarize(direct), leak: summarize(leakConsumer), domIssues, badSdk: summarize(badSdk), passed: 4 });
+  emit('NEGATIVE', {
+    direct: summarize(direct),
+    leak: summarize(leakConsumer),
+    domIssues,
+    badSdk: summarize(badSdk),
+    passed: 4,
+  });
 
   write('runtime.mjs', runtimeSource);
-  write('node-probe.mjs', "import {probe} from './runtime.mjs'; console.log(JSON.stringify(await probe()));");
+  write(
+    'node-probe.mjs',
+    "import {probe} from './runtime.mjs'; console.log(JSON.stringify(await probe()));",
+  );
   const node = JSON.parse(run(process.execPath, ['node-probe.mjs']).trim().split('\n').at(-1));
   assert.equal(node.status, 'PASS');
   emit('NODE', node);
-  write('index.html', '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>');
+  write(
+    'index.html',
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
+  );
   write('browser.mjs', "import {probe} from './runtime.mjs'; window.result=await probe();");
-  await build({ root: scratch, configFile: false, logLevel: 'error', build: { target: 'esnext', outDir: 'web', emptyOutDir: false } });
+  await build({
+    root: scratch,
+    configFile: false,
+    logLevel: 'error',
+    build: { target: 'esnext', outDir: 'web', emptyOutDir: false },
+  });
   const dir = join(scratch, 'web');
   const routes = new Map([['/', join(dir, 'index.html')]]);
-  for (const file of readdirSync(join(dir, 'assets'))) routes.set('/assets/' + file, join(dir, 'assets', file));
+  for (const file of readdirSync(join(dir, 'assets')))
+    routes.set('/assets/' + file, join(dir, 'assets', file));
   server = createServer((req, res) => {
     const file = routes.get(req.url);
-    if (!file) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': file.endsWith('.html') ? 'text/html' : 'text/javascript' });
+    if (!file) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': file.endsWith('.html') ? 'text/html' : 'text/javascript',
+    });
     res.end(readFileSync(file));
   });
-  await new Promise((ok, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', ok); });
+  await new Promise((ok, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', ok);
+  });
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const errors = [];
   const external = [];
   const address = 'http://127.0.0.1:' + server.address().port;
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith(address + '/')) return route.continue();
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
     external.push(route.request().url());
     return route.abort();
   });
