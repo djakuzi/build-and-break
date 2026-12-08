@@ -1,8 +1,12 @@
 # Time and fixed-step infrastructure
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. Runtime not implemented or qualified.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 bounded Time arithmetic is implemented and qualified; broader timing, native physics integration and Match scheduling remain candidates.
 
 **Owner:** Engine Time for neutral arithmetic; Game for logical time/phase; external Match Runner for elapsed scheduling (ARCH-TIME01–21).
+
+## Actual bounded F09 Time entry
+
+The exact @engine public entry exposes createFixedStep(tickRateHz) and getNextTick(completedTick). createFixedStep accepts only 30, 60 or 120 Hz and returns a frozen rate/duration record or undefined. getNextTick accepts nonnegative safe integers below Number.MAX_SAFE_INTEGER and returns the successor or undefined. These pure functions neither schedule nor step a world. [F09 evidence](../../project/workflow/sections/f09-headless-evidence.md) records bounded Time and headless fixture tests; production Game/Physics substep composition and external Match timing remain unqualified.
 
 ## Time domains and partition (ARCH-TIME01–08,19)
 
