@@ -82,7 +82,9 @@ try {
     texts.push({ path, source });
     if (path === 'geometry/collider.d.ts') colliderDeclaration = source;
     for (const line of source.split('\n')) {
-      if (/\b(?:castShape|ShapeCastHit|ColliderShapeCastHit|time_of_impact|timeOfImpact)\b/.test(line))
+      if (
+        /\b(?:castShape|ShapeCastHit|ColliderShapeCastHit|time_of_impact|timeOfImpact)\b/.test(line)
+      )
         declarations.push({ path, signature: line.trim() });
     }
   }
@@ -100,17 +102,24 @@ try {
     'targetDistance:number',
     'maxToi:number',
     'stopAtPenetration:boolean',
+    'target?:ShapeCastHit',
   ];
   assert.deepEqual(parameters, expected, 'Direct cast argument contract mismatch; do not invoke');
   const returnType = signature[2].trim().match(/^(\w+)\s*\|\s*null$/);
   assert.ok(returnType, 'Unexpected direct cast return contract');
   const hitDeclarations = texts.flatMap(({ path, source }) => {
-    const found = source.match(new RegExp('(?:class|interface)\\s+' + returnType[1] + '\\b[^\\{]*\\{([\\s\\S]*?)\\n\\}'));
+    const found = source.match(
+      new RegExp('(?:class|interface)\\s+' + returnType[1] + '\\b[^\\{]*\\{([\\s\\S]*?)\\n\\}'),
+    );
     return found ? [{ path, body: found[1] }] : [];
   });
-  const fields = [...new Set(hitDeclarations.flatMap(({ body }) =>
-    [...body.matchAll(/\b(time_of_impact|timeOfImpact)\s*:\s*number\s*;/g)].map((m) => m[1]),
-  ))];
+  const fields = [
+    ...new Set(
+      hitDeclarations.flatMap(({ body }) =>
+        [...body.matchAll(/\b(time_of_impact|timeOfImpact)\s*:\s*number\s*;/g)].map((m) => m[1]),
+      ),
+    ),
+  ];
   emit('API', { parameters, returnType: returnType[1], fields, hitDeclarations });
   assert.equal(fields.length, 1, 'No unique declared numeric TOI field; do not invoke');
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
