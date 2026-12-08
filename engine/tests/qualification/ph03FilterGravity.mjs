@@ -18,7 +18,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph03-gravity-')));
-const emit = (label, data) => console.log('PH03_FILTER_GRAVITY_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH03_FILTER_GRAVITY_' + label + ' ' + JSON.stringify(data));
 const put = (path, data) => writeFileSync(join(scratch, path), data);
 const runtime = `
 import sdk from '@dimforge/rapier3d-compat';
