@@ -66,26 +66,39 @@ export async function run(){
 let browser;
 let server;
 try {
-  const dist=join(root,'node_modules/@dimforge/rapier3d-compat/dist');
-  const files=readdirSync(dist,{recursive:true}).filter(p=>p.endsWith('.d.ts')).sort();
-  const selected=[];
-  for(const path of files){
-    const source=readFileSync(join(dist,path),'utf8');
-    if (/^(?:impulse_joint|multibody_joint|joint|joint_data|joint_set|generic_joint).*\.d\.ts$/.test(path.split('/').pop())) {
+  const dist = join(root, 'node_modules/@dimforge/rapier3d-compat/dist');
+  const files = readdirSync(dist, { recursive: true })
+    .filter((p) => p.endsWith('.d.ts'))
+    .sort();
+  const selected = [];
+  for (const path of files) {
+    const source = readFileSync(join(dist, path), 'utf8');
+    if (
+      /^(?:impulse_joint|multibody_joint|joint|joint_data|joint_set|generic_joint).*\.d\.ts$/.test(
+        path.split('/').pop(),
+      )
+    ) {
       selected.push(path);
-      emit('DECLARATION_FILE',{path,source});
-    }else{
+      emit('DECLARATION_FILE', { path, source });
+    } else {
       const lines = source.split('\n');
-      const matches=[];
-      for(let i=0;i<lines.length;i++){
-        if(/(?:createImpulseJoint|removeImpulseJoint|impulseJoints|jointAxis|jointFrame|jointAnchor|jointLimits|jointMotor|jointReaction|jointImpulse|configureMotor|setMotorMax|setLocalAxis|setLocalFrame|raw.*Joint)/i.test(lines[i]))
-          matches.push({line:i+1,text:lines[i].trim()});
+      const matches = [];
+      for (let i = 0; i < lines.length; i++) {
+        if (
+          /(?:createImpulseJoint|removeImpulseJoint|impulseJoints|jointAxis|jointFrame|jointAnchor|jointLimits|jointMotor|jointReaction|jointImpulse|configureMotor|setMotorMax|setLocalAxis|setLocalFrame|raw.*Joint)/i.test(
+            lines[i],
+          )
+        )
+          matches.push({ line: i + 1, text: lines[i].trim() });
       }
-      if(matches.length)emit('DECLARATION_MATCHES',{path,matches});
+      if (matches.length) emit('DECLARATION_MATCHES', { path, matches });
     }
   }
-  assert.ok(selected.some(p=>p.includes('impulse_joint')),'Missing impulse joint declaration');
-  emit('DECLARATION_INVENTORY',{files:files.length,selected});
+  assert.ok(
+    selected.some((p) => p.includes('impulse_joint')),
+    'Missing impulse joint declaration',
+  );
+  emit('DECLARATION_INVENTORY', { files: files.length, selected });
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
@@ -144,13 +157,17 @@ try {
   assert.equal(web.status, 'PASS');
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  assert.deepEqual(web.classes,node.classes);
-  assert.deepEqual(web.exports,node.exports);
-  assert.equal(node.ownedRemaining,0);
-  assert.equal(web.ownedRemaining,0);
-  assert.deepEqual(node.cleanupErrors,[]);
-  assert.deepEqual(web.cleanupErrors,[]);
-  emit('DISPOSITION',{status:'PASS',scope:'PH04_2A_API_INVENTORY_ONLY',classes:Object.keys(node.classes).length});
+  assert.deepEqual(web.classes, node.classes);
+  assert.deepEqual(web.exports, node.exports);
+  assert.equal(node.ownedRemaining, 0);
+  assert.equal(web.ownedRemaining, 0);
+  assert.deepEqual(node.cleanupErrors, []);
+  assert.deepEqual(web.cleanupErrors, []);
+  emit('DISPOSITION', {
+    status: 'PASS',
+    scope: 'PH04_2A_API_INVENTORY_ONLY',
+    classes: Object.keys(node.classes).length,
+  });
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise((ok) => server.close(ok));
