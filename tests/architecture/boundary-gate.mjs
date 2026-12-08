@@ -34,7 +34,14 @@ export async function inspectArchitecture({
   const { outputs: _outputs, ...privateRapier } = inspectPrivateRapier(root, requirePrivate);
   if (privateRapier.status === 'PASS') {
     if (
-      ![privateSource, privateDeclaration, privateConsumer, publicPhysicsConsumer, publicPhysicsTypes, publicPhysicsEntry].every((p) => scan.files.includes(p))
+      ![
+        privateSource,
+        privateDeclaration,
+        privateConsumer,
+        publicPhysicsConsumer,
+        publicPhysicsTypes,
+        publicPhysicsEntry,
+      ].every((p) => scan.files.includes(p))
     ) {
       scan.issues.push({ code: 'PRIVATE_GRAPH_UNSCANNED' });
     } else {
@@ -55,8 +62,15 @@ export async function inspectArchitecture({
           edge.external &&
           edge.allowed,
       );
-      const publicEdge = scan.edges.some((edge) => edge.from === publicPhysicsConsumer && edge.to === privateDeclaration && edge.kind === 'runtime' && edge.allowed);
-      if (!requiredEdges || !sdkEdge || !publicEdge) scan.issues.push({ code: 'PRIVATE_GRAPH_EDGE_MISSING' });
+      const publicEdge = scan.edges.some(
+        (edge) =>
+          edge.from === publicPhysicsConsumer &&
+          edge.to === privateDeclaration &&
+          edge.kind === 'runtime' &&
+          edge.allowed,
+      );
+      if (!requiredEdges || !sdkEdge || !publicEdge)
+        scan.issues.push({ code: 'PRIVATE_GRAPH_EDGE_MISSING' });
       scan.edges.push({
         from: privateDeclaration,
         to: privateSource,
