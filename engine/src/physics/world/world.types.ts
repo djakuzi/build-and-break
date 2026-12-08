@@ -93,7 +93,11 @@ export interface iGeometryColliderDescriptor {
   readonly shape:
     | { readonly kind: 'cuboid'; readonly halfExtentsMeters: iGeometryVector }
     | { readonly kind: 'ball'; readonly radiusMeters: number }
-    | { readonly kind: 'capsule'; readonly radiusMeters: number; readonly halfHeightMeters: number };
+    | {
+        readonly kind: 'capsule';
+        readonly radiusMeters: number;
+        readonly halfHeightMeters: number;
+      };
   readonly localPose: iGeometryPose;
   readonly densityKgPerM3: number;
   readonly sensor: boolean;
@@ -104,8 +108,28 @@ export interface iGeometryMassProperties {
   readonly massKg: number;
   readonly localComMeters: iGeometryVector;
   readonly worldComMeters: iGeometryVector;
-  readonly localTensor: readonly [number, number, number, number, number, number, number, number, number];
-  readonly worldTensor: readonly [number, number, number, number, number, number, number, number, number];
+  readonly localTensor: readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  readonly worldTensor: readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
 }
 export interface iPhysicsGeometryWorld {
   status(): 'ready' | 'faulted' | 'disposed';
@@ -115,7 +139,10 @@ export interface iPhysicsGeometryWorld {
     colliders: readonly iGeometryColliderDescriptor[],
   ): { readonly body: iGeometryBodyRef; readonly colliders: readonly iGeometryColliderRef[] };
   removeBody(body: iGeometryBodyRef): void;
-  attachCollider(body: iGeometryBodyRef, descriptor: iGeometryColliderDescriptor): iGeometryColliderRef;
+  attachCollider(
+    body: iGeometryBodyRef,
+    descriptor: iGeometryColliderDescriptor,
+  ): iGeometryColliderRef;
   removeCollider(collider: iGeometryColliderRef): void;
   setColliderLocalPose(collider: iGeometryColliderRef, pose: iGeometryPose): void;
   readBodyPose(body: iGeometryBodyRef): iGeometryPose;
@@ -127,7 +154,11 @@ export interface iPhysicsGeometryWorld {
     maxDistanceMeters: number,
     filter: iGeometryFilter,
   ): { readonly collider: iGeometryColliderRef; readonly distanceMeters: number } | null;
-  overlapBall(center: iGeometryVector, radiusMeters: number, filter: iGeometryFilter): readonly iGeometryColliderRef[];
+  overlapBall(
+    center: iGeometryVector,
+    radiusMeters: number,
+    filter: iGeometryFilter,
+  ): readonly iGeometryColliderRef[];
   counts(): { readonly bodies: number; readonly colliders: number };
   dispose(): void;
 }
