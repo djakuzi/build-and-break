@@ -177,6 +177,68 @@ export async function runPublicSimulation() {
     check('surviving world', other.status() === 'ready' && other.counts().bodies === 1);
     release(other);
 
+    // Exercise actual foreign-profile tokens, not only structurally forged ones.
+    const isolated = own(1);
+    const ph01 = engine.createPhysicsWorld('ph01-x-axis-v1');
+    try {
+      const ph02 = engine.createPhysicsGeometryWorld('ph02-geometry-v1');
+      try {
+        const old = ph01.createBody('dynamic', 0, 0);
+        const geometry = ph02.createBody('fixed', {
+          position: v(),
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        }, []);
+        rejects('actual PH01 body token', () => isolated.readBodyState(old as unknown as iSimulationBodyRef));
+        rejects('actual PH02 body token', () => isolated.readBodyState(geometry.body as unknown as iSimulationBodyRef));
+        check('cross-profile rejections preserve empty registry', isolated.status() === 'ready' &&
+          isolated.counts().bodies === 0 && isolated.counts().colliders === 0);
+      } finally {
+        ph02.dispose();
+      }
+    } finally {
+      ph01.dispose();
+    }
+    release(isolated);
+
+    // Check copied configuration and descriptor data with caller-side mutation.
+    const gravityInput = { x: 0, y: -9.81, z: 0 };
+    const copied = own(1, gravityInput);
+    gravityInput.y = 0;
+    const positionInput = { x: 2, y: 0, z: 0 };
+    const groupsInput = { membership: 1, filter: 1 };
+    const extentInput = { x: 0.5, y: 0.5, z: 0.5 };
+    const children: iSimulationColliderDescriptor[] = [{
+      ...cube(),
+      shape: { kind: 'cuboid', halfExtentsMeters: extentInput },
+      collisionGroups: groupsInput,
+    }];
+    const copiedBody = copied.createBody(dynamic(children, positionInput)).body;
+    positionInput.x = 50;
+    groupsInput.filter = 0;
+    extentInput.x = 4;
+    children.length = 0;
+    check('configuration copied before caller mutation', close(copied.config().baseGravityMetersPerSecondSquared, down));
+    const copiedState = copied.readBodyState(copiedBody);
+    check('descriptor copied before caller mutation', copiedState.kind === 'dynamic' &&
+      Math.abs(copiedState.massKg - 2) <= 0.00021 && close(copiedState.pose.position, v(2)) &&
+      copied.counts().colliders === 1);
+    tickFixture(copied, 1, 'copied input').tick();
+    check('copied gravity remains active', close(copied.readBodyState(copiedBody).linearVelocityMetersPerSecond, v(0, -0.1635)));
+    release(copied);
+
+    const admission = own(1);
+    const admitted = admission.createBody(dynamic()).body;
+    rejects('torque cap', () => admission.replaceContinuousEffects(admitted, v(), v(0, 0, 101), true));
+    rejects('invalid collider sensor flag', () => admission.createBody(dynamic([{ ...cube(), sensor: 'false' as unknown as boolean }])));
+    rejects('invalid gravity scale', () => admission.createBody(dynamic([cube()], v(), v(), 2 as 1)));
+    rejects('fixed nonzero velocity', () => admission.createBody({ ...floor(), linearVelocityMetersPerSecond: v(1) }));
+    rejects('fixed nonzero gravity scale', () => admission.createBody({ ...floor(), gravityScale: 1 }));
+    rejects('empty collider array', () => admission.createBody(dynamic([])));
+    rejects('nonarray colliders', () => admission.createBody(dynamic({ length: 1 } as unknown as readonly iSimulationColliderDescriptor[])));
+    check('extra admission rejections preserve world', admission.status() === 'ready' &&
+      admission.counts().bodies === 1 && admission.counts().colliders === 1);
+    release(admission);
+
     const capacity = own(1);
     for (let i = 0; i < 32; i++) capacity.createBody(dynamic([cube(-1), cube(1)], v(i * 3)));
     rejects('body capacity', () => capacity.createBody(dynamic()));
