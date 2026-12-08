@@ -240,7 +240,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual(web.cases.map(c=>c.name),node.cases.map(c=>c.name));
-  assert.equal(node.steps,5040);
+  assert.equal(node.steps, 2 * 3 * 2 * (1 + 2 + 4) * 120);
   assert.equal(web.steps,node.steps);
   assert.equal(node.worlds,45);
   assert.equal(web.worlds,node.worlds);
