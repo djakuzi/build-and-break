@@ -20,7 +20,7 @@
 
 + = allowed public API subject to capabilities; T = type-only; T/P = type-only or explicitly allowlisted pure public definitions/config getters; × = forbidden; — = owner-local rules. Until exact pure export allowlist exists, App→Game is type-only. Bootstrap is main.ts, not App.vue or app/setup. Core is generic; Config and Assets are passive leaf areas relative to these owners.
 
-Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints were not present at pinned M00; actual F09 and PH01 entries are now qualified in their bounded profiles.
+Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints were not present at pinned M00; actual F09, PH01 and PH02 entries are now qualified in their bounded profiles.
 
 Match owns coordination and external session lifetime, not semantic rules; Presentation uses only Game public types, read data/events supplied by consumers, no Game instance or mutation capability. App operates through Match, with only approved pure read/type exceptions. Do not retain native handles or mutable simulation objects in UI stores. Solo must not initialize transport. Network specifics require Stage 7 sources and Client owner review.
 
@@ -44,3 +44,7 @@ CHG-PH01-PRIVATE-RAPIER-01 C2 engineering acceptance is recorded in [PH01 final 
 - [6.1 principles](../../../stages/06-architecture/01-architecture-principles.md)
 - [6.42 reconciliation](../../../stages/06-architecture/42-architecture-review.md)
 - [M00 actual scope and limitations](../../foundation/11-foundation-verification.md)
+
+## PH02 additive public geometry mapping
+
+The existing exact private compiler/projection exception is retained. The public composition leaf adds createPhysicsGeometryWorld and neutral structural contracts only, with exact allowlist updates and no additional SDK imports or owner edges. The isolated Game consumer compiles through @engine without platform/vendor declaration closure. See [PH02 acceptance](../../workflow/sections/ph02-final-acceptance.md).
