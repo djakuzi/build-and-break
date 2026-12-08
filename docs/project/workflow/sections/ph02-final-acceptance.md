@@ -23,3 +23,17 @@ Require 28/28 actual gates on exact candidate, including public geometry, finite
 After successful qualification, update this report and exact documentary handoff leaves README.md, docs/engine/index.md, docs/engine/sections/physics.md, docs/engine/sections/verification.md, docs/project/workflow/index.md, docs/project/architecture/sections/module-boundaries.md, and the PH02 parent plan. Preserve historical decisions and evidence; distinguish bounded engineering acceptance from open broader risks. Verify relative links, compare documentation-only delta against qualified candidate, confirm main ancestry and use guarded non-force fast-forward only. No temporary workflow integration or release.
 
 Proposed scope: PHY-A03–05 bounded geometry/frame/mass/direct query evidence only; no step/contact, arbitrary compound geometry or general solver capability. Q02 requires PH03–04; Q03/M02 remain open. No human owner approval claimed. No acceptance or integration performed by this preflight.
+
+## Roadmap assertion trace and residual scope (pre-acceptance)
+
+Source: [8.11 physics and structural feasibility](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md), exact PHY-A03–05 register. Evidence links above retain raw observations; candidate-level final disposition remains pending.
+
+| Assertion | Verified historical fixture | Required final candidate evidence | Residual limitation |
+| --- | --- | --- | --- |
+| PHY-A03 | 31 direct native checks per environment, rotated asymmetric cuboid, inverse local point within 0.0004 m, quaternion sign equivalence | Public input rejection, frame/query oracle and hardened quaternion cases | Not a general Math API, arbitrary transforms or broad numeric policy |
+| PHY-A04 | 47 direct native checks per environment, two cubes 4 kg, asymmetric COM, full local/world tensor, zero-density sensor and recompute | Public analytic mass/tensor and density endpoint/refusal tests | Unit-cube mass-bearing scope only; distinct principal eigenvalues, arbitrary compound geometry and dynamic edits unqualified |
+| PHY-A05 | 35 direct native checks per environment, exact fixture labels, mutation freshness, ray/overlap, masks/sensors; original World query fails | Public registry refs, stale/foreign rejection, nearest/tie, capacity, mutation freshness, exact negative control | Technical collider identity only; Game semantic part/role mapping deferred, no broad-phase or latency claim |
+
+Do not infer closure of ARCH-MATHR01–03, ARCH-PHYR09–10/12, ARCH-STRUCTR05–08 or broader source risks from this limited profile. Original World query path is not accepted. The alternate direct-collider registry path is an explicit bounded substitution, not evidence that the upstream World query works. PH03/PHY-A06–08 still requires 60 Hz with N=1/2/4, one force plus one impulse, contact evidence copied with units and sample interval, solid/sensor/group behavior and local gravity/wake/free-fall fixtures. No PH03 implementation authorized by this report.
+
+Preflight link audit on bae570d040126ddcc7ecd64bd47268fe236a4222: six PH02 evidence/plan/acceptance documents, 15 unique relative link targets verified by repository reads, zero missing targets. Repeat for final documentary handoff including the newly added roadmap link. No final acceptance implied.
