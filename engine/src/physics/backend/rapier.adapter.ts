@@ -564,8 +564,7 @@ export function createWorld(velocity: number): iQualificationWorld {
   }
 }
 
-
- // PH02 isolated geometry profile. Structural projection; no additional imports.
+// PH02 isolated geometry profile. Structural projection; no additional imports.
 export interface iGeometryVector {
   readonly x: number;
   readonly y: number;
@@ -593,7 +592,11 @@ export interface iGeometryColliderDescriptor {
   readonly shape:
     | { readonly kind: 'cuboid'; readonly halfExtentsMeters: iGeometryVector }
     | { readonly kind: 'ball'; readonly radiusMeters: number }
-    | { readonly kind: 'capsule'; readonly radiusMeters: number; readonly halfHeightMeters: number };
+    | {
+        readonly kind: 'capsule';
+        readonly radiusMeters: number;
+        readonly halfHeightMeters: number;
+      };
   readonly localPose: iGeometryPose;
   readonly densityKgPerM3: number;
   readonly sensor: boolean;
@@ -604,8 +607,28 @@ export interface iGeometryMassProperties {
   readonly massKg: number;
   readonly localComMeters: iGeometryVector;
   readonly worldComMeters: iGeometryVector;
-  readonly localTensor: readonly [number, number, number, number, number, number, number, number, number];
-  readonly worldTensor: readonly [number, number, number, number, number, number, number, number, number];
+  readonly localTensor: readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  readonly worldTensor: readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
 }
 export interface iPhysicsGeometryWorld {
   status(): 'ready' | 'faulted' | 'disposed';
@@ -615,7 +638,10 @@ export interface iPhysicsGeometryWorld {
     colliders: readonly iGeometryColliderDescriptor[],
   ): { readonly body: iGeometryBodyRef; readonly colliders: readonly iGeometryColliderRef[] };
   removeBody(body: iGeometryBodyRef): void;
-  attachCollider(body: iGeometryBodyRef, descriptor: iGeometryColliderDescriptor): iGeometryColliderRef;
+  attachCollider(
+    body: iGeometryBodyRef,
+    descriptor: iGeometryColliderDescriptor,
+  ): iGeometryColliderRef;
   removeCollider(collider: iGeometryColliderRef): void;
   setColliderLocalPose(collider: iGeometryColliderRef, pose: iGeometryPose): void;
   readBodyPose(body: iGeometryBodyRef): iGeometryPose;
@@ -627,7 +653,11 @@ export interface iPhysicsGeometryWorld {
     maxDistanceMeters: number,
     filter: iGeometryFilter,
   ): { readonly collider: iGeometryColliderRef; readonly distanceMeters: number } | null;
-  overlapBall(center: iGeometryVector, radiusMeters: number, filter: iGeometryFilter): readonly iGeometryColliderRef[];
+  overlapBall(
+    center: iGeometryVector,
+    radiusMeters: number,
+    filter: iGeometryFilter,
+  ): readonly iGeometryColliderRef[];
   counts(): { readonly bodies: number; readonly colliders: number };
   dispose(): void;
 }
@@ -637,56 +667,109 @@ function geometryNumber(value: number, min: number, max: number): number {
   return value;
 }
 function geometryVector(value: iGeometryVector, min = -100, max = 100): iGeometryVector {
-  return {x: geometryNumber(value.x,min,max), y: geometryNumber(value.y,min,max), z: geometryNumber(value.z,min,max)};
+  return {
+    x: geometryNumber(value.x, min, max),
+    y: geometryNumber(value.y, min, max),
+    z: geometryNumber(value.z, min, max),
+  };
 }
 function geometryQuaternion(value: iGeometryQuaternion): iGeometryQuaternion {
-  const {x,y,z,w}=value;
-  const n=(x*x+y*y+z*z+w*w)**0.5;
-  geometryNumber(n,0.999999,1.000001);
-  return {x:x/n,y:y/n,z:z/n,w:w/n};
+  const { x, y, z, w } = value;
+  const n = (x * x + y * y + z * z + w * w) ** 0.5;
+  geometryNumber(n, 0.999999, 1.000001);
+  return { x: x / n, y: y / n, z: z / n, w: w / n };
 }
 function geometryPose(value: iGeometryPose): iGeometryPose {
-  return {position:geometryVector(value.position),rotation:geometryQuaternion(value.rotation)};
+  return { position: geometryVector(value.position), rotation: geometryQuaternion(value.rotation) };
 }
 function geometryMask(value: number): number {
   if (!Number.isInteger(value)) throw Error('Invalid geometry mask');
-  return geometryNumber(value,0,65535);
+  return geometryNumber(value, 0, 65535);
 }
 function geometryBoolean(value: boolean): boolean {
-  if(typeof value !== 'boolean') throw Error('Invalid geometry flag');
+  if (typeof value !== 'boolean') throw Error('Invalid geometry flag');
   return value;
 }
 function geometryDescriptor(value: iGeometryColliderDescriptor): iGeometryColliderDescriptor {
-  const localPose=geometryPose(value.localPose);
-  const densityKgPerM3=geometryNumber(value.densityKgPerM3,0,100);
-  const sensor=geometryBoolean(value.sensor);
-  if(sensor && densityKgPerM3!==0) throw Error('Sensor must have zero density');
-  const membership=geometryMask(value.membership),filter=geometryMask(value.filter);
-  const dimension=(n:number)=>geometryNumber(n,0.01,10);
-  let shape:iGeometryColliderDescriptor['shape'];
-  switch(value.shape.kind){
-    case 'cuboid': shape={kind:'cuboid',halfExtentsMeters:geometryVector(value.shape.halfExtentsMeters,0.01,10)};break;
-    case 'ball': shape={kind:'ball',radiusMeters:dimension(value.shape.radiusMeters)};break;
-    case 'capsule': shape={kind:'capsule',radiusMeters:dimension(value.shape.radiusMeters),halfHeightMeters:dimension(value.shape.halfHeightMeters)};break;
-    default: throw Error('Unsupported geometry shape');
+  const localPose = geometryPose(value.localPose);
+  const densityKgPerM3 = geometryNumber(value.densityKgPerM3, 0, 100);
+  const sensor = geometryBoolean(value.sensor);
+  if (sensor && densityKgPerM3 !== 0) throw Error('Sensor must have zero density');
+  const membership = geometryMask(value.membership),
+    filter = geometryMask(value.filter);
+  const dimension = (n: number) => geometryNumber(n, 0.01, 10);
+  let shape: iGeometryColliderDescriptor['shape'];
+  switch (value.shape.kind) {
+    case 'cuboid':
+      shape = {
+        kind: 'cuboid',
+        halfExtentsMeters: geometryVector(value.shape.halfExtentsMeters, 0.01, 10),
+      };
+      break;
+    case 'ball':
+      shape = { kind: 'ball', radiusMeters: dimension(value.shape.radiusMeters) };
+      break;
+    case 'capsule':
+      shape = {
+        kind: 'capsule',
+        radiusMeters: dimension(value.shape.radiusMeters),
+        halfHeightMeters: dimension(value.shape.halfHeightMeters),
+      };
+      break;
+    default:
+      throw Error('Unsupported geometry shape');
   }
-  return {shape,localPose,densityKgPerM3,sensor,membership,filter};
+  return { shape, localPose, densityKgPerM3, sensor, membership, filter };
 }
-function geometryComposePosition(parent:iGeometryPose, local:iGeometryPose):iGeometryVector {
-  const {x,y,z,w}=parent.rotation,p=local.position;
-  const tx=2*(y*p.z-z*p.y),ty=2*(z*p.x-x*p.z),tz=2*(x*p.y-y*p.x);
-  return geometryVector({x:parent.position.x+p.x+w*tx+y*tz-z*ty,y:parent.position.y+p.y+w*ty+z*tx-x*tz,z:parent.position.z+p.z+w*tz+x*ty-y*tx});
+function geometryComposePosition(parent: iGeometryPose, local: iGeometryPose): iGeometryVector {
+  const { x, y, z, w } = parent.rotation,
+    p = local.position;
+  const tx = 2 * (y * p.z - z * p.y),
+    ty = 2 * (z * p.x - x * p.z),
+    tz = 2 * (x * p.y - y * p.x);
+  return geometryVector({
+    x: parent.position.x + p.x + w * tx + y * tz - z * ty,
+    y: parent.position.y + p.y + w * ty + z * tx - x * tz,
+    z: parent.position.z + p.z + w * tz + x * ty - y * tx,
+  });
 }
-function geometryNativeDescriptor(d:iGeometryColliderDescriptor):RAPIER.ColliderDesc {
-  const s=d.shape,p=d.localPose.position;
-  const native=s.kind==='cuboid'?RAPIER.ColliderDesc.cuboid(s.halfExtentsMeters.x,s.halfExtentsMeters.y,s.halfExtentsMeters.z):s.kind==='ball'?RAPIER.ColliderDesc.ball(s.radiusMeters):RAPIER.ColliderDesc.capsule(s.halfHeightMeters,s.radiusMeters);
-  return native.setTranslation(p.x,p.y,p.z).setRotation(d.localPose.rotation).setDensity(d.densityKgPerM3).setSensor(d.sensor).setCollisionGroups(((d.membership<<16)|d.filter)>>>0);
+function geometryNativeDescriptor(d: iGeometryColliderDescriptor): RAPIER.ColliderDesc {
+  const s = d.shape,
+    p = d.localPose.position;
+  const native =
+    s.kind === 'cuboid'
+      ? RAPIER.ColliderDesc.cuboid(
+          s.halfExtentsMeters.x,
+          s.halfExtentsMeters.y,
+          s.halfExtentsMeters.z,
+        )
+      : s.kind === 'ball'
+        ? RAPIER.ColliderDesc.ball(s.radiusMeters)
+        : RAPIER.ColliderDesc.capsule(s.halfHeightMeters, s.radiusMeters);
+  return native
+    .setTranslation(p.x, p.y, p.z)
+    .setRotation(d.localPose.rotation)
+    .setDensity(d.densityKgPerM3)
+    .setSensor(d.sensor)
+    .setCollisionGroups(((d.membership << 16) | d.filter) >>> 0);
 }
-function geometryMassScope(d:iGeometryColliderDescriptor):void {
-  const s=d.shape,p=d.localPose.position,q=d.localPose.rotation;
-  if(s.kind!=='cuboid'||s.halfExtentsMeters.x!==0.5||s.halfExtentsMeters.y!==0.5||s.halfExtentsMeters.z!==0.5||q.x!==0||q.y!==0||q.z!==0||(q.w!==1&&q.w!==-1)||(!d.sensor&&(p.y!==0||p.z!==0)))throw Error('Unsupported dynamic geometry');
+function geometryMassScope(d: iGeometryColliderDescriptor): void {
+  const s = d.shape,
+    p = d.localPose.position,
+    q = d.localPose.rotation;
+  if (
+    s.kind !== 'cuboid' ||
+    s.halfExtentsMeters.x !== 0.5 ||
+    s.halfExtentsMeters.y !== 0.5 ||
+    s.halfExtentsMeters.z !== 0.5 ||
+    q.x !== 0 ||
+    q.y !== 0 ||
+    q.z !== 0 ||
+    (q.w !== 1 && q.w !== -1) ||
+    (!d.sensor && (p.y !== 0 || p.z !== 0))
+  )
+    throw Error('Unsupported dynamic geometry');
 }
-
 
 interface iGeometryBodyEntry {
   readonly native: RAPIER.RigidBody;
@@ -700,224 +783,363 @@ interface iGeometryColliderEntry {
 }
 function geometryReadPose(native: RAPIER.RigidBody | RAPIER.Collider): iGeometryPose {
   // Native float rounding at the boundary is tolerated, not used to admit inputs.
-  return {position:geometryVector(native.translation(),-100.0001,100.0001),rotation:geometryQuaternion(native.rotation())};
+  return {
+    position: geometryVector(native.translation(), -100.0001, 100.0001),
+    rotation: geometryQuaternion(native.rotation()),
+  };
 }
 function createGeometryRegistry(world: RAPIER.World) {
   let state: 'ready' | 'faulted' | 'disposed' = 'ready';
-  const bodies = new Map<iGeometryBodyRef,iGeometryBodyEntry>();
-  const colliders = new Map<iGeometryColliderRef,iGeometryColliderEntry>();
-  function live():void {
-    if(state!=='ready')throw Error('Geometry world not ready');
+  const bodies = new Map<iGeometryBodyRef, iGeometryBodyEntry>();
+  const colliders = new Map<iGeometryColliderRef, iGeometryColliderEntry>();
+  function live(): void {
+    if (state !== 'ready') throw Error('Geometry world not ready');
   }
-  function bodyEntry(ref:iGeometryBodyRef):iGeometryBodyEntry {
+  function bodyEntry(ref: iGeometryBodyRef): iGeometryBodyEntry {
     live();
-    const entry=bodies.get(ref);
-    if(!entry)throw Error('Invalid geometry body reference');
+    const entry = bodies.get(ref);
+    if (!entry) throw Error('Invalid geometry body reference');
     return entry;
   }
-  function colliderEntry(ref:iGeometryColliderRef):iGeometryColliderEntry {
+  function colliderEntry(ref: iGeometryColliderRef): iGeometryColliderEntry {
     live();
-    const entry=colliders.get(ref);
-    if(!entry)throw Error('Invalid geometry collider reference');
+    const entry = colliders.get(ref);
+    if (!entry) throw Error('Invalid geometry collider reference');
     return entry;
   }
-  function checked<T>(operation:()=>T):T {
-    try{return operation()}catch{
-      state='faulted';
+  function checked<T>(operation: () => T): T {
+    try {
+      return operation();
+    } catch {
+      state = 'faulted';
       throw Error('Geometry world integrity fault');
     }
   }
-  function verify():void {
-    if(world.bodies.len()!==bodies.size||world.colliders.len()!==colliders.size||world.impulseJoints.len()!==0||world.multibodyJoints.len()!==0)throw Error('Geometry registry count mismatch');
-    const bodyHandles=new Set<number>(),colliderHandles=new Set<number>();
-    for(const entry of bodies.values()){
-      const n=entry.native;
-      if(!n.isValid()||!Number.isFinite(n.handle)||bodyHandles.has(n.handle)||(entry.kind==='fixed'?!n.isFixed():!n.isDynamic()))throw Error('Geometry body integrity');
+  function verify(): void {
+    if (
+      world.bodies.len() !== bodies.size ||
+      world.colliders.len() !== colliders.size ||
+      world.impulseJoints.len() !== 0 ||
+      world.multibodyJoints.len() !== 0
+    )
+      throw Error('Geometry registry count mismatch');
+    const bodyHandles = new Set<number>(),
+      colliderHandles = new Set<number>();
+    for (const entry of bodies.values()) {
+      const n = entry.native;
+      if (
+        !n.isValid() ||
+        !Number.isFinite(n.handle) ||
+        bodyHandles.has(n.handle) ||
+        (entry.kind === 'fixed' ? !n.isFixed() : !n.isDynamic())
+      )
+        throw Error('Geometry body integrity');
       bodyHandles.add(n.handle);
     }
-    for(const entry of colliders.values()){
-      const n=entry.native,parent=bodies.get(entry.body);
-      if(!parent||!n.isValid()||!Number.isFinite(n.handle)||colliderHandles.has(n.handle)||n.parent()?.handle!==parent.native.handle||n.isSensor()!==entry.descriptor.sensor)throw Error('Geometry collider integrity');
+    for (const entry of colliders.values()) {
+      const n = entry.native,
+        parent = bodies.get(entry.body);
+      if (
+        !parent ||
+        !n.isValid() ||
+        !Number.isFinite(n.handle) ||
+        colliderHandles.has(n.handle) ||
+        n.parent()?.handle !== parent.native.handle ||
+        n.isSensor() !== entry.descriptor.sensor
+      )
+        throw Error('Geometry collider integrity');
       colliderHandles.add(n.handle);
     }
   }
-  function refresh():void {
+  function refresh(): void {
     verify();
     world.propagateModifiedBodyPositionsToColliders();
   }
-  function attach(body:iGeometryBodyRef,owner:iGeometryBodyEntry,d:iGeometryColliderDescriptor):iGeometryColliderRef {
-    const native=world.createCollider(geometryNativeDescriptor(d),owner.native);
-    const ref:iGeometryColliderRef=Object.freeze({kind:'geometry-collider'});
-    colliders.set(ref,{native,body,descriptor:d});
+  function attach(
+    body: iGeometryBodyRef,
+    owner: iGeometryBodyEntry,
+    d: iGeometryColliderDescriptor,
+  ): iGeometryColliderRef {
+    const native = world.createCollider(geometryNativeDescriptor(d), owner.native);
+    const ref: iGeometryColliderRef = Object.freeze({ kind: 'geometry-collider' });
+    colliders.set(ref, { native, body, descriptor: d });
     return ref;
   }
   const lifecycle = {
-    status(): 'ready' | 'faulted' | 'disposed' {return state},
-    createBody(kind:'fixed'|'dynamic',worldPose:iGeometryPose,descriptors:readonly iGeometryColliderDescriptor[]):{readonly body:iGeometryBodyRef;readonly colliders:readonly iGeometryColliderRef[]}{
+    status(): 'ready' | 'faulted' | 'disposed' {
+      return state;
+    },
+    createBody(
+      kind: 'fixed' | 'dynamic',
+      worldPose: iGeometryPose,
+      descriptors: readonly iGeometryColliderDescriptor[],
+    ): { readonly body: iGeometryBodyRef; readonly colliders: readonly iGeometryColliderRef[] } {
       live();
-      if((kind!=='fixed'&&kind!=='dynamic')||!Array.isArray(descriptors)||descriptors.length>8||bodies.size>=32||colliders.size+descriptors.length>64)throw Error('Invalid geometry body or capacity');
-      const pose=geometryPose(worldPose);
-      const inputs:iGeometryColliderDescriptor[]=[];
-      for(let i=0;i<descriptors.length;i++){
-        const raw=descriptors[i];
-        if(!raw)throw Error('Invalid geometry collider descriptor');
-        const d=geometryDescriptor(raw);
-        geometryComposePosition(pose,d.localPose);
-        if(kind==='dynamic')geometryMassScope(d);
+      if (
+        (kind !== 'fixed' && kind !== 'dynamic') ||
+        !Array.isArray(descriptors) ||
+        descriptors.length > 8 ||
+        bodies.size >= 32 ||
+        colliders.size + descriptors.length > 64
+      )
+        throw Error('Invalid geometry body or capacity');
+      const pose = geometryPose(worldPose);
+      const inputs: iGeometryColliderDescriptor[] = [];
+      for (let i = 0; i < descriptors.length; i++) {
+        const raw = descriptors[i];
+        if (!raw) throw Error('Invalid geometry collider descriptor');
+        const d = geometryDescriptor(raw);
+        geometryComposePosition(pose, d.localPose);
+        if (kind === 'dynamic') geometryMassScope(d);
         inputs.push(d);
       }
-      if(kind==='dynamic'&&!inputs.some(d=>!d.sensor&&d.densityKgPerM3>0))throw Error('Dynamic geometry needs positive mass');
-      return checked(()=>{
-        const p=pose.position;
-        const desc=(kind==='fixed'?RAPIER.RigidBodyDesc.fixed():RAPIER.RigidBodyDesc.dynamic()).setTranslation(p.x,p.y,p.z).setRotation(pose.rotation);
-        const native=world.createRigidBody(desc);
-        const body:iGeometryBodyRef=Object.freeze({kind:'geometry-body'});
-        const owner:iGeometryBodyEntry={native,kind,pose};
-        bodies.set(body,owner);
-        const refs=inputs.map(d=>attach(body,owner,d));
-        if(kind==='dynamic'){
+      if (kind === 'dynamic' && !inputs.some((d) => !d.sensor && d.densityKgPerM3 > 0))
+        throw Error('Dynamic geometry needs positive mass');
+      return checked(() => {
+        const p = pose.position;
+        const desc = (
+          kind === 'fixed' ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic()
+        )
+          .setTranslation(p.x, p.y, p.z)
+          .setRotation(pose.rotation);
+        const native = world.createRigidBody(desc);
+        const body: iGeometryBodyRef = Object.freeze({ kind: 'geometry-body' });
+        const owner: iGeometryBodyEntry = { native, kind, pose };
+        bodies.set(body, owner);
+        const refs = inputs.map((d) => attach(body, owner, d));
+        if (kind === 'dynamic') {
           native.recomputeMassPropertiesFromColliders();
           geometryReadMass(native);
         }
         refresh();
-        return Object.freeze({body,colliders:Object.freeze(refs)});
+        return Object.freeze({ body, colliders: Object.freeze(refs) });
       });
     },
-    removeBody(body:iGeometryBodyRef):void {
-      const entry=bodyEntry(body);
-      checked(()=>{
+    removeBody(body: iGeometryBodyRef): void {
+      const entry = bodyEntry(body);
+      checked(() => {
         world.removeRigidBody(entry.native);
-        for(const [ref,child] of colliders)if(child.body===body)colliders.delete(ref);
+        for (const [ref, child] of colliders) if (child.body === body) colliders.delete(ref);
         bodies.delete(body);
         verify();
       });
     },
-    attachCollider(body:iGeometryBodyRef,descriptor:iGeometryColliderDescriptor):iGeometryColliderRef {
-      const owner=bodyEntry(body);
-      if(owner.kind!=='fixed'||colliders.size>=64||[...colliders.values()].filter(c=>c.body===body).length>=8)throw Error('Unsupported geometry edit or capacity');
-      const d=geometryDescriptor(descriptor);
-      geometryComposePosition(owner.pose,d.localPose);
-      return checked(()=>{const ref=attach(body,owner,d);refresh();return ref});
+    attachCollider(
+      body: iGeometryBodyRef,
+      descriptor: iGeometryColliderDescriptor,
+    ): iGeometryColliderRef {
+      const owner = bodyEntry(body);
+      if (
+        owner.kind !== 'fixed' ||
+        colliders.size >= 64 ||
+        [...colliders.values()].filter((c) => c.body === body).length >= 8
+      )
+        throw Error('Unsupported geometry edit or capacity');
+      const d = geometryDescriptor(descriptor);
+      geometryComposePosition(owner.pose, d.localPose);
+      return checked(() => {
+        const ref = attach(body, owner, d);
+        refresh();
+        return ref;
+      });
     },
-    removeCollider(collider:iGeometryColliderRef):void {
-      const entry=colliderEntry(collider);
-      if(bodyEntry(entry.body).kind!=='fixed')throw Error('Unsupported dynamic geometry edit');
-      checked(()=>{world.removeCollider(entry.native,true);colliders.delete(collider);verify()});
+    removeCollider(collider: iGeometryColliderRef): void {
+      const entry = colliderEntry(collider);
+      if (bodyEntry(entry.body).kind !== 'fixed') throw Error('Unsupported dynamic geometry edit');
+      checked(() => {
+        world.removeCollider(entry.native, true);
+        colliders.delete(collider);
+        verify();
+      });
     },
-    setColliderLocalPose(collider:iGeometryColliderRef,value:iGeometryPose):void {
-      const entry=colliderEntry(collider),owner=bodyEntry(entry.body);
-      if(owner.kind!=='fixed')throw Error('Unsupported dynamic geometry edit');
-      const pose=geometryPose(value);
-      geometryComposePosition(owner.pose,pose);
-      checked(()=>{
+    setColliderLocalPose(collider: iGeometryColliderRef, value: iGeometryPose): void {
+      const entry = colliderEntry(collider),
+        owner = bodyEntry(entry.body);
+      if (owner.kind !== 'fixed') throw Error('Unsupported dynamic geometry edit');
+      const pose = geometryPose(value);
+      geometryComposePosition(owner.pose, pose);
+      checked(() => {
         entry.native.setTranslationWrtParent(pose.position);
         entry.native.setRotationWrtParent(pose.rotation);
-        colliders.set(collider,{...entry,descriptor:{...entry.descriptor,localPose:pose}});
+        colliders.set(collider, { ...entry, descriptor: { ...entry.descriptor, localPose: pose } });
         refresh();
       });
     },
-    readBodyPose(body:iGeometryBodyRef):iGeometryPose {
-      const entry=bodyEntry(body);
-      return checked(()=>{verify();return geometryReadPose(entry.native)});
+    readBodyPose(body: iGeometryBodyRef): iGeometryPose {
+      const entry = bodyEntry(body);
+      return checked(() => {
+        verify();
+        return geometryReadPose(entry.native);
+      });
     },
-    readColliderPose(collider:iGeometryColliderRef):iGeometryPose {
-      const entry=colliderEntry(collider);
-      return checked(()=>{refresh();return geometryReadPose(entry.native)});
-    },
-    readMassProperties(body:iGeometryBodyRef):iGeometryMassProperties {
-      const entry=bodyEntry(body);
-      if(entry.kind!=='dynamic')throw Error('Mass properties require dynamic geometry');
-      return checked(()=>{verify();return geometryReadMass(entry.native)});
-    },
-    raycast(origin:iGeometryVector,direction:iGeometryVector,maxDistanceMeters:number,filter:iGeometryFilter):{readonly collider:iGeometryColliderRef;readonly distanceMeters:number}|null {
-      live();
-      const p=geometryVector(origin),d=geometryVector(direction,-1.000001,1.000001);
-      const n=(d.x*d.x+d.y*d.y+d.z*d.z)**0.5;
-      geometryNumber(n,0.999999,1.000001);
-      const unit={x:d.x/n,y:d.y/n,z:d.z/n};
-      const max=geometryNumber(maxDistanceMeters,0,200),policy=geometryQueryFilter(filter);
-      return checked(()=>{
+    readColliderPose(collider: iGeometryColliderRef): iGeometryPose {
+      const entry = colliderEntry(collider);
+      return checked(() => {
         refresh();
-        const ray=new RAPIER.Ray(p,unit);
-        let nearest:{readonly collider:iGeometryColliderRef;readonly distanceMeters:number}|null=null;
+        return geometryReadPose(entry.native);
+      });
+    },
+    readMassProperties(body: iGeometryBodyRef): iGeometryMassProperties {
+      const entry = bodyEntry(body);
+      if (entry.kind !== 'dynamic') throw Error('Mass properties require dynamic geometry');
+      return checked(() => {
+        verify();
+        return geometryReadMass(entry.native);
+      });
+    },
+    raycast(
+      origin: iGeometryVector,
+      direction: iGeometryVector,
+      maxDistanceMeters: number,
+      filter: iGeometryFilter,
+    ): { readonly collider: iGeometryColliderRef; readonly distanceMeters: number } | null {
+      live();
+      const p = geometryVector(origin),
+        d = geometryVector(direction, -1.000001, 1.000001);
+      const n = (d.x * d.x + d.y * d.y + d.z * d.z) ** 0.5;
+      geometryNumber(n, 0.999999, 1.000001);
+      const unit = { x: d.x / n, y: d.y / n, z: d.z / n };
+      const max = geometryNumber(maxDistanceMeters, 0, 200),
+        policy = geometryQueryFilter(filter);
+      return checked(() => {
+        refresh();
+        const ray = new RAPIER.Ray(p, unit);
+        let nearest: {
+          readonly collider: iGeometryColliderRef;
+          readonly distanceMeters: number;
+        } | null = null;
         // Map insertion order is the technical tie-break order. Updating an existing
         // entry preserves its position; removal and recreation append a fresh entry.
-        for(const [ref,entry] of colliders){
-          if(!geometryEligible(entry.descriptor,policy))continue;
+        for (const [ref, entry] of colliders) {
+          if (!geometryEligible(entry.descriptor, policy)) continue;
           geometryReadPose(entry.native);
-          const distance=entry.native.castRay(ray,max,true);
-          if(distance===-1)continue;
-          geometryNumber(distance,0,max);
-          if(nearest===null||distance<nearest.distanceMeters)nearest={collider:ref,distanceMeters:distance};
+          const distance = entry.native.castRay(ray, max, true);
+          if (distance === -1) continue;
+          geometryNumber(distance, 0, max);
+          if (nearest === null || distance < nearest.distanceMeters)
+            nearest = { collider: ref, distanceMeters: distance };
         }
-        return nearest===null?null:Object.freeze(nearest);
+        return nearest === null ? null : Object.freeze(nearest);
       });
     },
-    overlapBall(center:iGeometryVector,radiusMeters:number,filter:iGeometryFilter):readonly iGeometryColliderRef[] {
+    overlapBall(
+      center: iGeometryVector,
+      radiusMeters: number,
+      filter: iGeometryFilter,
+    ): readonly iGeometryColliderRef[] {
       live();
-      const p=geometryVector(center),radius=geometryNumber(radiusMeters,0.01,10),policy=geometryQueryFilter(filter);
-      return checked(()=>{
+      const p = geometryVector(center),
+        radius = geometryNumber(radiusMeters, 0.01, 10),
+        policy = geometryQueryFilter(filter);
+      return checked(() => {
         refresh();
-        const shape=new RAPIER.Ball(radius),rotation={x:0,y:0,z:0,w:1};
-        const refs:iGeometryColliderRef[]=[];
-        for(const [ref,entry] of colliders){
-          if(!geometryEligible(entry.descriptor,policy))continue;
+        const shape = new RAPIER.Ball(radius),
+          rotation = { x: 0, y: 0, z: 0, w: 1 };
+        const refs: iGeometryColliderRef[] = [];
+        for (const [ref, entry] of colliders) {
+          if (!geometryEligible(entry.descriptor, policy)) continue;
           geometryReadPose(entry.native);
-          const hit=entry.native.intersectsShape(shape,p,rotation);
-          if(typeof hit!=='boolean')throw Error('Invalid native overlap result');
-          if(hit)refs.push(ref);
+          const hit = entry.native.intersectsShape(shape, p, rotation);
+          if (typeof hit !== 'boolean') throw Error('Invalid native overlap result');
+          if (hit) refs.push(ref);
         }
         return Object.freeze(refs);
       });
     },
-    counts():{readonly bodies:number;readonly colliders:number}{
+    counts(): { readonly bodies: number; readonly colliders: number } {
       live();
-      return checked(()=>{verify();return Object.freeze({bodies:bodies.size,colliders:colliders.size})});
+      return checked(() => {
+        verify();
+        return Object.freeze({ bodies: bodies.size, colliders: colliders.size });
+      });
     },
-    dispose():void {
-      if(state==='disposed')return;
-      state='disposed';
-      try{world.free()}catch{throw Error('Geometry world disposal failed')}
-      finally{bodies.clear();colliders.clear()}
+    dispose(): void {
+      if (state === 'disposed') return;
+      state = 'disposed';
+      try {
+        world.free();
+      } catch {
+        throw Error('Geometry world disposal failed');
+      } finally {
+        bodies.clear();
+        colliders.clear();
+      }
     },
   };
   return Object.freeze(lifecycle satisfies iPhysicsGeometryWorld);
 }
 
-function geometryRotate(q:iGeometryQuaternion,p:iGeometryVector):iGeometryVector {
-  const {x,y,z,w}=q;
-  const tx=2*(y*p.z-z*p.y),ty=2*(z*p.x-x*p.z),tz=2*(x*p.y-y*p.x);
-  return {x:p.x+w*tx+y*tz-z*ty,y:p.y+w*ty+z*tx-x*tz,z:p.z+w*tz+x*ty-y*tx};
+function geometryRotate(q: iGeometryQuaternion, p: iGeometryVector): iGeometryVector {
+  const { x, y, z, w } = q;
+  const tx = 2 * (y * p.z - z * p.y),
+    ty = 2 * (z * p.x - x * p.z),
+    tz = 2 * (x * p.y - y * p.x);
+  return {
+    x: p.x + w * tx + y * tz - z * ty,
+    y: p.y + w * ty + z * tx - x * tz,
+    z: p.z + w * tz + x * ty - y * tx,
+  };
 }
-function geometryTensor(axes:readonly [iGeometryVector,iGeometryVector,iGeometryVector],moments:iGeometryVector):iGeometryMassProperties['localTensor'] {
-  const component=(a:'x'|'y'|'z',b:'x'|'y'|'z')=>
-    moments.x*axes[0][a]*axes[0][b]+moments.y*axes[1][a]*axes[1][b]+moments.z*axes[2][a]*axes[2][b];
-  const xx=component('x','x'),xy=component('x','y'),xz=component('x','z'),yy=component('y','y'),yz=component('y','z'),zz=component('z','z');
-  const tensor:iGeometryMassProperties['localTensor']=[xx,xy,xz,xy,yy,yz,xz,yz,zz];
-  if(!tensor.every(Number.isFinite))throw Error('Nonfinite geometry tensor');
+function geometryTensor(
+  axes: readonly [iGeometryVector, iGeometryVector, iGeometryVector],
+  moments: iGeometryVector,
+): iGeometryMassProperties['localTensor'] {
+  const component = (a: 'x' | 'y' | 'z', b: 'x' | 'y' | 'z') =>
+    moments.x * axes[0][a] * axes[0][b] +
+    moments.y * axes[1][a] * axes[1][b] +
+    moments.z * axes[2][a] * axes[2][b];
+  const xx = component('x', 'x'),
+    xy = component('x', 'y'),
+    xz = component('x', 'z'),
+    yy = component('y', 'y'),
+    yz = component('y', 'z'),
+    zz = component('z', 'z');
+  const tensor: iGeometryMassProperties['localTensor'] = [xx, xy, xz, xy, yy, yz, xz, yz, zz];
+  if (!tensor.every(Number.isFinite)) throw Error('Nonfinite geometry tensor');
   return tensor;
 }
-function geometryReadMass(native:RAPIER.RigidBody):iGeometryMassProperties {
-  const massKg=geometryNumber(native.mass(),Number.MIN_VALUE,800.001);
-  const localComMeters=geometryVector(native.localCom(),-100.0001,100.0001);
-  const worldComMeters=geometryVector(native.worldCom(),-100.0001,100.0001);
-  const moments=geometryVector(native.principalInertia(),Number.MIN_VALUE,40000000);
-  const frame=geometryQuaternion(native.principalInertiaLocalFrame());
-  const rotation=geometryQuaternion(native.rotation());
-  const localAxes:readonly [iGeometryVector,iGeometryVector,iGeometryVector]=[
-    geometryRotate(frame,{x:1,y:0,z:0}),geometryRotate(frame,{x:0,y:1,z:0}),geometryRotate(frame,{x:0,y:0,z:1})
+function geometryReadMass(native: RAPIER.RigidBody): iGeometryMassProperties {
+  const massKg = geometryNumber(native.mass(), Number.MIN_VALUE, 800.001);
+  const localComMeters = geometryVector(native.localCom(), -100.0001, 100.0001);
+  const worldComMeters = geometryVector(native.worldCom(), -100.0001, 100.0001);
+  const moments = geometryVector(native.principalInertia(), Number.MIN_VALUE, 40000000);
+  const frame = geometryQuaternion(native.principalInertiaLocalFrame());
+  const rotation = geometryQuaternion(native.rotation());
+  const localAxes: readonly [iGeometryVector, iGeometryVector, iGeometryVector] = [
+    geometryRotate(frame, { x: 1, y: 0, z: 0 }),
+    geometryRotate(frame, { x: 0, y: 1, z: 0 }),
+    geometryRotate(frame, { x: 0, y: 0, z: 1 }),
   ];
-  const worldAxes:readonly [iGeometryVector,iGeometryVector,iGeometryVector]=[
-    geometryRotate(rotation,localAxes[0]),geometryRotate(rotation,localAxes[1]),geometryRotate(rotation,localAxes[2])
+  const worldAxes: readonly [iGeometryVector, iGeometryVector, iGeometryVector] = [
+    geometryRotate(rotation, localAxes[0]),
+    geometryRotate(rotation, localAxes[1]),
+    geometryRotate(rotation, localAxes[2]),
   ];
-  return {massKg,localComMeters,worldComMeters,localTensor:geometryTensor(localAxes,moments),worldTensor:geometryTensor(worldAxes,moments)};
+  return {
+    massKg,
+    localComMeters,
+    worldComMeters,
+    localTensor: geometryTensor(localAxes, moments),
+    worldTensor: geometryTensor(worldAxes, moments),
+  };
 }
 
-function geometryQueryFilter(value:iGeometryFilter):iGeometryFilter {
-  return {membership:geometryMask(value.membership),filter:geometryMask(value.filter),includeSensors:geometryBoolean(value.includeSensors)};
+function geometryQueryFilter(value: iGeometryFilter): iGeometryFilter {
+  return {
+    membership: geometryMask(value.membership),
+    filter: geometryMask(value.filter),
+    includeSensors: geometryBoolean(value.includeSensors),
+  };
 }
-function geometryEligible(descriptor:iGeometryColliderDescriptor,policy:iGeometryFilter):boolean {
-  return (policy.includeSensors||!descriptor.sensor)&&(policy.membership&descriptor.filter)!==0&&(descriptor.membership&policy.filter)!==0;
+function geometryEligible(
+  descriptor: iGeometryColliderDescriptor,
+  policy: iGeometryFilter,
+): boolean {
+  return (
+    (policy.includeSensors || !descriptor.sensor) &&
+    (policy.membership & descriptor.filter) !== 0 &&
+    (descriptor.membership & policy.filter) !== 0
+  );
 }
 
 export function createOwnedGeometryWorld(): iPhysicsGeometryWorld {
@@ -925,9 +1147,15 @@ export function createOwnedGeometryWorld(): iPhysicsGeometryWorld {
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
   try {
     world.timestep = 1 / 60;
-    if (world.gravity.x !== 0 || world.gravity.y !== 0 || world.gravity.z !== 0 ||
-        !Number.isFinite(world.timestep) || world.timestep < 1 / 60 - 0.00000001 ||
-        world.timestep > 1 / 60 + 0.00000001) throw Error('Native geometry config mismatch');
+    if (
+      world.gravity.x !== 0 ||
+      world.gravity.y !== 0 ||
+      world.gravity.z !== 0 ||
+      !Number.isFinite(world.timestep) ||
+      world.timestep < 1 / 60 - 0.00000001 ||
+      world.timestep > 1 / 60 + 0.00000001
+    )
+      throw Error('Native geometry config mismatch');
     return createGeometryRegistry(world);
   } catch {
     try {
