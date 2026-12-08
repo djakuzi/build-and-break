@@ -1805,3 +1805,151 @@ export function createOwnedSimulationWorld(value: iSimulationConfig): iPhysicsSi
     throw Error('Simulation world acquisition failed');
   }
 }
+
+const simulationObservationLimit = 64;
+
+function simulationNonnegative(value: number): number {
+  if (!Number.isFinite(value) || value < 0) throw Error('Invalid simulation magnitude');
+  return value;
+}
+
+function simulationContactCount(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0 || value > simulationObservationLimit)
+    throw Error('Invalid simulation contact count');
+  return value;
+}
+
+function simulationRequiredPoint(value: iGeometryVector | null): iGeometryVector {
+  if (value === null || value === undefined) throw Error('Missing simulation contact point');
+  return simulationVector(value);
+}
+
+function simulationUnitDirection(value: iGeometryVector, allowZero = false): iGeometryVector {
+  const result = simulationVector(value);
+  const norm = simulationNorm(result);
+  if (!(allowZero && norm === 0) && (!Number.isFinite(norm) || norm < 0.999 || norm > 1.001))
+    throw Error('Invalid simulation contact direction');
+  return result;
+}
+
+function simulationObserve(
+  world: RAPIER.World,
+  queue: RAPIER.EventQueue,
+  colliders: ReadonlyMap<iSimulationColliderRef, iSimulationColliderEntry>,
+  pair: (a: number, b: number) => readonly [iSimulationColliderRef, iSimulationColliderRef],
+  stepIndex: number,
+): iSimulationStepObservation {
+  const collisions: iSimulationCollisionObservation[] = [];
+  const forces: iSimulationForceObservation[] = [];
+  const manifolds: iSimulationManifoldObservation[] = [];
+  const dtSeconds = world.timestep;
+  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0 ||
+      !Number.isSafeInteger(stepIndex) || stepIndex <= 0)
+    throw Error('Invalid simulation observation sample');
+  let failed = false;
+  let geometricPoints = 0;
+  let solverPoints = 0;
+
+  // Native callback values are borrowed. Never propagate extraction errors through
+  // a native callback or retain a native event/manifold/vector wrapper.
+  function extract(operation: () => void): void {
+    if (failed) return;
+    try {
+      operation();
+    } catch {
+      failed = true;
+    }
+  }
+
+  queue.drainCollisionEvents((a, b, started) => {
+    extract(() => {
+      if (collisions.length >= simulationObservationLimit)
+        throw Error('Simulation collision observation overflow');
+      collisions.push(Object.freeze({ pair: pair(a, b), started: geometryBoolean(started) }));
+    });
+  });
+  queue.drainContactForceEvents((event) => {
+    extract(() => {
+      if (forces.length >= simulationObservationLimit)
+        throw Error('Simulation force observation overflow');
+      const refs = pair(event.collider1(), event.collider2());
+      const totalForceNewtons = simulationVector(event.totalForce());
+      const totalForceMagnitudeNewtons = simulationNonnegative(event.totalForceMagnitude());
+      const maxForceMagnitudeNewtons = simulationNonnegative(event.maxForceMagnitude());
+      const maxForceDirectionWorld = simulationUnitDirection(
+        event.maxForceDirection(),
+        maxForceMagnitudeNewtons === 0,
+      );
+      forces.push(Object.freeze({
+        pair: refs,
+        totalForceNewtons,
+        totalForceMagnitudeNewtons,
+        maxForceDirectionWorld,
+        maxForceMagnitudeNewtons,
+      }));
+    });
+  });
+  if (failed) throw Error('Simulation event extraction failed');
+
+  // Canonical manifold pair order follows registry insertion order, not native
+  // event order. Geometry and solver points remain independent arrays.
+  const entries = [...colliders.values()];
+  for (let i = 0; i < entries.length; i++) {
+    const a = entries[i];
+    if (!a) throw Error('Simulation collider registry entry missing');
+    if (a.descriptor.sensor) continue;
+    for (let j = i + 1; j < entries.length; j++) {
+      const b = entries[j];
+      if (!b) throw Error('Simulation collider registry entry missing');
+      if (b.descriptor.sensor || a.body === b.body) continue;
+      world.contactPair(a.native, b.native, (manifold, flipped) => {
+        extract(() => {
+          const reversed = geometryBoolean(flipped);
+          const count = simulationContactCount(manifold.numContacts());
+          const solverCount = simulationContactCount(manifold.numSolverContacts());
+          if (count === 0 && solverCount === 0) return;
+          if (
+            manifolds.length >= simulationObservationLimit ||
+            geometricPoints + count > simulationObservationLimit ||
+            solverPoints + solverCount > simulationObservationLimit
+          )
+            throw Error('Simulation manifold observation overflow');
+          const rawNormal = simulationUnitDirection(manifold.normal());
+          const normalWorld = reversed
+            ? simulationVector({ x: -rawNormal.x, y: -rawNormal.y, z: -rawNormal.z })
+            : rawNormal;
+          const points: iSimulationManifoldObservation['points'][number][] = [];
+          const solverPointsWorldMeters: iGeometryVector[] = [];
+          for (let k = 0; k < count; k++) {
+            const first = simulationRequiredPoint(manifold.localContactPoint1(k));
+            const second = simulationRequiredPoint(manifold.localContactPoint2(k));
+            points.push(Object.freeze({
+              localPointAMeters: reversed ? second : first,
+              localPointBMeters: reversed ? first : second,
+              contactImpulseNewtonSeconds: simulationNonnegative(manifold.contactImpulse(k)),
+            }));
+          }
+          for (let k = 0; k < solverCount; k++) {
+            solverPointsWorldMeters.push(simulationRequiredPoint(manifold.solverContactPoint(k)));
+          }
+          manifolds.push(Object.freeze({
+            pair: pair(a.native.handle, b.native.handle),
+            normalWorld,
+            points: Object.freeze(points),
+            solverPointsWorldMeters: Object.freeze(solverPointsWorldMeters),
+          }));
+          geometricPoints += count;
+          solverPoints += solverCount;
+        });
+      });
+      if (failed) throw Error('Simulation manifold extraction failed');
+    }
+  }
+  return Object.freeze({
+    stepIndex,
+    dtSeconds,
+    collisions: Object.freeze(collisions),
+    forces: Object.freeze(forces),
+    manifolds: Object.freeze(manifolds),
+  });
+}
