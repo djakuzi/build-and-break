@@ -77,7 +77,10 @@ async function qualifyFaults() {
   const start = projection.indexOf('function createGeometryRegistry(world)');
   assert.ok(start > 0);
   const prefix = projection.slice(0, start);
-  const geometry = projection.slice(start);
+  const end = projection.indexOf('function simulationVector(value, cap)', start);
+  assert.ok(end > start);
+  const geometry = projection.slice(start, end);
+  const suffix = projection.slice(end);
   const instrumented = geometry.replaceAll('world.free();', 'world.free(); observedFrees++;');
   assert.equal(instrumented.split('observedFrees++;').length, 3);
   const pose = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
@@ -94,7 +97,7 @@ async function qualifyFaults() {
   async function load(name, anchor, replacement) {
     const source = replaceOnce(instrumented, anchor, replacement);
     const file = 'geometry-' + name + '.mjs';
-    put(file, 'export let observedFrees = 0;\n' + prefix + source);
+    put(file, 'export let observedFrees = 0;\n' + prefix + source + suffix);
     const module = await import(pathToFileURL(join(scratch, file)));
     await module.prepareRuntime();
     return module;
