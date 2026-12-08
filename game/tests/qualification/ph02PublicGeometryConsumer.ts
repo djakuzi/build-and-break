@@ -135,6 +135,12 @@ export async function runPublicGeometry(): Promise<{
     rejects('NaN coordinate', () => w.createBody('fixed',pose(NaN),[]));
     rejects('infinite density', () => w.attachCollider(a.body,cube(0,Infinity)));
     rejects('zero quaternion', () => w.createBody('fixed',{position:v(),rotation:{x:0,y:0,z:0,w:0}},[]));
+    rejects('numeric string quaternion rejected', () =>
+      w.createBody('fixed', {position:v(),rotation:{x:0,y:0,z:0,w:'1' as unknown as number}}, []));
+    rejects('boolean quaternion rejected', () =>
+      w.createBody('fixed', {position:v(),rotation:{x:false as unknown as number,y:0,z:0,w:1}}, []));
+    rejects('null quaternion component rejected', () =>
+      w.createBody('fixed', {position:v(),rotation:{x:null as unknown as number,y:0,z:0,w:1}}, []));
     rejects('nonunit ray', () => w.raycast(v(),v(2),10,all));
     rejects('negative ray distance', () => ray(0,all,-1));
     rejects('oversize ray distance', () => ray(0,all,201));
