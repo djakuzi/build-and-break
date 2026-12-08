@@ -108,10 +108,10 @@ export async function run(){
       const survivors=[A,C,D],survivorStates=survivors.map(x=>state(x.body));
       const unchanged=()=>survivors.every((x,i)=>same(state(x.body),survivorStates[i]));
       let AB=joinPair(A,B,v(1),'initial AB'),BC=joinPair(B,C,v(3),'initial BC');
-      verify('initial');const firstAB=AB.j.handle,firstBC=BC.j.handle,firstB=B.body.handle,firstCollider=B.collider.handle;
+      verify('initial');const originalBState=state(B.body),firstAB=AB.j.handle,firstBC=BC.j.handle,firstB=B.body.handle,firstCollider=B.collider.handle;
       w.removeImpulseJoint(AB.j,true);jointRemoves++;stale.joints.push(AB.j);joints.splice(joints.indexOf(AB),1);
       verify('explicit joint removal');
-      check(name+' explicit removal preserves bodies',unchanged()&&same(state(B.body),{p:{...positions.B},q:{...B.body.rotation()},v:v(),w:v()}),null,'no state mutation');
+      check(name+' explicit removal preserves bodies',unchanged()&&same(state(B.body),originalBState),null,'no state mutation');
       AB=joinPair(A,B,v(1),'replacement AB');const replacementAB=AB.j.handle;verify('joint rebuilt');
       w.removeRigidBody(B.body);bodyRemoves++;stale.bodies.push(B.body);stale.colliders.push(B.collider);stale.joints.push(AB.j,BC.j);
       joints.length=0;live.splice(live.indexOf(B),1);
