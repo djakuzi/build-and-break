@@ -1,4 +1,4 @@
-name: PH04 native parameter enclosure and exact arithmetic regression (temporary)
+name: PH04 effective mass and inertia qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: f5feb94c5abf0d3fb42cdea79870b633827b322a
+          ref: c2db744e3ee184305db88a86776c6e7191a766d7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f5feb94c5abf0d3fb42cdea79870b633827b322a"
+          test "$(git rev-parse HEAD)" = "c2db744e3ee184305db88a86776c6e7191a766d7"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,15 +54,15 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Native parameter enclosure and focused regression
+      - name: Effective mass inertia and numerical regression
         shell: bash
         run: |
           set -uo pipefail
-          node --check engine/tests/qualification/ph04NativeParameterBounds.mjs || exit 1
+          node --check engine/tests/qualification/ph04EffectiveMassInertia.mjs || exit 1
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const path='engine/tests/qualification/ph04NativeParameterBounds.mjs';
+          const path='engine/tests/qualification/ph04EffectiveMassInertia.mjs';
           const source=readFileSync(path,'utf8');
           const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
           if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
@@ -72,13 +72,13 @@ jobs:
           arithmetic=0
           node game/tests/qualification/ph04ExactEnergyReservation.mjs || arithmetic=$?
           printf 'F10_GATE exact-energy-reservation %s\n' "$arithmetic"
-          calibration=0
-          node engine/tests/qualification/ph04ImpulseCalibration.mjs || calibration=$?
-          printf 'F10_GATE impulse-calibration %s\n' "$calibration"
           bounds=0
           node engine/tests/qualification/ph04NativeParameterBounds.mjs || bounds=$?
           printf 'F10_GATE native-parameter-bounds %s\n' "$bounds"
+          inertia=0
+          node engine/tests/qualification/ph04EffectiveMassInertia.mjs || inertia=$?
+          printf 'F10_GATE effective-mass-inertia %s\n' "$inertia"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          test "$arithmetic" -eq 0 && test "$calibration" -eq 0 && test "$bounds" -eq 0
+          test "$arithmetic" -eq 0 && test "$bounds" -eq 0 && test "$inertia" -eq 0
