@@ -24,6 +24,9 @@ import {
   privateJs,
   privateConfig,
   privateConsumer,
+  publicPhysicsConsumer,
+  publicPhysicsTypes,
+  publicPhysicsEntry,
 } from '../../../tests/architecture/private-rapier.mjs';
 import { createBoundaryResolver } from '../../../tests/architecture/boundary-resolver.mjs';
 import { inspectArchitecture } from '../../../tests/architecture/boundary-gate.mjs';
@@ -235,6 +238,27 @@ try {
       rmSync(join(scratch, path));
     }
   });
+  control('public-projection-reexport', () => change(publicPhysicsConsumer,
+    (s) => s + '\nexport {createOwnedWorld} from "../backend/rapier.generated.js";\n',
+    () => checkPrivate('PRIVATE_PUBLIC_COMPOSITION_POLICY')));
+  control('public-projection-type-import', () => change(publicPhysicsConsumer,
+    (s) => s + '\nimport type {iOwnedWorld} from "../backend/rapier.generated.js";\n',
+    () => checkGraph('PRIVATE_GENERATED_EDGE')));
+  control('public-missing-projection-import', () => change(publicPhysicsConsumer,
+    (s) => s.replace(/import\s*\{[^}]+\}\s*from\s*'\.\.\/backend\/rapier\.generated\.js';/s, ''),
+    () => checkPrivate('PRIVATE_PUBLIC_IMPORT_POLICY')));
+  control('public-inferred-return', () => change(publicPhysicsConsumer,
+    (s) => s.replace('): iPhysicsWorld {', ') {'),
+    () => checkPrivate('PRIVATE_PUBLIC_SIGNATURE')));
+  control('public-generated-type-alias', () => change(publicPhysicsTypes,
+    (s) => s + '\nexport type Leak = import("../backend/rapier.generated.js").iOwnedWorld;\n',
+    () => checkPrivate('PRIVATE_PUBLIC_TYPE_POLICY')));
+  control('public-extra-export', () => change(publicPhysicsEntry,
+    (s) => s + '\nexport {createOwnedWorld} from "./backend/rapier.generated.js";\n',
+    () => checkPrivate('PRIVATE_PUBLIC_EXPORT_POLICY')));
+  control('game-deep-physics-import', () => change('game/src/game/createGame.ts',
+    (s) => s + '\nimport {createPhysicsWorld} from "../../../engine/src/physics/index";\n',
+    () => checkGraph('PUBLIC_ENTRY')));
   const originalConsumer = readFileSync(join(scratch, privateConsumer), 'utf8');
   try {
     put(privateConsumer, 'export const disconnected = true;\n');

@@ -1,4 +1,4 @@
-name: PH01 handle reuse qualification (temporary)
+name: PH01 public Physics qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: f673efb7dc825eb2f4a455431633d7a74e96ff40
+          ref: 1b020eb3cb83ec1110eb6be12fab84fb77b83e61
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "f673efb7dc825eb2f4a455431633d7a74e96ff40"
+          test "$(git rev-parse HEAD)" = "1b020eb3cb83ec1110eb6be12fab84fb77b83e61"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -73,6 +73,7 @@ jobs:
           run lifetime node engine/tests/qualification/ph01WorldLifetime.mjs
           run joint-snapshot node engine/tests/qualification/ph01JointSnapshot.mjs
           run handle-reuse node engine/tests/qualification/ph01HandleReuse.mjs
+          run public-physics node engine/tests/qualification/ph01PublicPhysics.mjs
           run f09 node tests/foundation/f09-headless-qualification.mjs
           run boundary-fixtures node tests/architecture/boundary-gate.fixtures.mjs
           run declaration-fixtures node tests/architecture/boundary-declarations.fixtures.mjs
@@ -92,7 +93,7 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const paths=['engine/tests/qualification/ph01HandleReuse.mjs'];
+          const paths=['engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
           for (const path of paths) {
             const source=readFileSync(path,'utf8');
             const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});

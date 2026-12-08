@@ -11,6 +11,9 @@ export const privateSource = 'engine/src/physics/backend/rapier.adapter.ts';
 export const privateJs = 'engine/src/physics/backend/rapier.generated.js';
 export const privateDeclaration = 'engine/src/physics/backend/rapier.generated.d.ts';
 export const privateConsumer = 'engine/src/physics/backend/qualificationWorld.ts';
+export const publicPhysicsConsumer = 'engine/src/physics/world/createPhysicsWorld.ts';
+export const publicPhysicsTypes = 'engine/src/physics/world/world.types.ts';
+export const publicPhysicsEntry = 'engine/src/physics/index.ts';
 export const privateConfig = 'engine/tsconfig.rapier.json';
 export const sdkName = '@dimforge/rapier3d-compat';
 const vendorHashes = {
@@ -113,6 +116,83 @@ const denied = new Set([
   'Intl',
 ]);
 
+
+// PH01 public seam: exact named import and export topology, no generated type
+// aliases in the authored public contract or inferred public return signatures.
+function inspectPublicSeam(root, issue) {
+  const values = ["preparePhysicsRuntime","getPhysicsRuntimeStatus","createPhysicsWorld","restorePhysicsWorld"];
+  const types = ["tPhysicsProfile","tPhysicsRuntimeStatus","iPhysicsBodyRef","iPhysicsColliderRef","iPhysicsJointRef","iPhysicsBodyKey","iPhysicsColliderKey","iPhysicsJointKey","iPhysicsSnapshot","iPhysicsAssociations","iPhysicsCapturedWorld","iPhysicsRestoredWorld","iPhysicsWorld"];
+  const paths = [publicPhysicsConsumer, publicPhysicsTypes, publicPhysicsEntry, 'engine/src/index.ts'];
+  const files = new Map();
+  for (const path of paths) {
+    const full = join(root, path);
+    if (!existsSync(full) || !lstatSync(full).isFile() || realpathSync(full) !== full) {
+      issue('PRIVATE_PUBLIC_PATH_MISSING', path);
+      continue;
+    }
+    files.set(path, ts.createSourceFile(full, readFileSync(full, 'utf8'), ts.ScriptTarget.ES2022, true));
+  }
+  if (files.size !== paths.length) return;
+  const same = (a,b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  const named = (clause) => clause && ts.isNamedImports(clause)
+    ? clause.elements.map((x) => x.propertyName || x.isTypeOnly ? '' : x.name.text) : [];
+  const consumer = files.get(publicPhysicsConsumer);
+  const imports = consumer.statements.filter(ts.isImportDeclaration);
+  const generated = imports.filter((x) => x.moduleSpecifier.text === '../backend/rapier.generated.js');
+  const authored = imports.filter((x) => x.moduleSpecifier.text === './world.types');
+  if (imports.length !== 2 || generated.length !== 1 || authored.length !== 1 ||
+      generated[0].importClause?.isTypeOnly || generated[0].importClause?.name ||
+      !same(named(generated[0].importClause?.namedBindings), ['createOwnedWorld','getRuntimeStatus','prepareRuntime','restoreOwnedWorld']) ||
+      !authored[0].importClause?.isTypeOnly || authored[0].importClause?.name ||
+      !same(named(authored[0].importClause?.namedBindings), ['iPhysicsRestoredWorld','iPhysicsSnapshot','iPhysicsWorld','tPhysicsProfile','tPhysicsRuntimeStatus']))
+    issue('PRIVATE_PUBLIC_IMPORT_POLICY', publicPhysicsConsumer);
+  const signatures = {
+    preparePhysicsRuntime: 'Promise<void>',
+    getPhysicsRuntimeStatus: 'tPhysicsRuntimeStatus',
+    createPhysicsWorld: 'iPhysicsWorld',
+    restorePhysicsWorld: 'iPhysicsRestoredWorld',
+  };
+  const exported = [];
+  for (const s of consumer.statements) {
+    if (ts.isImportDeclaration(s)) continue;
+    if (!ts.isFunctionDeclaration(s) || !s.name || !s.body) {
+      issue('PRIVATE_PUBLIC_COMPOSITION_POLICY', publicPhysicsConsumer);
+      continue;
+    }
+    const isExport = s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+    if (!isExport) {
+      if (s.name.text !== 'validateProfile') issue('PRIVATE_PUBLIC_COMPOSITION_POLICY', s.name.text);
+      continue;
+    }
+    exported.push(s.name.text);
+    if (!Object.hasOwn(signatures,s.name.text) || s.type?.getText(consumer) !== signatures[s.name.text])
+      issue('PRIVATE_PUBLIC_SIGNATURE', s.name.text);
+  }
+  if (!same(exported,values)) issue('PRIVATE_PUBLIC_EXPORT_POLICY', publicPhysicsConsumer);
+  const contract = files.get(publicPhysicsTypes);
+  const typeNames = [];
+  for (const s of contract.statements) {
+    if ((!ts.isInterfaceDeclaration(s) && !ts.isTypeAliasDeclaration(s)) ||
+        !s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+      issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
+    else typeNames.push(s.name.text);
+  }
+  if (!same(typeNames,types)) issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
+  const typeEdges = extractTsEdges(publicPhysicsTypes,contract.text);
+  if (typeEdges.edges.length || typeEdges.issues.length) issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
+  for (const [path, expected] of [
+    [publicPhysicsEntry, [['./world/createPhysicsWorld',false,values],['./world/world.types',true,types]]],
+    ['engine/src/index.ts', [['./time/index',false,['createFixedStep','getNextTick']],['./time/index',true,['iFixedStep']],['./physics/index',false,values],['./physics/index',true,types]]],
+  ]) {
+    const statements = files.get(path).statements;
+    const valid = statements.length === expected.length && expected.every(([module,isType,names]) =>
+      statements.some((s) => ts.isExportDeclaration(s) && s.moduleSpecifier?.text === module &&
+        s.isTypeOnly === isType && s.exportClause && ts.isNamedExports(s.exportClause) &&
+        same(s.exportClause.elements.map((x) => x.propertyName || x.isTypeOnly ? '' : x.name.text),names)));
+    if (!valid) issue('PRIVATE_PUBLIC_EXPORT_POLICY',path);
+  }
+}
+
 function inspect(root, required, compare) {
   const issues = [];
   const issue = (code, detail) => issues.push({ code, detail });
@@ -126,6 +206,8 @@ function inspect(root, required, compare) {
       issue('PRIVATE_SOURCE_MISSING_OR_NONCANONICAL', path);
     }
   }
+  if (issues.length) return { status: 'FAIL', issues };
+  inspectPublicSeam(root, issue);
   if (issues.length) return { status: 'FAIL', issues };
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
