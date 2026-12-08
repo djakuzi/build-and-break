@@ -143,16 +143,16 @@ export async function run() {
       check(label+' reversed pair and sample',direct.pair.join(',')==='floor,ball'&&back.pair.join(',')==='ball,floor'&&direct.step===back.step&&direct.dtSeconds===back.dtSeconds,[direct.pair,back.pair,direct.step,back.step,direct.dtSeconds,back.dtSeconds],'reversed pair, same sample');
       check(label+' opposite flipped flag',direct.flipped!==back.flipped,[direct.flipped,back.flipped],'opposite');
       check(label+' single geometric and solver contact',direct.points.length===1&&back.points.length===1&&direct.solverPoints.length===1&&back.solverPoints.length===1,[direct.points.length,back.points.length,direct.solverPoints.length,back.solverPoints.length],[1,1,1,1]);
-      const close=(a,b)=>a.length===b.length&&a.every(Number.isFinite)&&Math.hypot(...a.map((x,i)=>x-b[i]))<=1e-4+1e-3*Math.hypot(...b);
-      check(label+' native manifold fields stable across order',close(back.normal,direct.normal)&&close(back.points[0].localPoint1,direct.points[0].localPoint1)&&close(back.points[0].localPoint2,direct.points[0].localPoint2),[direct,back],'native field ordering invariant');
+      const nearVector=(a,b)=>a.length===b.length&&a.every(Number.isFinite)&&Math.hypot(...a.map((x,i)=>x-b[i]))<=1e-4+1e-3*Math.hypot(...b);
+      check(label+' native manifold fields stable across order',nearVector(back.normal,direct.normal)&&nearVector(back.points[0].localPoint1,direct.points[0].localPoint1)&&nearVector(back.points[0].localPoint2,direct.points[0].localPoint2),[direct,back],'native field ordering invariant');
       function canonical(m){
         const p=m.points[0];
         return {normal:m.flipped?m.normal.map(x=>-x):m.normal,localA:m.flipped?p.localPoint2:p.localPoint1,localB:m.flipped?p.localPoint1:p.localPoint2};
       }
       const a=canonical(direct),b=canonical(back);
-      check(label+' canonical forward orientation',close(a.normal,[0,1,0])&&close(a.localA,[0,0.5,0])&&close(a.localB,[0,-0.5,0]),a,'floor to ball');
-      check(label+' canonical reverse orientation',close(b.normal,[0,-1,0])&&close(b.localA,[0,-0.5,0])&&close(b.localB,[0,0.5,0]),b,'ball to floor');
-      check(label+' world point and impulse invariant',close(back.solverPoints[0],direct.solverPoints[0])&&close([back.points[0].impulse],[direct.points[0].impulse]),[direct.solverPoints,back.solverPoints,direct.points[0].impulse,back.points[0].impulse],'same point and impulse');
+      check(label+' canonical forward orientation',nearVector(a.normal,[0,1,0])&&nearVector(a.localA,[0,0.5,0])&&nearVector(a.localB,[0,-0.5,0]),a,'floor to ball');
+      check(label+' canonical reverse orientation',nearVector(b.normal,[0,-1,0])&&nearVector(b.localA,[0,-0.5,0])&&nearVector(b.localB,[0,0.5,0]),b,'ball to floor');
+      check(label+' world point and impulse invariant',nearVector(back.solverPoints[0],direct.solverPoints[0])&&nearVector([back.points[0].impulse],[direct.points[0].impulse]),[direct.solverPoints,back.solverPoints,direct.points[0].impulse,back.points[0].impulse],'same point and impulse');
       check(label+' null vector rejected',rejects(()=>copyVector(null),'Unsupported contact vector'),true,true);
       check(label+' nonfinite vector rejected',rejects(()=>copyVector(v(Infinity,0,0)),'Nonfinite contact observation'),true,true);
       check(label+' invalid interval rejected',rejects(()=>sample({w:{timestep:0},n,steps:f.steps}),'Invalid sample interval'),true,true);
