@@ -30,7 +30,9 @@ export async function inspectArchitecture({
   const scan = resolver.scan();
   const { outputs: _outputs, ...privateRapier } = inspectPrivateRapier(root, requirePrivate);
   if (privateRapier.status === 'PASS') {
-    if (![privateSource, privateDeclaration, privateConsumer].every((p) => scan.files.includes(p))) {
+    if (
+      ![privateSource, privateDeclaration, privateConsumer].every((p) => scan.files.includes(p))
+    ) {
       scan.issues.push({ code: 'PRIVATE_GRAPH_UNSCANNED' });
     } else {
       const requiredEdges = ['runtime', 'type'].every((kind) =>

@@ -162,6 +162,7 @@ function inspect(root, required, compare) {
     cfgPath,
   );
   const o = parsed.options;
+  const rawConfig = JSON.parse(readFileSync(cfgPath, 'utf8'));
   const expectedConfig = {
     extends: '../tsconfig.base.json',
     compilerOptions: {
@@ -175,7 +176,7 @@ function inspect(root, required, compare) {
   };
   if (
     ts.version !== '6.0.3' ||
-    JSON.stringify(cfg.config) !== JSON.stringify(expectedConfig) ||
+    JSON.stringify(rawConfig) !== JSON.stringify(expectedConfig) ||
     o.strictNullChecks === false ||
     o.noImplicitAny === false ||
     o.strictFunctionTypes === false ||
@@ -216,7 +217,9 @@ function inspect(root, required, compare) {
     if (real === join(root, privateSource)) continue;
     const lib = slash(relative(tsLib, real));
     if (
-      !lib.includes('/') && lib !== '..' && realpathSync(join(tsLib, lib)) === real &&
+      !lib.includes('/') &&
+      lib !== '..' &&
+      realpathSync(join(tsLib, lib)) === real &&
       (allowedLibs.test(lib) ||
         ['lib.dom.d.ts', 'lib.decorators.d.ts', 'lib.decorators.legacy.d.ts'].includes(lib))
     )
@@ -326,7 +329,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (mode === '--emit') {
     for (const path of Object.keys(outputs)) {
       const full = join(root, path);
-      if (realpathSync(dirname(full)) !== dirname(full)) throw Error('Noncanonical output directory');
+      if (realpathSync(dirname(full)) !== dirname(full))
+        throw Error('Noncanonical output directory');
       try {
         if (!lstatSync(full).isFile() || realpathSync(full) !== full)
           throw Error('Noncanonical generated output');
