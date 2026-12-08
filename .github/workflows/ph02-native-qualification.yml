@@ -1,4 +1,4 @@
-name: PH02 production regression remediation (temporary)
+name: PH02 public geometry qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 03f8acd7f41945b66f1106dad855c2a85f3c8ff4
+          ref: 085c28d71fd0cec64a80aa3eb1a3d3106c1379c7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "03f8acd7f41945b66f1106dad855c2a85f3c8ff4"
+          test "$(git rev-parse HEAD)" = "085c28d71fd0cec64a80aa3eb1a3d3106c1379c7"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -107,6 +107,7 @@ jobs:
           run joint-snapshot node engine/tests/qualification/ph01JointSnapshot.mjs
           run handle-reuse node engine/tests/qualification/ph01HandleReuse.mjs
           run public-physics node engine/tests/qualification/ph01PublicPhysics.mjs
+          run public-geometry node engine/tests/qualification/ph02PublicGeometry.mjs
           run f09 node tests/foundation/f09-headless-qualification.mjs
           run boundary-fixtures node tests/architecture/boundary-gate.fixtures.mjs
           run declaration-fixtures node tests/architecture/boundary-declarations.fixtures.mjs
@@ -126,7 +127,7 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const paths=['engine/tests/qualification/ph01WorldLifetime.mjs','engine/src/physics/backend/rapier.adapter.ts','engine/tests/qualification/ph02DirectQuery.mjs','engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
+          const paths=['engine/tests/qualification/ph02PublicGeometry.mjs','game/tests/qualification/ph02PublicGeometryConsumer.ts','engine/tests/qualification/ph01WorldLifetime.mjs','engine/src/physics/backend/rapier.adapter.ts','engine/tests/qualification/ph02DirectQuery.mjs','engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
           for (const path of paths) {
             const source=readFileSync(path,'utf8');
             const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
