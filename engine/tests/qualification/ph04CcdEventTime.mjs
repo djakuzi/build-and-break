@@ -18,7 +18,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph04-ccd-event-time-')));
-const emit = (label, data) => console.log('PH04_CCD_EVENT_TIME_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH04_CCD_EVENT_TIME_' + label + ' ' + JSON.stringify(data));
 const put = (path, data) => writeFileSync(join(scratch, path), data);
 const runtime = `
 import sdk from '@dimforge/rapier3d-compat';
@@ -167,8 +168,18 @@ try {
   ];
   emit('API', { parameters, returnType: returnType[1], fields, hitDeclarations });
   assert.equal(fields.length, 1, 'No unique declared numeric TOI field; do not invoke');
-  for (const name of ['drainCollisionEvents', 'drainContactForceEvents', 'contactPair', 'contactImpulse', 'setActiveEvents', 'setContactForceEventThreshold']) {
-    assert.ok(texts.some(({source}) => source.includes(name + '(')), name + ' missing installed public declaration');
+  for (const name of [
+    'drainCollisionEvents',
+    'drainContactForceEvents',
+    'contactPair',
+    'contactImpulse',
+    'setActiveEvents',
+    'setContactForceEventThreshold',
+  ]) {
+    assert.ok(
+      texts.some(({ source }) => source.includes(name + '(')),
+      name + ' missing installed public declaration',
+    );
   }
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime.replace('__TOI_FIELD__', JSON.stringify(fields[0])));
