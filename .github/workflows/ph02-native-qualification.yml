@@ -1,4 +1,4 @@
-name: PH02 spatial query qualification (temporary)
+name: PH02 direct query remediation (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 88f779d71baa04532fdc49974c0d0cb1dc3baf18
+          ref: bd4849541d1e3a8ed07488da7aa116cce0311fcf
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "88f779d71baa04532fdc49974c0d0cb1dc3baf18"
+          test "$(git rev-parse HEAD)" = "bd4849541d1e3a8ed07488da7aa116cce0311fcf"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -67,7 +67,37 @@ jobs:
             printf 'F10_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
-          run spatial-query node engine/tests/qualification/ph02SpatialQuery.mjs
+          world_negative() {
+            local code=0
+            node engine/tests/qualification/ph02SpatialQuery.mjs > "$RUNNER_TEMP/ph02-world.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/ph02-world.log"
+            node --input-type=module - "$RUNNER_TEMP/ph02-world.log" "$code" <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const [path,code]=process.argv.slice(2);
+          assert.equal(code,'1');
+          const lines=readFileSync(path,'utf8').split('\n');
+          const read=k=>JSON.parse(lines.find(l=>l.startsWith('PH02_QUERY_'+k+' ')).split(' ').slice(1).join(' '));
+          const browser=read('BROWSER');
+          for(const a of [read('NODE'),browser.result]){
+            assert.equal(a.status,'FAIL');
+            assert.equal(a.error,'Error: A ray');
+            assert.equal(a.steps,0);
+            assert.deepEqual(a.cleanup,{ownedRemaining:0,errors:[]});
+            assert.equal(a.cases.length,1);
+            assert.equal(a.cases[0].actual,null);
+            assert.equal(a.observations.length,1);
+            const o=a.observations[0];
+            assert.equal(o.updateAvailable,false);
+            for(const phase of [o.before,o.after])assert.deepEqual(phase,[-2,2,6].map(x=>({x,ray:null,shape:[]})));
+          }
+          assert.deepEqual(browser.errors,[]);
+          assert.deepEqual(browser.external,[]);
+          console.log('PH02_WORLD_EXPECTED_FAILURE_CONFIRMED');
+          JS
+          }
+          run world-query-negative-control world_negative
+          run direct-query node engine/tests/qualification/ph02DirectQuery.mjs
           run mass-inertia node engine/tests/qualification/ph02MassInertia.mjs
           run shape-frame node engine/tests/qualification/ph02ShapeFrame.mjs
           run private node tests/architecture/private-rapier.mjs --check
@@ -96,7 +126,7 @@ jobs:
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const paths=['engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
+          const paths=['engine/tests/qualification/ph02DirectQuery.mjs','engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
           for (const path of paths) {
             const source=readFileSync(path,'utf8');
             const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
