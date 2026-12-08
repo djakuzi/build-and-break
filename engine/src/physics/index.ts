@@ -2,6 +2,7 @@ export {
   preparePhysicsRuntime,
   getPhysicsRuntimeStatus,
   createPhysicsWorld,
+  createPhysicsGeometryWorld,
   restorePhysicsWorld,
 } from './world/createPhysicsWorld';
 export type {
@@ -18,4 +19,13 @@ export type {
   iPhysicsCapturedWorld,
   iPhysicsRestoredWorld,
   iPhysicsWorld,
+  iGeometryVector,
+  iGeometryQuaternion,
+  iGeometryPose,
+  iGeometryBodyRef,
+  iGeometryColliderRef,
+  iGeometryFilter,
+  iGeometryColliderDescriptor,
+  iGeometryMassProperties,
+  iPhysicsGeometryWorld,
 } from './world/world.types';
