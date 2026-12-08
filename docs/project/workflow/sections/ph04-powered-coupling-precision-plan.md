@@ -36,3 +36,28 @@ These are positive work values excluding the auxiliary and efficiency conversion
 ## Hosted qualification checkpoint
 
 Exact candidate 3a98aad856961084e284a91150933147d8a10dfb, disposable workflow 0a53edca912c94df02b3b254bcef415aa13a7f2a, [CI 48183535044](https://github.com/djakuzi/build-and-break/actions/runs/48183535044) in progress at checkpoint. New native matrix and prior regressions not yet verified by this run. No PASS claimed for numerical guard or coupled model. Next action read actual job logs, preserve failures and exact counts; audit emitted format projection if present, with exact rerun after changes. Production model and broader gates remain open.
+
+
+## Actual coupled qualification — scoped PASS
+
+The checkpoint is superseded by completed [CI 48183535044](https://github.com/djakuzi/build-and-break/actions/runs/48183535044), job147892487233 SUCCESS, exact source 3a98aad856961084e284a91150933147d8a10dfb, workflow 0a53edca912c94df02b3b254bcef415aa13a7f2a. Exact pinned Node24.23.0/npm11.21.3/Rapier0.21.0 Apache-2.0 checks and lock regeneration/install passed, lock SHA256 efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d, WASM SHA256 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b. All three native gates exit0; both environments have identical ordered check names for each runner, no failures or cleanup errors, ownedRemaining=0, browser errors/external=[]; Chromium159.0.8154.6. No format projection emitted for new runner; not a full repository formatting gate.
+
+| Runner | Named checks / environment | Worlds / environment | Native steps / environment |
+| --- | ---: | ---: | ---: |
+| PH04.6B | 801 | 60 | 140 |
+| PH04.6C | 283 | 18 | 6748 |
+| PH04.6D | 187 | 42 | 3402 |
+| Total | 1271 | 120 | 10290 |
+
+PH04.6D completed all24 coupled worlds and18 boundary worlds per environment. 6720 coupled powered pairs, 12 boundary powered pairs, 30 denied boundary effects without immediate mutation, 3360 stale-rate discriminations in ordered second effect. Both topology/order variants and all N values passed. N4 illustrative initial required reserve: rotary36296 nJ, linear167659 nJ; minus1 denies all4, equal/+1 admits first and denies subsequent3. All actual integer boundary admission assertions passed; this qualifies exact comparisons at fixture scale, not universal physical precision. Oversubscription and token checks are local fixture controls, not production network evidence.
+
+| Worst observed across both environments | Actual | Frozen diagnostic limit |
+| --- | ---: | ---: |
+| Instantaneous absolute energy residual (J/pair) | 1.223e-7 | 1e-5 |
+| Accumulated absolute energy residual (J/coupled world) | 1.952e-5 | .001 |
+| Accumulated positive energy residual (J/coupled world) | 9.796e-6 | recorded separately |
+| Positive passive solver gain (J/step) | 9.735e-7 | .01 |
+| Accumulated positive solver gain (J/coupled world) | 5.540e-5 | .001 |
+| Absolute source conservation residual (J/world) | 1.566e-13 | 1e-9 |
+
+Conclusions: sequential fresh-state impulse application supports this restricted three-body coaxial geometry; no claim of general spatial powered loop or production solver. Floating-point signed-work approximation and empirical reserve slack remain unresolved as a universal pre-effect bound. Source settlement uses modeled work, not actual native energy plus residual. Safe integer admission is distinct from float source balance and physical bound. Stall dependence 1/N confirmed; changing N changes modeled consumption even with fixed average effort. No automatic regeneration, no claim of exact heat or zero solver gain. No production authorization. PHY-A10 PARTIAL/BLOCKED pending architecture decision and numerical accounting closure; PHY-A11 CCD BLOCKED, Q02/Q03/M02 OPEN. Full regression not run. Next PH04.6E: compare viable architecture alternatives, freeze bounded numerical accounting proposal and recovery packet for CCD; do not promote a restricted fixture to a general guarantee or silently change approved architecture.
