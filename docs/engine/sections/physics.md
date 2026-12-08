@@ -6,7 +6,7 @@
 
 ## Actual PH01 profile
 
-The exact @engine public entry exposes preparePhysicsRuntime, getPhysicsRuntimeStatus, createPhysicsWorld and restorePhysicsWorld with neutral world, reference and snapshot types. Explicit ph01-x-axis-v1 only: zero gravity, 1/60s step, fixed/dynamic bodies, ball colliders, fixed impulse joints and trusted in-memory snapshot association. Concurrent preparation shares one promise; failure is terminal in that module context. Worlds own native resources, validate token identity and invalidate cascaded references; restoration creates fresh tokens. Disposal is explicit and idempotent. No general 3D descriptors, mass/inertia, query/event or motor API is qualified. See [actual public contract](../../../engine/src/physics/world/world.types.ts), [implementation](../../../engine/src/physics/world/createPhysicsWorld.ts) and [PH01 acceptance](../../project/workflow/sections/ph01-final-acceptance.md). The exact private compiler exception is mapped in the acceptance report; no SDK types leak through the public entry.
+The exact @engine public entry exposes preparePhysicsRuntime, getPhysicsRuntimeStatus, createPhysicsWorld and restorePhysicsWorld with neutral world, reference and snapshot types. Explicit ph01-x-axis-v1 only: zero gravity, 1/60s step, fixed/dynamic bodies, ball colliders, fixed impulse joints and trusted in-memory snapshot association. Concurrent preparation shares one promise; failure is terminal in that module context. Worlds own native resources, validate token identity and invalidate cascaded references; restoration creates fresh tokens. Disposal is explicit and idempotent. PH01 itself has no general 3D descriptors, mass/inertia, query/event or motor API; PH02 adds a separate bounded geometry capability. See [actual public contract](../../../engine/src/physics/world/world.types.ts), [implementation](../../../engine/src/physics/world/createPhysicsWorld.ts) and [PH01 acceptance](../../project/workflow/sections/ph01-final-acceptance.md). The exact private compiler exception is mapped in the acceptance report; no SDK types leak through the public entry.
 
 ## Runtime, world and native resources (ARCH-PHY01–05,25–26)
 
@@ -52,3 +52,7 @@ PH01 / PHY-A01–02 PASS in the bounded profile. PH02–12 / Q02–Q03 and PHY-A
 - [Engine scope](engine-flow.md)
 - [Time partition](time.md)
 - [Verification](verification.md)
+
+## Actual PH02 geometry profile
+
+The separate createPhysicsGeometryWorld('ph02-geometry-v1') capability exposes neutral XYZ/XYZW poses, fixed cuboid/ball/capsule shapes, restricted dynamic unit-cube mass/COM/central tensors and direct ray/ball-overlap queries. Positive dynamic density 0.01..100 kg/m3; sensors zero density. Limits 32 bodies, 64 colliders, 8 per body. No dynamic collider edits, step, joints, contact events or snapshots. Explicit propagation and active registry enumeration, bilateral masks, sensor predicate and insertion-order exact ties. Original World query remains unsupported at zero-step boundary. See [PH02 acceptance](../../project/workflow/sections/ph02-final-acceptance.md) for precise limitations and 28/28 gates; Q02 requires PH03/04.
