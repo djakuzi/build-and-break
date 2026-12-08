@@ -5,7 +5,13 @@ import { createBoundaryResolver } from './boundary-resolver.mjs';
 import { analyzeDependencyGraph } from './boundary-graph.mjs';
 import { inspectHeadlessDeclarations } from './boundary-declarations.mjs';
 import { compareResolvers } from './boundary-cross-resolver.mjs';
-import { inspectPrivateRapier, privateSource, privateDeclaration } from './private-rapier.mjs';
+import {
+  inspectPrivateRapier,
+  privateSource,
+  privateDeclaration,
+  privateConsumer,
+  sdkName,
+} from './private-rapier.mjs';
 
 const required = [
   'engine/src/index.ts',
@@ -24,9 +30,27 @@ export async function inspectArchitecture({
   const scan = resolver.scan();
   const { outputs: _outputs, ...privateRapier } = inspectPrivateRapier(root, requirePrivate);
   if (privateRapier.status === 'PASS') {
-    if (!scan.files.includes(privateSource) || !scan.files.includes(privateDeclaration)) {
+    if (![privateSource, privateDeclaration, privateConsumer].every((p) => scan.files.includes(p))) {
       scan.issues.push({ code: 'PRIVATE_GRAPH_UNSCANNED' });
     } else {
+      const requiredEdges = ['runtime', 'type'].every((kind) =>
+        scan.edges.some(
+          (edge) =>
+            edge.from === privateConsumer &&
+            edge.to === privateDeclaration &&
+            edge.kind === kind &&
+            edge.allowed,
+        ),
+      );
+      const sdkEdge = scan.edges.some(
+        (edge) =>
+          edge.from === privateSource &&
+          edge.specifier === sdkName &&
+          edge.kind === 'runtime' &&
+          edge.external &&
+          edge.allowed,
+      );
+      if (!requiredEdges || !sdkEdge) scan.issues.push({ code: 'PRIVATE_GRAPH_EDGE_MISSING' });
       scan.edges.push({
         from: privateDeclaration,
         to: privateSource,

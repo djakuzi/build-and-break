@@ -13,7 +13,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 import { build } from 'vite';
 import { chromium } from '@playwright/test';
@@ -208,6 +208,22 @@ try {
       () => checkGraph('PRIVATE_GENERATED_EDGE'),
     ),
   );
+  control('qualification-public-export', () =>
+    change(
+      'engine/src/index.ts',
+      (s) => s + '\nexport {createQualificationWorld} from "./physics/backend/qualificationWorld";\n',
+      () => checkGraph('PRIVATE_QUALIFICATION_ONLY'),
+    ),
+  );
+  control('missing-declaration', () => {
+    const old = readFileSync(join(scratch, privateDeclaration));
+    rmSync(join(scratch, privateDeclaration));
+    try {
+      checkPrivate('PRIVATE_OUTPUT_MISSING');
+    } finally {
+      put(privateDeclaration, old);
+    }
+  });
   control('unreviewed-js-leaf', () => {
     const path = 'engine/src/physics/backend/unreviewed.js';
     put(path, 'export const value = 1;');
@@ -227,7 +243,7 @@ try {
   );
   assert.equal(typeof actualConsumer.createQualificationWorld, 'function');
   put('runtime.mjs', runtime);
-  const node = await import(new URL('file://' + join(scratch, 'runtime.mjs'))).then((m) => m.run());
+  const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
   assert.equal(node.status, 'PASS');
   emit('NODE', node);
   put(
