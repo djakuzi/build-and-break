@@ -2,7 +2,7 @@
 // Source: 6.3 §§5–8, 7.50 transport restriction; narrower leaf rules follow.
 import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
-import { privateSource, privateDeclaration, privateConsumer, sdkName } from './private-rapier.mjs';
+import { privateSource, privateDeclaration, privateConsumer, publicPhysicsConsumer, sdkName } from './private-rapier.mjs';
 
 const top = {
   bootstrap: ['app', 'match', 'presentation', 'core', 'game', 'config', 'assets'],
@@ -131,7 +131,7 @@ export function checkProjectEdge({ from, to, specifier, kind }) {
   if (to === privateConsumer) return deny('PRIVATE_QUALIFICATION_ONLY');
   if (
     to === privateDeclaration &&
-    (from !== privateConsumer || specifier !== './rapier.generated.js')
+    !((from === privateConsumer && specifier === './rapier.generated.js') || (from === publicPhysicsConsumer && specifier === '../backend/rapier.generated.js' && kind === 'runtime'))
   )
     return deny('PRIVATE_GENERATED_EDGE');
   if (a.owner !== b.owner) {
