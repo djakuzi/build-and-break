@@ -1,4 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+// Tokens own private compatible bytes for their lifetime; no arbitrary binary input.
+const snapshots = new WeakMap();
+const maxSnapshotBytes = 8 * 1024 * 1024;
+const maxSnapshotEntries = 4096;
 let readiness = 'uninitialized';
 let preparation;
 export function getRuntimeStatus() {
@@ -22,12 +26,45 @@ export function prepareRuntime() {
 export function createOwnedWorld() {
     if (readiness !== 'ready')
         throw Error('Physics runtime not ready');
-    const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+    return adoptWorld(new RAPIER.World({ x: 0, y: 0, z: 0 })).world;
+}
+export function restoreOwnedWorld(snapshot) {
+    if (readiness !== 'ready')
+        throw Error('Physics runtime not ready');
+    const payload = snapshots.get(snapshot);
+    if (!payload)
+        throw Error('Invalid physics snapshot');
+    if (payload.bytes.byteLength === 0 ||
+        payload.bytes.byteLength > maxSnapshotBytes ||
+        payload.bodies.length + payload.colliders.length + payload.joints.length > maxSnapshotEntries)
+        throw Error('Invalid physics snapshot');
+    let world;
     try {
-        world.timestep = 1 / 60;
+        world = RAPIER.World.restoreSnapshot(payload.bytes.slice());
+    }
+    catch {
+        throw Error('Physics snapshot native restore failed');
+    }
+    return adoptWorld(world, payload);
+}
+function adoptWorld(world, payload) {
+    try {
+        if (!payload) {
+            world.timestep = 1 / 60;
+        }
+        const dt = world.timestep;
+        if (!Number.isFinite(dt) ||
+            dt < 1 / 60 - 0.00000001 ||
+            dt > 1 / 60 + 0.00000001 ||
+            world.gravity.x !== 0 ||
+            world.gravity.y !== 0 ||
+            world.gravity.z !== 0)
+            throw Error('Native world config mismatch');
         let state = 'ready';
         const bodies = new Map();
         const colliders = new Map();
+        const joints = new Map();
+        const reverseJoints = new Map();
         const reverseBodies = new Map();
         const reverseColliders = new Map();
         function live() {
@@ -61,14 +98,101 @@ export function createOwnedWorld() {
             if (world.bodies.len() !== bodies.size ||
                 world.colliders.len() !== colliders.size ||
                 reverseBodies.size !== bodies.size ||
-                reverseColliders.size !== colliders.size) {
+                reverseColliders.size !== colliders.size ||
+                world.impulseJoints.len() !== joints.size ||
+                reverseJoints.size !== joints.size ||
+                world.multibodyJoints.len() !== 0) {
                 throw Error('Native registry count mismatch');
             }
         }
         function validCoordinate(value) {
             return Number.isFinite(value) && value >= -1000000 && value <= 1000000;
         }
-        return Object.freeze({
+        function verifyRelations() {
+            verifyCounts();
+            for (const [ref, entry] of bodies) {
+                const pose = entry.native.translation();
+                const rotation = entry.native.rotation();
+                const velocity = entry.native.linvel();
+                const angular = entry.native.angvel();
+                if (reverseBodies.get(entry.handle) !== ref ||
+                    !entry.native.isValid() ||
+                    (entry.dynamic ? !entry.native.isDynamic() : !entry.native.isFixed()) ||
+                    ![
+                        pose.x,
+                        pose.y,
+                        pose.z,
+                        rotation.x,
+                        rotation.y,
+                        rotation.z,
+                        rotation.w,
+                        velocity.x,
+                        velocity.y,
+                        velocity.z,
+                        angular.x,
+                        angular.y,
+                        angular.z,
+                    ].every(Number.isFinite))
+                    throw Error('Native body mismatch');
+            }
+            for (const [ref, entry] of colliders) {
+                if (reverseColliders.get(entry.handle) !== ref ||
+                    !entry.native.isValid() ||
+                    entry.native.parent()?.handle !== bodies.get(entry.body)?.handle)
+                    throw Error('Native collider association mismatch');
+            }
+            for (const [ref, entry] of joints) {
+                if (reverseJoints.get(entry.handle) !== ref ||
+                    !entry.native.isValid() ||
+                    entry.native.body1().handle !== bodies.get(entry.a)?.handle ||
+                    entry.native.body2().handle !== bodies.get(entry.b)?.handle ||
+                    entry.native.type() !== RAPIER.JointType.Fixed ||
+                    entry.native.contactsEnabled())
+                    throw Error('Native joint association mismatch');
+            }
+        }
+        const restoredBodies = [];
+        const restoredColliders = [];
+        const restoredJoints = [];
+        if (payload) {
+            for (const item of payload.bodies) {
+                const native = world.getRigidBody(item.handle);
+                if (!native || native.handle !== item.handle || reverseBodies.has(item.handle))
+                    throw Error('Native body restore association missing');
+                const ref = Object.freeze({ kind: 'body' });
+                bodies.set(ref, { native, handle: item.handle, dynamic: item.dynamic });
+                reverseBodies.set(item.handle, ref);
+                restoredBodies.push(Object.freeze({ key: item.key, ref }));
+            }
+            for (const item of payload.colliders) {
+                const native = world.getCollider(item.handle);
+                const body = reverseBodies.get(item.parent);
+                if (!native || native.handle !== item.handle || !body || reverseColliders.has(item.handle))
+                    throw Error('Native collider restore association missing');
+                const ref = Object.freeze({ kind: 'collider' });
+                colliders.set(ref, { native, handle: item.handle, body });
+                reverseColliders.set(item.handle, ref);
+                restoredColliders.push(Object.freeze({ key: item.key, ref }));
+            }
+            for (const item of payload.joints) {
+                const native = world.getImpulseJoint(item.handle);
+                const a = reverseBodies.get(item.a);
+                const b = reverseBodies.get(item.b);
+                if (!native ||
+                    native.handle !== item.handle ||
+                    !a ||
+                    !b ||
+                    a === b ||
+                    reverseJoints.has(item.handle))
+                    throw Error('Native joint restore association missing');
+                const ref = Object.freeze({ kind: 'joint' });
+                joints.set(ref, { native, handle: item.handle, a, b });
+                reverseJoints.set(item.handle, ref);
+                restoredJoints.push(Object.freeze({ key: item.key, ref }));
+            }
+            verifyRelations();
+        }
+        const capability = Object.freeze({
             status() {
                 return state;
             },
@@ -116,6 +240,97 @@ export function createOwnedWorld() {
                     return ref;
                 });
             },
+            createFixedJoint(a, b, anchorA, anchorB) {
+                const first = bodyEntry(a);
+                const second = bodyEntry(b);
+                if (a === b || !validCoordinate(anchorA) || !validCoordinate(anchorB))
+                    throw Error('Invalid joint descriptor');
+                return checked(() => {
+                    const frame = { x: 0, y: 0, z: 0, w: 1 };
+                    const data = RAPIER.JointData.fixed({ x: anchorA, y: 0, z: 0 }, frame, { x: anchorB, y: 0, z: 0 }, frame);
+                    const native = world.createImpulseJoint(data, first.native, second.native, true);
+                    native.setContactsEnabled(false);
+                    const handle = native.handle;
+                    if (!Number.isFinite(handle) || reverseJoints.has(handle))
+                        throw Error('Invalid joint handle');
+                    const ref = Object.freeze({ kind: 'joint' });
+                    joints.set(ref, { native, handle, a, b });
+                    reverseJoints.set(handle, ref);
+                    verifyRelations();
+                    return ref;
+                });
+            },
+            removeJoint(joint) {
+                live();
+                const entry = joints.get(joint);
+                if (!entry)
+                    throw Error('Invalid joint reference');
+                checked(() => {
+                    world.removeImpulseJoint(entry.native, true);
+                    joints.delete(joint);
+                    reverseJoints.delete(entry.handle);
+                    verifyCounts();
+                });
+            },
+            capture() {
+                live();
+                if (bodies.size + colliders.size + joints.size > maxSnapshotEntries)
+                    throw Error('Physics snapshot entry limit');
+                for (const [ref, entry] of bodies) {
+                    if (entry.dynamic && ![...colliders.values()].some((child) => child.body === ref))
+                        throw Error('Dynamic fixture body has no collider');
+                }
+                const bytes = checked(() => {
+                    verifyRelations();
+                    return world.takeSnapshot();
+                });
+                if (bytes.byteLength === 0 || bytes.byteLength > maxSnapshotBytes)
+                    throw Error('Physics snapshot byte limit');
+                return checked(() => {
+                    const bodyLinks = [];
+                    const colliderLinks = [];
+                    const jointLinks = [];
+                    const bodyRecords = [];
+                    const colliderRecords = [];
+                    const jointRecords = [];
+                    for (const [ref, entry] of bodies) {
+                        const key = Object.freeze({ kind: 'body-key' });
+                        bodyLinks.push(Object.freeze({ key, ref }));
+                        bodyRecords.push({ key, handle: entry.handle, dynamic: entry.dynamic });
+                    }
+                    for (const [ref, entry] of colliders) {
+                        const key = Object.freeze({ kind: 'collider-key' });
+                        const parent = bodies.get(entry.body);
+                        if (!parent)
+                            throw Error('Missing collider parent');
+                        colliderLinks.push(Object.freeze({ key, ref }));
+                        colliderRecords.push({ key, handle: entry.handle, parent: parent.handle });
+                    }
+                    for (const [ref, entry] of joints) {
+                        const key = Object.freeze({ kind: 'joint-key' });
+                        const a = bodies.get(entry.a);
+                        const b = bodies.get(entry.b);
+                        if (!a || !b)
+                            throw Error('Missing joint endpoint');
+                        jointLinks.push(Object.freeze({ key, ref }));
+                        jointRecords.push({ key, handle: entry.handle, a: a.handle, b: b.handle });
+                    }
+                    const snapshot = Object.freeze({ kind: 'physics-snapshot' });
+                    snapshots.set(snapshot, {
+                        bytes: bytes.slice(),
+                        bodies: bodyRecords,
+                        colliders: colliderRecords,
+                        joints: jointRecords,
+                    });
+                    return Object.freeze({
+                        snapshot,
+                        byteLength: bytes.byteLength,
+                        bodies: Object.freeze(bodyLinks),
+                        colliders: Object.freeze(colliderLinks),
+                        joints: Object.freeze(jointLinks),
+                    });
+                });
+            },
             removeBody(body) {
                 const entry = bodyEntry(body);
                 return checked(() => {
@@ -124,6 +339,12 @@ export function createOwnedWorld() {
                         if (child.body === body) {
                             colliders.delete(ref);
                             reverseColliders.delete(child.handle);
+                        }
+                    }
+                    for (const [ref, joint] of joints) {
+                        if (joint.a === body || joint.b === body) {
+                            joints.delete(ref);
+                            reverseJoints.delete(joint.handle);
                         }
                     }
                     bodies.delete(body);
@@ -153,7 +374,11 @@ export function createOwnedWorld() {
                 live();
                 return checked(() => {
                     verifyCounts();
-                    return Object.freeze({ bodies: bodies.size, colliders: colliders.size });
+                    return Object.freeze({
+                        bodies: bodies.size,
+                        colliders: colliders.size,
+                        joints: joints.size,
+                    });
                 });
             },
             step() {
@@ -184,8 +409,16 @@ export function createOwnedWorld() {
                     colliders.clear();
                     reverseBodies.clear();
                     reverseColliders.clear();
+                    joints.clear();
+                    reverseJoints.clear();
                 }
             },
+        });
+        return Object.freeze({
+            world: capability,
+            bodies: Object.freeze(restoredBodies),
+            colliders: Object.freeze(restoredColliders),
+            joints: Object.freeze(restoredJoints),
         });
     }
     catch {
