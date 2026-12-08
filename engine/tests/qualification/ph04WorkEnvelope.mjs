@@ -108,17 +108,27 @@ export async function run(){
       reserve(key,index,U,D,sign){
         if(key!==token||settled||index!==ordinal+1||index>n||!Number.isFinite(D)||D<=0||!Number.isFinite(U)||U<0||![1,-1].includes(sign))
           throw Error('Grant admission rejected');
-        const magnitude=Math.min(U,remaining/D);
-        const cost=magnitude*D;
-        if(!Number.isFinite(cost)||cost>remaining+1e-12)throw Error('Grant overflow');
-        remaining-=cost;reserved+=cost;ordinal++;
+        // Round the proposed effort down BEFORE native effects, never clip settled work.
+        const available=Math.min(remaining,cap-reserved);
+        if(!Number.isFinite(available)||available<0)throw Error('Invalid grant balance');
+        let magnitude=Math.min(U,available/D);
+        let cost=magnitude*D;
+        if(cost>available||reserved+cost>cap){
+          magnitude*=1-Number.EPSILON;
+          cost=magnitude*D;
+        }
+        const nextRemaining=remaining-cost,nextReserved=reserved+cost;
+        if(!Number.isFinite(magnitude)||magnitude<0||magnitude>U||
+          !Number.isFinite(cost)||cost<0||cost>available||
+          nextRemaining<0||nextReserved>cap)throw Error('Grant overflow');
+        remaining=nextRemaining;reserved=nextReserved;ordinal++;
         return {u:sign*magnitude,cost};
       },
       state(){return {remaining,ordinal,reserved,settled}},
       settle(key){
         if(key!==token||settled||ordinal!==n)throw Error('Settlement rejected');
         const debit=aux+reserved/eta;
-        if(debit>E+1e-12)throw Error('Electrical budget exceeded');
+        if(!Number.isFinite(debit)||debit<0||debit>E)throw Error('Electrical budget exceeded');
         settled=true;
         return {debit,unused:E-debit,reserved,remaining,aux,cap};
       }
@@ -165,7 +175,7 @@ export async function run(){
         rejects(name+' duplicate reservation '+index,()=>book.reserve(key,index,U,Dmax,sign),book);
         const disturbance=mode==='assisting'||mode==='reversal'||mode==='power-loss'||mode==='zero-grant'?2*U:
           mode==='backdrive'?-2*U:mode==='stall-proxy'?-u:0;
-        check(name+' bounded inputs '+index,Math.abs(u)<=U&&Math.abs(disturbance)<=2*U&&(!enabled||E!==0||u===0)&&
+        check(name+' bounded inputs '+index,sign*u>=0&&cost>=0&&book.state().remaining>=0&&book.state().reserved<=book.cap&&Math.abs(u)<=U&&Math.abs(disturbance)<=2*U&&(!enabled||E!==0||u===0)&&
           (enabled||u===0),{u,disturbance},'admitted bounded effort');
         const total=u+disturbance;
         if(kind==='revolute'){a.resetTorques(false);b.resetTorques(false)}
@@ -208,7 +218,7 @@ export async function run(){
         pos,neg,idealPos,idealNeg,variation,idealVariation,reversals,settlement,pairCount,resetCount,samples};
       observations.push(observation);
       check(name+' exact ledger and counts',pairCount===n&&resetCount===n&&book.state().ordinal===n&&
-        book.state().settled&&settlement.debit<=E+1e-12&&settlement.reserved<=settlement.cap+1e-12&&
+        book.state().settled&&settlement.remaining>=0&&settlement.reserved>=0&&settlement.unused>=0&&settlement.debit<=E&&settlement.reserved<=settlement.cap&&
         pos+neg<=settlement.reserved+1e-12&&idealPos+idealNeg<=settlement.reserved+1e-12,observation,'one scoped grant and settlement');
       check(name+' accumulated analytic motion',close(finalRate,expectedRate)&&close(observedQ,expectedQ),{finalRate,expectedRate,observedQ,expectedQ},'independent discrete integral');
       if(mode==='power-loss'||mode==='zero-grant')check(name+' no powered debit',settlement.debit===0&&pos===0&&neg===0&&idealPos===0&&idealNeg===0,observation,'zero');
@@ -222,6 +232,21 @@ export async function run(){
   try{
     await sdk.init();
     check('version',sdk.version()==='0.21.0',sdk.version(),'0.21.0');
+    // Reproduce the exact Float64 quotient/product edge before any World acquisition.
+    for(const sign of [1,-1]){
+      const book=ledger(4,.006,true),key=book.token;
+      const distances=[.0018312501284914729,.001899865012313955,.002004031585072257,.002108198157830559];
+      for(let i=0;i<distances.length;i++){
+        const before=book.state(),sample=book.reserve(key,i+1,3,distances[i],sign),after=book.state();
+        check('rounding edge sign '+sign+' substep '+(i+1),
+          sign*sample.u>=0&&sample.cost>=0&&sample.cost<=before.remaining&&after.remaining>=0&&
+          after.reserved>=before.reserved&&after.reserved<=book.cap,
+          {before,sample,after},'strict nonnegative budget and requested effort sign');
+      }
+      const result=book.settle(key);
+      check('rounding edge settlement '+sign,result.debit<=.006&&result.unused>=0&&result.reserved<=result.cap,
+        result,'strict electrical budget');
+    }
     for(const policy of [
       {isolated:true,contacts:true,extraConstraint:false,disturbanceBound:1},
       {isolated:true,contacts:false,extraConstraint:true,disturbanceBound:1},
