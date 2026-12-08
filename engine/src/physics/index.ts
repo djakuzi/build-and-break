@@ -3,6 +3,7 @@ export {
   getPhysicsRuntimeStatus,
   createPhysicsWorld,
   createPhysicsGeometryWorld,
+  createPhysicsSimulationWorld,
   restorePhysicsWorld,
 } from './world/createPhysicsWorld';
 export type {
@@ -28,4 +29,16 @@ export type {
   iGeometryColliderDescriptor,
   iGeometryMassProperties,
   iPhysicsGeometryWorld,
+  iSimulationConfig,
+  iSimulationBodyRef,
+  iSimulationColliderRef,
+  iSimulationGroups,
+  iSimulationColliderDescriptor,
+  iSimulationBodyDescriptor,
+  iSimulationBodyState,
+  iSimulationCollisionObservation,
+  iSimulationForceObservation,
+  iSimulationManifoldObservation,
+  iSimulationStepObservation,
+  iPhysicsSimulationWorld,
 } from './world/world.types';
