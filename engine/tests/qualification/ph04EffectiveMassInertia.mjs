@@ -96,18 +96,35 @@ let server;
 try {
   const dist = join(root, 'node_modules/@dimforge/rapier3d-compat/dist');
   const declaration = readFileSync(join(dist, 'dynamics/rigid_body.d.ts'), 'utf8');
-  const methods = ['invMass', 'effectiveInvMass', 'effectiveWorldInvInertia', 'effectiveAngularInertia', 'setEnabledTranslations', 'setEnabledRotations', 'applyImpulse', 'applyTorqueImpulse'];
-  emit('DECLARATIONS', declaration.split('\n').filter(line => methods.some(name => line.includes(name + '('))));
+  const methods = [
+    'invMass',
+    'effectiveInvMass',
+    'effectiveWorldInvInertia',
+    'effectiveAngularInertia',
+    'setEnabledTranslations',
+    'setEnabledRotations',
+    'applyImpulse',
+    'applyTorqueImpulse',
+  ];
+  emit(
+    'DECLARATIONS',
+    declaration.split('\n').filter((line) => methods.some((name) => line.includes(name + '('))),
+  );
   for (const name of methods) assert.ok(declaration.includes(name + '('), name + ' absent');
-  const matrix = readdirSync(dist, {recursive:true}).filter(p => p.endsWith('.d.ts')).flatMap(path => {
-    const source = readFileSync(join(dist,path),'utf8');
-    const found = source.match(/(?:class|interface)\s+SdpMatrix3\b[^\{]*\{([\s\S]*?)\n\}/);
-    return found ? [{path,body:found[1]}] : [];
-  });
+  const matrix = readdirSync(dist, { recursive: true })
+    .filter((p) => p.endsWith('.d.ts'))
+    .flatMap((path) => {
+      const source = readFileSync(join(dist, path), 'utf8');
+      const found = source.match(/(?:class|interface)\s+SdpMatrix3\b[^\{]*\{([\s\S]*?)\n\}/);
+      return found ? [{ path, body: found[1] }] : [];
+    });
   emit('MATRIX_DECLARATION', matrix);
-  assert.equal(matrix.length,1,'expected one public SdpMatrix3 declaration');
-  for (const name of ['m11','m12','m13','m22','m23','m33'])
-    assert.ok(new RegExp('\\b'+name+'(?:\\(\\))?\\s*:\\s*number').test(matrix[0].body), 'matrix component not verified: '+name);
+  assert.equal(matrix.length, 1, 'expected one public SdpMatrix3 declaration');
+  for (const name of ['m11', 'm12', 'm13', 'm22', 'm23', 'm33'])
+    assert.ok(
+      new RegExp('\\b' + name + '(?:\\(\\))?\\s*:\\s*number').test(matrix[0].body),
+      'matrix component not verified: ' + name,
+    );
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
@@ -175,7 +192,10 @@ try {
     assert.equal(result.observations.length, 48);
     assert.deepEqual(result.cleanup, { ownedRemaining: 0, errors: [] });
   }
-  assert.deepEqual(web.cases.map(c => c.pass), node.cases.map(c => c.pass));
+  assert.deepEqual(
+    web.cases.map((c) => c.pass),
+    node.cases.map((c) => c.pass),
+  );
   emit('DISPOSITION', {
     status: node.status === 'PASS' && web.status === 'PASS' ? 'PASS' : 'FAIL',
     scope: 'PH04_6I_EFFECTIVE_MASS_INERTIA_FIXTURE_ONLY',
