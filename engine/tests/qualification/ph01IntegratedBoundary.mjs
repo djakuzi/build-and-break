@@ -26,6 +26,7 @@ import {
   privateConsumer,
 } from '../../../tests/architecture/private-rapier.mjs';
 import { createBoundaryResolver } from '../../../tests/architecture/boundary-resolver.mjs';
+import { inspectArchitecture } from '../../../tests/architecture/boundary-gate.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph01-integrated-')));
@@ -233,6 +234,16 @@ try {
       rmSync(join(scratch, path));
     }
   });
+  const originalConsumer = readFileSync(join(scratch, privateConsumer), 'utf8');
+  try {
+    put(privateConsumer, 'export const disconnected = true;\n');
+    const disconnected = await inspectArchitecture({ root: scratch, requirePrivate: true });
+    assert.equal(disconnected.status, 'FAIL');
+    assert.ok(disconnected.issues.some((x) => x.code === 'PRIVATE_GRAPH_EDGE_MISSING'));
+    controls.push('missing-required-edge');
+  } finally {
+    put(privateConsumer, originalConsumer);
+  }
   assert.equal(inspectPrivateRapier(scratch, true).status, 'PASS');
   assert.deepEqual(createBoundaryResolver(scratch).scan().issues, []);
   emit('NEGATIVE', { controls, passed: controls.length, recovery: true });

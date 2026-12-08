@@ -211,6 +211,8 @@ export function inspectHeadlessDeclarations(rootPath, scan) {
     )
       issues.push({ context, code: 'HEADLESS_CONFIG_DRIFT' });
     const configured = new Set(parsed.fileNames.map((p) => resolve(p)));
+    if (context === 'engine' && configured.has(resolve(root, privateSource)))
+      issues.push({ context, code: 'HEADLESS_PRIVATE_SOURCE_INCLUDED', from: privateSource });
     for (const p of roots)
       if (!configured.has(resolve(p)))
         issues.push({ context, code: 'HEADLESS_ROOT_EXCLUDED', from: display(p) });
