@@ -2,17 +2,34 @@
 export type tPhysicsProfile = 'ph01-x-axis-v1';
 export type tPhysicsRuntimeStatus = 'uninitialized' | 'pending' | 'ready' | 'failed';
 
-export interface iPhysicsBodyRef { readonly kind: 'body'; }
-export interface iPhysicsColliderRef { readonly kind: 'collider'; }
-export interface iPhysicsJointRef { readonly kind: 'joint'; }
-export interface iPhysicsBodyKey { readonly kind: 'body-key'; }
-export interface iPhysicsColliderKey { readonly kind: 'collider-key'; }
-export interface iPhysicsJointKey { readonly kind: 'joint-key'; }
-export interface iPhysicsSnapshot { readonly kind: 'physics-snapshot'; }
+export interface iPhysicsBodyRef {
+  readonly kind: 'body';
+}
+export interface iPhysicsColliderRef {
+  readonly kind: 'collider';
+}
+export interface iPhysicsJointRef {
+  readonly kind: 'joint';
+}
+export interface iPhysicsBodyKey {
+  readonly kind: 'body-key';
+}
+export interface iPhysicsColliderKey {
+  readonly kind: 'collider-key';
+}
+export interface iPhysicsJointKey {
+  readonly kind: 'joint-key';
+}
+export interface iPhysicsSnapshot {
+  readonly kind: 'physics-snapshot';
+}
 
 export interface iPhysicsAssociations {
   readonly bodies: readonly { readonly key: iPhysicsBodyKey; readonly ref: iPhysicsBodyRef }[];
-  readonly colliders: readonly { readonly key: iPhysicsColliderKey; readonly ref: iPhysicsColliderRef }[];
+  readonly colliders: readonly {
+    readonly key: iPhysicsColliderKey;
+    readonly ref: iPhysicsColliderRef;
+  }[];
   readonly joints: readonly { readonly key: iPhysicsJointKey; readonly ref: iPhysicsJointRef }[];
 }
 export interface iPhysicsCapturedWorld extends iPhysicsAssociations {
@@ -27,9 +44,18 @@ export interface iPhysicsRestoredWorld extends iPhysicsAssociations {
 // Token identity is validated at runtime; shape alone grants no authority.
 export interface iPhysicsWorld {
   status(): 'ready' | 'faulted' | 'disposed';
-  createBody(kind: 'fixed' | 'dynamic', xMeters: number, velocityMetersPerSecond: number): iPhysicsBodyRef;
+  createBody(
+    kind: 'fixed' | 'dynamic',
+    xMeters: number,
+    velocityMetersPerSecond: number,
+  ): iPhysicsBodyRef;
   attachBall(body: iPhysicsBodyRef, radiusMeters: number): iPhysicsColliderRef;
-  createFixedJoint(a: iPhysicsBodyRef, b: iPhysicsBodyRef, anchorAMeters: number, anchorBMeters: number): iPhysicsJointRef;
+  createFixedJoint(
+    a: iPhysicsBodyRef,
+    b: iPhysicsBodyRef,
+    anchorAMeters: number,
+    anchorBMeters: number,
+  ): iPhysicsJointRef;
   removeJoint(joint: iPhysicsJointRef): void;
   capture(): iPhysicsCapturedWorld;
   removeBody(body: iPhysicsBodyRef): void;
