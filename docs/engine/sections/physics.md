@@ -1,6 +1,6 @@
 # Physics world and solver boundary
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. PH01 bounded native runtime and PH02 bounded geometry profile implemented, qualified and integrated. Other contracts below remain design candidates unless explicitly identified as actual.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. PH01 bounded native runtime and PH02 bounded geometry profile implemented, qualified and integrated; PH03 bounded simulation profile implemented and qualified. Other contracts below remain design candidates unless explicitly identified as actual.
 
 **Owner:** Engine Physics (ARCH-PHY01–26). Private @dimforge/rapier3d-compat@0.21.0 exact locked pin, Apache-2.0. No second solver; Jolt fallback only after evidence and review. Physics imports public Math only, no ECS/Game/browser/Node/network, renderer or wall time. Public contract types never expose native SDK objects or IDs.
 
@@ -40,7 +40,7 @@ Native snapshot candidate opaque owned compatible bytes + association metadata, 
 
 ## Qualification
 
-PH01 / PHY-A01–02 and PH02 / PHY-A03–05 PASS in their bounded technical profiles; semantic part/role mapping remains deferred. PH03–12 / PHY-A06–22 require further applicable qualification; Q02 and Q03 remain open. Direct native experiment evidence does not establish a public production contract. See [verification](verification.md). Open critical risks include compound load approximation, motor/reaction capability, merge/split, partial mutation, native snapshot continuation and remapping. No production implementation or risk closure in F08.3.
+PH01 / PHY-A01–02 and PH02 / PHY-A03–05 PASS in their bounded technical profiles; semantic part/role mapping remains deferred. PH03 / PHY-A06–08 PASS in its separate bounded profile; PH04–12 / PHY-A09–22 require further applicable qualification; Q02 and Q03 remain open. Direct native experiment evidence does not establish a public production contract. See [verification](verification.md). Open critical risks include compound load approximation, motor/reaction capability, merge/split, partial mutation, native snapshot continuation and remapping. No production implementation or risk closure in F08.3.
 
 ## Source trace
 
@@ -55,4 +55,8 @@ PH01 / PHY-A01–02 and PH02 / PHY-A03–05 PASS in their bounded technical prof
 
 ## Actual PH02 geometry profile
 
-The separate createPhysicsGeometryWorld('ph02-geometry-v1') capability exposes neutral XYZ/XYZW poses, fixed cuboid/ball/capsule shapes, restricted dynamic unit-cube mass/COM/central tensors and direct ray/ball-overlap queries. Positive dynamic density 0.01..100 kg/m3; sensors zero density. Limits 32 bodies, 64 colliders, 8 per body. No dynamic collider edits, step, joints, contact events or snapshots. Explicit propagation and active registry enumeration, bilateral masks, sensor predicate and insertion-order exact ties. Original World query remains unsupported at zero-step boundary. See [PH02 acceptance](../../project/workflow/sections/ph02-final-acceptance.md) for precise limitations and 28/28 gates; Q02 requires PH03/04.
+The separate createPhysicsGeometryWorld('ph02-geometry-v1') capability exposes neutral XYZ/XYZW poses, fixed cuboid/ball/capsule shapes, restricted dynamic unit-cube mass/COM/central tensors and direct ray/ball-overlap queries. Positive dynamic density 0.01..100 kg/m3; sensors zero density. Limits 32 bodies, 64 colliders, 8 per body. No dynamic collider edits, step, joints, contact events or snapshots. Explicit propagation and active registry enumeration, bilateral masks, sensor predicate and insertion-order exact ties. Original World query remains unsupported at zero-step boundary. See [PH02 acceptance](../../project/workflow/sections/ph02-final-acceptance.md) for precise limitations and 28/28 gates; Q02 requires PH04 after PH03 acceptance.
+
+## Actual PH03 simulation profile
+
+The separate createPhysicsSimulationWorld('ph03-simulation-v1',config) exposes neutral technical identity tokens and bounded fixed floor, dynamic ball/unit cube/two-cube and massless sensor layouts. Immutable N=1/2/4, one native step at 1/(60*N), base gravity zero or (0,-9.81,0), solver iterations4, maxCCD substeps1. Explicit aggregate force/torque replacement, one-shot impulse, sleep/wake and translation/velocity operations. Collision and solver masks are distinct; observations carry actual native dt and ordinal, copied immutable collision/force/manifold data, canonical manifold pair orientation. Limits32 bodies/64 colliders, topology closes after first successful step; 64 observation records per channel and separate geometric/solver point caps64. Terminal integrity fault does not publish a failed batch or retry; independent Queue/World cleanup. No general descriptors, joints, snapshots, removal, Game gravity-field ownership or structural load/damage inference. See [PH03 acceptance](../../project/workflow/sections/ph03-final-acceptance.md): 32/32 gates, 2735 public checks per environment, 10 injected controls. Q02 remains open pending PH04.
