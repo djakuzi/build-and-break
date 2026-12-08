@@ -220,11 +220,25 @@ export async function runPublicGeometry(): Promise<{
       w.createBody('dynamic', pose(), [{ ...cube(), shape: { kind: 'ball', radiusMeters: 0.5 } }]),
     );
     rejects('zero dynamic mass', () => w.createBody('dynamic', pose(), [cube(0, 0)]));
+    rejects('subminimum dynamic density', () => w.createBody('dynamic', pose(), [cube(0, 0.001)]));
+    rejects('underflow dynamic density', () =>
+      w.createBody('dynamic', pose(), [cube(0, Number.MIN_VALUE)]),
+    );
     rejects('composed position overflow', () => w.createBody('fixed', pose(100), [cube(1)]));
     check(
       'invalid calls preserve counts and readiness',
       w.status() === 'ready' && counts(w, before.bodies, before.colliders),
     );
+    for (const density of [0.01, 100]) {
+      const bound = w.createBody('dynamic', pose(50), [cube(0, density)]);
+      const observed = w.readMassProperties(bound.body);
+      check(
+        'dynamic density boundary ' + density,
+        near(observed.massKg, density, 0.00001 + 0.0001 * density) &&
+          tensor(observed.localTensor, [density / 6, 0, 0, 0, density / 6, 0, 0, 0, density / 6]),
+      );
+      w.removeBody(bound.body);
+    }
     const mutable = { position: v(60), rotation: { ...identity } };
     const aliasBody = w.createBody('fixed', mutable, []);
     mutable.position.x = 70;
