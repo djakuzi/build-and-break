@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 79cb1582ddf47c46a5a814c3fe7e3b1ae77696f6
+          ref: 362cf888468fa46b9108215f2411e7ccf77f22f0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "79cb1582ddf47c46a5a814c3fe7e3b1ae77696f6"
+          test "$(git rev-parse HEAD)" = "362cf888468fa46b9108215f2411e7ccf77f22f0"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"

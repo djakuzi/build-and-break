@@ -1,6 +1,16 @@
 // PH01.3b.1: actual native joints and trusted checkpoint candidates.
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,11 +20,11 @@ import { build } from 'vite';
 import { chromium } from '@playwright/test';
 import { inspectPrivateRapier, privateJs } from '../../../tests/architecture/private-rapier.mjs';
 
-const root=realpathSync(fileURLToPath(new URL('../../../',import.meta.url)));
-const scratch=realpathSync(mkdtempSync(join(tmpdir(),'rivet-ph01-snapshot-')));
-const put=(p,data)=>writeFileSync(join(scratch,p),data);
-const emit=(label,data)=>console.log('PH01_SNAPSHOT_'+label+' '+JSON.stringify(data));
-const runtime=`import {createOwnedWorld,prepareRuntime,restoreOwnedWorld} from './engine/src/physics/backend/qualificationWorld.ts';
+const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph01-snapshot-')));
+const put = (p, data) => writeFileSync(join(scratch, p), data);
+const emit = (label, data) => console.log('PH01_SNAPSHOT_' + label + ' ' + JSON.stringify(data));
+const runtime = `import {createOwnedWorld,prepareRuntime,restoreOwnedWorld} from './engine/src/physics/backend/qualificationWorld.ts';
 export async function run(){
  const cases=[],owned=new Set();
  const check=(name,ok)=>{if(!ok)throw Error(name);cases.push(name)};
@@ -100,79 +110,146 @@ export async function run(){
  }finally{for(const world of owned)world.dispose()}
 }
 `;
-function compile(source){
- put('type-probe.ts',source);
- const program=ts.createProgram([join(scratch,'type-probe.ts')],{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,moduleResolution:ts.ModuleResolutionKind.Bundler,lib:['lib.es2022.d.ts'],types:[],strict:true,skipLibCheck:false,noEmit:true,verbatimModuleSyntax:true});
- return {codes:ts.getPreEmitDiagnostics(program).map(d=>d.code),platform:program.getSourceFiles().filter(f=>/lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName)).map(f=>f.fileName)};
+function compile(source) {
+  put('type-probe.ts', source);
+  const program = ts.createProgram([join(scratch, 'type-probe.ts')], {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ['lib.es2022.d.ts'],
+    types: [],
+    strict: true,
+    skipLibCheck: false,
+    noEmit: true,
+    verbatimModuleSyntax: true,
+  });
+  return {
+    codes: ts.getPreEmitDiagnostics(program).map((d) => d.code),
+    platform: program
+      .getSourceFiles()
+      .filter((f) =>
+        /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName),
+      )
+      .map((f) => f.fileName),
+  };
 }
 let browser;
 let server;
-try{
- assert.equal(inspectPrivateRapier(root,true).status,'PASS');
- for(const path of ['engine/src','package.json']){
-  mkdirSync(dirname(join(scratch,path)),{recursive:true});
-  cpSync(join(root,path),join(scratch,path),{recursive:true});
- }
- symlinkSync(join(root,'node_modules'),join(scratch,'node_modules'),'dir');
- const prefix="import {createOwnedWorld,restoreOwnedWorld} from './engine/src/physics/backend/qualificationWorld';\nconst w=createOwnedWorld();const a=w.createBody('fixed',0,0);const b=w.createBody('fixed',1,0);const j=w.createFixedJoint(a,b,1,0);const s=w.capture();\n";
- const positive=compile(prefix+'w.removeJoint(j);restoreOwnedWorld(s.snapshot);');
- const negative=compile(prefix+'w.removeJoint(a);w.removeBody(j);restoreOwnedWorld(a);');
- assert.deepEqual(positive,{codes:[],platform:[]});
- assert.deepEqual(negative,{codes:[2345,2345,2345],platform:[]});
- emit('TYPES',{positive,negative});
- put('runtime.mjs',runtime);
- const node=await import(pathToFileURL(join(scratch,'runtime.mjs'))).then(m=>m.run());
- emit('NODE',node);
- put('index.html','<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>');
- put('browser.mjs',"import {run} from './runtime.mjs';window.result=await run();");
- await build({root:scratch,configFile:false,logLevel:'error',build:{target:'esnext',outDir:'web',emptyOutDir:false}});
- const dir=join(scratch,'web'),routes=new Map([['/',join(dir,'index.html')]]);
- for(const name of readdirSync(join(dir,'assets')))routes.set('/assets/'+name,join(dir,'assets',name));
- server=createServer((req,res)=>{
-  const path=routes.get(req.url);
-  if(!path){res.writeHead(404);res.end();return}
-  res.writeHead(200,{'content-type':path.endsWith('.html')?'text/html':'text/javascript'});
-  res.end(readFileSync(path));
- });
- await new Promise((ok,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',ok)});
- browser=await chromium.launch({headless:true});
- const page=await browser.newPage(),address='http://127.0.0.1:'+server.address().port;
- const errors=[],external=[];
- await page.route('**/*',route=>{
-  if(route.request().url().startsWith(address+'/'))return route.continue();
-  external.push(route.request().url());return route.abort();
- });
- page.on('pageerror',error=>errors.push(String(error)));
- await page.goto(address+'/');
- await page.waitForFunction(()=>window.result!==undefined,undefined,{timeout:30000});
- const result=await page.evaluate(()=>window.result);
- assert.deepEqual(result.cases,node.cases);
- assert.equal(result.status,'PASS');
- assert.equal(result.ownedRemaining,0);
- assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- emit('BROWSER',{browser:browser.version(),result,errors,external});
- // Inject after actual native restore acquisition and registry reconstruction.
- const source=readFileSync(join(root,privateJs),'utf8');
- const anchor='restoredJoints.push(Object.freeze({ key: item.key, ref }));';
- assert.equal(source.split(anchor).length,2);
- const modified='export let observedFrees=0;\n'+source.replace(anchor,anchor+' throw Error("injected restore failure");').replaceAll('world.free();','world.free(); observedFrees++;');
- put('restore-failure.mjs',modified);
- const injected=await import(pathToFileURL(join(scratch,'restore-failure.mjs')));
- await injected.prepareRuntime();
- const w=injected.createOwnedWorld();
- try{
-  const a=w.createBody('fixed',0,0),b=w.createBody('fixed',2,0);
-  w.createFixedJoint(a,b,2,0);
-  const s=w.capture();
-  assert.throws(()=>injected.restoreOwnedWorld(s.snapshot),{message:'Physics world acquisition failed'});
-  assert.equal(injected.observedFrees,1);
-  assert.equal(w.status(),'ready');assert.equal(w.counts().joints,1);
- }finally{w.dispose()}
- assert.equal(injected.observedFrees,2);
- emit('INJECTION',{status:'PASS',candidateFrees:1,originalFrees:1,scope:'CONTROLLED_POST_RESTORE_ACQUISITION_FAILURE'});
- emit('DISPOSITION',{status:'PASS',scope:'PH01.3B1_PRIVATE_JOINT_SNAPSHOT_ONLY',cases:node.cases.length});
-}finally{
- if(browser)await browser.close();
- if(server)await new Promise(ok=>server.close(ok));
- rmSync(scratch,{recursive:true,force:true});
+try {
+  assert.equal(inspectPrivateRapier(root, true).status, 'PASS');
+  for (const path of ['engine/src', 'package.json']) {
+    mkdirSync(dirname(join(scratch, path)), { recursive: true });
+    cpSync(join(root, path), join(scratch, path), { recursive: true });
+  }
+  symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
+  const prefix =
+    "import {createOwnedWorld,restoreOwnedWorld} from './engine/src/physics/backend/qualificationWorld';\nconst w=createOwnedWorld();const a=w.createBody('fixed',0,0);const b=w.createBody('fixed',1,0);const j=w.createFixedJoint(a,b,1,0);const s=w.capture();\n";
+  const positive = compile(prefix + 'w.removeJoint(j);restoreOwnedWorld(s.snapshot);');
+  const negative = compile(prefix + 'w.removeJoint(a);w.removeBody(j);restoreOwnedWorld(a);');
+  assert.deepEqual(positive, { codes: [], platform: [] });
+  assert.deepEqual(negative, { codes: [2345, 2345, 2345], platform: [] });
+  emit('TYPES', { positive, negative });
+  put('runtime.mjs', runtime);
+  const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
+  emit('NODE', node);
+  put(
+    'index.html',
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
+  );
+  put('browser.mjs', "import {run} from './runtime.mjs';window.result=await run();");
+  await build({
+    root: scratch,
+    configFile: false,
+    logLevel: 'error',
+    build: { target: 'esnext', outDir: 'web', emptyOutDir: false },
+  });
+  const dir = join(scratch, 'web'),
+    routes = new Map([['/', join(dir, 'index.html')]]);
+  for (const name of readdirSync(join(dir, 'assets')))
+    routes.set('/assets/' + name, join(dir, 'assets', name));
+  server = createServer((req, res) => {
+    const path = routes.get(req.url);
+    if (!path) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': path.endsWith('.html') ? 'text/html' : 'text/javascript',
+    });
+    res.end(readFileSync(path));
+  });
+  await new Promise((ok, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', ok);
+  });
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage(),
+    address = 'http://127.0.0.1:' + server.address().port;
+  const errors = [],
+    external = [];
+  await page.route('**/*', (route) => {
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
+    external.push(route.request().url());
+    return route.abort();
+  });
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.goto(address + '/');
+  await page.waitForFunction(() => window.result !== undefined, undefined, { timeout: 30000 });
+  const result = await page.evaluate(() => window.result);
+  assert.deepEqual(result.cases, node.cases);
+  assert.equal(result.status, 'PASS');
+  assert.equal(result.ownedRemaining, 0);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
+  emit('BROWSER', { browser: browser.version(), result, errors, external });
+  // Inject after actual native restore acquisition and registry reconstruction.
+  const source = readFileSync(join(root, privateJs), 'utf8');
+  const anchor = 'restoredJoints.push(Object.freeze({ key: item.key, ref }));';
+  assert.equal(source.split(anchor).length, 2);
+  const modified =
+    'export let observedFrees=0;\n' +
+    source
+      .replace(anchor, anchor + ' throw Error("injected restore failure");')
+      .replaceAll('world.free();', 'world.free(); observedFrees++;');
+  put('restore-failure.mjs', modified);
+  const injected = await import(pathToFileURL(join(scratch, 'restore-failure.mjs')));
+  await injected.prepareRuntime();
+  const w = injected.createOwnedWorld();
+  try {
+    const a = w.createBody('fixed', 0, 0),
+      b = w.createBody('fixed', 2, 0);
+    w.createFixedJoint(a, b, 2, 0);
+    const s = w.capture();
+    assert.throws(() => injected.restoreOwnedWorld(s.snapshot), {
+      message: 'Physics world acquisition failed',
+    });
+    assert.equal(injected.observedFrees, 1);
+    assert.equal(w.status(), 'ready');
+    assert.equal(w.counts().joints, 1);
+  } finally {
+    w.dispose();
+  }
+  assert.equal(injected.observedFrees, 2);
+  emit('INJECTION', {
+    status: 'PASS',
+    candidateFrees: 1,
+    originalFrees: 1,
+    scope: 'CONTROLLED_POST_RESTORE_ACQUISITION_FAILURE',
+  });
+  emit('DISPOSITION', {
+    status: 'PASS',
+    scope: 'PH01.3B1_PRIVATE_JOINT_SNAPSHOT_ONLY',
+    cases: node.cases.length,
+  });
+} finally {
+  if (browser) await browser.close();
+  if (server) await new Promise((ok) => server.close(ok));
+  rmSync(scratch, { recursive: true, force: true });
 }
