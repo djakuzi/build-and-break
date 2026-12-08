@@ -13,3 +13,37 @@ Use exact checkout of this documentary descendant, same dependency identity and 
 ## Exit
 
 Record actual discovered paths, graph reachability and regression evidence in this document. Then select minimal independent public profile contract and exact implementation/test leaf inventory subject to reviewed contract decision (PH04.7P.3). No automatic public implementation authorization, no removal of mandatory powered/CCD scope. PHY-A10/11 and Q02/Q03/M02 remain open.
+
+
+## Actual consumer inventory — scoped PASS
+
+Exact source e22ae66739e6b6046364dd1a11e9e59373fa177b, disposable workflow 55227566843fb6987b30def1d76b073ab88f9427, [CI 48190609492](https://github.com/djakuzi/build-and-break/actions/runs/48190609492), job147917117296 SUCCESS. All four gate exits zero: consumer-inventory, private, architecture-actual, passive-joint-lifetime. Exact npm regeneration/install and pinned Rapier0.21.0 Apache-2.0 artifacts verified, lock SHA256 efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d, WASM SHA256 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b. Report PH04_CONSUMER_INVENTORY: 484 tracked files,129 selected code/config files,80 matched literal candidate paths, no skipped files; 19 production TS/SFC paths,19 scanned paths, no unscanned or untracked scanned paths; 33 reported edges, no issues. Generated JS tracked and independently verified, not counted as authored AST source. Architecture ACTUAL_ARCHITECTURE_SCOPE_PASS, no issues/blockers,30 resolver comparisons,3 admitted external edges; graph runtime19 vertices/14 edges, type-inclusive19/31, zero file/owner cycles and closure violations. Private compiler103 files/43 vendor files, issues=[]; exact JS SHA256 87aa3e42d2f2c516f61d044da9e6a13360f82bfb26272420e4afee2947890104 and d.ts SHA256 013f9651e9f1032cf61b0f7411578d100bace615ed148eb8b74154937681ee2e unchanged from integrated PH03. Lifetime exact formatted runner at this descendant PASS349/349 checks and840 steps per environment, Node24.23.0 and Chromium159.0.8154.6, ordered names equal, cleanup zero, browser errors/external empty. Not full32 gate regression.
+
+### Actual affected production consumers
+
+- game/src/game/createGame.ts imports createFixedStep and getNextTick from @engine; game/src/game/validateGameConfig.ts imports createFixedStep. Both are runtime barrel consumers, not actual joint consumers. game/src/index.ts transitively reexports createGame. Exact source reread confirms no Physics invocation in either direct consumer.
+- No production type-only outside-Engine edge reaches the seam; no Client source path reaches it in this revision. Client bootstrap imports Vue and App.vue, not Game/Engine. This does not imply future Match/Local routes or actual gameplay consumers are qualified.
+- Existing private consumer engine/src/physics/backend/qualificationWorld.ts imports runtime and types from generated projection and remains unchanged. One SDK edge, in private adapter only. No new import/resolver/dependency permission needed for a separate profile appended to existing seam.
+
+### Exact proposed implementation and test inventory — not authorized yet
+
+| Role | Path |
+| --- | --- |
+| Neutral contract | engine/src/physics/world/world.types.ts |
+| Public factory | engine/src/physics/world/createPhysicsWorld.ts |
+| Public reexports | engine/src/physics/index.ts; engine/src/index.ts |
+| Private implementation | engine/src/physics/backend/rapier.adapter.ts |
+| Compiler output only | engine/src/physics/backend/rapier.generated.js; engine/src/physics/backend/rapier.generated.d.ts |
+| Exact extension of public seam policy | tests/architecture/private-rapier.mjs |
+| New Engine qualification runner, temporary ES-only compile/fault harness | engine/tests/qualification/ph04PublicPassiveJoints.mjs |
+| New Game-owned qualification consumer (not production Game) | game/tests/qualification/ph04PublicPassiveJointsConsumer.ts |
+
+Ten proposed paths, plus separate plan/evidence documents and disposable workflow if leased. No production Game/Client file edit required for this bounded technical profile. No manifest, lock, tsconfig, lint exception, graph-policy bypass or generated-source manual edit. Existing private checker denies Math ambient identifiers; reuse actual bounded arithmetic patterns in private adapter (geometryQuaternion, geometryRotate, simulationNorm), or separately review minimal necessary math implementation. Do not silently relax the deny list to implement angle calculation. Review numeric observation representation before final contract; independently qualified coordinate oracle in tests can use Math, not automatically in private adapter. Existing private seam policy also expects exact annotated return names and type-only declaration topology; extend by exact new names, keep existing checks and negative controls.
+
+### Regression and fault harness inventory
+
+Actual public runners engine/tests/qualification/ph01PublicPhysics.mjs, ph02PublicGeometry.mjs, ph03PublicSimulation.mjs and corresponding game/tests/qualification/ph01PublicPhysicsConsumer.ts, ph02PublicGeometryConsumer.ts, ph03PublicSimulationConsumer.ts. PH03 runner performs ES-only independent compile, four public declarations, scratch negative source (2345 wrong refs/profile, 2305/2307 hidden factory/deep alias), actual Node/Chromium Game qualification, and exact-anchor injected Node private projection faults. Adapt patterns in new files without modifying old harnesses or expecting previous public negative tests to fail. PH01 integrated boundary, world lifetime, joint snapshot, handle reuse, F09 and full architecture/fixture suite remain baseline. Explicitly rerun tests sensitive to exact generated projection and fault anchors. Preserve existing adapter functions unchanged where possible. Actual Game barrel/time consumer regression via root check and headless tests, Client build/e2e/artifact/inventory, all32 original gates plus new public qualification; no dependency lock change. No actual Game Machines/P4–P7 path or Match/Local integration present; do not claim new test-only consumer is gameplay.
+
+## Decision and next step
+
+PH04.7P.2 audit complete, scoped PASS. PH04.7P.3 should freeze exact neutral input/output signatures, value bounds, mathematical coordinate strategy under private compiler restrictions, lifecycle/terminal fault handling and independent public fixture oracles; establish reviewed owner/contract lease before any source edit. Current user delegation permits ordinary implementation choices, not self-approval of material contract policy under repository change control. If approval remains missing, record proposed contract without implementing, and consider independent fallback qualification readiness. Powered/CCD scope still blocked, PHY-A09 bounded native only, PHY-A10/11 PARTIAL/BLOCKED, Q02/Q03/M02 OPEN. Main unchanged. No integration or release.
