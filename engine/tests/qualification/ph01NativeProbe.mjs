@@ -9,7 +9,8 @@ function near(value, expected, label) {
 
 function capabilities(sdk) {
   const has = (owner, name) => typeof owner?.[name] === 'function';
-  const inspect = (owner, names) => Object.fromEntries(names.map((name) => [name, has(owner, name)]));
+  const inspect = (owner, names) =>
+    Object.fromEntries(names.map((name) => [name, has(owner, name)]));
   return {
     bodyKinds: inspect(sdk.RigidBodyDesc, [
       'fixed',
@@ -17,7 +18,13 @@ function capabilities(sdk) {
       'kinematicPositionBased',
       'kinematicVelocityBased',
     ]),
-    colliderShapes: inspect(sdk.ColliderDesc, ['cuboid', 'ball', 'capsule', 'cylinder', 'convexHull']),
+    colliderShapes: inspect(sdk.ColliderDesc, [
+      'cuboid',
+      'ball',
+      'capsule',
+      'cylinder',
+      'convexHull',
+    ]),
     colliderMass: inspect(sdk.ColliderDesc?.prototype, ['setDensity', 'setMass', 'setSensor']),
     world: inspect(sdk.World?.prototype, [
       'step',
@@ -82,16 +89,18 @@ export async function runNativeProbe(imported) {
   }
   try {
     verify(typeof sdk.init === 'function', 'public async init absent');
+    check('Symbol.dispose available', typeof Symbol.dispose, 'symbol');
     const init = await Promise.allSettled([sdk.init(), sdk.init()]);
     result.initialization = init.map((entry) =>
       entry.status === 'fulfilled'
         ? { status: entry.status }
         : { status: entry.status, reason: String(entry.reason) },
     );
-    check('concurrent init both fulfilled', init.map((x) => x.status), [
-      'fulfilled',
-      'fulfilled',
-    ]);
+    check(
+      'concurrent init both fulfilled',
+      init.map((x) => x.status),
+      ['fulfilled', 'fulfilled'],
+    );
     result.runtimeVersion = typeof sdk.version === 'function' ? sdk.version() : null;
     const a = createWorld(1);
     const b = createWorld(2);
