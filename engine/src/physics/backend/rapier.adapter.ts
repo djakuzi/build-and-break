@@ -777,7 +777,7 @@ function createGeometryRegistry(world: RAPIER.World) {
         const refs=inputs.map(d=>attach(body,owner,d));
         if(kind==='dynamic'){
           native.recomputeMassPropertiesFromColliders();
-          geometryNumber(native.mass(),Number.MIN_VALUE,800.001);
+          geometryReadMass(native);
         }
         refresh();
         return Object.freeze({body,colliders:Object.freeze(refs)});
@@ -824,6 +824,11 @@ function createGeometryRegistry(world: RAPIER.World) {
       const entry=colliderEntry(collider);
       return checked(()=>{refresh();return geometryReadPose(entry.native)});
     },
+    readMassProperties(body:iGeometryBodyRef):iGeometryMassProperties {
+      const entry=bodyEntry(body);
+      if(entry.kind!=='dynamic')throw Error('Mass properties require dynamic geometry');
+      return checked(()=>{verify();return geometryReadMass(entry.native)});
+    },
     counts():{readonly bodies:number;readonly colliders:number}{
       live();
       return checked(()=>{verify();return Object.freeze({bodies:bodies.size,colliders:colliders.size})});
@@ -836,4 +841,33 @@ function createGeometryRegistry(world: RAPIER.World) {
     },
   };
   return {lifecycle,live,bodyEntry,colliderEntry,checked,refresh,colliders};
+}
+
+function geometryRotate(q:iGeometryQuaternion,p:iGeometryVector):iGeometryVector {
+  const {x,y,z,w}=q;
+  const tx=2*(y*p.z-z*p.y),ty=2*(z*p.x-x*p.z),tz=2*(x*p.y-y*p.x);
+  return {x:p.x+w*tx+y*tz-z*ty,y:p.y+w*ty+z*tx-x*tz,z:p.z+w*tz+x*ty-y*tx};
+}
+function geometryTensor(axes:readonly [iGeometryVector,iGeometryVector,iGeometryVector],moments:iGeometryVector):iGeometryMassProperties['localTensor'] {
+  const component=(a:'x'|'y'|'z',b:'x'|'y'|'z')=>
+    moments.x*axes[0][a]*axes[0][b]+moments.y*axes[1][a]*axes[1][b]+moments.z*axes[2][a]*axes[2][b];
+  const xx=component('x','x'),xy=component('x','y'),xz=component('x','z'),yy=component('y','y'),yz=component('y','z'),zz=component('z','z');
+  const tensor:iGeometryMassProperties['localTensor']=[xx,xy,xz,xy,yy,yz,xz,yz,zz];
+  if(!tensor.every(Number.isFinite))throw Error('Nonfinite geometry tensor');
+  return tensor;
+}
+function geometryReadMass(native:RAPIER.RigidBody):iGeometryMassProperties {
+  const massKg=geometryNumber(native.mass(),Number.MIN_VALUE,800.001);
+  const localComMeters=geometryVector(native.localCom(),-100.0001,100.0001);
+  const worldComMeters=geometryVector(native.worldCom(),-100.0001,100.0001);
+  const moments=geometryVector(native.principalInertia(),Number.MIN_VALUE,40000000);
+  const frame=geometryQuaternion(native.principalInertiaLocalFrame());
+  const rotation=geometryQuaternion(native.rotation());
+  const localAxes:readonly [iGeometryVector,iGeometryVector,iGeometryVector]=[
+    geometryRotate(frame,{x:1,y:0,z:0}),geometryRotate(frame,{x:0,y:1,z:0}),geometryRotate(frame,{x:0,y:0,z:1})
+  ];
+  const worldAxes:readonly [iGeometryVector,iGeometryVector,iGeometryVector]=[
+    geometryRotate(rotation,localAxes[0]),geometryRotate(rotation,localAxes[1]),geometryRotate(rotation,localAxes[2])
+  ];
+  return {massKg,localComMeters,worldComMeters,localTensor:geometryTensor(localAxes,moments),worldTensor:geometryTensor(worldAxes,moments)};
 }
