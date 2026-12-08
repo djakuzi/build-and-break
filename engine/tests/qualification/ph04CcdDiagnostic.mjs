@@ -150,9 +150,22 @@ export async function run(){
 let browser;
 let server;
 try {
-  for(const path of ['dynamics/rigid_body.d.ts','dynamics/integration_parameters.d.ts','pipeline/world.d.ts']){
-    const source=readFileSync(join(root,'node_modules/@dimforge/rapier3d-compat/dist',path),'utf8');
-    emit('DECLARATION',{path,lines:source.split('\n').map((line,i)=>({line:i+1,text:line.trim()})).filter(x=>/ccd|prediction|linearerror|iteration/i.test(x.text))});
+  for (const path of [
+    'dynamics/rigid_body.d.ts',
+    'dynamics/integration_parameters.d.ts',
+    'pipeline/world.d.ts',
+  ]) {
+    const source = readFileSync(
+      join(root, 'node_modules/@dimforge/rapier3d-compat/dist', path),
+      'utf8',
+    );
+    emit('DECLARATION', {
+      path,
+      lines: source
+        .split('\n')
+        .map((line, i) => ({ line: i + 1, text: line.trim() }))
+        .filter((x) => /ccd|prediction|linearerror|iteration/i.test(x.text)),
+    });
   }
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
