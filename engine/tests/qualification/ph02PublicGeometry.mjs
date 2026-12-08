@@ -64,6 +64,104 @@ function compile(path, emitDeclarations = false) {
   }
   return { diagnostics, platform, declarations };
 }
+// Disposable exact-source mutations qualify failure orchestration only.
+function replaceOnce(source, anchor, replacement) {
+  assert.equal(source.split(anchor).length, 2, 'PH02 injection anchor missing or ambiguous');
+  return source.replace(anchor, replacement);
+}
+async function qualifyFaults() {
+  const projection = readFileSync(join(root, 'engine/src/physics/backend/rapier.generated.js'), 'utf8');
+  const start = projection.indexOf('function createGeometryRegistry(world)');
+  assert.ok(start > 0);
+  const prefix = projection.slice(0, start);
+  const geometry = projection.slice(start);
+  const instrumented = geometry.replaceAll('world.free();', 'world.free(); observedFrees++;');
+  assert.equal(instrumented.split('observedFrees++;').length, 3);
+  const pose = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
+  const descriptor = {
+    shape: { kind: 'ball', radiusMeters: 0.5 },
+    localPose: pose,
+    densityKgPerM3: 0,
+    sensor: false,
+    membership: 1,
+    filter: 1,
+  };
+  const filter = { membership: 1, filter: 1, includeSensors: true };
+  const cases = [];
+  async function load(name, anchor, replacement) {
+    const source = replaceOnce(instrumented, anchor, replacement);
+    const file = 'geometry-' + name + '.mjs';
+    put(file, 'export let observedFrees = 0;\n' + prefix + source);
+    const module = await import(pathToFileURL(join(scratch, file)));
+    await module.prepareRuntime();
+    return module;
+  }
+  const acquisition = await load(
+    'acquisition',
+    'return createGeometryRegistry(world);',
+    'throw Error("injected geometry acquisition failure");',
+  );
+  assert.throws(acquisition.createOwnedGeometryWorld, { message: 'Geometry world acquisition failed' });
+  assert.equal(acquisition.observedFrees, 1);
+  cases.push('acquisition cleanup exactly once');
+
+  const partial = await load(
+    'partial',
+    'const native = world.createCollider(geometryNativeDescriptor(d), owner.native);',
+    'const native = world.createCollider(geometryNativeDescriptor(d), owner.native); throw Error("injected after native attach");',
+  );
+  const broken = partial.createOwnedGeometryWorld();
+  const survivor = partial.createOwnedGeometryWorld();
+  try {
+    assert.throws(() => broken.createBody('fixed', pose, [descriptor]), { message: 'Geometry world integrity fault' });
+    assert.equal(broken.status(), 'faulted');
+    assert.throws(() => broken.counts(), { message: 'Geometry world not ready' });
+    assert.throws(() => broken.createBody('fixed', pose, []), { message: 'Geometry world not ready' });
+    broken.dispose();
+    broken.dispose();
+    assert.equal(broken.status(), 'disposed');
+    assert.equal(partial.observedFrees, 1);
+    assert.deepEqual(survivor.counts(), { bodies: 0, colliders: 0 });
+    cases.push('partial native mutation faults without publishing', 'faulted disposal exactly once', 'independent survivor after fault');
+  } finally {
+    broken.dispose();
+    survivor.dispose();
+  }
+  assert.equal(partial.observedFrees, 2);
+
+  const invalid = await load(
+    'invalid-ray',
+    'const distance = entry.native.castRay(ray, max, true);',
+    'entry.native.castRay(ray, max, true); const distance = NaN;',
+  );
+  const query = invalid.createOwnedGeometryWorld();
+  try {
+    query.createBody('fixed', pose, [descriptor]);
+    assert.throws(
+      () => query.raycast({ x: 0, y: 0, z: -5 }, { x: 0, y: 0, z: 1 }, 10, filter),
+      { message: 'Geometry world integrity fault' },
+    );
+    assert.equal(query.status(), 'faulted');
+    assert.throws(() => query.overlapBall(pose.position, 1, filter), { message: 'Geometry world not ready' });
+    cases.push('unexpected nonfinite query output faults');
+  } finally {
+    query.dispose();
+  }
+  assert.equal(invalid.observedFrees, 1);
+
+  const disposal = await load(
+    'disposal',
+    "world.free(); observedFrees++;\n            }\n            catch {\n                throw Error('Geometry world disposal failed');",
+    "world.free(); observedFrees++; throw Error('injected after native free');\n            }\n            catch {\n                throw Error('Geometry world disposal failed');",
+  );
+  const disposed = disposal.createOwnedGeometryWorld();
+  assert.throws(() => disposed.dispose(), { message: 'Geometry world disposal failed' });
+  assert.equal(disposed.status(), 'disposed');
+  disposed.dispose();
+  assert.equal(disposal.observedFrees, 1);
+  cases.push('uncertain disposal never retried');
+  emit('FAULTS', { status: 'PASS', scope: 'INJECTED_NODE_ORCHESTRATION_ONLY', cases });
+}
 let browser;
 let server;
 try {
@@ -192,6 +290,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   emit('BROWSER', { browser: browser.version(), result, errors, external });
+  await qualifyFaults();
   emit('DISPOSITION', {
     status: 'PASS',
     scope: 'PH02_BOUNDED_PUBLIC_GEOMETRY',
