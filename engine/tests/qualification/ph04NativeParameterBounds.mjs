@@ -222,9 +222,23 @@ try {
     join(root, 'node_modules/@dimforge/rapier3d-compat/dist/dynamics/rigid_body.d.ts'),
     'utf8',
   );
-  for (const name of ['applyImpulse', 'applyTorqueImpulse', 'principalInertia', 'mass', 'localCom', 'worldCom'])
+  for (const name of [
+    'applyImpulse',
+    'applyTorqueImpulse',
+    'principalInertia',
+    'mass',
+    'localCom',
+    'worldCom',
+  ])
     assert.ok(declaration.includes(name + '('), name + ' missing installed declaration');
-  emit('INVERSE_DECLARATIONS', declaration.split('\n').filter(line => /invMass|inverseMass|invInertia|inverseInertia|effective.*Inertia/i.test(line)));
+  emit(
+    'INVERSE_DECLARATIONS',
+    declaration
+      .split('\n')
+      .filter((line) =>
+        /invMass|inverseMass|invInertia|inverseInertia|effective.*Inertia/i.test(line),
+      ),
+  );
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
