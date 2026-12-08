@@ -1,6 +1,6 @@
-# PH02.7 — Final acceptance preflight
+# PH02.7 — Final acceptance and integration conditions
 
-**Status: PENDING — NOT ACCEPTED.** Stage11 / IT03 / M02 / Q02. Main baseline 05a3d4cec17409bd61170ac2531b75ed472cedb5; exact qualification candidate de58355dcb78547a7ed54788b8843c422cbc8ce9. [CI 48101982301](https://github.com/djakuzi/build-and-break/actions/runs/48101982301) in progress at preflight. No integration authority until all acceptance gates pass.
+**Decision: PASS — bounded engineering acceptance; guarded integration pending.** Stage11 / IT03 / M02 / Q02. Main baseline 05a3d4cec17409bd61170ac2531b75ed472cedb5; exact qualification candidate de58355dcb78547a7ed54788b8843c422cbc8ce9. [CI 48101982301](https://github.com/djakuzi/build-and-break/actions/runs/48101982301) SUCCESS; all 28 gate exits zero. Integration requires the documentary-only comparison and guarded main update below.
 
 ## Evidence chain
 
@@ -26,7 +26,7 @@ Proposed scope: PHY-A03–05 bounded geometry/frame/mass/direct query evidence o
 
 ## Roadmap assertion trace and residual scope (pre-acceptance)
 
-Source: [8.11 physics and structural feasibility](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md), exact PHY-A03–05 register. Evidence links above retain raw observations; candidate-level final disposition remains pending.
+Source: [8.11 physics and structural feasibility](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md), exact PHY-A03–05 register. Evidence links above retain raw observations; candidate-level final disposition is recorded below.
 
 | Assertion | Verified historical fixture | Required final candidate evidence | Residual limitation |
 | --- | --- | --- | --- |
@@ -37,3 +37,21 @@ Source: [8.11 physics and structural feasibility](../../../stages/08-roadmap/11-
 Do not infer closure of ARCH-MATHR01–03, ARCH-PHYR09–10/12, ARCH-STRUCTR05–08 or broader source risks from this limited profile. Original World query path is not accepted. The alternate direct-collider registry path is an explicit bounded substitution, not evidence that the upstream World query works. PH03/PHY-A06–08 still requires 60 Hz with N=1/2/4, one force plus one impulse, contact evidence copied with units and sample interval, solid/sensor/group behavior and local gravity/wake/free-fall fixtures. No PH03 implementation authorized by this report.
 
 Preflight link audit on bae570d040126ddcc7ecd64bd47268fe236a4222: six PH02 evidence/plan/acceptance documents, 15 unique relative link targets verified by repository reads, zero missing targets. Repeat for final documentary handoff including the newly added roadmap link. No final acceptance implied.
+
+## Final qualified result
+
+Exact candidate de58355dcb78547a7ed54788b8843c422cbc8ce9, workflow 3385c0787e14e9e114cbda3f4c953e05fdb7645b, run 48101982301/job 147603454277 SUCCESS. All 28 gate exits zero. Pinned Node24.23.0/npm11.21.3, Ubuntu24.04, Chromium159.0.8154.6, Rapier0.21.0 Apache-2.0. Lock SHA256 efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d; WASM SHA256 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b; generated JS af868eded68b52040909ef06b5f5c8c6fc34f33661b0ef9c17f263a9d915b87d; generated declarations 94e3de977a398e74c67f22d6402ea1d1e95fd413646d8a95dca9a9eb368af70d. Private compiler 103 files/43 vendor files, zero issues. Actual architecture, lifetime/joint/snapshot/handle, F09/PH01 public, root typecheck/lint/format/Vitest, E2E/build/artifact/inventory/static bytes all pass.
+
+Public-only Game consumer: 76/76 checks per Node and Chromium, exact matching check lists; zero owned remaining, zero browser errors/external requests. Four expected wrong-type and three hidden-import diagnostics, no positive diagnostics or platform/vendor type leak. Six injected Node fault-orchestration checks pass. Hardened malformed quaternion and tiny density rejections preserve readiness/counts; actual density endpoints 0.01 and 100 kg/m3 pass mass/tensor checks. Native shape/frame 31, mass 47, direct query 35 checks each environment pass. Original World query exact failure remains preserved. No hardware-independent latency or heap-leak claim.
+
+| Assertion | Final disposition |
+| --- | --- |
+| PHY-A03 | PASS bounded analytic frame fixture and neutral input validation |
+| PHY-A04 | PASS bounded unit-cube mass/COM/full tensor and explicit noncontributing sensor policy |
+| PHY-A05 | PASS bounded technical per-collider direct query, fixture identity mapping, freshness and filtering; Game semantic part/role mapping still deferred |
+| Q02 | OPEN — PH03/04 required |
+| Q03 / M02 | OPEN |
+
+Separate ph02-geometry-v1 factory uses the already admitted private compiler exception, no new SDK or owner edge, no native handle leak, no step/snapshot/motor/contact API. Fixed cuboid/ball/capsule, dynamic unit cuboids with identity local rotation and solid centers on local X, 32 bodies/64 colliders/8 per body, explicit finite limits, positive dynamic density 0.01..100, sensor zero density. Dynamic collider edits rejected. Direct registry query O(n), explicit propagation, bilateral masks and sensor predicate, exact insertion-order tie; no hidden step. PH01 remains a separate bounded profile. This is not general gameplay or structural qualification.
+
+Final engineering acceptance does not assert separate human sign-off. Main integration pending only documentary handoff and guarded ref update.
