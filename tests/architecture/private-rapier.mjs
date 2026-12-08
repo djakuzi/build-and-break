@@ -116,13 +116,36 @@ const denied = new Set([
   'Intl',
 ]);
 
-
 // PH01 public seam: exact named import and export topology, no generated type
 // aliases in the authored public contract or inferred public return signatures.
 function inspectPublicSeam(root, issue) {
-  const values = ["preparePhysicsRuntime","getPhysicsRuntimeStatus","createPhysicsWorld","restorePhysicsWorld"];
-  const types = ["tPhysicsProfile","tPhysicsRuntimeStatus","iPhysicsBodyRef","iPhysicsColliderRef","iPhysicsJointRef","iPhysicsBodyKey","iPhysicsColliderKey","iPhysicsJointKey","iPhysicsSnapshot","iPhysicsAssociations","iPhysicsCapturedWorld","iPhysicsRestoredWorld","iPhysicsWorld"];
-  const paths = [publicPhysicsConsumer, publicPhysicsTypes, publicPhysicsEntry, 'engine/src/index.ts'];
+  const values = [
+    'preparePhysicsRuntime',
+    'getPhysicsRuntimeStatus',
+    'createPhysicsWorld',
+    'restorePhysicsWorld',
+  ];
+  const types = [
+    'tPhysicsProfile',
+    'tPhysicsRuntimeStatus',
+    'iPhysicsBodyRef',
+    'iPhysicsColliderRef',
+    'iPhysicsJointRef',
+    'iPhysicsBodyKey',
+    'iPhysicsColliderKey',
+    'iPhysicsJointKey',
+    'iPhysicsSnapshot',
+    'iPhysicsAssociations',
+    'iPhysicsCapturedWorld',
+    'iPhysicsRestoredWorld',
+    'iPhysicsWorld',
+  ];
+  const paths = [
+    publicPhysicsConsumer,
+    publicPhysicsTypes,
+    publicPhysicsEntry,
+    'engine/src/index.ts',
+  ];
   const files = new Map();
   for (const path of paths) {
     const full = join(root, path);
@@ -130,21 +153,45 @@ function inspectPublicSeam(root, issue) {
       issue('PRIVATE_PUBLIC_PATH_MISSING', path);
       continue;
     }
-    files.set(path, ts.createSourceFile(full, readFileSync(full, 'utf8'), ts.ScriptTarget.ES2022, true));
+    files.set(
+      path,
+      ts.createSourceFile(full, readFileSync(full, 'utf8'), ts.ScriptTarget.ES2022, true),
+    );
   }
   if (files.size !== paths.length) return;
-  const same = (a,b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-  const named = (clause) => clause && ts.isNamedImports(clause)
-    ? clause.elements.map((x) => x.propertyName || x.isTypeOnly ? '' : x.name.text) : [];
+  const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  const named = (clause) =>
+    clause && ts.isNamedImports(clause)
+      ? clause.elements.map((x) => (x.propertyName || x.isTypeOnly ? '' : x.name.text))
+      : [];
   const consumer = files.get(publicPhysicsConsumer);
   const imports = consumer.statements.filter(ts.isImportDeclaration);
-  const generated = imports.filter((x) => x.moduleSpecifier.text === '../backend/rapier.generated.js');
+  const generated = imports.filter(
+    (x) => x.moduleSpecifier.text === '../backend/rapier.generated.js',
+  );
   const authored = imports.filter((x) => x.moduleSpecifier.text === './world.types');
-  if (imports.length !== 2 || generated.length !== 1 || authored.length !== 1 ||
-      generated[0].importClause?.isTypeOnly || generated[0].importClause?.name ||
-      !same(named(generated[0].importClause?.namedBindings), ['createOwnedWorld','getRuntimeStatus','prepareRuntime','restoreOwnedWorld']) ||
-      !authored[0].importClause?.isTypeOnly || authored[0].importClause?.name ||
-      !same(named(authored[0].importClause?.namedBindings), ['iPhysicsRestoredWorld','iPhysicsSnapshot','iPhysicsWorld','tPhysicsProfile','tPhysicsRuntimeStatus']))
+  if (
+    imports.length !== 2 ||
+    generated.length !== 1 ||
+    authored.length !== 1 ||
+    generated[0].importClause?.isTypeOnly ||
+    generated[0].importClause?.name ||
+    !same(named(generated[0].importClause?.namedBindings), [
+      'createOwnedWorld',
+      'getRuntimeStatus',
+      'prepareRuntime',
+      'restoreOwnedWorld',
+    ]) ||
+    !authored[0].importClause?.isTypeOnly ||
+    authored[0].importClause?.name ||
+    !same(named(authored[0].importClause?.namedBindings), [
+      'iPhysicsRestoredWorld',
+      'iPhysicsSnapshot',
+      'iPhysicsWorld',
+      'tPhysicsProfile',
+      'tPhysicsRuntimeStatus',
+    ])
+  )
     issue('PRIVATE_PUBLIC_IMPORT_POLICY', publicPhysicsConsumer);
   const signatures = {
     preparePhysicsRuntime: 'Promise<void>',
@@ -161,35 +208,70 @@ function inspectPublicSeam(root, issue) {
     }
     const isExport = s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
     if (!isExport) {
-      if (s.name.text !== 'validateProfile') issue('PRIVATE_PUBLIC_COMPOSITION_POLICY', s.name.text);
+      if (s.name.text !== 'validateProfile')
+        issue('PRIVATE_PUBLIC_COMPOSITION_POLICY', s.name.text);
       continue;
     }
     exported.push(s.name.text);
-    if (!Object.hasOwn(signatures,s.name.text) || s.type?.getText(consumer) !== signatures[s.name.text])
+    if (
+      !Object.hasOwn(signatures, s.name.text) ||
+      s.type?.getText(consumer) !== signatures[s.name.text]
+    )
       issue('PRIVATE_PUBLIC_SIGNATURE', s.name.text);
   }
-  if (!same(exported,values)) issue('PRIVATE_PUBLIC_EXPORT_POLICY', publicPhysicsConsumer);
+  if (!same(exported, values)) issue('PRIVATE_PUBLIC_EXPORT_POLICY', publicPhysicsConsumer);
   const contract = files.get(publicPhysicsTypes);
   const typeNames = [];
   for (const s of contract.statements) {
-    if ((!ts.isInterfaceDeclaration(s) && !ts.isTypeAliasDeclaration(s)) ||
-        !s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
+    if (
+      (!ts.isInterfaceDeclaration(s) && !ts.isTypeAliasDeclaration(s)) ||
+      !s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    )
       issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
     else typeNames.push(s.name.text);
   }
-  if (!same(typeNames,types)) issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
-  const typeEdges = extractTsEdges(publicPhysicsTypes,contract.text);
-  if (typeEdges.edges.length || typeEdges.issues.length) issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
+  if (!same(typeNames, types)) issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
+  const typeEdges = extractTsEdges(publicPhysicsTypes, contract.text);
+  if (typeEdges.edges.length || typeEdges.issues.length)
+    issue('PRIVATE_PUBLIC_TYPE_POLICY', publicPhysicsTypes);
   for (const [path, expected] of [
-    [publicPhysicsEntry, [['./world/createPhysicsWorld',false,values],['./world/world.types',true,types]]],
-    ['engine/src/index.ts', [['./time/index',false,['createFixedStep','getNextTick']],['./time/index',true,['iFixedStep']],['./physics/index',false,values],['./physics/index',true,types]]],
+    [
+      publicPhysicsEntry,
+      [
+        ['./world/createPhysicsWorld', false, values],
+        ['./world/world.types', true, types],
+      ],
+    ],
+    [
+      'engine/src/index.ts',
+      [
+        ['./time/index', false, ['createFixedStep', 'getNextTick']],
+        ['./time/index', true, ['iFixedStep']],
+        ['./physics/index', false, values],
+        ['./physics/index', true, types],
+      ],
+    ],
   ]) {
     const statements = files.get(path).statements;
-    const valid = statements.length === expected.length && expected.every(([module,isType,names]) =>
-      statements.some((s) => ts.isExportDeclaration(s) && s.moduleSpecifier?.text === module &&
-        s.isTypeOnly === isType && s.exportClause && ts.isNamedExports(s.exportClause) &&
-        same(s.exportClause.elements.map((x) => x.propertyName || x.isTypeOnly ? '' : x.name.text),names)));
-    if (!valid) issue('PRIVATE_PUBLIC_EXPORT_POLICY',path);
+    const valid =
+      statements.length === expected.length &&
+      expected.every(([module, isType, names]) =>
+        statements.some(
+          (s) =>
+            ts.isExportDeclaration(s) &&
+            s.moduleSpecifier?.text === module &&
+            s.isTypeOnly === isType &&
+            s.exportClause &&
+            ts.isNamedExports(s.exportClause) &&
+            same(
+              s.exportClause.elements.map((x) =>
+                x.propertyName || x.isTypeOnly ? '' : x.name.text,
+              ),
+              names,
+            ),
+        ),
+      );
+    if (!valid) issue('PRIVATE_PUBLIC_EXPORT_POLICY', path);
   }
 }
 
