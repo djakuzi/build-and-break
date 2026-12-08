@@ -1505,3 +1505,303 @@ function simulationReadState(
   if (simulationNorm(localComMeters) > 0.0004) throw Error('Invalid simulation center of mass');
   return Object.freeze({ kind: 'dynamic', ...common, massKg, localComMeters });
 }
+
+interface iSimulationBodyEntry {
+  readonly native: RAPIER.RigidBody;
+  readonly descriptor: iSimulationBodyDescriptor;
+}
+interface iSimulationColliderEntry {
+  readonly native: RAPIER.Collider;
+  readonly body: iSimulationBodyRef;
+  readonly descriptor: iSimulationColliderDescriptor;
+}
+
+function simulationVerifyConfig(world: RAPIER.World, config: iSimulationConfig): void {
+  const gravity = world.gravity;
+  const expected = config.baseGravityMetersPerSecondSquared;
+  const dt = 1 / (60 * config.substeps);
+  if (
+    !Number.isFinite(world.timestep) ||
+    world.timestep < dt - 0.00000001 ||
+    world.timestep > dt + 0.00000001 ||
+    !simulationMatches(gravity, expected.x, expected.y, expected.z) ||
+    world.numSolverIterations !== 4 ||
+    world.maxCcdSubsteps !== 1
+  )
+    throw Error('Native simulation config mismatch');
+}
+
+// Both resources are independently owned. Attempt each release at most once.
+function simulationRelease(world: RAPIER.World, queue: RAPIER.EventQueue | undefined): void {
+  let failed = false;
+  if (queue !== undefined) {
+    try {
+      queue.free();
+    } catch {
+      failed = true;
+    }
+  }
+  try {
+    world.free();
+  } catch {
+    failed = true;
+  }
+  if (failed) throw Error('Simulation resource disposal failed');
+}
+
+function createSimulationRegistry(
+  world: RAPIER.World,
+  queue: RAPIER.EventQueue,
+  config: iSimulationConfig,
+): iPhysicsSimulationWorld {
+  let state: 'ready' | 'faulted' | 'disposed' = 'ready';
+  let stepIndex = 0;
+  const bodies = new Map<iSimulationBodyRef, iSimulationBodyEntry>();
+  const colliders = new Map<iSimulationColliderRef, iSimulationColliderEntry>();
+  const colliderHandles = new Map<number, iSimulationColliderRef>();
+
+  function live(): void {
+    if (state !== 'ready') throw Error('Simulation world not ready');
+  }
+  function bodyEntry(ref: iSimulationBodyRef): iSimulationBodyEntry {
+    live();
+    const entry = bodies.get(ref);
+    if (!entry) throw Error('Invalid simulation body reference');
+    return entry;
+  }
+  function dynamicEntry(ref: iSimulationBodyRef): iSimulationBodyEntry {
+    const entry = bodyEntry(ref);
+    if (entry.descriptor.kind !== 'dynamic') throw Error('Dynamic simulation body required');
+    return entry;
+  }
+  function checked<T>(operation: () => T): T {
+    try {
+      return operation();
+    } catch {
+      state = 'faulted';
+      throw Error('Simulation world integrity fault');
+    }
+  }
+  function verify(): void {
+    simulationVerifyConfig(world, config);
+    if (
+      world.bodies.len() !== bodies.size ||
+      world.colliders.len() !== colliders.size ||
+      colliderHandles.size !== colliders.size ||
+      world.impulseJoints.len() !== 0 ||
+      world.multibodyJoints.len() !== 0
+    )
+      throw Error('Simulation registry count mismatch');
+    const handles = new Set<number>();
+    for (const entry of bodies.values()) {
+      const n = entry.native;
+      const d = entry.descriptor;
+      if (
+        !n.isValid() ||
+        !Number.isFinite(n.handle) ||
+        handles.has(n.handle) ||
+        (d.kind === 'fixed' ? !n.isFixed() : !n.isDynamic()) ||
+        n.gravityScale() !== d.gravityScale
+      )
+        throw Error('Simulation body integrity');
+      handles.add(n.handle);
+      simulationReadState(n, d);
+    }
+    for (const [ref, entry] of colliders) {
+      const n = entry.native;
+      const d = entry.descriptor;
+      const owner = bodies.get(entry.body);
+      if (
+        !owner ||
+        !n.isValid() ||
+        !Number.isFinite(n.handle) ||
+        colliderHandles.get(n.handle) !== ref ||
+        n.parent()?.handle !== owner.native.handle ||
+        n.isSensor() !== d.sensor ||
+        n.collisionGroups() !== simulationPackedGroups(d.collisionGroups) ||
+        n.solverGroups() !== simulationPackedGroups(d.solverGroups)
+      )
+        throw Error('Simulation collider integrity');
+    }
+  }
+  function pair(a: number, b: number): readonly [iSimulationColliderRef, iSimulationColliderRef] {
+    const ar = colliderHandles.get(a), br = colliderHandles.get(b);
+    if (!ar || !br || ar === br) throw Error('Unmapped simulation collider pair');
+    return Object.freeze([ar, br] as const);
+  }
+  function attach(
+    body: iSimulationBodyRef,
+    owner: iSimulationBodyEntry,
+    descriptor: iSimulationColliderDescriptor,
+  ): iSimulationColliderRef {
+    const native = world.createCollider(simulationNativeCollider(descriptor), owner.native);
+    if (!Number.isFinite(native.handle) || colliderHandles.has(native.handle))
+      throw Error('Invalid simulation collider handle');
+    const ref: iSimulationColliderRef = Object.freeze({ kind: 'simulation-collider' });
+    colliders.set(ref, { native, body, descriptor });
+    colliderHandles.set(native.handle, ref);
+    return ref;
+  }
+  const lifecycle: iPhysicsSimulationWorld = {
+    status() {
+      return state;
+    },
+    config() {
+      live();
+      return checked(() => {
+        simulationVerifyConfig(world, config);
+        return config;
+      });
+    },
+    counts() {
+      live();
+      return checked(() => {
+        verify();
+        return Object.freeze({ bodies: bodies.size, colliders: colliders.size });
+      });
+    },
+    createBody(value) {
+      live();
+      if (stepIndex !== 0 || bodies.size >= 32)
+        throw Error('Simulation topology closed or body capacity reached');
+      const descriptor = simulationBody(value);
+      if (colliders.size + descriptor.colliders.length > 64)
+        throw Error('Simulation collider capacity reached');
+      return checked(() => {
+        verify();
+        const p = descriptor.positionMeters;
+        const v = descriptor.linearVelocityMetersPerSecond;
+        const nativeDescriptor =
+          descriptor.kind === 'fixed'
+            ? RAPIER.RigidBodyDesc.fixed().setTranslation(p.x, p.y, p.z).setGravityScale(0)
+            : RAPIER.RigidBodyDesc.dynamic()
+                .setTranslation(p.x, p.y, p.z)
+                .setLinvel(v.x, v.y, v.z)
+                .setLinearDamping(0)
+                .setAngularDamping(0)
+                .setGravityScale(descriptor.gravityScale)
+                .setCanSleep(descriptor.canSleep);
+        const native = world.createRigidBody(nativeDescriptor);
+        const body: iSimulationBodyRef = Object.freeze({ kind: 'simulation-body' });
+        const owner: iSimulationBodyEntry = { native, descriptor };
+        bodies.set(body, owner);
+        const refs = descriptor.colliders.map((child) => attach(body, owner, child));
+        if (descriptor.kind === 'dynamic') native.recomputeMassPropertiesFromColliders();
+        verify();
+        return Object.freeze({ body, colliders: Object.freeze(refs) });
+      });
+    },
+    readBodyState(body) {
+      const entry = bodyEntry(body);
+      return checked(() => {
+        verify();
+        return simulationReadState(entry.native, entry.descriptor);
+      });
+    },
+    replaceContinuousEffects(body, forceNewtons, torqueNewtonMeters, wake) {
+      const entry = dynamicEntry(body);
+      const force = simulationVector(forceNewtons, 100);
+      const torque = simulationVector(torqueNewtonMeters, 100);
+      const shouldWake = geometryBoolean(wake);
+      checked(() => {
+        verify();
+        const native = entry.native;
+        native.resetForces(false);
+        native.resetTorques(false);
+        native.addForce(force, shouldWake);
+        native.addTorque(torque, shouldWake);
+        simulationVerifyEffect(native.userForce(), force);
+        simulationVerifyEffect(native.userTorque(), torque);
+        verify();
+      });
+    },
+    applyImpulse(body, impulseNewtonSeconds, wake) {
+      const entry = dynamicEntry(body);
+      const impulse = simulationVector(impulseNewtonSeconds, 20);
+      const shouldWake = geometryBoolean(wake);
+      checked(() => {
+        verify();
+        entry.native.applyImpulse(impulse, shouldWake);
+        verify();
+      });
+    },
+    sleep(body) {
+      const entry = dynamicEntry(body);
+      if (!entry.descriptor.canSleep) throw Error('Simulation body cannot sleep');
+      checked(() => {
+        verify();
+        entry.native.sleep();
+        if (!entry.native.isSleeping()) throw Error('Native simulation sleep failed');
+        verify();
+      });
+    },
+    setBodyTranslationAndLinearVelocity(body, positionMeters, velocityMetersPerSecond, wake) {
+      const entry = dynamicEntry(body);
+      const position = simulationVector(positionMeters, 100);
+      const velocity = simulationVector(velocityMetersPerSecond, 10);
+      const shouldWake = geometryBoolean(wake);
+      checked(() => {
+        verify();
+        entry.native.setTranslation(position, shouldWake);
+        entry.native.setLinvel(velocity, shouldWake);
+        verify();
+      });
+    },
+    step() {
+      live();
+      if (stepIndex === Number.MAX_SAFE_INTEGER) throw Error('Simulation step index overflow');
+      return checked(() => {
+        verify();
+        world.step(queue);
+        verify();
+        const next = stepIndex + 1;
+        const observation = simulationObserve(world, queue, colliders, pair, next);
+        stepIndex = next;
+        return observation;
+      });
+    },
+    dispose() {
+      if (state === 'disposed') return;
+      state = 'disposed';
+      try {
+        simulationRelease(world, queue);
+      } finally {
+        bodies.clear();
+        colliders.clear();
+        colliderHandles.clear();
+      }
+    },
+  };
+  return Object.freeze(lifecycle);
+}
+
+function simulationVerifyEffect(actual: iGeometryVector, expected: iGeometryVector): void {
+  const value = simulationVector(actual);
+  const delta = {
+    x: value.x - expected.x,
+    y: value.y - expected.y,
+    z: value.z - expected.z,
+  };
+  if (simulationNorm(delta) > 0.0001 + 0.001 * simulationNorm(expected))
+    throw Error('Native simulation effect mismatch');
+}
+
+export function createOwnedSimulationWorld(value: iSimulationConfig): iPhysicsSimulationWorld {
+  if (readiness !== 'ready') throw Error('Physics runtime not ready');
+  const config = simulationConfig(value);
+  const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });
+  let queue: RAPIER.EventQueue | undefined;
+  try {
+    world.timestep = 1 / (60 * config.substeps);
+    simulationVerifyConfig(world, config);
+    queue = new RAPIER.EventQueue(false);
+    return createSimulationRegistry(world, queue, config);
+  } catch {
+    try {
+      simulationRelease(world, queue);
+    } catch {
+      throw Error('Simulation world acquisition and cleanup failed');
+    }
+    throw Error('Simulation world acquisition failed');
+  }
+}
