@@ -5,6 +5,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
 import { classify } from './boundary-policy.mjs';
+import { privateSource } from './private-rapier.mjs';
 
 const require = createRequire(import.meta.url);
 const tsLib = realpathSync(dirname(require.resolve('typescript')));
@@ -179,7 +180,7 @@ export function inspectHeadlessDeclarations(rootPath, scan) {
         : p;
   for (const [context, configPath] of Object.entries(configPaths)) {
     const roots = sourceFiles
-      .filter((p) => p.startsWith(context + '/src/'))
+      .filter((p) => p.startsWith(context + '/src/') && p !== privateSource)
       .map((p) => join(root, p))
       .sort();
     if (!roots.length) {
@@ -238,6 +239,8 @@ export function inspectHeadlessDeclarations(rootPath, scan) {
         continue;
       }
       if (within(tsLib, real)) continue;
+      if (display(real) === privateSource)
+        issues.push({ context, code: 'HEADLESS_PRIVATE_SOURCE', to: display(real) });
       if (!sourceFiles.includes(display(real)))
         issues.push({ context, code: 'HEADLESS_INPUT_UNSCANNED', to: display(real) });
       for (const d of [...globalDeclarations(sf), ...restrictedGlobalUses(sf, checker)])

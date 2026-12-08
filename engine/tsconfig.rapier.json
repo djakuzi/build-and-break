@@ -1,17 +1,11 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "lib": [
-      "ES2022",
-      "ESNext.Disposable",
-      "DOM"
-    ],
+    "lib": ["ES2022", "ESNext.Disposable", "DOM"],
     "types": [],
     "noEmit": false,
     "declaration": true,
     "noEmitOnError": true
   },
-  "files": [
-    "src/physics/backend/rapier.adapter.ts"
-  ]
+  "files": ["src/physics/backend/rapier.adapter.ts"]
 }

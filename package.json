@@ -30,8 +30,8 @@
     "vue-tsc": "3.4.0"
   },
   "scripts": {
-    "dev": "vite --config apps/client/vite.config.ts",
-    "build": "vite build --config apps/client/vite.config.ts",
+    "dev": "node tests/architecture/private-rapier.mjs --check && vite --config apps/client/vite.config.ts",
+    "build": "node tests/architecture/private-rapier.mjs --check && vite build --config apps/client/vite.config.ts",
     "preview": "vite preview --config apps/client/vite.config.ts",
     "typecheck:engine": "node tests/foundation/typecheck.mjs engine",
     "typecheck:game": "node tests/foundation/typecheck.mjs game",
@@ -39,7 +39,7 @@
     "typecheck:tools": "node tests/foundation/typecheck.mjs tools",
     "typecheck:tests": "node tests/foundation/typecheck.mjs tests",
     "typecheck": "node tests/foundation/typecheck.mjs foundation",
-    "test": "node tests/foundation/required-vitest.mjs",
+    "test": "node tests/architecture/private-rapier.mjs --check && node tests/foundation/required-vitest.mjs",
     "test:e2e": "node tests/foundation/test-e2e.fixtures.mjs",
     "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check \"**/*.{ts,mts,vue,mjs,js,json,html}\"",

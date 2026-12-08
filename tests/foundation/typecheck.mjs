@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
+import { inspectPrivateRapier } from '../architecture/private-rapier.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 const contexts = {
@@ -37,6 +38,11 @@ function execute(bin, args) {
 }
 function compile(name) {
   const [config, bin, sourceRoot] = contexts[name];
+  if (name === 'engine') {
+    const { outputs: _outputs, ...privateRapier } = inspectPrivateRapier(root, true);
+    console.log('F10_PRIVATE_TYPECHECK ' + JSON.stringify(privateRapier));
+    if (privateRapier.status !== 'PASS') return emit(name, 'FAIL', { reason: 'PRIVATE_COMPILER_BOUNDARY' });
+  }
   if (sourceRoot) {
     const path = join(root, config);
     const parsed = ts.readConfigFile(path, ts.sys.readFile);

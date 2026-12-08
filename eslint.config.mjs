@@ -80,7 +80,9 @@ export default [
   })),
   {
     files: ['engine/src/physics/backend/rapier.adapter.ts'],
-    languageOptions: { parserOptions: { project: './engine/tsconfig.rapier.json', tsconfigRootDir: root } },
+    languageOptions: {
+      parserOptions: { project: './engine/tsconfig.rapier.json', tsconfigRootDir: root },
+    },
     rules: typedRules,
   },
   prettier,
