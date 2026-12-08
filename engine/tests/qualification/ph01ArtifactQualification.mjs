@@ -252,14 +252,26 @@ try {
   const disposable = run(
     'es-disposable-types',
     process.execPath,
-    [tsc, '-p', 'tsconfig.json', '--pretty', 'false', '--listFiles', '--lib', 'ES2022,ESNext.Disposable'],
+    [
+      tsc,
+      '-p',
+      'tsconfig.json',
+      '--pretty',
+      'false',
+      '--listFiles',
+      '--lib',
+      'ES2022,ESNext.Disposable',
+    ],
     true,
   );
   const admittedTypes = reportTypes(disposable, 'ES2022+ESNext.Disposable');
-  emit('DECLARATION_HASHES', declarationPaths.map((path) => ({
-    path,
-    sha256: hash(readFileSync(join(pkgRoot, path))),
-  })));
+  emit(
+    'DECLARATION_HASHES',
+    declarationPaths.map((path) => ({
+      path,
+      sha256: hash(readFileSync(join(pkgRoot, path))),
+    })),
+  );
 
   copyFileSync(join(here, 'ph01NativeProbe.mjs'), join(scratch, 'probe.mjs'));
   writeFileSync(
