@@ -662,6 +662,9 @@ export interface iPhysicsGeometryWorld {
   dispose(): void;
 }
 
+function geometryIsArray(value: unknown): boolean {
+  return Array.isArray(value);
+}
 function geometryNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value) || value < min || value > max) throw Error('Invalid geometry number');
   return value;
@@ -877,7 +880,7 @@ function createGeometryRegistry(world: RAPIER.World) {
       live();
       if (
         (kind !== 'fixed' && kind !== 'dynamic') ||
-        !Array.isArray(descriptors) ||
+        !geometryIsArray(descriptors) ||
         descriptors.length > 8 ||
         bodies.size >= 32 ||
         colliders.size + descriptors.length > 64
