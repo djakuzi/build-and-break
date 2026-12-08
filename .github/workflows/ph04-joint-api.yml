@@ -1,4 +1,4 @@
-name: PH04 passive joint lifetime qualification (temporary)
+name: PH04 public seam consumer inventory (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 36dadcdca67e2b343593c31bf6b14cbf63147573
+          ref: e22ae66739e6b6046364dd1a11e9e59373fa177b
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "36dadcdca67e2b343593c31bf6b14cbf63147573"
+          test "$(git rev-parse HEAD)" = "e22ae66739e6b6046364dd1a11e9e59373fa177b"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,31 +54,76 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Passive joint lifetime and focused regression
+      - name: Tracked consumer inventory and baseline verification
         shell: bash
         run: |
           set -uo pipefail
-          node --check engine/tests/qualification/ph04PassiveJointLifetime.mjs || exit 1
-          node --input-type=module <<'JS'
-          import {readFileSync} from 'node:fs';
-          import prettier from 'prettier';
-          const path='engine/tests/qualification/ph04PassiveJointLifetime.mjs';
-          const source=readFileSync(path,'utf8');
-          const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
-          if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          inventory=0
+          node --input-type=module <<'JS' || inventory=$?
+          import assert from 'node:assert/strict';
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync,realpathSync,lstatSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {createBoundaryResolver} from './tests/architecture/boundary-resolver.mjs';
+          import {classify} from './tests/architecture/boundary-policy.mjs';
+          const root=realpathSync('.');
+          const tracked=execFileSync('git',['ls-files','-z'],{encoding:'utf8',maxBuffer:16*1024*1024}).split('\0').filter(Boolean).sort();
+          assert.equal(new Set(tracked).size,tracked.length);
+          const code=tracked.filter(p=>/\.(?:[cm]?[jt]sx?|vue|json|html|ya?ml)$/i.test(p));
+          const patterns={
+           publicPhysics:/\b(?:preparePhysicsRuntime|getPhysicsRuntimeStatus|createPhysicsWorld|createPhysicsGeometryWorld|createPhysicsSimulationWorld|restorePhysicsWorld|iPhysicsWorld|iPhysicsGeometryWorld|iPhysicsSimulationWorld|iPhysicsBodyRef|iPhysicsJointRef|iSimulationBodyRef|iSimulationConfig)\b/,
+           privatePhysics:/rapier\.(?:adapter|generated)|qualificationWorld|createOwned(?:World|GeometryWorld|SimulationWorld)|@dimforge\/rapier3d-compat/,
+           engineAlias:/@engine(?:\b|\/)/,
+           gameAlias:/@game(?:\b|\/)/,
+           profiles:/ph01-x-axis-v1|ph02-geometry-v1|ph03-simulation-v1|ph04-passive-joint-v1/,
+           seamPolicy:/PRIVATE_PUBLIC_|private-rapier\.mjs|publicPhysicsConsumer|publicPhysicsTypes|publicPhysicsEntry/,
+           qualificationHarness:/ph0[123][A-Za-z]*(?:Public|public|Lifetime|HandleReuse|Snapshot|Simulation|Geometry)|(?:public|private|hidden).*(?:physics|rapier)|(?:physics|rapier).*(?:negative|fault|public)/i
+          };
+          const matches=[],skipped=[];
+          for(const p of code){
+           const st=lstatSync(p);
+           if(!st.isFile()||st.isSymbolicLink()){skipped.push(p);continue}
+           const s=readFileSync(p,'utf8'),categories=Object.entries(patterns).filter(([,r])=>r.test(s)).map(([k])=>k);
+           if(categories.length)matches.push({path:p,categories});
+          }
+          const scan=createBoundaryResolver(root).scan();
+          const seam=['engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','engine/src/physics/index.ts','engine/src/index.ts','engine/src/physics/backend/rapier.adapter.ts','engine/src/physics/backend/rapier.generated.d.ts','engine/src/physics/backend/rapier.generated.js'];
+          const generated=seam[6];
+          const prod=tracked.filter(p=>/^(?:engine\/src|game\/src|apps\/client\/src)\//.test(p)&&/\.(?:ts|vue)$/i.test(p)&&classify(p).owner!=='nonproduction');
+          const unscanned=prod.filter(p=>!scan.files.includes(p));
+          const untrackedScanned=scan.files.filter(p=>!tracked.includes(p));
+          const graph=scan.edges.filter(e=>e.allowed&&!e.external&&e.to);
+          graph.push({from:seam[5],to:seam[4],kind:'runtime',syntax:'verified-generated-source',allowed:true,external:false});
+          const reach=(seeds,allowedKinds)=>{
+           const reached=new Set(seeds);let changed=true;
+           while(changed){changed=false;for(const e of graph)if(allowedKinds.includes(e.kind)&&reached.has(e.to)&&!reached.has(e.from)){reached.add(e.from);changed=true}}
+           return [...reached].sort();
+          };
+          const outside=p=>!p.startsWith('engine/src/');
+          const direct=graph.filter(e=>seam.includes(e.to)&&outside(e.from));
+          const all=reach(seam,['runtime','type']).filter(outside);
+          const runtime=reach(seam,['runtime']).filter(outside);
+          const type=reach(seam,['type']).filter(outside);
+          const physicsOnly=reach(seam.filter(p=>p!=='engine/src/index.ts'),['runtime','type']).filter(outside);
+          const report={head:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),tracked:tracked.length,code:code.length,skipped,production:prod.length,scanFiles:scan.files,edges:scan.edges,issues:scan.issues,scanStatus:scan.status,unscanned,untrackedScanned,direct,all,runtime,type,physicsOnly,generatedJsSeparate:tracked.includes(generated)&&!scan.files.includes(generated),matches,scope:'TRACKED_LITERAL_CANDIDATES_AND_RESOLVED_PRODUCTION_EDGES'};
+          console.log('PH04_CONSUMER_INVENTORY '+JSON.stringify(report));
+          assert.equal(scan.status,'SOURCE_EDGE_SCAN_ONLY');assert.deepEqual(scan.issues,[]);
+          assert.deepEqual(skipped,[]);assert.deepEqual(unscanned,[]);assert.deepEqual(untrackedScanned,[]);
+          assert.equal(report.generatedJsSeparate,true);
+          assert.ok(seam.filter(p=>p!==generated).every(p=>scan.files.includes(p)));
+          console.log('PH04_CONSUMER_DISPOSITION '+JSON.stringify({status:'PASS',tracked:tracked.length,code:code.length,scanned:scan.files.length,edges:scan.edges.length,matched:matches.length,outsideConsumers:all.length}));
           JS
-          projection_code=$?
-          test "$projection_code" -eq 0 || exit "$projection_code"
-          frames=0
-          node engine/tests/qualification/ph04JointFrames.mjs || frames=$?
-          printf 'F10_GATE joint-frames %s\n' "$frames"
-          inertia=0
-          node engine/tests/qualification/ph04EffectiveMassInertia.mjs || inertia=$?
-          printf 'F10_GATE effective-mass-inertia %s\n' "$inertia"
+          printf 'F10_GATE consumer-inventory %s\n' "$inventory"
+          private=0
+          node tests/architecture/private-rapier.mjs --check || private=$?
+          printf 'F10_GATE private %s\n' "$private"
+          architecture=0
+          npm run architecture:check:actual || architecture=$?
+          printf 'F10_GATE architecture-actual %s\n' "$architecture"
           lifetime=0
           node engine/tests/qualification/ph04PassiveJointLifetime.mjs || lifetime=$?
           printf 'F10_GATE passive-joint-lifetime %s\n' "$lifetime"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          test "$frames" -eq 0 && test "$inertia" -eq 0 && test "$lifetime" -eq 0
+          test "$inventory" -eq 0 && test "$private" -eq 0 && test "$architecture" -eq 0 && test "$lifetime" -eq 0
