@@ -18,3 +18,26 @@ Fixture source grant arithmetic uses BigInt nJ, exact efficiency 3/4, aux fixed1
 - Run Node24.23.0 and actual Chromium through existing temporary hosted tooling (pure JS, no native world allocation); same ordered check names/results, no browser errors/external. Existing package/lock unchanged; no Jolt install. This is separate from native regression; no full32 gates claimed. PHY-A10/11 and Q02 remain open even if arithmetic passes.
 
 Next: actual results, explicit numerical limitations and native parameter-bound review. Fallback dependency lease remains separately gated.
+
+
+## Actual exact arithmetic qualification — scoped PASS
+
+Exact source 3d136944e97de84da0c39759cceff9625f71f4ef, temporary workflow a1e6c37b8e5b4cba7e872e5da26d6273e06b47e4, [CI 48187218051](https://github.com/djakuzi/build-and-break/actions/runs/48187218051), job147905373201. Actual F10_GATE exact-energy-reservation 0, disposition PH04_6G_CONDITIONAL_EXACT_ARITHMETIC_ONLY PASS. Exact dependency regeneration/install and artifact verification passed; unchanged Rapier0.21.0 Apache-2.0, lock SHA256 efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d, WASM SHA256 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b. No solver imported by this runner. Node and Chromium159.0.8154.6 each1052/1052 named checks PASS, identical ordered names and observations, failures=[], browser errors/external=[]. No hosted format projection emitted; not a full repository formatting or regression gate.
+
+| Evidence per environment | Actual |
+| --- | ---: |
+| Exact dyadic grid | 150 |
+| Deterministic generated triples | 256 |
+| Binary64 edge triples | 15 |
+| Three-device ledger scenarios | 9 |
+| Naive Number ceil below exact reserve | 8 of 421 |
+| Naive Number ceil above exact reserve | 0 of 421 |
+| Maximum observed naive shortfall (nJ) | 1 |
+
+Every admitted arithmetic triple satisfies the independent minimal integer ceiling check and monotonicity check; invalid bounds and grants, maximum-safe-integer cap, auxiliary-only budget, overcommit, invalid identity/device/tick/index, repeat reservation, over-settlement and closed-scope controls pass. Exact settlement conservation holds in the modeled integer ledger; negative work does not reduce debit. Conversion thirds and electrical rounding thirds explicitly reconcile the arithmetic debit. These are fixture results, not approved gameplay rounding/loss rules, route allocation or actual native work evidence. No P4–P7 production integration.
+
+For admitted represented binary64 x, the decode formula is exact (including subnormal values and signed zero). With D=2^1074, integer numerator n=10^9*(j*r*D+h*j*j), denominator d=D^3>0, integer division of (n+d-1)/d gives q satisfying q*d>=n and, for q>0, (q-1)*d<n. This establishes minimal conservative rounding of the exact mathematical expression for supplied nonnegative bounds. Monotonicity follows from nonnegative coefficients. It does NOT prove that input bounds enclose native physical parameters. In particular, rounded-down decimal inputs, native f32 impulse conversion, inverse inertia/axis variation, rate readback errors and reaction/solver residual remain separate obligations; no empirical error ceiling can substitute for independently justified pre-effect bounds. Eight observed Number shortfalls demonstrate a concrete failure mechanism in naive arithmetic, not its worst possible error outside these cases.
+
+## Next boundary
+
+PH04.6G arithmetic PASS; PHY-A10 PARTIAL/BLOCKED, PHY-A11 PARTIAL/BLOCKED, Q02/Q03/M02 OPEN. PH04.6H should review independently defensible parameter enclosure (binary64-to-f32 outward interval, per-body rate bounds and effective inverse mass/inertia, actual public native input/readback limitations), separating formal arithmetic from unverified native execution. If native mapping cannot be justified, preserve blocker rather than treating exact arithmetic as a physical authorization. No production cap, BigInt API, fractional loss rule or solver switch approved. Jolt fallback dependency lease remains separately gated. No production/dependency/main change.
