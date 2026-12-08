@@ -1,6 +1,6 @@
 # PH01.3b.2a — Actual native handle identity and recycling observation
 
-**Status:** bounded verification candidate; PH01.3b and PH01 OPEN. Engine Physics / Verification. Input 1ea40e3794dbc671a43f00084c5f9109945d73c2, tree b96c2205ab1d1e1c082d010f6f079e4d59f93022; main 9cf22e3f272601ce7fe171282119a47bcbfb95f8. Stage11 IT03 M02, ARCH-PHY04, PHY-A02, TS-PER06, ARCH-PHYR07. Root and Engine AGENTS and historical source reviewed. Remote only; no public contract or production change.
+**Status:** bounded verification PASS; PH01.3b and PH01 OPEN. See [actual evidence](ph01-handle-reuse-evidence.md). Engine Physics / Verification. Input 1ea40e3794dbc671a43f00084c5f9109945d73c2, tree b96c2205ab1d1e1c082d010f6f079e4d59f93022; main 9cf22e3f272601ce7fe171282119a47bcbfb95f8. Stage11 IT03 M02, ARCH-PHY04, PHY-A02, TS-PER06, ARCH-PHYR07. Root and Engine AGENTS and historical source reviewed. Remote only; no public contract or production change.
 
 Sources: [joint/snapshot evidence](ph01-joint-snapshot-evidence.md), [lifetime evidence](ph01-world-lifetime-evidence.md), [6.8](../../../stages/06-architecture/08-physics-architecture.md), [8.11](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md).
 
@@ -9,3 +9,7 @@ Run repeated actual creation/removal for bodies/colliders/fixed impulse joints t
 Allowed leaves: this packet, `engine/tests/qualification/ph01HandleReuse.mjs`, future docs/project/workflow/sections/ph01-handle-reuse-evidence.md. Temporary workflow on stage11/ph01-hosted-verification only, .github/workflows/ph01-native-qualification.yml. No source, config, dependency, lock or policy changes. Exact existing PH01.3b.1 evidence preserved.
 
 Exit: fresh private compiler/output verification, both native environments with original and observation-only copy, repeated stale guards, restore identity comparison, observed full and partial handle patterns, no external browser request or errors, cleanup, formatter/lint and applicable root regression. Any absent expected pattern is an explicit negative or blocked observation; do not manufacture handles. Public Physics API review is separate next child; PH01.4 full acceptance remains. No main integration.
+
+## Observed disposition
+
+Final hosted run 47962474124 succeeded: 22 command gates exit0, Node/Chromium each 228 original and 228 observation-only checks, actual matching restore handle patterns and low-word repetition with distinct full handles. PH01.3b.2a DONE in isolated branch. See [actual evidence](ph01-handle-reuse-evidence.md). Next [public contract packet](ph01-public-physics-plan.md); PH01 and PHY-A01/A02 acceptance remain pending public integration and final qualification.
