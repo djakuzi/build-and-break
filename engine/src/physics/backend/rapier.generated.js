@@ -470,7 +470,8 @@ function geometryVector(value, min = -100, max = 100) {
     };
 }
 function geometryQuaternion(value) {
-    const { x, y, z, w } = value;
+    const { x, y, z } = geometryVector(value, -1.000001, 1.000001);
+    const w = geometryNumber(value.w, -1.000001, 1.000001);
     const n = (x * x + y * y + z * z + w * w) ** 0.5;
     geometryNumber(n, 0.999999, 1.000001);
     return { x: x / n, y: y / n, z: z / n, w: w / n };
