@@ -156,8 +156,24 @@ let server;
 try {
   const dist = join(root, 'node_modules/@dimforge/rapier3d-compat/dist');
   const required = {
-    'pipeline/world.d.ts': ['createRigidBody', 'createCollider', 'createImpulseJoint', 'removeRigidBody', 'removeImpulseJoint'],
-    'dynamics/impulse_joint.d.ts': ['setLocalFrame1', 'setLocalFrame2', 'setLimits', 'frameX1', 'frameX2', 'isValid', 'body1', 'body2', 'type'],
+    'pipeline/world.d.ts': [
+      'createRigidBody',
+      'createCollider',
+      'createImpulseJoint',
+      'removeRigidBody',
+      'removeImpulseJoint',
+    ],
+    'dynamics/impulse_joint.d.ts': [
+      'setLocalFrame1',
+      'setLocalFrame2',
+      'setLimits',
+      'frameX1',
+      'frameX2',
+      'isValid',
+      'body1',
+      'body2',
+      'type',
+    ],
     'dynamics/rigid_body_set.d.ts': ['forEach', 'len'],
     'geometry/collider_set.d.ts': ['forEach', 'len'],
     'dynamics/impulse_joint_set.d.ts': ['forEach', 'len'],
@@ -166,8 +182,14 @@ try {
   };
   for (const [path, names] of Object.entries(required)) {
     const declaration = readFileSync(join(dist, path), 'utf8');
-    emit('DECLARATIONS', {path, signatures: declaration.split('\n').filter(line => names.some(name => line.includes(name+'(')))});
-    for (const name of names) assert.ok(declaration.includes(name+'('), path+' missing '+name);
+    emit('DECLARATIONS', {
+      path,
+      signatures: declaration
+        .split('\n')
+        .filter((line) => names.some((name) => line.includes(name + '('))),
+    });
+    for (const name of names)
+      assert.ok(declaration.includes(name + '('), path + ' missing ' + name);
   }
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
@@ -242,7 +264,10 @@ try {
     assert.equal(result.bodyRemoves, 12);
     assert.deepEqual(result.cleanup, { ownedRemaining: 0, errors: [] });
   }
-  assert.deepEqual(web.cases.map(c=>c.pass),node.cases.map(c=>c.pass));
+  assert.deepEqual(
+    web.cases.map((c) => c.pass),
+    node.cases.map((c) => c.pass),
+  );
   emit('DISPOSITION', {
     status: 'PASS',
     scope: 'PH04_7P1_NATIVE_PASSIVE_LIFETIME_ONLY',
