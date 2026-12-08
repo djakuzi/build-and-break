@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 317dbb18eb69de47065e8e36e287a6c079eb0c98
+          ref: 56917ac46734b80e6f12f46dd69baecc9ccdc92e
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           export npm_config_cache="$RUNNER_TEMP/f09-cache"
-          test "$(git rev-parse HEAD)" = "317dbb18eb69de47065e8e36e287a6c079eb0c98"
+          test "$(git rev-parse HEAD)" = "56917ac46734b80e6f12f46dd69baecc9ccdc92e"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -38,17 +38,52 @@ jobs:
           node --version
           npm --version
           uname -srm
-      - name: Read-only exact formatter evidence
+      - name: Independent actual tests and scoped gates
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'F09_EXEC %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          run typecheck npm run typecheck
+          run architecture-actual npm run architecture:check:actual
+          run lint npm run lint
+          run format npm run format:check
+          run required-headless node tests/foundation/f09-headless-qualification.mjs
+          run boundary-regression node tests/architecture/boundary-gate.fixtures.mjs
+          run root-check npm run check
+          if [ "$fail" -ne 0 ]; then
+            node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          const paths=['tests/foundation/f09-headless-qualification.mjs'];
+          for (const path of paths) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('F09_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          fi
+          sha256sum -c "$RUNNER_TEMP/f09-before.sha" || exit 1
+          git diff --exit-code || exit 1
+          test -z "$(git status --porcelain=v1)" || exit 1
+          exit "$fail"
+      - name: Actual browser and artifact regression
         shell: bash
         run: |
           set -euo pipefail
-          node --input-type=module <<'JS'
-          import {readFileSync} from 'node:fs';
-          import prettier from 'prettier';
-          const path='tests/foundation/f09-headless-qualification.mjs';
-          const source=readFileSync(path,'utf8');
-          const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
-          console.log('F09_FORMAT_CANDIDATE '+JSON.stringify({path,changed:source!==formatted,content:formatted}));
-          JS
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+          npm run test:e2e
+          npm run build
+          npm run artifact:check
+          npm run artifact:inventory
+          sha256sum -c "$RUNNER_TEMP/f09-before.sha"
           git diff --exit-code
           test -z "$(git status --porcelain=v1)"
+          echo 'F09_SCOPED_EXECUTION_PASS'

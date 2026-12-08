@@ -193,7 +193,13 @@ try {
   console.log('F09_NEGATIVE_IMPORT ' + JSON.stringify({ rejected: true, recovered: true }));
   console.log(
     'F09_REQUIRED_REPORT ' +
-      JSON.stringify({ status: 'PASS', actual: 8, reportControls: 4, actualNegative: 2, recovery: 2 }),
+      JSON.stringify({
+        status: 'PASS',
+        actual: 8,
+        reportControls: 4,
+        actualNegative: 2,
+        recovery: 2,
+      }),
   );
 } finally {
   rmSync(temp, { recursive: true, force: true });
