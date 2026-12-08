@@ -58,8 +58,14 @@ export function createOwnedWorld(): iOwnedWorld {
   try {
     world.timestep = 1 / 60;
     let state: 'ready' | 'faulted' | 'disposed' = 'ready';
-    const bodies = new Map<iBodyRef, { native: RAPIER.RigidBody; handle: number; dynamic: boolean }>();
-    const colliders = new Map<iColliderRef, { native: RAPIER.Collider; handle: number; body: iBodyRef }>();
+    const bodies = new Map<
+      iBodyRef,
+      { native: RAPIER.RigidBody; handle: number; dynamic: boolean }
+    >();
+    const colliders = new Map<
+      iColliderRef,
+      { native: RAPIER.Collider; handle: number; body: iBodyRef }
+    >();
     const reverseBodies = new Map<number, iBodyRef>();
     const reverseColliders = new Map<number, iColliderRef>();
 
@@ -120,17 +126,20 @@ export function createOwnedWorld(): iOwnedWorld {
           throw Error('Invalid body descriptor');
         }
         return checked(() => {
-          const desc = (kind === 'fixed' ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic())
-            .setTranslation(x, 0, 0);
+          const desc = (
+            kind === 'fixed' ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic()
+          ).setTranslation(x, 0, 0);
           if (kind === 'dynamic') {
-            desc.setLinvel(velocity, 0, 0)
+            desc
+              .setLinvel(velocity, 0, 0)
               .setLinearDamping(0)
               .setAngularDamping(0)
               .setCanSleep(false);
           }
           const native = world.createRigidBody(desc);
           const handle = native.handle;
-          if (!Number.isFinite(handle) || reverseBodies.has(handle)) throw Error('Invalid body handle');
+          if (!Number.isFinite(handle) || reverseBodies.has(handle))
+            throw Error('Invalid body handle');
           const ref: iBodyRef = Object.freeze({ kind: 'body' });
           bodies.set(ref, { native, handle, dynamic: kind === 'dynamic' });
           reverseBodies.set(handle, ref);
@@ -143,9 +152,13 @@ export function createOwnedWorld(): iOwnedWorld {
         if (!Number.isFinite(radius) || radius < 0.001 || radius > 1000)
           throw Error('Invalid collider radius');
         return checked(() => {
-          const native = world.createCollider(RAPIER.ColliderDesc.ball(radius).setDensity(1), owner.native);
+          const native = world.createCollider(
+            RAPIER.ColliderDesc.ball(radius).setDensity(1),
+            owner.native,
+          );
           const handle = native.handle;
-          if (!Number.isFinite(handle) || reverseColliders.has(handle)) throw Error('Invalid collider handle');
+          if (!Number.isFinite(handle) || reverseColliders.has(handle))
+            throw Error('Invalid collider handle');
           const ref: iColliderRef = Object.freeze({ kind: 'collider' });
           colliders.set(ref, { native, handle, body });
           reverseColliders.set(handle, ref);
