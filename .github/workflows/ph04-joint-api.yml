@@ -1,4 +1,4 @@
-name: PH04 discrete actuator impulse calibration (temporary)
+name: PH04 corrected discrete actuator impulse calibration (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: afd89130b3dc3bf7419791cd46a60272ded2a305
+          ref: daafb08e18330d7ae9c96ed9c4b6b9f603b6ea81
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "afd89130b3dc3bf7419791cd46a60272ded2a305"
+          test "$(git rev-parse HEAD)" = "daafb08e18330d7ae9c96ed9c4b6b9f603b6ea81"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
