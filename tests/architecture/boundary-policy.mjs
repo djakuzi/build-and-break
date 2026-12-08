@@ -2,6 +2,7 @@
 // Source: 6.3 §§5–8, 7.50 transport restriction; narrower leaf rules follow.
 import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
+import { privateSource, privateDeclaration, privateConsumer, sdkName } from './private-rapier.mjs';
 
 const top = {
   bootstrap: ['app', 'match', 'presentation', 'core', 'game', 'config', 'assets'],
@@ -126,6 +127,9 @@ export function checkProjectEdge({ from, to, specifier, kind }) {
   if (b.owner === 'nonproduction') return deny('NONPRODUCTION_TARGET');
   if (!known(top, b.owner)) return deny('UNKNOWN_TARGET_OWNER');
   if (from === to) return deny('SELF_EDGE');
+  if (from === privateSource || to === privateSource) return deny('PRIVATE_SOURCE_EDGE');
+  if (to === privateDeclaration && (from !== privateConsumer || specifier !== './rapier.generated.js'))
+    return deny('PRIVATE_GENERATED_EDGE');
   if (a.owner !== b.owner) {
     if (!has(top, a.owner, b.owner)) return deny('OWNER_EDGE');
     if (a.owner === 'app' && !has(appExternal, a.layer, b.owner)) return deny('APP_CAPABILITY');
@@ -193,7 +197,7 @@ export function checkExternalEdge({ from, specifier, kind, admitted }) {
     !sub &&
     ((pkg === 'gl-matrix' && r[0] === 'math') ||
       (pkg === 'bitecs' && r[0] === 'ecs') ||
-      (pkg === '@dimforge/rapier3d-compat' && r[0] === 'physics'))
+      (pkg === sdkName && from === privateSource && kind === 'runtime'))
   )
     return allow();
   if (

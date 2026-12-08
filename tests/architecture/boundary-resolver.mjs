@@ -6,6 +6,7 @@ import { isBuiltin } from 'node:module';
 import { classify, checkProjectEdge, checkExternalEdge } from './boundary-policy.mjs';
 import { extractTsEdges } from './boundary-ts-ast.mjs';
 import { extractSfcEdges } from './boundary-sfc.mjs';
+import { privateJs } from './private-rapier.mjs';
 
 const roots = ['engine/src', 'game/src', 'apps/client/src'];
 const contexts = {
@@ -165,6 +166,8 @@ export function createBoundaryResolver(rootPath) {
           continue;
         }
         if (classify(rel).owner === 'nonproduction') continue;
+        // Exact JS projection is verified by independent fresh compiler emit.
+        if (rel === privateJs && st.isFile()) continue;
         if (st.isDirectory()) walk(full);
         else if (st.isFile() && codeFile.test(rel)) files.push(rel);
       }

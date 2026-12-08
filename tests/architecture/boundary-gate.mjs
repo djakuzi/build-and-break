@@ -5,6 +5,7 @@ import { createBoundaryResolver } from './boundary-resolver.mjs';
 import { analyzeDependencyGraph } from './boundary-graph.mjs';
 import { inspectHeadlessDeclarations } from './boundary-declarations.mjs';
 import { compareResolvers } from './boundary-cross-resolver.mjs';
+import { inspectPrivateRapier, privateSource, privateDeclaration } from './private-rapier.mjs';
 
 const required = [
   'engine/src/index.ts',
@@ -12,13 +13,21 @@ const required = [
   'apps/client/src/main.ts',
   'apps/client/src/App.vue',
 ];
-export async function inspectArchitecture({ root: input, viteEnvironment, vitestEnvironment }) {
+export async function inspectArchitecture({ root: input, viteEnvironment, vitestEnvironment, requirePrivate = false }) {
   const root = realpathSync(input),
     resolver = createBoundaryResolver(root);
-  const scan = resolver.scan(),
-    graph = analyzeDependencyGraph(scan);
+  const scan = resolver.scan();
+  const { outputs: _outputs, ...privateRapier } = inspectPrivateRapier(root, requirePrivate);
+  if (privateRapier.status === 'PASS') {
+    if (!scan.files.includes(privateSource) || !scan.files.includes(privateDeclaration)) {
+      scan.issues.push({ code: 'PRIVATE_GRAPH_UNSCANNED' });
+    } else {
+      scan.edges.push({ from: privateDeclaration, to: privateSource, kind: 'runtime', syntax: 'verified-generated-source', allowed: true, external: false, code: 'ALLOW' });
+    }
+  }
+  const graph = analyzeDependencyGraph(scan);
   const declarations = inspectHeadlessDeclarations(root, scan);
-  const issues = [...graph.issues, ...declarations.issues];
+  const issues = [...graph.issues, ...declarations.issues, ...privateRapier.issues];
   const blockers = [],
     comparisons = [],
     externalEdges = [];
@@ -30,6 +39,7 @@ export async function inspectArchitecture({ root: input, viteEnvironment, vitest
   if (!ready) blockers.push({ code: 'RESOLVER_CONTEXT_MISSING' });
   for (const edge of scan.edges) {
     if (!edge.allowed) continue;
+    if (edge.syntax === 'verified-generated-source') continue;
     if (edge.external) {
       // TS declaration entry and actual runtime export need distinct checks.
       // Keep every external edge visible; F05/F06/F07 qualify actual consumers.
@@ -75,6 +85,7 @@ export async function inspectArchitecture({ root: input, viteEnvironment, vitest
     blockers,
     graph: graph.metrics,
     declarations: declarations.contexts,
+    privateRapier,
     comparisons,
     externalEdges,
   };

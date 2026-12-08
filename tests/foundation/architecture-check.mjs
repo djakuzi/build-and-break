@@ -46,6 +46,7 @@ if (process.argv.length !== 3 || !['--foundation', '--actual'].includes(mode)) {
     if (!project) throw Error('Required client-ui resolver is unavailable');
     result = await inspectArchitecture({
       root,
+      requirePrivate: true,
       viteEnvironment: vite.environments.client,
       vitestEnvironment: project.vite.environments.ssr,
     });
