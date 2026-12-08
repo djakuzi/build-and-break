@@ -1,4 +1,4 @@
-name: PH04 corrected lever reversal stability sweep (temporary)
+name: PH04 closed loop and CCD (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: acf3d152653f74254fceb8b833fe1e7cce9ebc2b
+          ref: 61e4587bd91f9579bbc217814d2b3f64a26831ca
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "acf3d152653f74254fceb8b833fe1e7cce9ebc2b"
+          test "$(git rev-parse HEAD)" = "61e4587bd91f9579bbc217814d2b3f64a26831ca"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,14 +54,14 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Long duration stability and exact formatting projection
+      - name: Closed loop CCD and exact formatting projection
         shell: bash
         run: |
           set -uo pipefail
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const path='engine/tests/qualification/ph04StabilitySweep.mjs';
+          const path='engine/tests/qualification/ph04LoopCcd.mjs';
           const source=readFileSync(path,'utf8');
           const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
           if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
@@ -69,8 +69,8 @@ jobs:
           projection_code=$?
           test "$projection_code" -eq 0 || exit "$projection_code"
           code=0
-          node engine/tests/qualification/ph04StabilitySweep.mjs || code=$?
-          printf 'F10_GATE stability-sweep %s\n' "$code"
+          node engine/tests/qualification/ph04LoopCcd.mjs || code=$?
+          printf 'F10_GATE loop-ccd %s\n' "$code"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
