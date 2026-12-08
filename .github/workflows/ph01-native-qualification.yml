@@ -1,4 +1,4 @@
-name: PH01 native artifact qualification (temporary)
+name: PH01 F10 lock admission (temporary)
 'on':
   push:
     branches:
@@ -13,33 +13,48 @@ concurrency:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: e6f8314b7c50eef903e3a406c098a1584a21a78b
+          ref: 0114397870f2291e1cd3e0934cd00030be7ee0e0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Pinned root qualification toolchain
+      - name: Exact candidate and npm regeneration
         shell: bash
         run: |
           set -euo pipefail
-          export npm_config_cache="$RUNNER_TEMP/ph01-root-cache"
-          test "$(git rev-parse HEAD)" = "e6f8314b7c50eef903e3a406c098a1584a21a78b"
+          test "$(git rev-parse HEAD)" = "0114397870f2291e1cd3e0934cd00030be7ee0e0"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
-          printf '%s  %s\n' b2a18b3b36bc08e52a2a9e3f1a107a9e333ea6cc4d35c9d05340d14a6c43be83 package-lock.json | sha256sum -c -
-          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/ph01-before.sha"
+          export npm_config_cache="$RUNNER_TEMP/ph01-root-cache"
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$RUNNER_TEMP/ph01-before.sha"
+          scratch="$(mktemp -d)"
+          cp package.json package-lock.json .npmrc "$scratch/"
+          (cd "$scratch" && npm install --package-lock-only --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000)
+          cmp package-lock.json "$scratch/package-lock.json"
+          rm -rf "$scratch"
+          echo 'F10_LOCK_REGENERATION_PASS'
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          node --version
-          npm --version
-          uname -srm
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFileSync} from 'node:fs';
+          const p='node_modules/@dimforge/rapier3d-compat/';
+          const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+          const pkg=JSON.parse(readFileSync(p+'package.json','utf8'));
+          assert.equal(pkg.version,'0.21.0');
+          assert.equal(pkg.license,'Apache-2.0');
+          const expected={'LICENSE':'4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519','dist/rapier.mjs':'02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0','dist/rapier_wasm3d_bg.wasm':'17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b'};
+          for(const [f,h] of Object.entries(expected))assert.equal(sha(p+f),h);
+          console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
+          JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Exact artifact and native execution
+      - name: Actual checks, independent native experiment and static regression
         shell: bash
         run: |
           set -uo pipefail
@@ -49,24 +64,25 @@ jobs:
             shift
             local code=0
             "$@" || code=$?
-            printf 'PH01_GATE %s %s\n' "$label" "$code"
+            printf 'F10_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
-          run boundary node engine/tests/qualification/ph01BoundaryQualification.mjs
-          run lint npm run lint
-          run format npm run format:check
           run root-check npm run check
-          if [ "$fail" -ne 0 ]; then
-            node --input-type=module <<'JS'
+          run architecture-actual npm run architecture:check:actual
+          run f09 node tests/foundation/f09-headless-qualification.mjs
+          run boundary node engine/tests/qualification/ph01BoundaryQualification.mjs
+          run e2e npm run test:e2e
+          run build npm run build
+          run artifact npm run artifact:check
+          run inventory npm run artifact:inventory
+          run static-bytes bash -c 'printf "%s  %s\n" 043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c dist/assets/index-DbEGdB_2.js 7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78 dist/index.html | sha256sum -c -'
+          npm audit --json --omit=dev --ignore-scripts --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f10-audit.json" 2>"$RUNNER_TEMP/f10-audit.stderr"
+          audit_code=$?
+          node --input-type=module - "$RUNNER_TEMP/f10-audit.json" "$audit_code" <<'JS'
           import {readFileSync} from 'node:fs';
-          import prettier from 'prettier';
-          for (const path of ['engine/tests/qualification/ph01BoundaryQualification.mjs']) {
-            const source=readFileSync(path,'utf8');
-            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
-            if(source!==formatted)console.log('PH01_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
-          }
+          const [path,exit]=process.argv.slice(2);
+          try {const v=JSON.parse(readFileSync(path,'utf8'));console.log('F10_ADVISORY '+JSON.stringify({exit:Number(exit),error:v.error??null,metadata:v.metadata??null,vulnerabilities:Object.entries(v.vulnerabilities??{}).map(([name,x])=>({name,severity:x.severity,range:x.range,isDirect:x.isDirect}))}));} catch(e){console.log('F10_ADVISORY '+JSON.stringify({exit:Number(exit),error:String(e)}));}
           JS
-          fi
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1

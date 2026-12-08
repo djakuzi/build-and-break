@@ -32,6 +32,14 @@
     "dev": false
   },
   {
+    "path": "node_modules/@dimforge/rapier3d-compat",
+    "version": "0.21.0",
+    "license": "Apache-2.0",
+    "file": "LICENSE",
+    "sha256": "4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519",
+    "dev": false
+  },
+  {
     "path": "node_modules/@jridgewell/sourcemap-codec",
     "version": "1.6.0",
     "license": "MIT",
