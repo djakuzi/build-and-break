@@ -216,7 +216,13 @@ try {
   const errors = [];
   const external = [];
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith(address + '/')) return route.continue();
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
     external.push(route.request().url());
     return route.abort();
   });
