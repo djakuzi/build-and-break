@@ -1171,3 +1171,337 @@ export function createOwnedGeometryWorld(): iPhysicsGeometryWorld {
     throw Error('Geometry world acquisition failed');
   }
 }
+
+// PH03 bounded simulation profile; structural values do not confer reference authority.
+export interface iSimulationConfig {
+  readonly substeps: 1 | 2 | 4;
+  readonly baseGravityMetersPerSecondSquared: iGeometryVector;
+}
+export interface iSimulationBodyRef {
+  readonly kind: 'simulation-body';
+}
+export interface iSimulationColliderRef {
+  readonly kind: 'simulation-collider';
+}
+export interface iSimulationGroups {
+  readonly membership: number;
+  readonly filter: number;
+}
+export interface iSimulationColliderDescriptor {
+  readonly shape:
+    | { readonly kind: 'cuboid'; readonly halfExtentsMeters: iGeometryVector }
+    | { readonly kind: 'ball'; readonly radiusMeters: number };
+  readonly localPositionMeters: iGeometryVector;
+  readonly densityKgPerM3: number;
+  readonly sensor: boolean;
+  readonly collisionGroups: iSimulationGroups;
+  readonly solverGroups: iSimulationGroups;
+}
+export interface iSimulationBodyDescriptor {
+  readonly kind: 'fixed' | 'dynamic';
+  readonly positionMeters: iGeometryVector;
+  readonly linearVelocityMetersPerSecond: iGeometryVector;
+  readonly gravityScale: 0 | 0.5 | 1;
+  readonly canSleep: boolean;
+  readonly colliders: readonly iSimulationColliderDescriptor[];
+}
+export type iSimulationBodyState =
+  | {
+      readonly kind: 'fixed';
+      readonly pose: iGeometryPose;
+      readonly linearVelocityMetersPerSecond: iGeometryVector;
+      readonly angularVelocityRadiansPerSecond: iGeometryVector;
+      readonly sleeping: boolean;
+    }
+  | {
+      readonly kind: 'dynamic';
+      readonly pose: iGeometryPose;
+      readonly linearVelocityMetersPerSecond: iGeometryVector;
+      readonly angularVelocityRadiansPerSecond: iGeometryVector;
+      readonly sleeping: boolean;
+      readonly massKg: number;
+      readonly localComMeters: iGeometryVector;
+    };
+export interface iSimulationCollisionObservation {
+  readonly pair: readonly [iSimulationColliderRef, iSimulationColliderRef];
+  readonly started: boolean;
+}
+export interface iSimulationForceObservation {
+  readonly pair: readonly [iSimulationColliderRef, iSimulationColliderRef];
+  readonly totalForceNewtons: iGeometryVector;
+  readonly totalForceMagnitudeNewtons: number;
+  readonly maxForceDirectionWorld: iGeometryVector;
+  readonly maxForceMagnitudeNewtons: number;
+}
+export interface iSimulationManifoldObservation {
+  readonly pair: readonly [iSimulationColliderRef, iSimulationColliderRef];
+  readonly normalWorld: iGeometryVector;
+  readonly points: readonly {
+    readonly localPointAMeters: iGeometryVector;
+    readonly localPointBMeters: iGeometryVector;
+    readonly contactImpulseNewtonSeconds: number;
+  }[];
+  readonly solverPointsWorldMeters: readonly iGeometryVector[];
+}
+export interface iSimulationStepObservation {
+  readonly stepIndex: number;
+  readonly dtSeconds: number;
+  readonly collisions: readonly iSimulationCollisionObservation[];
+  readonly forces: readonly iSimulationForceObservation[];
+  readonly manifolds: readonly iSimulationManifoldObservation[];
+}
+export interface iPhysicsSimulationWorld {
+  status(): 'ready' | 'faulted' | 'disposed';
+  config(): iSimulationConfig;
+  counts(): { readonly bodies: number; readonly colliders: number };
+  createBody(descriptor: iSimulationBodyDescriptor): {
+    readonly body: iSimulationBodyRef;
+    readonly colliders: readonly iSimulationColliderRef[];
+  };
+  readBodyState(body: iSimulationBodyRef): iSimulationBodyState;
+  replaceContinuousEffects(
+    body: iSimulationBodyRef,
+    forceNewtons: iGeometryVector,
+    torqueNewtonMeters: iGeometryVector,
+    wake: boolean,
+  ): void;
+  applyImpulse(
+    body: iSimulationBodyRef,
+    impulseNewtonSeconds: iGeometryVector,
+    wake: boolean,
+  ): void;
+  sleep(body: iSimulationBodyRef): void;
+  setBodyTranslationAndLinearVelocity(
+    body: iSimulationBodyRef,
+    positionMeters: iGeometryVector,
+    velocityMetersPerSecond: iGeometryVector,
+    wake: boolean,
+  ): void;
+  step(): iSimulationStepObservation;
+  dispose(): void;
+}
+
+function simulationVector(value: iGeometryVector, cap?: number): iGeometryVector {
+  const { x, y, z } = value;
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(z) ||
+    (cap !== undefined &&
+      (x < -cap || x > cap || y < -cap || y > cap || z < -cap || z > cap))
+  )
+    throw Error('Invalid simulation vector');
+  return Object.freeze({ x, y, z });
+}
+
+function simulationMatches(p: iGeometryVector, x: number, y: number, z: number): boolean {
+  return p.x === x && p.y === y && p.z === z;
+}
+
+function simulationNorm(p: iGeometryVector): number {
+  return (p.x * p.x + p.y * p.y + p.z * p.z) ** 0.5;
+}
+
+function simulationGroups(value: iSimulationGroups): iSimulationGroups {
+  return Object.freeze({
+    membership: geometryMask(value.membership),
+    filter: geometryMask(value.filter),
+  });
+}
+
+function simulationPackedGroups(value: iSimulationGroups): number {
+  return ((value.membership << 16) | value.filter) >>> 0;
+}
+
+function simulationConfig(value: iSimulationConfig): iSimulationConfig {
+  const substeps = value.substeps;
+  if (substeps !== 1 && substeps !== 2 && substeps !== 4)
+    throw Error('Unsupported simulation substeps');
+  const gravity = simulationVector(value.baseGravityMetersPerSecondSquared);
+  if (!simulationMatches(gravity, 0, 0, 0) && !simulationMatches(gravity, 0, -9.81, 0))
+    throw Error('Unsupported simulation gravity');
+  return Object.freeze({ substeps, baseGravityMetersPerSecondSquared: gravity });
+}
+
+function simulationCollider(value: iSimulationColliderDescriptor): iSimulationColliderDescriptor {
+  const p = simulationVector(value.localPositionMeters, 100);
+  const density = value.densityKgPerM3;
+  const sensor = geometryBoolean(value.sensor);
+  if ((density !== 0 && density !== 2) || (sensor && density !== 0))
+    throw Error('Unsupported simulation density');
+  const raw = value.shape;
+  let shape: iSimulationColliderDescriptor['shape'];
+  switch (raw.kind) {
+    case 'cuboid': {
+      const extents = simulationVector(raw.halfExtentsMeters, 10);
+      if (!simulationMatches(extents, 4, 0.5, 4) && !simulationMatches(extents, 0.5, 0.5, 0.5))
+        throw Error('Unsupported simulation cuboid');
+      shape = Object.freeze({ kind: 'cuboid', halfExtentsMeters: extents });
+      break;
+    }
+    case 'ball':
+      if (raw.radiusMeters !== 0.5) throw Error('Unsupported simulation ball');
+      shape = Object.freeze({ kind: 'ball', radiusMeters: 0.5 });
+      break;
+    default:
+      throw Error('Unsupported simulation shape');
+  }
+  return Object.freeze({
+    shape,
+    localPositionMeters: p,
+    densityKgPerM3: density,
+    sensor,
+    collisionGroups: simulationGroups(value.collisionGroups),
+    solverGroups: simulationGroups(value.solverGroups),
+  });
+}
+
+function simulationIsCube(d: iSimulationColliderDescriptor, x: number): boolean {
+  return (
+    !d.sensor &&
+    d.densityKgPerM3 === 2 &&
+    d.shape.kind === 'cuboid' &&
+    simulationMatches(d.shape.halfExtentsMeters, 0.5, 0.5, 0.5) &&
+    simulationMatches(d.localPositionMeters, x, 0, 0)
+  );
+}
+
+function simulationIsBall(
+  d: iSimulationColliderDescriptor,
+  sensor: boolean,
+  y: number,
+): boolean {
+  return (
+    d.sensor === sensor &&
+    d.densityKgPerM3 === (sensor ? 0 : 2) &&
+    d.shape.kind === 'ball' &&
+    d.shape.radiusMeters === 0.5 &&
+    simulationMatches(d.localPositionMeters, 0, y, 0)
+  );
+}
+
+function simulationBody(value: iSimulationBodyDescriptor): iSimulationBodyDescriptor {
+  const kind = value.kind;
+  if (kind !== 'fixed' && kind !== 'dynamic') throw Error('Unsupported simulation body kind');
+  const positionMeters = simulationVector(value.positionMeters, 100);
+  const linearVelocityMetersPerSecond = simulationVector(value.linearVelocityMetersPerSecond, 10);
+  const gravityScale = value.gravityScale;
+  const canSleep = geometryBoolean(value.canSleep);
+  if (gravityScale !== 0 && gravityScale !== 0.5 && gravityScale !== 1)
+    throw Error('Unsupported simulation gravity scale');
+  const source = value.colliders;
+  if (!geometryIsArray(source) || source.length === 0 || source.length > 8)
+    throw Error('Invalid simulation collider count');
+  const colliders: iSimulationColliderDescriptor[] = [];
+  for (let i = 0; i < source.length; i++) {
+    const child = source[i];
+    if (!child) throw Error('Invalid simulation collider');
+    colliders.push(simulationCollider(child));
+  }
+  const first = colliders[0], second = colliders[1];
+  if (!first) throw Error('Missing simulation collider');
+  if (kind === 'fixed') {
+    if (
+      gravityScale !== 0 ||
+      canSleep ||
+      !simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) ||
+      colliders.length !== 1 ||
+      first.densityKgPerM3 !== 0 ||
+      first.shape.kind !== 'cuboid' ||
+      !simulationMatches(first.shape.halfExtentsMeters, 4, 0.5, 4) ||
+      !simulationMatches(first.localPositionMeters, 0, 0, 0)
+    )
+      throw Error('Unsupported fixed simulation descriptor');
+  } else {
+    const single =
+      colliders.length === 1 &&
+      (simulationIsCube(first, 0) || simulationIsBall(first, false, 0));
+    const compound =
+      colliders.length === 2 &&
+      second !== undefined &&
+      ((simulationIsCube(first, -1) && simulationIsCube(second, 1)) ||
+        (simulationIsCube(first, 1) && simulationIsCube(second, -1)));
+    const cubeWithSensor =
+      colliders.length === 2 &&
+      second !== undefined &&
+      ((simulationIsCube(first, 0) && simulationIsBall(second, true, 2)) ||
+        (simulationIsCube(second, 0) && simulationIsBall(first, true, 2)));
+    if (!single && !compound && !cubeWithSensor)
+      throw Error('Unsupported dynamic simulation descriptor');
+  }
+  return Object.freeze({
+    kind,
+    positionMeters,
+    linearVelocityMetersPerSecond,
+    gravityScale,
+    canSleep,
+    colliders: Object.freeze(colliders),
+  });
+}
+
+function simulationExpectedMass(descriptor: iSimulationBodyDescriptor): number {
+  if (descriptor.kind !== 'dynamic') throw Error('Dynamic simulation mass required');
+  let mass = 0;
+  for (const child of descriptor.colliders) {
+    if (!child.sensor) mass += child.shape.kind === 'ball' ? 1.0471975511965976 : 2;
+  }
+  return mass;
+}
+
+function simulationNativeCollider(d: iSimulationColliderDescriptor): RAPIER.ColliderDesc {
+  const p = d.localPositionMeters;
+  const shape = d.shape;
+  const native =
+    shape.kind === 'cuboid'
+      ? RAPIER.ColliderDesc.cuboid(
+          shape.halfExtentsMeters.x,
+          shape.halfExtentsMeters.y,
+          shape.halfExtentsMeters.z,
+        )
+      : RAPIER.ColliderDesc.ball(shape.radiusMeters);
+  return native
+    .setTranslation(p.x, p.y, p.z)
+    .setDensity(d.densityKgPerM3)
+    .setSensor(d.sensor)
+    .setCollisionGroups(simulationPackedGroups(d.collisionGroups))
+    .setSolverGroups(simulationPackedGroups(d.solverGroups))
+    .setFriction(0)
+    .setRestitution(0)
+    .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
+    .setContactForceEventThreshold(0);
+}
+
+function simulationNativePose(native: RAPIER.RigidBody): iGeometryPose {
+  const p = simulationVector(native.translation());
+  const q = native.rotation();
+  const { x, y, z, w } = q;
+  if (![x, y, z, w].every(Number.isFinite)) throw Error('Invalid simulation rotation');
+  const norm = (x * x + y * y + z * z + w * w) ** 0.5;
+  if (!Number.isFinite(norm) || norm < 0.999 || norm > 1.001)
+    throw Error('Invalid simulation rotation norm');
+  return Object.freeze({
+    position: p,
+    rotation: Object.freeze({ x: x / norm, y: y / norm, z: z / norm, w: w / norm }),
+  });
+}
+
+function simulationReadState(
+  native: RAPIER.RigidBody,
+  descriptor: iSimulationBodyDescriptor,
+): iSimulationBodyState {
+  const common = {
+    pose: simulationNativePose(native),
+    linearVelocityMetersPerSecond: simulationVector(native.linvel()),
+    angularVelocityRadiansPerSecond: simulationVector(native.angvel()),
+    sleeping: geometryBoolean(native.isSleeping()),
+  };
+  if (descriptor.kind === 'fixed') return Object.freeze({ kind: 'fixed', ...common });
+  const massKg = native.mass();
+  const expected = simulationExpectedMass(descriptor);
+  const tolerance = 0.00001 + 0.0001 * expected;
+  if (!Number.isFinite(massKg) || massKg < expected - tolerance || massKg > expected + tolerance)
+    throw Error('Invalid simulation mass');
+  const localComMeters = simulationVector(native.localCom());
+  if (simulationNorm(localComMeters) > 0.0004) throw Error('Invalid simulation center of mass');
+  return Object.freeze({ kind: 'dynamic', ...common, massKg, localComMeters });
+}
