@@ -176,8 +176,12 @@ export async function run(){
         check(name+' aggregate pair readback '+index,Math.abs(read(a).x+total)<=1e-6&&Math.abs(read(b).x-total)<=1e-6&&
           Math.hypot(read(a).y,read(a).z,read(b).y,read(b).z)<=1e-6,[read(a),read(b)],[-total,total]);
         const acceleration=total/K;
+        // Independent PH04 calibration: k=4 equal increments in this isolated fixture.
+        const coefficient=(4+1)/(2*4);
+        const expectedDisplacement=r0*dt+acceleration*dt*dt*coefficient;
         const ideal=idealIntegral(r0,acceleration,dt,u);
-        expectedRate+=acceleration*dt;expectedQ+=expectedRate*dt;
+        expectedQ+=expectedRate*dt+acceleration*dt*dt*coefficient;
+        expectedRate+=acceleration*dt;
         w.step();steps++;
         const r1=rate(b,kind)-rate(a,kind),q1=relativeCoordinate(a,b,kind);
         const raw=q1-q0,dq=kind==='revolute'?Math.atan2(Math.sin(raw),Math.cos(raw)):raw;
@@ -188,11 +192,11 @@ export async function run(){
         if(ideal.reversed)reversals++;
         peakTransverse=Math.max(peakTransverse,transverse(a,kind),transverse(b,kind));
         peakRateError=Math.max(peakRateError,Math.abs(r1-(r0+acceleration*dt)));
-        peakDisplacementError=Math.max(peakDisplacementError,Math.abs(dq-(r0+acceleration*dt)*dt));
-        const sample={index,r0,r1,dq,Dmax,u,disturbance,cost,endpointWork,ideal,remaining:book.state().remaining};
+        peakDisplacementError=Math.max(peakDisplacementError,Math.abs(dq-expectedDisplacement));
+        const sample={index,r0,r1,dq,expectedDisplacement,coefficient,Dmax,u,disturbance,cost,endpointWork,ideal,remaining:book.state().remaining};
         samples.push(sample);
         check(name+' analytic discrete step '+index,Number.isFinite(dq)&&close(r1,r0+acceleration*dt)&&
-          close(dq,(r0+acceleration*dt)*dt)&&peakRateError<=.002&&peakTransverse<=.001,sample,'analytic rate/displacement and transverse envelope');
+          close(dq,expectedDisplacement)&&peakRateError<=.002&&peakTransverse<=.001,sample,'analytic rate/displacement and transverse envelope');
         check(name+' work envelope '+index,Math.abs(dq)<=Dmax&&ideal.variation<=Dmax&&
           Math.abs(endpointWork)<=cost+1e-12&&ideal.positive+ideal.negative<=cost+1e-12,sample,'bounded reservation');
       }
