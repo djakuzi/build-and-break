@@ -1,8 +1,8 @@
 # Rivet Paradox
 
-Rivet Paradox is a planned browser game centered on Build–Test–Use–Break–Improve. The repository currently contains a qualified static Vue bootstrap, Foundation tooling and the first actual narrow Engine Time / Game headless qualification seam, not playable gameplay.
+Rivet Paradox is a planned browser game centered on Build–Test–Use–Break–Improve. The repository currently contains a qualified static Vue bootstrap, Foundation tooling and bounded Engine Time / Game headless and native Physics qualification seams, not playable gameplay.
 
-**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents accepted in documentary scope; see the linked M01 decision and evidence limitations. Stage11 / F09 and Q01 accepted for the bounded empty-world headless qualification profile; see the linked evidence. M02 remains open. ECS/Physics, live entities, gameplay, Full/Limited continuation, transport and release remain unimplemented/unqualified.
+**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents accepted in documentary scope; see the linked M01 decision and evidence limitations. Stage11 / F09 and Q01 accepted for the bounded empty-world headless qualification profile; see the linked evidence. PH01 native-world engineering acceptance PASS for the bounded x-axis profile; see the linked decision for integration conditions. M02 remains open. General 3D Physics, ECS, live entities, gameplay, Full/Limited continuation, transport and release remain unimplemented/unqualified.
 
 ## Setup
 
@@ -26,6 +26,7 @@ Local quality check: `npm run check`. Browser verification, build and artifact c
 - [Game documentation](docs/game/index.md)
 - [Client documentation](docs/apps/client/architecture/index.md)
 - [F09 headless qualification evidence](docs/project/workflow/sections/f09-headless-evidence.md)
+- [PH01 final acceptance](docs/project/workflow/sections/ph01-final-acceptance.md)
 - [M01 final acceptance](docs/project/workflow/sections/m01-final-acceptance.md)
 - [F08 integrated verification](docs/project/workflow/sections/f08-integrated-verification.md)
 - [Foundation qualification report](docs/project/foundation/11-foundation-verification.md)
