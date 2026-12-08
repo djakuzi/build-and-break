@@ -19,3 +19,20 @@ Independent two-body worlds with same centered frames, no limits or contact, ini
 Analytic stall check for ideal stop reset to r=0 after each impulse: per tick work N*(H/2)*(U*dt/N)^2=H*U²*dt²/(2N), logical dt=1/60. Compare actual PH04.6C modeled hold positive work per 60 ticks to this independent formula for both kinds, signs and N (abs1e-7 J+rel1e-3); auxiliary constant .06 J per 60 ticks. This demonstrates substep dependence, not desired invariance. Do not tune impulse by sqrt(N) to hide stall variation: it changes average effort. Model must later define fixed qualified N and stall-loss policy or provide a separately reviewed invariant alternative. No production approval.
 
 Pinned Node/npm/Rapier/WASM/browser checks from previous workflow. Run PH04.6B and PH04.6C focused regression plus this runner. Preserve failures and frozen thresholds. PHY-A10/11, Q02/Q03/M02 remain open even if this limited fixture passes; full regression and actual CCD recovery required.
+
+
+## Independent stall scaling comparison — PASS, model limitation confirmed
+
+Recomputed from actual PH04.6C Node/Chromium observations, [CI 48182645939](https://github.com/djakuzi/build-and-break/actions/runs/48182645939), job147889394716. All 24 comparisons (2 joint kinds x 3 N x 2 signs x 2 environments) met the frozen absolute+relative tolerance and constant .06 J auxiliary check. Worst absolute positive-work discrepancy 7.824e-9 J.
+
+| N | Rotary modeled positive work / 60 hold ticks (J), analytic | Linear modeled positive work / 60 hold ticks (J), analytic |
+| --- | ---: | ---: |
+| 1 | .0125 | .075 |
+| 2 | .00625 | .0375 |
+| 4 | .003125 | .01875 |
+
+These are positive work values excluding the auxiliary and efficiency conversion terms. The measured values match within tolerance, not independent evidence of actual electrical consumption. With equal equivalent average effort the work scales as 1/N under ideal passive reset at each step. This explicitly rejects N-invariant stall behavior for this candidate. No production loss policy adopted; fixed qualified N and explicit model semantics must be reviewed before integration.
+
+## Hosted qualification checkpoint
+
+Exact candidate 3a98aad856961084e284a91150933147d8a10dfb, disposable workflow 0a53edca912c94df02b3b254bcef415aa13a7f2a, [CI 48183535044](https://github.com/djakuzi/build-and-break/actions/runs/48183535044) in progress at checkpoint. New native matrix and prior regressions not yet verified by this run. No PASS claimed for numerical guard or coupled model. Next action read actual job logs, preserve failures and exact counts; audit emitted format projection if present, with exact rerun after changes. Production model and broader gates remain open.
