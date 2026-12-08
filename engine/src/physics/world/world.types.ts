@@ -162,3 +162,112 @@ export interface iPhysicsGeometryWorld {
   counts(): { readonly bodies: number; readonly colliders: number };
   dispose(): void;
 }
+
+// PH03 bounded simulation profile; structural values do not confer reference authority.
+export interface iSimulationConfig {
+  readonly substeps: 1 | 2 | 4;
+  readonly baseGravityMetersPerSecondSquared: iGeometryVector;
+}
+export interface iSimulationBodyRef {
+  readonly kind: 'simulation-body';
+}
+export interface iSimulationColliderRef {
+  readonly kind: 'simulation-collider';
+}
+export interface iSimulationGroups {
+  readonly membership: number;
+  readonly filter: number;
+}
+export interface iSimulationColliderDescriptor {
+  readonly shape:
+    | { readonly kind: 'cuboid'; readonly halfExtentsMeters: iGeometryVector }
+    | { readonly kind: 'ball'; readonly radiusMeters: number };
+  readonly localPositionMeters: iGeometryVector;
+  readonly densityKgPerM3: number;
+  readonly sensor: boolean;
+  readonly collisionGroups: iSimulationGroups;
+  readonly solverGroups: iSimulationGroups;
+}
+export interface iSimulationBodyDescriptor {
+  readonly kind: 'fixed' | 'dynamic';
+  readonly positionMeters: iGeometryVector;
+  readonly linearVelocityMetersPerSecond: iGeometryVector;
+  readonly gravityScale: 0 | 0.5 | 1;
+  readonly canSleep: boolean;
+  readonly colliders: readonly iSimulationColliderDescriptor[];
+}
+export type iSimulationBodyState =
+  | {
+      readonly kind: 'fixed';
+      readonly pose: iGeometryPose;
+      readonly linearVelocityMetersPerSecond: iGeometryVector;
+      readonly angularVelocityRadiansPerSecond: iGeometryVector;
+      readonly sleeping: boolean;
+    }
+  | {
+      readonly kind: 'dynamic';
+      readonly pose: iGeometryPose;
+      readonly linearVelocityMetersPerSecond: iGeometryVector;
+      readonly angularVelocityRadiansPerSecond: iGeometryVector;
+      readonly sleeping: boolean;
+      readonly massKg: number;
+      readonly localComMeters: iGeometryVector;
+    };
+export interface iSimulationCollisionObservation {
+  readonly pair: readonly [iSimulationColliderRef, iSimulationColliderRef];
+  readonly started: boolean;
+}
+export interface iSimulationForceObservation {
+  readonly pair: readonly [iSimulationColliderRef, iSimulationColliderRef];
+  readonly totalForceNewtons: iGeometryVector;
+  readonly totalForceMagnitudeNewtons: number;
+  readonly maxForceDirectionWorld: iGeometryVector;
+  readonly maxForceMagnitudeNewtons: number;
+}
+export interface iSimulationManifoldObservation {
+  readonly pair: readonly [iSimulationColliderRef, iSimulationColliderRef];
+  readonly normalWorld: iGeometryVector;
+  readonly points: readonly {
+    readonly localPointAMeters: iGeometryVector;
+    readonly localPointBMeters: iGeometryVector;
+    readonly contactImpulseNewtonSeconds: number;
+  }[];
+  readonly solverPointsWorldMeters: readonly iGeometryVector[];
+}
+export interface iSimulationStepObservation {
+  readonly stepIndex: number;
+  readonly dtSeconds: number;
+  readonly collisions: readonly iSimulationCollisionObservation[];
+  readonly forces: readonly iSimulationForceObservation[];
+  readonly manifolds: readonly iSimulationManifoldObservation[];
+}
+export interface iPhysicsSimulationWorld {
+  status(): 'ready' | 'faulted' | 'disposed';
+  config(): iSimulationConfig;
+  counts(): { readonly bodies: number; readonly colliders: number };
+  createBody(descriptor: iSimulationBodyDescriptor): {
+    readonly body: iSimulationBodyRef;
+    readonly colliders: readonly iSimulationColliderRef[];
+  };
+  readBodyState(body: iSimulationBodyRef): iSimulationBodyState;
+  replaceContinuousEffects(
+    body: iSimulationBodyRef,
+    forceNewtons: iGeometryVector,
+    torqueNewtonMeters: iGeometryVector,
+    wake: boolean,
+  ): void;
+  applyImpulse(
+    body: iSimulationBodyRef,
+    impulseNewtonSeconds: iGeometryVector,
+    wake: boolean,
+  ): void;
+  sleep(body: iSimulationBodyRef): void;
+  setBodyTranslationAndLinearVelocity(
+    body: iSimulationBodyRef,
+    positionMeters: iGeometryVector,
+    velocityMetersPerSecond: iGeometryVector,
+    wake: boolean,
+  ): void;
+  step(): iSimulationStepObservation;
+  dispose(): void;
+}
