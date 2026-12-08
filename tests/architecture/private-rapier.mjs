@@ -474,9 +474,8 @@ function inspect(root, required, compare) {
     ts.ScriptTarget.ES2022,
     true,
   );
-  // PH03 introduces exactly one discriminated union. Require its token-level
-  // type expression to match the authored neutral contract; do not admit
-  // arbitrary aliases or relax the existing declaration edge restrictions.
+  // Only the approved PH03 discriminated union may be emitted. Compare the
+  // AST structure, not printer punctuation (e.g. the optional leading pipe).
   const neutral = ts.createSourceFile(
     publicPhysicsTypes,
     readFileSync(join(root, publicPhysicsTypes), 'utf8'),
@@ -486,28 +485,68 @@ function inspect(root, required, compare) {
   const stateAliases = neutral.statements.filter(
     (s) => ts.isTypeAliasDeclaration(s) && s.name.text === 'iSimulationBodyState',
   );
-  function typeTokens(node, source) {
-    const scanner = ts.createScanner(
-      ts.ScriptTarget.ES2022,
-      true,
-      ts.LanguageVariant.Standard,
-      node.getText(source),
-    );
-    const tokens = [];
-    while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken)
-      tokens.push([scanner.getToken(), scanner.getTokenText()]);
-    return JSON.stringify(tokens);
+  const commonStateFields = [
+    ['pose', 'ref:iGeometryPose'],
+    ['linearVelocityMetersPerSecond', 'ref:iGeometryVector'],
+    ['angularVelocityRadiansPerSecond', 'ref:iGeometryVector'],
+    ['sleeping', 'boolean'],
+  ];
+  const expectedStateShape = JSON.stringify([
+    [['kind', 'literal:fixed'], ...commonStateFields],
+    [
+      ['kind', 'literal:dynamic'],
+      ...commonStateFields,
+      ['massKg', 'number'],
+      ['localComMeters', 'ref:iGeometryVector'],
+    ],
+  ]);
+  function stateShape(s) {
+    if (
+      !ts.isTypeAliasDeclaration(s) ||
+      s.name.text !== 'iSimulationBodyState' ||
+      s.typeParameters ||
+      !s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ||
+      s.modifiers.some(
+        (m) => m.kind !== ts.SyntaxKind.ExportKeyword && m.kind !== ts.SyntaxKind.DeclareKeyword,
+      ) ||
+      !ts.isUnionTypeNode(s.type) ||
+      s.type.types.length !== 2
+    )
+      return null;
+    const variants = [];
+    for (const variant of s.type.types) {
+      if (!ts.isTypeLiteralNode(variant)) return null;
+      const fields = [];
+      for (const field of variant.members) {
+        if (
+          !ts.isPropertySignature(field) ||
+          !ts.isIdentifier(field.name) ||
+          field.questionToken ||
+          !field.type ||
+          field.modifiers?.length !== 1 ||
+          field.modifiers[0].kind !== ts.SyntaxKind.ReadonlyKeyword
+        )
+          return null;
+        const t = field.type;
+        let kind;
+        if (ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal))
+          kind = 'literal:' + t.literal.text;
+        else if (ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && !t.typeArguments)
+          kind = 'ref:' + t.typeName.text;
+        else if (t.kind === ts.SyntaxKind.NumberKeyword) kind = 'number';
+        else if (t.kind === ts.SyntaxKind.BooleanKeyword) kind = 'boolean';
+        else return null;
+        fields.push([field.name.text, kind]);
+      }
+      variants.push(fields);
+    }
+    return JSON.stringify(variants);
   }
   function allowedStateAlias(s) {
     return (
-      ts.isTypeAliasDeclaration(s) &&
-      s.name.text === 'iSimulationBodyState' &&
-      !s.typeParameters &&
-      ts.isUnionTypeNode(s.type) &&
-      s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
       stateAliases.length === 1 &&
-      ts.isUnionTypeNode(stateAliases[0].type) &&
-      typeTokens(s.type, generated) === typeTokens(stateAliases[0].type, neutral)
+      stateShape(stateAliases[0]) === expectedStateShape &&
+      stateShape(s) === expectedStateShape
     );
   }
   // Only neutral types in this bounded contract. No imports, augmentations,
