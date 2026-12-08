@@ -242,8 +242,8 @@ try {
 
   let acquire = replaceOnce(
     source,
-    'world.timestep = 1 / 60;',
-    'world.timestep = 1 / 60; throw Error("injected acquisition failure");',
+    'if (!payload) {\n            world.timestep = 1 / 60;',
+    'if (!payload) {\n            world.timestep = 1 / 60; throw Error("injected acquisition failure");',
   );
   acquire =
     'export let observedFrees = 0;\n' +
