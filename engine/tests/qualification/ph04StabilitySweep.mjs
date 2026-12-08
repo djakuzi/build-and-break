@@ -183,9 +183,12 @@ export async function run(){
 let browser;
 let server;
 try {
-  const declaration=readFileSync(join(root,'node_modules/@dimforge/rapier3d-compat/dist/dynamics/impulse_joint.d.ts'),'utf8');
-  for(const name of ['setLocalFrame1','setLocalFrame2','setLimits','setContactsEnabled'])
-    assert.ok(declaration.includes(name+'('),name+' missing installed declaration');
+  const declaration = readFileSync(
+    join(root, 'node_modules/@dimforge/rapier3d-compat/dist/dynamics/impulse_joint.d.ts'),
+    'utf8',
+  );
+  for (const name of ['setLocalFrame1', 'setLocalFrame2', 'setLimits', 'setContactsEnabled'])
+    assert.ok(declaration.includes(name + '('), name + ' missing installed declaration');
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
@@ -250,7 +253,10 @@ try {
   );
   assert.equal(node.steps, (2 * 3 * 3 * 2 + 1) * (1 + 2 + 4) * 600);
   assert.equal(web.steps, node.steps);
-  assert.deepEqual(web.observations.map(x=>[x.name,x.exploratory,x.negativeControl,x.envelopePass]),node.observations.map(x=>[x.name,x.exploratory,x.negativeControl,x.envelopePass]));
+  assert.deepEqual(
+    web.observations.map((x) => [x.name, x.exploratory, x.negativeControl, x.envelopePass]),
+    node.observations.map((x) => [x.name, x.exploratory, x.negativeControl, x.envelopePass]),
+  );
   assert.equal(node.worlds, 111);
   assert.equal(web.worlds, node.worlds);
   assert.equal(node.cleanup.ownedRemaining, 0);
