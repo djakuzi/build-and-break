@@ -18,7 +18,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph04-joint-frames-')));
-const emit = (label, data) => console.log('PH04_JOINT_FRAMES_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH04_JOINT_FRAMES_' + label + ' ' + JSON.stringify(data));
 const put = (path, data) => writeFileSync(join(scratch, path), data);
 const runtime = `
 import sdk from '@dimforge/rapier3d-compat';
@@ -178,9 +179,19 @@ export async function run(){
 let browser;
 let server;
 try {
-  const declaration=readFileSync(join(root,'node_modules/@dimforge/rapier3d-compat/dist/dynamics/impulse_joint.d.ts'),'utf8');
-  for(const name of ['revoluteWithAxes','setLocalFrame1','setLocalFrame2','setLimits','frameX1','frameX2'])
-    assert.ok(declaration.includes(name+'('),name+' missing installed declaration');
+  const declaration = readFileSync(
+    join(root, 'node_modules/@dimforge/rapier3d-compat/dist/dynamics/impulse_joint.d.ts'),
+    'utf8',
+  );
+  for (const name of [
+    'revoluteWithAxes',
+    'setLocalFrame1',
+    'setLocalFrame2',
+    'setLimits',
+    'frameX1',
+    'frameX2',
+  ])
+    assert.ok(declaration.includes(name + '('), name + ' missing installed declaration');
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
@@ -239,16 +250,25 @@ try {
   assert.equal(web.status, 'PASS');
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  assert.deepEqual(web.cases.map(c=>c.name),node.cases.map(c=>c.name));
+  assert.deepEqual(
+    web.cases.map((c) => c.name),
+    node.cases.map((c) => c.name),
+  );
   assert.equal(node.steps, 2 * 3 * 2 * (1 + 2 + 4) * 120);
-  assert.equal(web.steps,node.steps);
-  assert.equal(node.worlds,45);
-  assert.equal(web.worlds,node.worlds);
-  assert.equal(node.cleanup.ownedRemaining,0);
-  assert.equal(web.cleanup.ownedRemaining,0);
-  assert.deepEqual(node.cleanup.errors,[]);
-  assert.deepEqual(web.cleanup.errors,[]);
-  emit('DISPOSITION',{status:'PASS',scope:'PH04_2B_INDEPENDENT_FRAMES_PASSIVE_MOTION_ONLY',casesPerEnvironment:node.cases.length,steps:node.steps,worlds:node.worlds});
+  assert.equal(web.steps, node.steps);
+  assert.equal(node.worlds, 45);
+  assert.equal(web.worlds, node.worlds);
+  assert.equal(node.cleanup.ownedRemaining, 0);
+  assert.equal(web.cleanup.ownedRemaining, 0);
+  assert.deepEqual(node.cleanup.errors, []);
+  assert.deepEqual(web.cleanup.errors, []);
+  emit('DISPOSITION', {
+    status: 'PASS',
+    scope: 'PH04_2B_INDEPENDENT_FRAMES_PASSIVE_MOTION_ONLY',
+    casesPerEnvironment: node.cases.length,
+    steps: node.steps,
+    worlds: node.worlds,
+  });
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise((ok) => server.close(ok));
