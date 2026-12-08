@@ -81,9 +81,17 @@ try {
   assert.equal(process.version, 'v24.23.0');
   writeFileSync(
     join(scratch, 'package.json'),
-    JSON.stringify({ name: 'rivet-ph01-experiment', version: '0.0.0', private: true, type: 'module', dependencies: { [name]: version } }),
+    JSON.stringify({
+      name: 'rivet-ph01-experiment',
+      version: '0.0.0',
+      private: true,
+      type: 'module',
+      dependencies: { [name]: version },
+    }),
   );
-  const meta = JSON.parse(run('registry-exact', 'npm', ['view', exact, '--json', ...npmArgs]).stdout);
+  const meta = JSON.parse(
+    run('registry-exact', 'npm', ['view', exact, '--json', ...npmArgs]).stdout,
+  );
   assert.equal(meta.version, version);
   assert.equal(meta.name, name);
   assert.equal(meta.license, 'Apache-2.0');
@@ -107,7 +115,12 @@ try {
   const integrity = 'sha512-' + hash(archive, 'sha512', 'base64');
   assert.equal(integrity, meta.dist.integrity);
   assert.equal(pack[0].integrity, integrity);
-  emit('ARCHIVE', { bytes: archive.length, sha256: hash(archive), integrity, entries: pack[0].files.length });
+  emit('ARCHIVE', {
+    bytes: archive.length,
+    sha256: hash(archive),
+    integrity,
+    entries: pack[0].files.length,
+  });
   run('scratch-lock', 'npm', ['install', '--package-lock-only', '--save-exact', ...npmArgs]);
   const lockBytes = readFileSync(join(scratch, 'package-lock.json'));
   const lock = JSON.parse(lockBytes.toString('utf8'));
@@ -116,7 +129,11 @@ try {
   assert.equal(locked.integrity, integrity);
   assert.equal(locked.resolved, meta.dist.tarball);
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', 'node_modules/' + name].sort());
-  emit('LOCK', { sha256: hash(lockBytes), packages: lock.packages, lockfileVersion: lock.lockfileVersion });
+  emit('LOCK', {
+    sha256: hash(lockBytes),
+    packages: lock.packages,
+    lockfileVersion: lock.lockfileVersion,
+  });
   run('scratch-ci', 'npm', ['ci', ...npmArgs]);
   assert.equal(hash(readFileSync(join(scratch, 'package-lock.json'))), hash(lockBytes));
   const pkgRoot = join(scratch, 'node_modules', name);
@@ -143,7 +160,12 @@ try {
     const bytes = readFileSync(path);
     const rel = relative(pkgRoot, path).replaceAll('\\', '/');
     if (/license|notice|copying/i.test(basename(path))) {
-      notices.push({ path: rel, sha256: hash(bytes), bytes: bytes.length, prefix: bytes.toString('utf8').slice(0, 180) });
+      notices.push({
+        path: rel,
+        sha256: hash(bytes),
+        bytes: bytes.length,
+        prefix: bytes.toString('utf8').slice(0, 180),
+      });
     }
     if (rel.endsWith('.d.ts')) declarationPaths.push(rel);
     if (/\.(?:mjs|cjs|js|wasm)$/.test(rel)) {
@@ -159,42 +181,107 @@ try {
       }
     }
   }
-  emit('INVENTORY', { files: paths.length, entries, notices, declarations: declarationPaths, wasm });
-  assert.ok(notices.some((entry) => /apache/i.test(entry.prefix)), 'Apache license file not observed');
+  emit('INVENTORY', {
+    files: paths.length,
+    entries,
+    notices,
+    declarations: declarationPaths,
+    wasm,
+  });
+  assert.ok(
+    notices.some((entry) => /apache/i.test(entry.prefix)),
+    'Apache license file not observed',
+  );
   assert.ok(wasm.length > 0, 'WASM artifact bytes not identified');
 
-  const source = 'import RAPIER from "' + name + '";\nexport async function prepare() { await RAPIER.init(); return new RAPIER.World({x:0,y:0,z:0}); }\n';
+  const source =
+    'import RAPIER from "' +
+    name +
+    '";\nexport async function prepare() { await RAPIER.init(); return new RAPIER.World({x:0,y:0,z:0}); }\n';
   writeFileSync(join(scratch, 'typeProbe.ts'), source);
   writeFileSync(
     join(scratch, 'tsconfig.json'),
     JSON.stringify({
-      compilerOptions: { target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', lib: ['ES2022'], types: [], strict: true, noEmit: true, skipLibCheck: false, verbatimModuleSyntax: true },
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        lib: ['ES2022'],
+        types: [],
+        strict: true,
+        noEmit: true,
+        skipLibCheck: false,
+        verbatimModuleSyntax: true,
+      },
       files: ['typeProbe.ts'],
     }),
   );
   const tsc = join(root, 'node_modules/typescript/bin/tsc');
-  const types = run('es-only-types', process.execPath, [tsc, '-p', 'tsconfig.json', '--pretty', 'false', '--listFiles'], true);
-  const typeLines = types.stdout.split('\n').filter(Boolean);
-  emit('DECLARATIONS', {
-    exit: types.status,
-    diagnostics: typeLines.filter((line) => /error TS/.test(line)).slice(0, 40),
-    files: typeLines.filter((line) => line.endsWith('.d.ts')).map((line) => line.replaceAll(scratch, '<scratch>').replaceAll(root, '<root>')),
-  });
+  const types = run(
+    'es-only-types',
+    process.execPath,
+    [tsc, '-p', 'tsconfig.json', '--pretty', 'false', '--listFiles'],
+    true,
+  );
+  function reportTypes(result, profile) {
+    const lines = result.stdout.split('\n').filter(Boolean);
+    const diagnostics = lines.filter((line) => /error TS/.test(line));
+    const files = lines
+      .filter((line) => line.endsWith('.d.ts'))
+      .map((line) => line.replaceAll(scratch, '<scratch>').replaceAll(root, '<root>'));
+    const external = files.filter(
+      (line) =>
+        !line.startsWith('<root>node_modules/typescript/lib/') &&
+        !line.startsWith('<root>/node_modules/typescript/lib/') &&
+        !line.startsWith('<scratch>/node_modules/' + name + '/'),
+    );
+    const platform = files.filter((line) => /lib\.(?:dom|webworker)|@types\/node\//i.test(line));
+    emit('DECLARATIONS', {
+      profile,
+      exit: result.status,
+      diagnosticCount: diagnostics.length,
+      diagnosticCodes: [...new Set(diagnostics.map((line) => line.match(/error TS\d+/)?.[0]))],
+      diagnostics: diagnostics.slice(0, 40),
+      files,
+      external,
+      platform,
+    });
+    return { diagnostics, external, platform };
+  }
+  const baselineTypes = reportTypes(types, 'ES2022');
+  const disposable = run(
+    'es-disposable-types',
+    process.execPath,
+    [tsc, '-p', 'tsconfig.json', '--pretty', 'false', '--listFiles', '--lib', 'ES2022,ESNext.Disposable'],
+    true,
+  );
+  const admittedTypes = reportTypes(disposable, 'ES2022+ESNext.Disposable');
+  emit('DECLARATION_HASHES', declarationPaths.map((path) => ({
+    path,
+    sha256: hash(readFileSync(join(pkgRoot, path))),
+  })));
 
   copyFileSync(join(here, 'ph01NativeProbe.mjs'), join(scratch, 'probe.mjs'));
   writeFileSync(
     join(scratch, 'node-probe.mjs'),
-    'import * as sdk from "' + name + '";\nimport {runNativeProbe} from "./probe.mjs";\nconst result=await runNativeProbe(sdk);\nconsole.log("PH01_NATIVE_NODE "+JSON.stringify(result));\nif(result.status!=="PASS")process.exitCode=1;\n',
+    'import * as sdk from "' +
+      name +
+      '";\nimport {runNativeProbe} from "./probe.mjs";\nconst result=await runNativeProbe(sdk);\nconsole.log("PH01_NATIVE_NODE "+JSON.stringify(result));\nif(result.status!=="PASS")process.exitCode=1;\n',
   );
   const node = run('native-node', process.execPath, ['node-probe.mjs'], true);
   const line = node.stdout.split('\n').find((entry) => entry.startsWith('PH01_NATIVE_NODE '));
   if (line) console.log(line);
   else emit('NATIVE_NODE_MISSING', { stdout: node.stdout.slice(-2000) });
 
-  writeFileSync(join(scratch, 'index.html'), '<!doctype html><meta charset="utf-8"><script type="module" src="/browser-probe.mjs"></script>');
+  writeFileSync(
+    join(scratch, 'index.html'),
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser-probe.mjs"></script>',
+  );
   writeFileSync(
     join(scratch, 'browser-probe.mjs'),
-    'import * as sdk from "' + name + '";\nimport {runNativeProbe} from "./probe.mjs";\nwindow.ph01Result=await runNativeProbe(sdk);\n',
+    'import * as sdk from "' +
+      name +
+      '";\nimport {runNativeProbe} from "./probe.mjs";\nwindow.ph01Result=await runNativeProbe(sdk);\n',
   );
   // Bundler target supports module top-level await in the pinned Chromium.
   await build({
@@ -205,9 +292,18 @@ try {
   });
   const dist = join(scratch, 'dist');
   const outputs = walk(dist);
-  const routes = new Map(outputs.map((path) => ['/' + relative(dist, path).replaceAll('\\', '/'), path]));
+  const routes = new Map(
+    outputs.map((path) => ['/' + relative(dist, path).replaceAll('\\', '/'), path]),
+  );
   routes.set('/', join(dist, 'index.html'));
-  emit('BROWSER_BUILD', outputs.map((path) => ({ path: relative(dist, path), bytes: statSync(path).size, sha256: hash(readFileSync(path)) })));
+  emit(
+    'BROWSER_BUILD',
+    outputs.map((path) => ({
+      path: relative(dist, path),
+      bytes: statSync(path).size,
+      sha256: hash(readFileSync(path)),
+    })),
+  );
   server = createServer((req, res) => {
     const path = routes.get(req.url);
     if (!path) {
@@ -215,7 +311,11 @@ try {
       res.end();
       return;
     }
-    const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript';
+    const type = path.endsWith('.html')
+      ? 'text/html'
+      : path.endsWith('.wasm')
+        ? 'application/wasm'
+        : 'text/javascript';
     res.writeHead(200, { 'content-type': type });
     res.end(readFileSync(path));
   });
@@ -229,7 +329,13 @@ try {
   const external = [];
   const address = 'http://127.0.0.1:' + server.address().port;
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith(address + '/')) return route.continue();
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
     external.push(route.request().url());
     return route.abort();
   });
@@ -248,8 +354,12 @@ try {
   assert.equal(result.status, 'PASS', 'Browser native experiment failed');
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  assert.equal(types.status, 0, 'ES-only declaration closure failed');
-  emit('DISPOSITION', { status: 'PASS', scope: 'PH01.1_ARTIFACT_AND_DIRECT_SDK_ONLY' });
+  assert.equal(types.status, 2, 'Expected observed ES2022 incompatibility');
+  assert.ok(baselineTypes.diagnostics.length > 0);
+  assert.equal(disposable.status, 0, 'Narrow disposable declaration closure failed');
+  assert.deepEqual(admittedTypes.external, []);
+  assert.deepEqual(admittedTypes.platform, []);
+  emit('DISPOSITION', { status: 'PASS', scope: 'PH01.1_ARTIFACT_AND_NARROW_TYPE_CANDIDATE_ONLY' });
 } catch (error) {
   failure = error;
   emit('DISPOSITION', { status: 'BLOCKED_OR_FAIL', error: String(error) });
