@@ -47,7 +47,7 @@
     "architecture:check": "node tests/foundation/architecture-check.mjs --foundation",
     "architecture:check:actual": "node tests/foundation/architecture-check.mjs --actual",
     "check": "node tests/foundation/check.mjs",
-    "artifact:check": "node tests/foundation/artifact-check.mjs",
-    "artifact:inventory": "node tests/foundation/artifact-inventory.mjs"
+    "artifact:check": "node tests/architecture/private-rapier.mjs --check && node tests/foundation/artifact-check.mjs",
+    "artifact:inventory": "node tests/architecture/private-rapier.mjs --check && node tests/foundation/artifact-inventory.mjs"
   }
 }

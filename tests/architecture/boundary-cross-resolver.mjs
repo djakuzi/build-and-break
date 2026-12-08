@@ -67,7 +67,12 @@ export async function compareResolvers({
     specifier,
     kind,
     baseline,
-    baselineKind: edge.to === privateDeclaration ? 'VERIFIED_PRIVATE_PROJECTION' : edge.to.endsWith('.vue') ? 'SFC_EXPLICIT_PATH' : 'TYPESCRIPT',
+    baselineKind:
+      edge.to === privateDeclaration
+        ? 'VERIFIED_PRIVATE_PROJECTION'
+        : edge.to.endsWith('.vue')
+          ? 'SFC_EXPLICIT_PATH'
+          : 'TYPESCRIPT',
     ...(edge.to === privateDeclaration ? { runtimeTarget } : {}),
     ...results,
     agreement,

@@ -162,7 +162,24 @@ function inspect(root, required, compare) {
     cfgPath,
   );
   const o = parsed.options;
+  const expectedConfig = {
+    extends: '../tsconfig.base.json',
+    compilerOptions: {
+      lib: ['ES2022', 'ESNext.Disposable', 'DOM'],
+      types: [],
+      noEmit: false,
+      declaration: true,
+      noEmitOnError: true,
+    },
+    files: ['src/physics/backend/rapier.adapter.ts'],
+  };
   if (
+    ts.version !== '6.0.3' ||
+    JSON.stringify(cfg.config) !== JSON.stringify(expectedConfig) ||
+    o.strictNullChecks === false ||
+    o.noImplicitAny === false ||
+    o.strictFunctionTypes === false ||
+    o.skipDefaultLibCheck === true ||
     parsed.errors.length ||
     parsed.fileNames.length !== 1 ||
     parsed.fileNames[0] !== join(root, privateSource) ||
@@ -199,13 +216,13 @@ function inspect(root, required, compare) {
     if (real === join(root, privateSource)) continue;
     const lib = slash(relative(tsLib, real));
     if (
-      real.startsWith(tsLib + '/') &&
+      !lib.includes('/') && lib !== '..' && realpathSync(join(tsLib, lib)) === real &&
       (allowedLibs.test(lib) ||
         ['lib.dom.d.ts', 'lib.decorators.d.ts', 'lib.decorators.legacy.d.ts'].includes(lib))
     )
       continue;
     const v = slash(relative(sdkRoot, real));
-    if (real.startsWith(sdkRoot + '/') && Object.hasOwn(vendorHashes, v)) {
+    if (Object.hasOwn(vendorHashes, v)) {
       vendor.push(v);
       continue;
     }
@@ -307,6 +324,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (result.status !== 'PASS') process.exitCode = 1;
   else if (mode === '--print') console.log('F10_PRIVATE_EMIT ' + JSON.stringify(outputs));
   else if (mode === '--emit') {
+    for (const path of Object.keys(outputs)) {
+      const full = join(root, path);
+      if (realpathSync(dirname(full)) !== dirname(full)) throw Error('Noncanonical output directory');
+      try {
+        if (!lstatSync(full).isFile() || realpathSync(full) !== full)
+          throw Error('Noncanonical generated output');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
     for (const [path, data] of Object.entries(outputs)) writeFileSync(join(root, path), data);
   }
 }

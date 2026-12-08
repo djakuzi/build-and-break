@@ -41,7 +41,8 @@ function compile(name) {
   if (name === 'engine') {
     const { outputs: _outputs, ...privateRapier } = inspectPrivateRapier(root, true);
     console.log('F10_PRIVATE_TYPECHECK ' + JSON.stringify(privateRapier));
-    if (privateRapier.status !== 'PASS') return emit(name, 'FAIL', { reason: 'PRIVATE_COMPILER_BOUNDARY' });
+    if (privateRapier.status !== 'PASS')
+      return emit(name, 'FAIL', { reason: 'PRIVATE_COMPILER_BOUNDARY' });
   }
   if (sourceRoot) {
     const path = join(root, config);
