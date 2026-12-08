@@ -125,7 +125,11 @@ function architecture(checkout) {
 
 try {
   const positive = runTests(root, 'positive');
-  assert.equal(inspect(positive.report, positive.exit), true, 'Actual F09 tests missing or nonpassing');
+  assert.equal(
+    inspect(positive.report, positive.exit),
+    true,
+    'Actual F09 tests missing or nonpassing',
+  );
 
   const missing = structuredClone(positive.report);
   missing.testResults.pop();
