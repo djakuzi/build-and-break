@@ -1,6 +1,6 @@
 # PH02.7 — Final acceptance and integration conditions
 
-**Decision: PASS — bounded engineering acceptance; guarded integration pending.** Stage11 / IT03 / M02 / Q02. Main baseline 05a3d4cec17409bd61170ac2531b75ed472cedb5; exact qualification candidate de58355dcb78547a7ed54788b8843c422cbc8ce9. [CI 48101982301](https://github.com/djakuzi/build-and-break/actions/runs/48101982301) SUCCESS; all 28 gate exits zero. Integration requires the documentary-only comparison and guarded main update below.
+**Decision: PASS — bounded engineering acceptance; guarded integration completed.** Stage11 / IT03 / M02 / Q02. Main baseline 05a3d4cec17409bd61170ac2531b75ed472cedb5; exact qualification candidate de58355dcb78547a7ed54788b8843c422cbc8ce9. [CI 48101982301](https://github.com/djakuzi/build-and-break/actions/runs/48101982301) SUCCESS; all 28 gate exits zero. The original integration requirements are preserved below as historical preflight; see final integration readback.
 
 ## Evidence chain
 
@@ -16,7 +16,7 @@ Historical public candidate: 69 checks per Node/Chromium, six injected Node faul
 
 Readback main and branch match baseline and exact candidate. GitHub Compare reports ahead 48, behind 0, 25 files, 2854 insertions / 3 deletions. No manifest, lock, npm configuration, TypeScript configuration or workflow paths in candidate diff. Legacy PH01 source bytes are an exact prefix of the changed private adapter, generated JS, generated declarations and neutral world types. The existing PH01 lifetime injection anchor and exact public export expectation were narrowly changed as recorded in the contract plan; regression acceptance is not inferred solely from static comparison.
 
-## Pending acceptance and integration conditions
+## Historical preflight acceptance and integration conditions
 
 Require 28/28 actual gates on exact candidate, including public geometry, finite-input negative controls, density endpoints, analytic frame/mass/query results, isolated failure orchestration, declaration isolation, PH01/F09 regression, original World query negative control, root check, E2E, build, artifact/inventory/static bytes. Record exact run/job/versions/lock/native hashes and observed counts. No guessed success.
 
@@ -54,4 +54,8 @@ Public-only Game consumer: 76/76 checks per Node and Chromium, exact matching ch
 
 Separate ph02-geometry-v1 factory uses the already admitted private compiler exception, no new SDK or owner edge, no native handle leak, no step/snapshot/motor/contact API. Fixed cuboid/ball/capsule, dynamic unit cuboids with identity local rotation and solid centers on local X, 32 bodies/64 colliders/8 per body, explicit finite limits, positive dynamic density 0.01..100, sensor zero density. Dynamic collider edits rejected. Direct registry query O(n), explicit propagation, bilateral masks and sensor predicate, exact insertion-order tie; no hidden step. PH01 remains a separate bounded profile. This is not general gameplay or structural qualification.
 
-Final engineering acceptance does not assert separate human sign-off. Main integration pending only documentary handoff and guarded ref update.
+Final engineering acceptance does not assert separate human sign-off. The guarded documentary handoff and main update subsequently completed.
+
+## Integration readback
+
+Main integration commit 6135ffe4f983343b3ae92d45e527e887a5c28a30 is the actual baseline of Stage11 PH03. The main ref was read again during PH03 preflight and matched that commit exactly. Historical preflight requirements and failed observations above are retained, not relabeled. PH02 bounded acceptance is integrated; Q02/Q03/M02 remain open.
