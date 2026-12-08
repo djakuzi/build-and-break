@@ -142,7 +142,25 @@ try {
     }
   }
   emit('DECLARATIONS', declarations);
-  assert.ok(declarations.length > 0);
+  for (const name of [
+    'addForce',
+    'applyImpulse',
+    'resetForces',
+    'addTorque',
+    'resetTorques',
+    'addForceAtPoint',
+    'userForce',
+    'userTorque',
+    'linvel',
+    'angvel',
+    'worldCom',
+    'recomputeMassPropertiesFromColliders',
+  ]) {
+    assert.ok(
+      declarations.some((entry) => entry.signature.startsWith(name + '(')),
+      'Missing installed declaration: ' + name,
+    );
+  }
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
