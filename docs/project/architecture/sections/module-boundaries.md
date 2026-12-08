@@ -20,7 +20,7 @@
 
 + = allowed public API subject to capabilities; T = type-only; T/P = type-only or explicitly allowlisted pure public definitions/config getters; × = forbidden; — = owner-local rules. Until exact pure export allowlist exists, App→Game is type-only. Bootstrap is main.ts, not App.vue or app/setup. Core is generic; Config and Assets are passive leaf areas relative to these owners.
 
-Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints were not present at pinned M00; actual F09, PH01 and PH02 entries are now qualified in their bounded profiles.
+Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints were not present at pinned M00; actual F09, PH01, PH02 and PH03 entries are now qualified in their bounded profiles.
 
 Match owns coordination and external session lifetime, not semantic rules; Presentation uses only Game public types, read data/events supplied by consumers, no Game instance or mutation capability. App operates through Match, with only approved pure read/type exceptions. Do not retain native handles or mutable simulation objects in UI stores. Solo must not initialize transport. Network specifics require Stage 7 sources and Client owner review.
 
@@ -48,3 +48,7 @@ CHG-PH01-PRIVATE-RAPIER-01 C2 engineering acceptance is recorded in [PH01 final 
 ## PH02 additive public geometry mapping
 
 The existing exact private compiler/projection exception is retained. The public composition leaf adds createPhysicsGeometryWorld and neutral structural contracts only, with exact allowlist updates and no additional SDK imports or owner edges. The isolated Game consumer compiles through @engine without platform/vendor declaration closure. See [PH02 acceptance](../../workflow/sections/ph02-final-acceptance.md).
+
+## PH03 additive public simulation mapping
+
+The exact existing private compiler/projection exception is retained. The public composition leaf adds createPhysicsSimulationWorld and 12 neutral type names. Generated declaration policy admits exactly the authored iSimulationBodyState discriminated union AST alongside existing interfaces/functions; no arbitrary alias, native SDK or platform exemption. Game-owned consumer uses only @engine; 32/32 actual gates including public compile/runtime and controlled faults. See [PH03 acceptance](../../workflow/sections/ph03-final-acceptance.md). No new owner/dependency edge.
