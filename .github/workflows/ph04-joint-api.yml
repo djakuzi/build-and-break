@@ -1,4 +1,4 @@
-name: PH04 powered restraint grant and calibration regression (temporary)
+name: PH04 powered coupling precision and grant boundary (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c2fd9c9f4f196f50e1eef7ab5ea76f576037cf54
+          ref: 3a98aad856961084e284a91150933147d8a10dfb
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "c2fd9c9f4f196f50e1eef7ab5ea76f576037cf54"
+          test "$(git rev-parse HEAD)" = "3a98aad856961084e284a91150933147d8a10dfb"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,15 +54,15 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Focused native powered restraint and calibration regression
+      - name: Focused native coupling and previous actuator regression
         shell: bash
         run: |
           set -uo pipefail
-          node --check engine/tests/qualification/ph04PoweredRestraintGrant.mjs || exit 1
+          node --check engine/tests/qualification/ph04PoweredCouplingPrecision.mjs || exit 1
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const path='engine/tests/qualification/ph04PoweredRestraintGrant.mjs';
+          const path='engine/tests/qualification/ph04PoweredCouplingPrecision.mjs';
           const source=readFileSync(path,'utf8');
           const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
           if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
@@ -75,7 +75,10 @@ jobs:
           restraint=0
           node engine/tests/qualification/ph04PoweredRestraintGrant.mjs || restraint=$?
           printf 'F10_GATE powered-restraint %s\n' "$restraint"
+          coupling=0
+          node engine/tests/qualification/ph04PoweredCouplingPrecision.mjs || coupling=$?
+          printf 'F10_GATE powered-coupling-precision %s\n' "$coupling"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          test "$calibration" -eq 0 && test "$restraint" -eq 0
+          test "$calibration" -eq 0 && test "$restraint" -eq 0 && test "$coupling" -eq 0
