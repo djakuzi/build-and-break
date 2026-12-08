@@ -123,6 +123,7 @@ function inspectPublicSeam(root, issue) {
     'preparePhysicsRuntime',
     'getPhysicsRuntimeStatus',
     'createPhysicsWorld',
+    'createPhysicsGeometryWorld',
     'restorePhysicsWorld',
   ];
   const types = [
@@ -139,6 +140,15 @@ function inspectPublicSeam(root, issue) {
     'iPhysicsCapturedWorld',
     'iPhysicsRestoredWorld',
     'iPhysicsWorld',
+    'iGeometryVector',
+    'iGeometryQuaternion',
+    'iGeometryPose',
+    'iGeometryBodyRef',
+    'iGeometryColliderRef',
+    'iGeometryFilter',
+    'iGeometryColliderDescriptor',
+    'iGeometryMassProperties',
+    'iPhysicsGeometryWorld',
   ];
   const paths = [
     publicPhysicsConsumer,
@@ -178,6 +188,7 @@ function inspectPublicSeam(root, issue) {
     generated[0].importClause?.name ||
     !same(named(generated[0].importClause?.namedBindings), [
       'createOwnedWorld',
+      'createOwnedGeometryWorld',
       'getRuntimeStatus',
       'prepareRuntime',
       'restoreOwnedWorld',
@@ -186,6 +197,7 @@ function inspectPublicSeam(root, issue) {
     authored[0].importClause?.name ||
     !same(named(authored[0].importClause?.namedBindings), [
       'iPhysicsRestoredWorld',
+      'iPhysicsGeometryWorld',
       'iPhysicsSnapshot',
       'iPhysicsWorld',
       'tPhysicsProfile',
@@ -197,6 +209,7 @@ function inspectPublicSeam(root, issue) {
     preparePhysicsRuntime: 'Promise<void>',
     getPhysicsRuntimeStatus: 'tPhysicsRuntimeStatus',
     createPhysicsWorld: 'iPhysicsWorld',
+    createPhysicsGeometryWorld: 'iPhysicsGeometryWorld',
     restorePhysicsWorld: 'iPhysicsRestoredWorld',
   };
   const exported = [];
