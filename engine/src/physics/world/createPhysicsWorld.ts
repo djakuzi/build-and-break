@@ -1,5 +1,16 @@
-import { createOwnedWorld, getRuntimeStatus, prepareRuntime, restoreOwnedWorld } from '../backend/rapier.generated.js';
-import type { iPhysicsRestoredWorld, iPhysicsSnapshot, iPhysicsWorld, tPhysicsProfile, tPhysicsRuntimeStatus } from './world.types';
+import {
+  createOwnedWorld,
+  getRuntimeStatus,
+  prepareRuntime,
+  restoreOwnedWorld,
+} from '../backend/rapier.generated.js';
+import type {
+  iPhysicsRestoredWorld,
+  iPhysicsSnapshot,
+  iPhysicsWorld,
+  tPhysicsProfile,
+  tPhysicsRuntimeStatus,
+} from './world.types';
 
 function validateProfile(profile: tPhysicsProfile): void {
   if (profile !== 'ph01-x-axis-v1') throw Error('Unsupported physics profile');
@@ -15,7 +26,10 @@ export function createPhysicsWorld(profile: tPhysicsProfile): iPhysicsWorld {
   validateProfile(profile);
   return createOwnedWorld();
 }
-export function restorePhysicsWorld(profile: tPhysicsProfile, snapshot: iPhysicsSnapshot): iPhysicsRestoredWorld {
+export function restorePhysicsWorld(
+  profile: tPhysicsProfile,
+  snapshot: iPhysicsSnapshot,
+): iPhysicsRestoredWorld {
   validateProfile(profile);
   return restoreOwnedWorld(snapshot);
 }
