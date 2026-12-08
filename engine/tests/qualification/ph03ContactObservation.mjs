@@ -66,9 +66,10 @@ export async function run() {
     });
     return {collision,force};
   }
-  function manifold(f){
+  function manifold(f,reverse=false){
     const records=[],timing=sample(f);
-    f.w.contactPair(f.floor,f.ball,(m,flipped)=>{
+    const a=reverse?f.ball:f.floor,b=reverse?f.floor:f.ball;
+    f.w.contactPair(a,b,(m,flipped)=>{
       requireMethods(m,['normal','numContacts','localContactPoint1','localContactPoint2','contactImpulse','numSolverContacts','solverContactPoint']);
       if(typeof flipped!=='boolean')throw Error('Unsupported manifold orientation');
       const normal=copyVector(m.normal()),points=[],solverPoints=[];
@@ -76,7 +77,7 @@ export async function run() {
       for(const value of [count,solverCount])if(!Number.isSafeInteger(value)||value<0||value>64)throw Error('Invalid manifold count');
       for(let i=0;i<count;i++)pushBounded(points,{localPoint1:copyVector(m.localContactPoint1(i)),localPoint2:copyVector(m.localContactPoint2(i)),impulse:number(m.contactImpulse(i))});
       for(let i=0;i<solverCount;i++)pushBounded(solverPoints,copyVector(m.solverContactPoint(i)));
-      pushBounded(records,{...timing,pair:pair(f.labels,f.floor.handle,f.ball.handle),flipped,normal,points,solverPoints});
+      pushBounded(records,{...timing,pair:pair(f.labels,a.handle,b.handle),flipped,normal,points,solverPoints});
     });
     return records;
   }
@@ -135,9 +136,29 @@ export async function run() {
       check(label+' native manifold coverage',manifolds.some(m=>m.points.length&&m.solverPoints.length),manifolds.length,'geometric and solver points');
       check(label+' normal axis',manifolds.every(m=>Math.abs(Math.hypot(...m.normal)-1)<=0.001&&Math.abs(m.normal[1])>=0.99),manifolds.map(m=>m.normal),'unit normal aligned with Y');
       check(label+' finite nonnegative impulse',manifolds.every(m=>m.points.every(p=>Number.isFinite(p.impulse)&&p.impulse>=0)),manifolds.map(m=>m.points.map(p=>p.impulse)),'nonnegative N*s');
+      const reversed=manifold(f,true);
+      observations.push({label:label+' reversed manifold',reversed});
+      check(label+' single manifold both orders',manifolds.length===1&&reversed.length===1,[manifolds.length,reversed.length],[1,1]);
+      const direct=manifolds[0],back=reversed[0];
+      check(label+' reversed pair and sample',direct.pair.join(',')==='floor,ball'&&back.pair.join(',')==='ball,floor'&&direct.step===back.step&&direct.dtSeconds===back.dtSeconds,[direct.pair,back.pair,direct.step,back.step,direct.dtSeconds,back.dtSeconds],'reversed pair, same sample');
+      check(label+' opposite flipped flag',direct.flipped!==back.flipped,[direct.flipped,back.flipped],'opposite');
+      check(label+' single geometric and solver contact',direct.points.length===1&&back.points.length===1&&direct.solverPoints.length===1&&back.solverPoints.length===1,[direct.points.length,back.points.length,direct.solverPoints.length,back.solverPoints.length],[1,1,1,1]);
+      const close=(a,b)=>a.length===b.length&&a.every(Number.isFinite)&&Math.hypot(...a.map((x,i)=>x-b[i]))<=1e-4+1e-3*Math.hypot(...b);
+      check(label+' native manifold fields stable across order',close(back.normal,direct.normal)&&close(back.points[0].localPoint1,direct.points[0].localPoint1)&&close(back.points[0].localPoint2,direct.points[0].localPoint2),[direct,back],'native field ordering invariant');
+      function canonical(m){
+        const p=m.points[0];
+        return {normal:m.flipped?m.normal.map(x=>-x):m.normal,localA:m.flipped?p.localPoint2:p.localPoint1,localB:m.flipped?p.localPoint1:p.localPoint2};
+      }
+      const a=canonical(direct),b=canonical(back);
+      check(label+' canonical forward orientation',close(a.normal,[0,1,0])&&close(a.localA,[0,0.5,0])&&close(a.localB,[0,-0.5,0]),a,'floor to ball');
+      check(label+' canonical reverse orientation',close(b.normal,[0,-1,0])&&close(b.localA,[0,-0.5,0])&&close(b.localB,[0,0.5,0]),b,'ball to floor');
+      check(label+' world point and impulse invariant',close(back.solverPoints[0],direct.solverPoints[0])&&close([back.points[0].impulse],[direct.points[0].impulse]),[direct.solverPoints,back.solverPoints,direct.points[0].impulse,back.points[0].impulse],'same point and impulse');
+      check(label+' null vector rejected',rejects(()=>copyVector(null),'Unsupported contact vector'),true,true);
+      check(label+' nonfinite vector rejected',rejects(()=>copyVector(v(Infinity,0,0)),'Nonfinite contact observation'),true,true);
+      check(label+' invalid interval rejected',rejects(()=>sample({w:{timestep:0},n,steps:f.steps}),'Invalid sample interval'),true,true);
       const empty=drain(f);
       check(label+' once only drain',!empty.collision.length&&!empty.force.length,empty,{collision:[],force:[]});
-      const copied={starts,forces,manifolds},snapshot=JSON.stringify(copied);
+      const copied={starts,forces,manifolds,reversed},snapshot=JSON.stringify(copied);
       check(label+' extraction overflow control',rejects(()=>pushBounded([],forces[0],0),'Contact batch overflow'),true,true);
       check(label+' unmapped control',rejects(()=>pair(new Map(),f.floor.handle,f.ball.handle),'Unmapped collider pair'),true,true);
       f.b.setTranslation(v(0,10,0),true);f.b.setLinvel(v(),true);
