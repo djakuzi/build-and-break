@@ -70,7 +70,10 @@ function replaceOnce(source, anchor, replacement) {
   return source.replace(anchor, replacement);
 }
 async function qualifyFaults() {
-  const projection = readFileSync(join(root, 'engine/src/physics/backend/rapier.generated.js'), 'utf8');
+  const projection = readFileSync(
+    join(root, 'engine/src/physics/backend/rapier.generated.js'),
+    'utf8',
+  );
   const start = projection.indexOf('function createGeometryRegistry(world)');
   assert.ok(start > 0);
   const prefix = projection.slice(0, start);
@@ -101,7 +104,9 @@ async function qualifyFaults() {
     'return createGeometryRegistry(world);',
     'throw Error("injected geometry acquisition failure");',
   );
-  assert.throws(acquisition.createOwnedGeometryWorld, { message: 'Geometry world acquisition failed' });
+  assert.throws(acquisition.createOwnedGeometryWorld, {
+    message: 'Geometry world acquisition failed',
+  });
   assert.equal(acquisition.observedFrees, 1);
   cases.push('acquisition cleanup exactly once');
 
@@ -113,16 +118,24 @@ async function qualifyFaults() {
   const broken = partial.createOwnedGeometryWorld();
   const survivor = partial.createOwnedGeometryWorld();
   try {
-    assert.throws(() => broken.createBody('fixed', pose, [descriptor]), { message: 'Geometry world integrity fault' });
+    assert.throws(() => broken.createBody('fixed', pose, [descriptor]), {
+      message: 'Geometry world integrity fault',
+    });
     assert.equal(broken.status(), 'faulted');
     assert.throws(() => broken.counts(), { message: 'Geometry world not ready' });
-    assert.throws(() => broken.createBody('fixed', pose, []), { message: 'Geometry world not ready' });
+    assert.throws(() => broken.createBody('fixed', pose, []), {
+      message: 'Geometry world not ready',
+    });
     broken.dispose();
     broken.dispose();
     assert.equal(broken.status(), 'disposed');
     assert.equal(partial.observedFrees, 1);
     assert.deepEqual(survivor.counts(), { bodies: 0, colliders: 0 });
-    cases.push('partial native mutation faults without publishing', 'faulted disposal exactly once', 'independent survivor after fault');
+    cases.push(
+      'partial native mutation faults without publishing',
+      'faulted disposal exactly once',
+      'independent survivor after fault',
+    );
   } finally {
     broken.dispose();
     survivor.dispose();
@@ -137,12 +150,13 @@ async function qualifyFaults() {
   const query = invalid.createOwnedGeometryWorld();
   try {
     query.createBody('fixed', pose, [descriptor]);
-    assert.throws(
-      () => query.raycast({ x: 0, y: 0, z: -5 }, { x: 0, y: 0, z: 1 }, 10, filter),
-      { message: 'Geometry world integrity fault' },
-    );
+    assert.throws(() => query.raycast({ x: 0, y: 0, z: -5 }, { x: 0, y: 0, z: 1 }, 10, filter), {
+      message: 'Geometry world integrity fault',
+    });
     assert.equal(query.status(), 'faulted');
-    assert.throws(() => query.overlapBall(pose.position, 1, filter), { message: 'Geometry world not ready' });
+    assert.throws(() => query.overlapBall(pose.position, 1, filter), {
+      message: 'Geometry world not ready',
+    });
     cases.push('unexpected nonfinite query output faults');
   } finally {
     query.dispose();
