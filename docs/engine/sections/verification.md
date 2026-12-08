@@ -1,25 +1,26 @@
 # Engine verification and open gates
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 actual Time/headless boundary evidence is available; native and gameplay qualification remains pending.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 actual Time/headless boundary evidence is available; PH01 bounded native evidence is available; broader native and gameplay qualification remains pending.
 
 **Owner:** Engine / Verification, with Game and Client for cross-owner evidence.
 
 ## Actual foundation evidence
 
-M00 accepted at d0a061bde58cff11200f7a82df1d343c83295efd. engine/tsconfig.json uses ES2022, types []; test context separately uses Node types. Engine production context NOT_RUN (no production source); Engine test context PASS; strict actual architecture BLOCKED for missing Engine/Game roots. Qualified synthetic boundary/compiler controls and required test runner do not establish actual native/headless behavior. Actual browser qualification only scoped Chromium on recorded hosted Linux. No new commands run in F08.3.
+M00 accepted at d0a061bde58cff11200f7a82df1d343c83295efd. engine/tsconfig.json uses ES2022, types []; test context separately uses Node types. At M00, Engine production context was NOT_RUN (no production source); Engine test context PASS; strict actual architecture was BLOCKED for missing Engine/Game roots. Qualified synthetic boundary/compiler controls and required test runner do not establish actual native/headless behavior. Actual browser qualification only scoped Chromium on recorded hosted Linux. No new commands run in F08.3.
 
-Root commands (see [actual command contract](../../project/code/rules/codeVerification.md)): npm run typecheck:engine, npm run typecheck:tests, npm run architecture:check, npm run architecture:check:actual, npm run test, npm run check; separate browser/build/artifact checks where affected. No new scripts assumed. No Engine SDK installed in actual package manifest; gl-matrix selected design, bitECS and Rapier conditional.
+Root commands (see [actual command contract](../../project/code/rules/codeVerification.md)): npm run typecheck:engine, npm run typecheck:tests, npm run architecture:check, npm run architecture:check:actual, npm run test, npm run check; separate browser/build/artifact checks where affected. No new scripts assumed. At PH01 the exact locked Rapier 0.21.0 dependency and private compiler are qualified; gl-matrix and bitECS are not activated.
 
-## Current F09 and required future evidence
+## Current F09 / PH01 and required future evidence
 
-[F09 evidence](../../project/workflow/sections/f09-headless-evidence.md): actual Engine/Game production and test compiler contexts PASS, actual architecture/declaration closure PASS, real fixed-step fixture tests and seeded forbidden-import rejection/recovery PASS. No native solver or ECS activated.
+[F09 evidence](../../project/workflow/sections/f09-headless-evidence.md): actual Engine/Game production and test compiler contexts PASS, actual architecture/declaration closure PASS, real fixed-step fixture tests and seeded forbidden-import rejection/recovery PASS. F09 did not activate a native solver or ECS. PH01 subsequently qualifies Rapier; see [final acceptance](../../project/workflow/sections/ph01-final-acceptance.md) and [public evidence](../../project/workflow/sections/ph01-public-physics-evidence.md): 23/23 command groups, actual Node/Chromium, 23 negative controls, neutral declaration closure.
 
 | Scope | Required observations | Status |
 | --- | --- | --- |
 | F09 / Q01 / FT-A14–16 | Real public Engine/Game import, init/step/dispose two isolated instances, independent IDs/state/history, forbidden runtime/type closure absent, locale/env independent semantic fixture, no synthetic substitution | PASS — bounded F09 profile only |
 | Math | Analytic/property frames, quaternion/matrix/order, finite/degenerate/alias, precision/conversion, COM/inertia independent reference | NOT_RUN |
 | ECS | Actual pinned API, independent worlds, stale/foreign token and eid reuse, attach/detach/data/query coherence, growth and remapping, cleanup and license evidence | NOT_RUN |
-| PH01–04 / Q02 | Actual WASM Node/browser, shape/query/mass, substeps/forces/contacts and constraints/motor/work feasibility | NOT_RUN |
+| PH01 / PHY-A01–02 / FT-A18 (Rapier slice) | Actual WASM Node/browser, independent owned worlds, stale refs, bounded snapshot and disposal | PASS — bounded PH01 profile |
+| PH02–04 / Q02 | Shape/query/mass, substeps/forces/contacts and constraints/motor/work feasibility | NOT_RUN |
 | PH05–12 / Q03 | Game graph, native merge/split, incident remap, structural load approximation, coherent failure and checkpoint continuation, scoped performance/dossier | NOT_RUN |
 | Time / Match | Tick bounds, partition, actual order/one-shot effect, debt/rebase/restore tests at owner boundary | NOT_RUN |
 
