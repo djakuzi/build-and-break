@@ -1,6 +1,6 @@
 # PH03 — Step, contacts and forces qualification
 
-**Status:** PREPARED; actual native PH03 experiments NOT_RUN. Stage11 / IT03 / M02 / Q02. Owners Engine Physics / Game Time. Baseline main 6135ffe4f983343b3ae92d45e527e887a5c28a30, isolated branch stage11/ph03-step-contacts-forces, remote-only execution. Prerequisites [PH01](ph01-final-acceptance.md) and [PH02](ph02-final-acceptance.md) accepted and integrated. Q02 remains open until PH03 and PH04 are accepted.
+**Status:** PH03.1–6 accepted, PH03.7 documentary handoff and guarded integration. Historical initial scope and conditional preflight retained below. Stage11 / IT03 / M02 / Q02. Owners Engine Physics / Game Time. Baseline main 6135ffe4f983343b3ae92d45e527e887a5c28a30, isolated branch stage11/ph03-step-contacts-forces, remote-only execution. Prerequisites [PH01](ph01-final-acceptance.md) and [PH02](ph02-final-acceptance.md) accepted and integrated. Q02 remains open until PH03 and PH04 are accepted.
 
 Authority: [8.11 PH03 / PHY-A06–08](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md), [Physics](../../../engine/sections/physics.md), [Time](../../../engine/sections/time.md), [Math](../../../engine/sections/mathematics.md), [Engine AGENTS](../../../../engine/AGENTS.md), [Game AGENTS](../../../../game/AGENTS.md). Root and owner instructions and canonical Engine skill read explicitly. Preserve PH01 and PH02 profiles, exact private compiler boundary and Rapier 0.21.0 lock. No new dependency or public API before actual experiment evidence.
 
@@ -51,3 +51,7 @@ Observation boundary: owned EventQueue distinct from World; drain once per nativ
 Private compiler gate has exact public/runtime/type export and generated import/return signature checks; any added profile requires a narrow allowlist amendment, exact generated JavaScript/declaration regeneration and consumer compile diagnostics. Preserve existing no-Math/platform rule in adapter (existing scalar arithmetic helpers are admissible, no new dependency). Existing PH01/PH02 runtime export allowlist tests must change only for authorized additive exports, not weaken type isolation, fault checks or private boundary.
 
 This is conditional preflight analysis, not a production write lease, final contract or PH03.5 completion. Native A06/A07 bounded evidence and A08 fixture PASS exist; full 31-gate regression run 48107080739 remains in progress at review. Contact reverse candidate has not passed yet. Record actual results, retain failures, finalize exact public contract and allowed leaves only after all applicable native gates pass.
+
+## Final qualification disposition
+
+[PH03 final acceptance](ph03-final-acceptance.md) supersedes historical NOT_RUN and conditional preflight statuses above. Exact source e49afeb4c5fc707af6c292d7d696d99b77af00e3 passed all32 gates in CI48114193628. PHY-A06–08 bounded PASS, public2735 checks per environment and 10 injected controls. Next eligible PH04 only after guarded integration; Q02/Q03/M02 OPEN.
