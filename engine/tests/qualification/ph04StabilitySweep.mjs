@@ -72,8 +72,8 @@ export async function run(){
   function constructors(kind,a1,a2){
     return kind==='revolute'?sdk.JointData.revolute(a1,a2,v(1)):sdk.JointData.prismatic(a1,a2,v(1));
   }
-  function fixture(n,kind,ratio,L,supported){
-    const name=kind+' N='+n+' ratio='+ratio+' L='+L+' '+(supported?'supported':'free');
+  function fixture(n,kind,ratio,L,supported,negativeControl=false){
+    const name=kind+' N='+n+' ratio='+ratio+' L='+L+' '+(supported?'supported':'free')+(negativeControl?' insufficient-reversal-control':'');
     const w=acquire(n),exploratory=ratio===100;
     try{
       function body(rotation,position,density,fixed){
@@ -102,13 +102,15 @@ export async function run(){
       check(name+' initial frames',near(initial.anchor1,v(),1e-6)&&near(initial.anchor2,v(),1e-6)&&
         near(initial.axis1,v(1),1e-6)&&near(initial.axis2,v(1),1e-6)&&Math.abs(initial.coordinate)<=1e-6&&initial.rotationError<=1e-3,
         initial,'independent aligned frames');
-      let effectCount=0;
+      const baseline=kind==='revolute'&&ratio===1&&L===1&&supported;
+      let effectCount=0,reversalMoment=null;
       function effects(sign){
         for(const [body,direction] of [[a,-1],[b,1]]){
           if(body===a&&supported)continue;
           body.resetForces(false);body.resetTorques(false);
           const force=kind==='revolute'?v(0,0,direction):v(3*sign*direction,0,direction);
-          const torque=kind==='revolute'?v(.5*sign*direction):v();
+          const magnitude=baseline&&!negativeControl&&sign<0?2:.5;
+          const torque=kind==='revolute'?v(magnitude*sign*direction):v();
           body.addForce(force,true);body.addTorque(torque,true);
           if(!near(body.userForce(),force,1e-6)||!near(body.userTorque(),torque,1e-6))throw Error('Effect readback');
         }
@@ -120,7 +122,16 @@ export async function run(){
       let q300=null,last=null,completed=0;
       effects(1);
       for(let tick=1;tick<=600;tick++){
-        if(tick===301)effects(-1);
+        if(tick===301){
+          effects(-1);
+          if(baseline){
+            const offset=sub(b.translation(),sample(j,a,b,kind).anchor1);
+            const force=b.userForce(),torque=b.userTorque();
+            reversalMoment=offset.y*force.z-offset.z*force.y+torque.x;
+            check(name+' independent reversal moment',negativeControl?reversalMoment>.4:reversalMoment<-.9,
+              reversalMoment,negativeControl?'positive net pivot moment':'negative net pivot moment');
+          }
+        }
         for(let i=0;i<n;i++){
           w.step();steps++;completed++;
           const x=sample(j,a,b,kind),ap=a.translation(),bp=b.translation(),al=a.linvel(),bl=b.linvel(),aa=a.angvel(),ba=b.angvel();
@@ -144,13 +155,13 @@ export async function run(){
       const envelope={anchor:peak.anchor<=.01,axis:peak.axis<=.02,
         lockedRotation:kind==='revolute'||peak.rotation<=.02,coordinate:peak.coordinate<=1,
         settledLimit:tail.violation<=(kind==='revolute'?.02:.01),momentum:supported||peak.momentum<=.01,
-        baselineMotion:!(L===1&&ratio===1&&supported)||(q300>.02&&last.coordinate<q300-.02)};
+        baselineMotion:!(L===1&&ratio===1&&supported)||(q300>.02&&(negativeControl?Math.abs(last.coordinate-q300)<=.02:last.coordinate<q300-.02))};
       const envelopePass=Object.values(envelope).every(Boolean);
-      observations.push({name,n,kind,ratio,L,supported,exploratory,completed,peak,first,tail,q300,finalCoordinate:last.coordinate,
+      observations.push({name,n,kind,ratio,L,supported,exploratory,negativeControl,reversalMoment,completed,peak,first,tail,q300,finalCoordinate:last.coordinate,
         envelope,envelopePass,effectCount});
       check(name+' exact completion',completed===600*n&&effectCount===2&&j.isValid()&&w.bodies.len()===2&&w.impulseJoints.len()===1&&w.colliders.len()===(supported?1:2),
         {completed,effectCount},'exact steps, topology and effects');
-      if(!exploratory)check(name+' mandatory stability envelope',envelopePass,{peak,tail,envelope,q300,finalCoordinate:last.coordinate},'all declared thresholds');
+      if(!exploratory)check(name+(negativeControl?' insufficient-reversal control envelope':' mandatory stability envelope'),envelopePass,{peak,tail,envelope,q300,finalCoordinate:last.coordinate},'all declared thresholds');
       else check(name+' exploratory completion',true,{envelopePass,envelope},'report same envelope without mandatory promotion');
     }finally{release(w)}
   }
@@ -162,6 +173,7 @@ export async function run(){
     for(const n of [1,2,4])for(const kind of ['revolute','prismatic'])for(const ratio of [1,10,100])
       for(const L of [1,3,5])for(const supported of [true,false])
         attempt(kind+n+ratio+L+supported,()=>fixture(n,kind,ratio,L,supported));
+    for(const n of [1,2,4])attempt('insufficient-reversal-control '+n,()=>fixture(n,'revolute',1,1,true,true));
   }catch(e){failures.push({name:'setup',error:String(e)})}
   finally{for(const w of owned)release(w)}
   return {status:failures.length||cleanupErrors.length||owned.size?'FAIL':'PASS',cases,observations,failures,steps,worlds,
@@ -236,10 +248,10 @@ try {
     web.cases.map((c) => c.name),
     node.cases.map((c) => c.name),
   );
-  assert.equal(node.steps, 2 * 3 * 3 * 2 * (1 + 2 + 4) * 600);
+  assert.equal(node.steps, (2 * 3 * 3 * 2 + 1) * (1 + 2 + 4) * 600);
   assert.equal(web.steps, node.steps);
-  assert.deepEqual(web.observations.map(x=>[x.name,x.exploratory,x.envelopePass]),node.observations.map(x=>[x.name,x.exploratory,x.envelopePass]));
-  assert.equal(node.worlds, 108);
+  assert.deepEqual(web.observations.map(x=>[x.name,x.exploratory,x.negativeControl,x.envelopePass]),node.observations.map(x=>[x.name,x.exploratory,x.negativeControl,x.envelopePass]));
+  assert.equal(node.worlds, 111);
   assert.equal(web.worlds, node.worlds);
   assert.equal(node.cleanup.ownedRemaining, 0);
   assert.equal(web.cleanup.ownedRemaining, 0);
