@@ -13,10 +13,11 @@
 - [F09 headless evidence](sections/f09-headless-evidence.md)
 - [PH01 final acceptance](sections/ph01-final-acceptance.md)
 - [PH01 public evidence](sections/ph01-public-physics-evidence.md)
+- [PH02 final acceptance](sections/ph02-final-acceptance.md)
 - [AI agent navigation](../agents/index.md)
 - [Actual verification commands](../code/rules/codeVerification.md)
 
-M00 accepted. Stage10 / IT01 / F08 / M01 accepted in documentary scope per the linked decision; its fresh runtime regression was NOT_RUN at acceptance. Stage11 F09 now has fresh actual root/build/artifact and bounded headless evidence; Q01 scoped PASS. PH01 bounded native-world engineering acceptance PASS; integration conditions in the linked decision. Q02/Q03, M02 and dependent domain/transport gates remain open. Permanent CI and release remain separate authorized stages.
+M00 accepted. Stage10 / IT01 / F08 / M01 accepted in documentary scope per the linked decision; its fresh runtime regression was NOT_RUN at acceptance. Stage11 F09 now has fresh actual root/build/artifact and bounded headless evidence; Q01 scoped PASS. PH01 bounded native-world engineering acceptance PASS; integration conditions in the linked decision. PH02 bounded geometry engineering acceptance PASS; integration conditions in the linked decision. Q02/Q03, M02 and dependent domain/transport gates remain open. Permanent CI and release remain separate authorized stages.
 
 ## Source trace
 
