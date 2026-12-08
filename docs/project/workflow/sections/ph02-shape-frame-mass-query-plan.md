@@ -1,6 +1,6 @@
 # PH02 — Shape, frame, mass and query qualification
 
-**Status:** PREPARED; native PH02 observations NOT_RUN. Stage11 / IT03 / M02 / Q02. Owner Engine Math / Physics; Game owns semantic part mapping. Input main `05a3d4cec17409bd61170ac2531b75ed472cedb5`. Branch stage11/ph02-shape-frame-mass-query. Remote-only. Predecessor [PH01 acceptance](ph01-final-acceptance.md), integrated at input. Q02 requires PH02–04.
+**Status:** bounded engineering acceptance PASS; guarded integration pending. The initial task packet below is historical; see [final acceptance](ph02-final-acceptance.md) for actual results. Stage11 / IT03 / M02 / Q02. Owner Engine Math / Physics; Game owns semantic part mapping. Input main `05a3d4cec17409bd61170ac2531b75ed472cedb5`. Branch stage11/ph02-shape-frame-mass-query. Remote-only. Predecessor [PH01 acceptance](ph01-final-acceptance.md), integrated at input. Q02 requires PH02–04.
 
 Sources: [8.11 PH02 / PHY-A03–05](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md), [Math](../../../engine/sections/mathematics.md), [Physics](../../../engine/sections/physics.md), [Engine AGENTS](../../../../engine/AGENTS.md), [PH01 native probe](../../../../engine/tests/qualification/ph01NativeProbe.mjs).
 
