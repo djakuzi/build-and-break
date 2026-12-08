@@ -46,7 +46,7 @@ export async function runPublicPhysics(): Promise<{
   check(
     'exact runtime exports',
     Object.keys(engine).sort().join(',') ===
-      'createFixedStep,createPhysicsWorld,getNextTick,getPhysicsRuntimeStatus,preparePhysicsRuntime,restorePhysicsWorld',
+      'createFixedStep,createPhysicsGeometryWorld,createPhysicsWorld,getNextTick,getPhysicsRuntimeStatus,preparePhysicsRuntime,restorePhysicsWorld',
   );
   check(
     'engine and game imports leave runtime uninitialized',
