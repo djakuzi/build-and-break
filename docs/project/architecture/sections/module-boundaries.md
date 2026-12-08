@@ -20,7 +20,7 @@
 
 + = allowed public API subject to capabilities; T = type-only; T/P = type-only or explicitly allowlisted pure public definitions/config getters; × = forbidden; — = owner-local rules. Until exact pure export allowlist exists, App→Game is type-only. Bootstrap is main.ts, not App.vue or app/setup. Core is generic; Config and Assets are passive leaf areas relative to these owners.
 
-Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints are designed, not present at the pinned M00 revision.
+Game may use only the exact @engine public entry. Engine has no Game, browser, Node, network, renderer, UI or storage dependency; Game has no Client or transport role, DOM, Node, UI, storage or renderer dependency. Type-only imports, re-exports, dynamic edges and transitive closure cannot bypass these restrictions. Exact @game/@engine root entrypoints were not present at pinned M00; actual F09 and PH01 entries are now qualified in their bounded profiles.
 
 Match owns coordination and external session lifetime, not semantic rules; Presentation uses only Game public types, read data/events supplied by consumers, no Game instance or mutation capability. App operates through Match, with only approved pure read/type exceptions. Do not retain native handles or mutable simulation objects in UI stores. Solo must not initialize transport. Network specifics require Stage 7 sources and Client owner review.
 
@@ -32,7 +32,11 @@ Core platform/tool may depend on its neutral runtime; runtime cannot depend back
 
 Resolve actual paths and aliases in the appropriate compiler context. Scan every production source, including unused files and SFC scripts; check type-inclusive cycles, runtime closure, external declaration closure and environment restrictions separately. Owner tests may inspect owner internals; cross-owner tests use public APIs. Production cannot import tooling, docs or fixtures. New edges require owner, purpose, exact target, kind, cycle/closure review and tests. No allowlist relaxation for convenience.
 
-Foundation boundary harness is qualified; actual complete graph is BLOCKED by missing Engine/Game roots. Run the commands in [code verification](../../code/rules/codeVerification.md); a fixture pass is not actual headless evidence.
+Foundation boundary harness is qualified. At M00 the actual graph was BLOCKED by missing Engine/Game roots; F09 and PH01 actual scoped graph checks subsequently passed. Run the commands in [code verification](../../code/rules/codeVerification.md); a fixture pass is not actual headless evidence.
+
+## PH01 exact private compiler mapping
+
+CHG-PH01-PRIVATE-RAPIER-01 C2 engineering acceptance is recorded in [PH01 final acceptance](../../workflow/sections/ph01-final-acceptance.md). It permits only the named private Rapier adapter compiler and verified generated projection, with two exact consumers (internal qualification and public world composition). Ordinary Engine/Game ES2022/types:[]/strict/skipLibCheck:false remains unchanged; no platform runtime permission, raw SDK public export, new cross-owner edge or general generated-source exemption. Effective on main only after guarded integration.
 
 ## Source trace
 
