@@ -454,6 +454,9 @@ export function createWorld(velocity) {
         throw Error('Qualification world acquisition failed');
     }
 }
+function geometryIsArray(value) {
+    return Array.isArray(value);
+}
 function geometryNumber(value, min, max) {
     if (!Number.isFinite(value) || value < min || value > max)
         throw Error('Invalid geometry number');
@@ -635,7 +638,7 @@ function createGeometryRegistry(world) {
         createBody(kind, worldPose, descriptors) {
             live();
             if ((kind !== 'fixed' && kind !== 'dynamic') ||
-                !Array.isArray(descriptors) ||
+                !geometryIsArray(descriptors) ||
                 descriptors.length > 8 ||
                 bodies.size >= 32 ||
                 colliders.size + descriptors.length > 64)
