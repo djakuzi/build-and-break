@@ -1,6 +1,6 @@
 # PH01 — Pinned native API and independent worlds
 
-**Owner:** Engine Physics / Verification. **Status:** PH01.1 experiment completed with reproducible declaration incompatibility; PH01 parent BLOCKED. See [actual artifact evidence](ph01-artifact-evidence.md). Stage11 / IT03 / M02 / WP-PHYS-NATIVE-WORLDS, S06; AC06/AC09/AC13 impact; PHY-A01/A02; ARCH-PHYR07/08/14, TS-PER06/09, ROAD-PFQR01/02. Input main `9cf22e3f272601ce7fe171282119a47bcbfb95f8`, tree `a2228d3214042f656ffa268c01eca5dea3a2b4ac`, Q01 scoped PASS at F09. Working branch `stage11/ph01-native-worlds`. Remote-only, no local worktree claim. User delegated technical decisions and authorized execution; no permanent CI/release/external provider approval inferred.
+**Owner:** Engine Physics / Verification. **Status:** PH01 bounded engineering acceptance PASS; guarded integration pending. See [final acceptance](ph01-final-acceptance.md). Initial declaration incompatibility remains recorded as historical negative evidence. Stage11 / IT03 / M02 / WP-PHYS-NATIVE-WORLDS, S06; AC06/AC09/AC13 impact; PHY-A01/A02; ARCH-PHYR07/08/14, TS-PER06/09, ROAD-PFQR01/02. Input main `9cf22e3f272601ce7fe171282119a47bcbfb95f8`, tree `a2228d3214042f656ffa268c01eca5dea3a2b4ac`, Q01 scoped PASS at F09. Working branch `stage11/ph01-native-worlds`. Remote-only, no local worktree claim. User delegated technical decisions and authorized execution; no permanent CI/release/external provider approval inferred.
 
 ## Sources
 
