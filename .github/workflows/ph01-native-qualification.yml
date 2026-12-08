@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: a532605266bb46416ac8c208ae7dacb6c0748b4d
+          ref: 09b0a807713982140d0805597ac9e047e5c736a2
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           export npm_config_cache="$RUNNER_TEMP/ph01-root-cache"
-          test "$(git rev-parse HEAD)" = "a532605266bb46416ac8c208ae7dacb6c0748b4d"
+          test "$(git rev-parse HEAD)" = "09b0a807713982140d0805597ac9e047e5c736a2"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -55,6 +55,7 @@ jobs:
           run artifact node engine/tests/qualification/ph01ArtifactQualification.mjs
           run lint npm run lint
           run format npm run format:check
+          run root-check npm run check
           if [ "$fail" -ne 0 ]; then
             node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
