@@ -212,7 +212,8 @@ try {
   control('qualification-public-export', () =>
     change(
       'engine/src/index.ts',
-      (s) => s + '\nexport {createQualificationWorld} from "./physics/backend/qualificationWorld";\n',
+      (s) =>
+        s + '\nexport {createQualificationWorld} from "./physics/backend/qualificationWorld";\n',
       () => checkGraph('PRIVATE_QUALIFICATION_ONLY'),
     ),
   );
