@@ -168,7 +168,6 @@ export async function run(){
         {pairs,completed},'exact counts and unchanged topology');
     }finally{release(w)}
   }
-  const failures=[];
   function attempt(name,fn){try{fn()}catch(e){failures.push({name,error:String(e)})}}
   try{
     await sdk.init();
