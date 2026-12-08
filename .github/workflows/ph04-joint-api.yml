@@ -1,4 +1,4 @@
-name: PH04 corrected direct swept collision detection (temporary)
+name: PH04 event-time native response and detection regression (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9a6ece41202c8938a4dcdc0a8ae6cee0ea1f9081
+          ref: 9b349b04b59d6d93f079f73d9494d9386af9e2b7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "9a6ece41202c8938a4dcdc0a8ae6cee0ea1f9081"
+          test "$(git rev-parse HEAD)" = "9b349b04b59d6d93f079f73d9494d9386af9e2b7"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,15 +54,15 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Direct swept shape API and isolated detection
+      - name: Event-time native response and detection regression
         shell: bash
         run: |
           set -uo pipefail
-          node --check engine/tests/qualification/ph04CcdSweepRecovery.mjs || exit 1
+          node --check engine/tests/qualification/ph04CcdEventTime.mjs || exit 1
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const path='engine/tests/qualification/ph04CcdSweepRecovery.mjs';
+          const path='engine/tests/qualification/ph04CcdEventTime.mjs';
           const source=readFileSync(path,'utf8');
           const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
           if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
@@ -72,7 +72,10 @@ jobs:
           sweep=0
           node engine/tests/qualification/ph04CcdSweepRecovery.mjs || sweep=$?
           printf 'F10_GATE ccd-sweep-recovery %s\n' "$sweep"
+          response=0
+          node engine/tests/qualification/ph04CcdEventTime.mjs || response=$?
+          printf 'F10_GATE ccd-event-time %s\n' "$response"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          exit "$sweep"
+          test "$sweep" -eq 0 && test "$response" -eq 0
