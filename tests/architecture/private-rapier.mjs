@@ -474,6 +474,42 @@ function inspect(root, required, compare) {
     ts.ScriptTarget.ES2022,
     true,
   );
+  // PH03 introduces exactly one discriminated union. Require its token-level
+  // type expression to match the authored neutral contract; do not admit
+  // arbitrary aliases or relax the existing declaration edge restrictions.
+  const neutral = ts.createSourceFile(
+    publicPhysicsTypes,
+    readFileSync(join(root, publicPhysicsTypes), 'utf8'),
+    ts.ScriptTarget.ES2022,
+    true,
+  );
+  const stateAliases = neutral.statements.filter(
+    (s) => ts.isTypeAliasDeclaration(s) && s.name.text === 'iSimulationBodyState',
+  );
+  function typeTokens(node, source) {
+    const scanner = ts.createScanner(
+      ts.ScriptTarget.ES2022,
+      true,
+      ts.LanguageVariant.Standard,
+      node.getText(source),
+    );
+    const tokens = [];
+    while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken)
+      tokens.push([scanner.getToken(), scanner.getTokenText()]);
+    return JSON.stringify(tokens);
+  }
+  function allowedStateAlias(s) {
+    return (
+      ts.isTypeAliasDeclaration(s) &&
+      s.name.text === 'iSimulationBodyState' &&
+      !s.typeParameters &&
+      ts.isUnionTypeNode(s.type) &&
+      s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) &&
+      stateAliases.length === 1 &&
+      ts.isUnionTypeNode(stateAliases[0].type) &&
+      typeTokens(s.type, generated) === typeTokens(stateAliases[0].type, neutral)
+    );
+  }
   // Only neutral types in this bounded contract. No imports, augmentations,
   // export-from, references, or SDK name in the generated declaration.
   const declEdges = extractTsEdges(privateDeclaration, declaration);
@@ -481,7 +517,10 @@ function inspect(root, required, compare) {
     declEdges.edges.length ||
     declEdges.issues.length ||
     /RAPIER|WebAssembly|RequestInfo/.test(declaration) ||
-    generated.statements.some((s) => !ts.isInterfaceDeclaration(s) && !ts.isFunctionDeclaration(s))
+    generated.statements.filter(ts.isTypeAliasDeclaration).length !== 1 ||
+    generated.statements.some(
+      (s) => !ts.isInterfaceDeclaration(s) && !ts.isFunctionDeclaration(s) && !allowedStateAlias(s),
+    )
   ) {
     issue('PRIVATE_DECLARATION_LEAK', privateDeclaration);
   }
