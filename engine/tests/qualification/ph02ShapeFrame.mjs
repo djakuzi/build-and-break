@@ -1,6 +1,14 @@
 // PH02.2 direct native experiment only. No production imports or exports.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  readFileSync,
+  readdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -111,7 +119,8 @@ let server;
 try {
   const declarations = [];
   const dist = join(root, 'node_modules/@dimforge/rapier3d-compat/dist');
-  const selected = /\b(?:cuboid|ball|capsule|setTranslation|setRotation|halfExtents|halfHeight|radius|containsPoint|propagateModifiedBodyPositionsToColliders)\s*\(/;
+  const selected =
+    /\b(?:cuboid|ball|capsule|setTranslation|setRotation|halfExtents|halfHeight|radius|containsPoint|propagateModifiedBodyPositionsToColliders)\s*\(/;
   for (const path of readdirSync(dist, { recursive: true }).filter((p) => p.endsWith('.d.ts'))) {
     for (const line of readFileSync(join(dist, path), 'utf8').split('\n')) {
       if (selected.test(line)) declarations.push({ path, signature: line.trim() });
@@ -123,7 +132,10 @@ try {
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
   emit('NODE', node);
-  put('index.html', '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>');
+  put(
+    'index.html',
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
+  );
   put('browser.mjs', "import {run} from './runtime.mjs';window.result=await run();");
   await build({
     root: scratch,
@@ -133,10 +145,15 @@ try {
   });
   const dir = join(scratch, 'web');
   const routes = new Map([['/', join(dir, 'index.html')]]);
-  for (const name of readdirSync(join(dir, 'assets'))) routes.set('/assets/' + name, join(dir, 'assets', name));
+  for (const name of readdirSync(join(dir, 'assets')))
+    routes.set('/assets/' + name, join(dir, 'assets', name));
   server = createServer((req, res) => {
     const p = routes.get(req.url);
-    if (!p) { res.writeHead(404); res.end(); return; }
+    if (!p) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html' : 'text/javascript' });
     res.end(readFileSync(p));
   });
@@ -147,9 +164,16 @@ try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const address = 'http://127.0.0.1:' + server.address().port;
-  const errors = [], external = [];
+  const errors = [],
+    external = [];
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith(address + '/')) return route.continue();
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
     external.push(route.request().url());
     return route.abort();
   });
@@ -160,10 +184,17 @@ try {
   emit('BROWSER', { browser: browser.version(), result: web, errors, external });
   assert.equal(node.status, 'PASS');
   assert.equal(web.status, 'PASS');
-  assert.deepEqual(web.cases.map((c) => c.name), node.cases.map((c) => c.name));
+  assert.deepEqual(
+    web.cases.map((c) => c.name),
+    node.cases.map((c) => c.name),
+  );
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  emit('DISPOSITION', { status: 'PASS', scope: 'PH02_2_DIRECT_NATIVE_SHAPE_FRAME_ONLY', casesPerEnvironment: node.cases.length });
+  emit('DISPOSITION', {
+    status: 'PASS',
+    scope: 'PH02_2_DIRECT_NATIVE_SHAPE_FRAME_ONLY',
+    casesPerEnvironment: node.cases.length,
+  });
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise((ok) => server.close(ok));
