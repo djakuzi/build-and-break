@@ -1,6 +1,6 @@
 # Engine verification and open gates
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. Runtime not implemented or qualified.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 actual Time/headless boundary evidence is available; native and gameplay qualification remains pending.
 
 **Owner:** Engine / Verification, with Game and Client for cross-owner evidence.
 
@@ -10,11 +10,13 @@ M00 accepted at d0a061bde58cff11200f7a82df1d343c83295efd. engine/tsconfig.json u
 
 Root commands (see [actual command contract](../../project/code/rules/codeVerification.md)): npm run typecheck:engine, npm run typecheck:tests, npm run architecture:check, npm run architecture:check:actual, npm run test, npm run check; separate browser/build/artifact checks where affected. No new scripts assumed. No Engine SDK installed in actual package manifest; gl-matrix selected design, bitECS and Rapier conditional.
 
-## Required future evidence
+## Current F09 and required future evidence
+
+[F09 evidence](../../project/workflow/sections/f09-headless-evidence.md): actual Engine/Game production and test compiler contexts PASS, actual architecture/declaration closure PASS, real fixed-step fixture tests and seeded forbidden-import rejection/recovery PASS. No native solver or ECS activated.
 
 | Scope | Required observations | Status |
 | --- | --- | --- |
-| F09 / Q01 / FT-A14–16 | Real public Engine/Game import, init/step/dispose two isolated instances, independent IDs/state/history, forbidden runtime/type closure absent, locale/env independent semantic fixture, no synthetic substitution | NOT_RUN |
+| F09 / Q01 / FT-A14–16 | Real public Engine/Game import, init/step/dispose two isolated instances, independent IDs/state/history, forbidden runtime/type closure absent, locale/env independent semantic fixture, no synthetic substitution | PASS — bounded F09 profile only |
 | Math | Analytic/property frames, quaternion/matrix/order, finite/degenerate/alias, precision/conversion, COM/inertia independent reference | NOT_RUN |
 | ECS | Actual pinned API, independent worlds, stale/foreign token and eid reuse, attach/detach/data/query coherence, growth and remapping, cleanup and license evidence | NOT_RUN |
 | PH01–04 / Q02 | Actual WASM Node/browser, shape/query/mass, substeps/forces/contacts and constraints/motor/work feasibility | NOT_RUN |

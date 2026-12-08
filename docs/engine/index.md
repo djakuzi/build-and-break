@@ -1,6 +1,6 @@
 # Engine documentation
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. Runtime not implemented or qualified.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 adds and qualifies the narrow actual Time entry; Math/ECS/Physics remain planned.
 
 **Owner:** Engine. Scope: headless Math, ECS, Physics and Time. Game is the semantic composition owner. Client consumes Game, not direct Engine or raw solver/ECS state.
 
@@ -11,7 +11,7 @@
 - [Time and fixed-step infrastructure](sections/time.md)
 - [Verification and open gates](sections/verification.md)
 
-Actual Engine contains only compiler contexts as of F08.2 revision 678d678c1893f26368f71244b45e1e0ca91234bd. The six topics consolidate ARCH-ENG01–18, ARCH-MATH01–20, ARCH-ECS01–22, ARCH-PHY01–26 and ARCH-TIME01–21 (107 source decision IDs), without minting new normative IDs or superseding unresolved source decisions. See exact historical sections for detailed APIs, candidate file inventories, examples, risk rows and numerical thresholds. Project-wide authority remains in [Project architecture](../project/architecture/index.md) and [documentation rules](../project/workflow/rules/docsRule.md). [Engine AGENTS](../../engine/AGENTS.md) is created in F08.6; [engine-architecture skill](../../.ai-core/engine/skills/engine-architecture/SKILL.md) is created in F08.7.
+Engine contained only compiler contexts at F08.2 revision 678d678c1893f26368f71244b45e1e0ca91234bd. Current actual Engine: explicit root and Time public entries, fixed step and checked next tick. See [F09 actual evidence](../project/workflow/sections/f09-headless-evidence.md). No native dependency is installed. The six topics consolidate ARCH-ENG01–18, ARCH-MATH01–20, ARCH-ECS01–22, ARCH-PHY01–26 and ARCH-TIME01–21 (107 source decision IDs), without minting new normative IDs or superseding unresolved source decisions. See exact historical sections for detailed APIs, candidate file inventories, examples, risk rows and numerical thresholds. Project-wide authority remains in [Project architecture](../project/architecture/index.md) and [documentation rules](../project/workflow/rules/docsRule.md). [Engine AGENTS](../../engine/AGENTS.md) is created in F08.6; [engine-architecture skill](../../.ai-core/engine/skills/engine-architecture/SKILL.md) is created in F08.7.
 
 ## Source trace
 

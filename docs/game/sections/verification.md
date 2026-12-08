@@ -8,11 +8,13 @@
 
 M00 accepted scoped Foundation; at F08.3 revision 364fd3976c463f41f5ff72920c8ec3d4427816ba, game/ contains only compiler/test contexts, no game/src/index.ts or runtime. Actual Game production typecheck NOT_RUN and strict actual architecture BLOCKED by absent Engine/Game source roots; test context and synthetic harness previously qualified. No new runtime tests, npm install or build run during F08.4. Use root actual commands in [verification contract](../../project/code/rules/codeVerification.md): npm run typecheck:game, npm run typecheck:tests, npm run architecture:check, npm run architecture:check:actual, npm run test, npm run check; separate browser/build/artifact where required. No nonexistent command.
 
-## Future qualification map
+## Current F09 and future qualification map
+
+[F09 evidence](../../project/workflow/sections/f09-headless-evidence.md): real independent Game fixtures, copied roster/state/history, fixed logical time, lifecycle, locale parity and actual runtime negative/recovery PASS. Empty-world qualification profile only; no live entity ID allocation, Full Snapshot restore, Limited state or native proof.
 
 | Package / gate | Scope | Status |
 | --- | --- | --- |
-| F09/Q01 FT-A14–16 | Real public imports, two independent instances, init/step/dispose, no platform/native type leak, locale parity | NOT_RUN |
+| F09/Q01 FT-A14–16 | Real public imports, two independent instances, init/step/dispose, no platform/native type leak, locale parity | PASS — bounded F09 profile only |
 | PH01–12/Q02–Q03 PHY-A01–22 | Native solver, actual structure, work, load, continuation and failure | NOT_RUN |
 | GP01–09/Q04 | Actual narrow normal-control build/test/use/break/improve prototype; no prebuilt substitute | NOT_RUN |
 | DC01–12/Q05–Q06 | Exact thin domain leaves, bounded invalid inputs, semantic neutral/revocation and actual fence | NOT_RUN |

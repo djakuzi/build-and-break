@@ -9,10 +9,12 @@
 - [F08 implementation plan](sections/f08-implementation-plan.md)
 - [F08 integrated verification](sections/f08-integrated-verification.md)
 - [M01 final acceptance](sections/m01-final-acceptance.md)
+- [F09 task packet](sections/f09-implementation-plan.md)
+- [F09 headless evidence](sections/f09-headless-evidence.md)
 - [AI agent navigation](../agents/index.md)
 - [Actual verification commands](../code/rules/codeVerification.md)
 
-M00 accepted. Stage10 / IT01 / F08 / M01 accepted in documentary scope per the linked decision; fresh runtime regression remains NOT_RUN. Stage11 F09/Q01 is not started; exact DoR and actual qualification are required before implementation. Permanent CI and release remain separate authorized stages.
+M00 accepted. Stage10 / IT01 / F08 / M01 accepted in documentary scope per the linked decision; its fresh runtime regression was NOT_RUN at acceptance. Stage11 F09 now has fresh actual root/build/artifact and bounded headless evidence; Q01 scoped PASS. M02 and dependent native/domain/transport gates remain open. Permanent CI and release remain separate authorized stages.
 
 ## Source trace
 

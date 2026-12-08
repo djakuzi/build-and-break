@@ -1,6 +1,6 @@
 # F09 — Real headless boundary qualification: task packet
 
-**Status:** bounded preparation / implementation child authorized; F09 / Q01 not yet accepted. **Owner:** Engine / Game / Architecture / Verification. **Date:** 2026-12-08. Stage11 / IT02 / M02 / WP-FOUND-HEADLESS-QUALIFICATION, revision 1. S17/S22, AC03/AC11/AC13 impact only. FT-A14–16; ARCH-PRR01, ARCH-PRR11, ARCH-RPR05, ARCH-TESTR01, TS-LAR01, TS-NTR04. Predecessor M01 accepted at `6b1246b0d251a52e7ec339359a3a1df76c43e2ee`, tree `58e53b10b9f1ef70c633db25f9a204c2fb7ca711`. Work ref stage11/f09-headless-qualification. Remote-only; no local worktree claim. User explicitly authorized continuation and ordinary technical decisions; no publication of a game, provider activation or permanent CI.
+**Status:** F09 / Q01 scoped PASS for the bounded headless qualification profile; see exact evidence and integration conditions in [F09 evidence](f09-headless-evidence.md). **Owner:** Engine / Game / Architecture / Verification. **Date:** 2026-12-08. Stage11 / IT02 / M02 / WP-FOUND-HEADLESS-QUALIFICATION, revision 1. S17/S22, AC03/AC11/AC13 impact only. FT-A14–16; ARCH-PRR01, ARCH-PRR11, ARCH-RPR05, ARCH-TESTR01, TS-LAR01, TS-NTR04. Predecessor M01 accepted at `6b1246b0d251a52e7ec339359a3a1df76c43e2ee`, tree `58e53b10b9f1ef70c633db25f9a204c2fb7ca711`. Work ref stage11/f09-headless-qualification. Remote-only; no local worktree claim. User explicitly authorized continuation and ordinary technical decisions; no publication of a game, provider activation or permanent CI.
 
 ## Source and context
 - [M01 handoff](m01-final-acceptance.md)
@@ -43,3 +43,7 @@ Local environment actually observed Node22.16.0/npm10.9.2/TS5.8.3; git ls-remote
 
 ## Sequence
 F09.1 baseline/packet and qualified runner route; F09.2 pure Time + actual bounded Game seam; F09.3 required independent tests and negative controls; F09.4 hosted actual checks, repair as needed; F09.5 evidence review and scoped acceptance only if all required predicates satisfied. Any unimplemented required ID/native/continuation predicate remains BLOCKED; do not extend fixture into speculative domain functionality. Next eligible independent TR07 policy review only under its own exact packet, no automatic provider approval.
+
+## Final evidence and documentation handoff
+
+The qualified source candidate is 56917ac46734b80e6f12f46dd69baecc9ccdc92e. All observed required checks passed on the pinned hosted runner; see [F09 evidence](f09-headless-evidence.md). Before integration, exact DOC-only handoff leaves are README.md, docs/engine/index.md, docs/game/index.md, docs/engine/sections/verification.md, docs/game/sections/verification.md, docs/project/workflow/index.md, this plan and the new evidence report. Source, tests, configuration and dependency lock remain identical to the qualified source tree. No workflow merged. Q01 scoped only; no M02 acceptance or native, Full/Limited, live entity or gameplay qualification.
