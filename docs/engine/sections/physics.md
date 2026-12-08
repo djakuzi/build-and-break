@@ -1,6 +1,6 @@
 # Physics world and solver boundary
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. PH01 bounded native runtime implemented and qualified; remaining contracts below are design candidates.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. PH01 bounded native runtime and PH02 bounded geometry profile implemented, qualified and integrated. Other contracts below remain design candidates unless explicitly identified as actual.
 
 **Owner:** Engine Physics (ARCH-PHY01–26). Private @dimforge/rapier3d-compat@0.21.0 exact locked pin, Apache-2.0. No second solver; Jolt fallback only after evidence and review. Physics imports public Math only, no ECS/Game/browser/Node/network, renderer or wall time. Public contract types never expose native SDK objects or IDs.
 
@@ -40,7 +40,7 @@ Native snapshot candidate opaque owned compatible bytes + association metadata, 
 
 ## Qualification
 
-PH01 / PHY-A01–02 PASS in the bounded profile. PH02–12 / Q02–Q03 and PHY-A03–22 require further actual evidence, not pass from API documentation. See [verification](verification.md). Open critical risks include compound load approximation, motor/reaction capability, merge/split, partial mutation, native snapshot continuation and remapping. No production implementation or risk closure in F08.3.
+PH01 / PHY-A01–02 and PH02 / PHY-A03–05 PASS in their bounded technical profiles; semantic part/role mapping remains deferred. PH03–12 / PHY-A06–22 require further applicable qualification; Q02 and Q03 remain open. Direct native experiment evidence does not establish a public production contract. See [verification](verification.md). Open critical risks include compound load approximation, motor/reaction capability, merge/split, partial mutation, native snapshot continuation and remapping. No production implementation or risk closure in F08.3.
 
 ## Source trace
 
