@@ -686,3 +686,154 @@ function geometryMassScope(d:iGeometryColliderDescriptor):void {
   const s=d.shape,p=d.localPose.position,q=d.localPose.rotation;
   if(s.kind!=='cuboid'||s.halfExtentsMeters.x!==0.5||s.halfExtentsMeters.y!==0.5||s.halfExtentsMeters.z!==0.5||q.x!==0||q.y!==0||q.z!==0||(q.w!==1&&q.w!==-1)||(!d.sensor&&(p.y!==0||p.z!==0)))throw Error('Unsupported dynamic geometry');
 }
+
+
+interface iGeometryBodyEntry {
+  readonly native: RAPIER.RigidBody;
+  readonly kind: 'fixed' | 'dynamic';
+  readonly pose: iGeometryPose;
+}
+interface iGeometryColliderEntry {
+  readonly native: RAPIER.Collider;
+  readonly body: iGeometryBodyRef;
+  readonly descriptor: iGeometryColliderDescriptor;
+}
+function geometryReadPose(native: RAPIER.RigidBody | RAPIER.Collider): iGeometryPose {
+  // Native float rounding at the boundary is tolerated, not used to admit inputs.
+  return {position:geometryVector(native.translation(),-100.0001,100.0001),rotation:geometryQuaternion(native.rotation())};
+}
+function createGeometryRegistry(world: RAPIER.World) {
+  let state: 'ready' | 'faulted' | 'disposed' = 'ready';
+  const bodies = new Map<iGeometryBodyRef,iGeometryBodyEntry>();
+  const colliders = new Map<iGeometryColliderRef,iGeometryColliderEntry>();
+  function live():void {
+    if(state!=='ready')throw Error('Geometry world not ready');
+  }
+  function bodyEntry(ref:iGeometryBodyRef):iGeometryBodyEntry {
+    live();
+    const entry=bodies.get(ref);
+    if(!entry)throw Error('Invalid geometry body reference');
+    return entry;
+  }
+  function colliderEntry(ref:iGeometryColliderRef):iGeometryColliderEntry {
+    live();
+    const entry=colliders.get(ref);
+    if(!entry)throw Error('Invalid geometry collider reference');
+    return entry;
+  }
+  function checked<T>(operation:()=>T):T {
+    try{return operation()}catch{
+      state='faulted';
+      throw Error('Geometry world integrity fault');
+    }
+  }
+  function verify():void {
+    if(world.bodies.len()!==bodies.size||world.colliders.len()!==colliders.size||world.impulseJoints.len()!==0||world.multibodyJoints.len()!==0)throw Error('Geometry registry count mismatch');
+    const bodyHandles=new Set<number>(),colliderHandles=new Set<number>();
+    for(const entry of bodies.values()){
+      const n=entry.native;
+      if(!n.isValid()||!Number.isFinite(n.handle)||bodyHandles.has(n.handle)||(entry.kind==='fixed'?!n.isFixed():!n.isDynamic()))throw Error('Geometry body integrity');
+      bodyHandles.add(n.handle);
+    }
+    for(const entry of colliders.values()){
+      const n=entry.native,parent=bodies.get(entry.body);
+      if(!parent||!n.isValid()||!Number.isFinite(n.handle)||colliderHandles.has(n.handle)||n.parent()?.handle!==parent.native.handle||n.isSensor()!==entry.descriptor.sensor)throw Error('Geometry collider integrity');
+      colliderHandles.add(n.handle);
+    }
+  }
+  function refresh():void {
+    verify();
+    world.propagateModifiedBodyPositionsToColliders();
+  }
+  function attach(body:iGeometryBodyRef,owner:iGeometryBodyEntry,d:iGeometryColliderDescriptor):iGeometryColliderRef {
+    const native=world.createCollider(geometryNativeDescriptor(d),owner.native);
+    const ref:iGeometryColliderRef=Object.freeze({kind:'geometry-collider'});
+    colliders.set(ref,{native,body,descriptor:d});
+    return ref;
+  }
+  const lifecycle = {
+    status(): 'ready' | 'faulted' | 'disposed' {return state},
+    createBody(kind:'fixed'|'dynamic',worldPose:iGeometryPose,descriptors:readonly iGeometryColliderDescriptor[]):{readonly body:iGeometryBodyRef;readonly colliders:readonly iGeometryColliderRef[]}{
+      live();
+      if((kind!=='fixed'&&kind!=='dynamic')||!Array.isArray(descriptors)||descriptors.length>8||bodies.size>=32||colliders.size+descriptors.length>64)throw Error('Invalid geometry body or capacity');
+      const pose=geometryPose(worldPose);
+      const inputs:iGeometryColliderDescriptor[]=[];
+      for(let i=0;i<descriptors.length;i++){
+        const raw=descriptors[i];
+        if(!raw)throw Error('Invalid geometry collider descriptor');
+        const d=geometryDescriptor(raw);
+        geometryComposePosition(pose,d.localPose);
+        if(kind==='dynamic')geometryMassScope(d);
+        inputs.push(d);
+      }
+      if(kind==='dynamic'&&!inputs.some(d=>!d.sensor&&d.densityKgPerM3>0))throw Error('Dynamic geometry needs positive mass');
+      return checked(()=>{
+        const p=pose.position;
+        const desc=(kind==='fixed'?RAPIER.RigidBodyDesc.fixed():RAPIER.RigidBodyDesc.dynamic()).setTranslation(p.x,p.y,p.z).setRotation(pose.rotation);
+        const native=world.createRigidBody(desc);
+        const body:iGeometryBodyRef=Object.freeze({kind:'geometry-body'});
+        const owner:iGeometryBodyEntry={native,kind,pose};
+        bodies.set(body,owner);
+        const refs=inputs.map(d=>attach(body,owner,d));
+        if(kind==='dynamic'){
+          native.recomputeMassPropertiesFromColliders();
+          geometryNumber(native.mass(),Number.MIN_VALUE,800.001);
+        }
+        refresh();
+        return Object.freeze({body,colliders:Object.freeze(refs)});
+      });
+    },
+    removeBody(body:iGeometryBodyRef):void {
+      const entry=bodyEntry(body);
+      checked(()=>{
+        world.removeRigidBody(entry.native);
+        for(const [ref,child] of colliders)if(child.body===body)colliders.delete(ref);
+        bodies.delete(body);
+        verify();
+      });
+    },
+    attachCollider(body:iGeometryBodyRef,descriptor:iGeometryColliderDescriptor):iGeometryColliderRef {
+      const owner=bodyEntry(body);
+      if(owner.kind!=='fixed'||colliders.size>=64||[...colliders.values()].filter(c=>c.body===body).length>=8)throw Error('Unsupported geometry edit or capacity');
+      const d=geometryDescriptor(descriptor);
+      geometryComposePosition(owner.pose,d.localPose);
+      return checked(()=>{const ref=attach(body,owner,d);refresh();return ref});
+    },
+    removeCollider(collider:iGeometryColliderRef):void {
+      const entry=colliderEntry(collider);
+      if(bodyEntry(entry.body).kind!=='fixed')throw Error('Unsupported dynamic geometry edit');
+      checked(()=>{world.removeCollider(entry.native,true);colliders.delete(collider);verify()});
+    },
+    setColliderLocalPose(collider:iGeometryColliderRef,value:iGeometryPose):void {
+      const entry=colliderEntry(collider),owner=bodyEntry(entry.body);
+      if(owner.kind!=='fixed')throw Error('Unsupported dynamic geometry edit');
+      const pose=geometryPose(value);
+      geometryComposePosition(owner.pose,pose);
+      checked(()=>{
+        entry.native.setTranslationWrtParent(pose.position);
+        entry.native.setRotationWrtParent(pose.rotation);
+        colliders.set(collider,{...entry,descriptor:{...entry.descriptor,localPose:pose}});
+        refresh();
+      });
+    },
+    readBodyPose(body:iGeometryBodyRef):iGeometryPose {
+      const entry=bodyEntry(body);
+      return checked(()=>{verify();return geometryReadPose(entry.native)});
+    },
+    readColliderPose(collider:iGeometryColliderRef):iGeometryPose {
+      const entry=colliderEntry(collider);
+      return checked(()=>{refresh();return geometryReadPose(entry.native)});
+    },
+    counts():{readonly bodies:number;readonly colliders:number}{
+      live();
+      return checked(()=>{verify();return Object.freeze({bodies:bodies.size,colliders:colliders.size})});
+    },
+    dispose():void {
+      if(state==='disposed')return;
+      state='disposed';
+      try{world.free()}catch{throw Error('Geometry world disposal failed')}
+      finally{bodies.clear();colliders.clear()}
+    },
+  };
+  return {lifecycle,live,bodyEntry,colliderEntry,checked,refresh,colliders};
+}
