@@ -1,4 +1,4 @@
-name: PH02 private compiler generation (temporary)
+name: PH02 hardened public geometry qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 4b54a573d51fc3dbc9efbda9c1cadc122912caa9
+          ref: de58355dcb78547a7ed54788b8843c422cbc8ce9
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "4b54a573d51fc3dbc9efbda9c1cadc122912caa9"
+          test "$(git rev-parse HEAD)" = "de58355dcb78547a7ed54788b8843c422cbc8ce9"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -53,22 +53,95 @@ jobs:
           for(const [f,h] of Object.entries(expected))assert.equal(sha(p+f),h);
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
-      - name: Exact source formatting and private compiler projection
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+      - name: Actual checks, independent native experiment and static regression
         shell: bash
         run: |
           set -uo pipefail
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'F10_GATE %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          world_negative() {
+            local code=0
+            node engine/tests/qualification/ph02SpatialQuery.mjs > "$RUNNER_TEMP/ph02-world.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/ph02-world.log"
+            node --input-type=module - "$RUNNER_TEMP/ph02-world.log" "$code" <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const [path,code]=process.argv.slice(2);
+          assert.equal(code,'1');
+          const lines=readFileSync(path,'utf8').split('\n');
+          const read=k=>JSON.parse(lines.find(l=>l.startsWith('PH02_QUERY_'+k+' ')).split(' ').slice(1).join(' '));
+          const browser=read('BROWSER');
+          for(const a of [read('NODE'),browser.result]){
+            assert.equal(a.status,'FAIL');
+            assert.equal(a.error,'Error: A ray');
+            assert.equal(a.steps,0);
+            assert.deepEqual(a.cleanup,{ownedRemaining:0,errors:[]});
+            assert.equal(a.cases.length,1);
+            assert.equal(a.cases[0].actual,null);
+            assert.equal(a.observations.length,1);
+            const o=a.observations[0];
+            assert.equal(o.updateAvailable,false);
+            for(const phase of [o.before,o.after])assert.deepEqual(phase,[-2,2,6].map(x=>({x,ray:null,shape:[]})));
+          }
+          assert.deepEqual(browser.errors,[]);
+          assert.deepEqual(browser.external,[]);
+          console.log('PH02_WORLD_EXPECTED_FAILURE_CONFIRMED');
+          JS
+          }
+          run world-query-negative-control world_negative
+          run direct-query node engine/tests/qualification/ph02DirectQuery.mjs
+          run mass-inertia node engine/tests/qualification/ph02MassInertia.mjs
+          run shape-frame node engine/tests/qualification/ph02ShapeFrame.mjs
+          run private node tests/architecture/private-rapier.mjs --check
+          run architecture-actual npm run architecture:check:actual
+          run integrated node engine/tests/qualification/ph01IntegratedBoundary.mjs
+          run lifetime node engine/tests/qualification/ph01WorldLifetime.mjs
+          run joint-snapshot node engine/tests/qualification/ph01JointSnapshot.mjs
+          run handle-reuse node engine/tests/qualification/ph01HandleReuse.mjs
+          run public-physics node engine/tests/qualification/ph01PublicPhysics.mjs
+          run public-geometry node engine/tests/qualification/ph02PublicGeometry.mjs
+          run f09 node tests/foundation/f09-headless-qualification.mjs
+          run boundary-fixtures node tests/architecture/boundary-gate.fixtures.mjs
+          run declaration-fixtures node tests/architecture/boundary-declarations.fixtures.mjs
+          run policy-fixtures node tests/architecture/boundary-policy.fixtures.mjs
+          run resolver-fixtures node tests/architecture/boundary-resolver.fixtures.mjs
+          run cross-resolver-fixtures node tests/architecture/boundary-cross-resolver.fixtures.mjs
+          run graph-fixtures node tests/architecture/boundary-graph.fixtures.mjs
+          run type-context-fixtures node tests/architecture/type-contexts.mjs
+          run lint npm run lint
+          run format npm run format:check
+          run root-check npm run check
+          run e2e npm run test:e2e
+          run build npm run build
+          run artifact npm run artifact:check
+          run inventory npm run artifact:inventory
+          run static-bytes bash -c 'printf "%s  %s\n" 043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c dist/assets/index-DbEGdB_2.js 7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78 dist/index.html | sha256sum -c -'
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const paths=['engine/tests/qualification/ph02PublicGeometry.mjs','game/tests/qualification/ph02PublicGeometryConsumer.ts','engine/tests/qualification/ph01WorldLifetime.mjs','engine/src/physics/backend/rapier.adapter.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','engine/src/physics/index.ts','engine/src/index.ts','tests/architecture/private-rapier.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
-          for(const path of paths){
+          const paths=['engine/tests/qualification/ph02PublicGeometry.mjs','game/tests/qualification/ph02PublicGeometryConsumer.ts','engine/tests/qualification/ph01WorldLifetime.mjs','engine/src/physics/backend/rapier.adapter.ts','engine/tests/qualification/ph02DirectQuery.mjs','engine/tests/qualification/ph02SpatialQuery.mjs','engine/tests/qualification/ph02MassInertia.mjs','engine/tests/qualification/ph02ShapeFrame.mjs','engine/src/index.ts','engine/src/physics/index.ts','engine/src/physics/world/world.types.ts','engine/src/physics/world/createPhysicsWorld.ts','tests/architecture/private-rapier.mjs','tests/architecture/boundary-policy.mjs','tests/architecture/boundary-gate.mjs','engine/tests/qualification/ph01IntegratedBoundary.mjs','engine/tests/qualification/ph01PublicPhysics.mjs','game/tests/qualification/ph01PublicPhysicsConsumer.ts'];
+          for (const path of paths) {
             const source=readFileSync(path,'utf8');
             const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
             if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
           }
           JS
-          node tests/architecture/private-rapier.mjs --print
-          code=$?
+          npm audit --json --omit=dev --ignore-scripts --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f10-audit.json" 2>"$RUNNER_TEMP/f10-audit.stderr"
+          audit_code=$?
+          node --input-type=module - "$RUNNER_TEMP/f10-audit.json" "$audit_code" <<'JS'
+          import {readFileSync} from 'node:fs';
+          const [path,exit]=process.argv.slice(2);
+          try {const v=JSON.parse(readFileSync(path,'utf8'));console.log('F10_ADVISORY '+JSON.stringify({exit:Number(exit),error:v.error??null,metadata:v.metadata??null,vulnerabilities:Object.entries(v.vulnerabilities??{}).map(([name,x])=>({name,severity:x.severity,range:x.range,isDirect:x.isDirect}))}));} catch(e){console.log('F10_ADVISORY '+JSON.stringify({exit:Number(exit),error:String(e)}));}
+          JS
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          exit "$code"
+          exit "$fail"
