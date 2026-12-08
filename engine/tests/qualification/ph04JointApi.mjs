@@ -71,11 +71,11 @@ try {
   const selected=[];
   for(const path of files){
     const source=readFileSync(join(dist,path),'utf8');
-    if(/(?:^|\\/)(?:impulse_joint|multibody_joint|joint|joint_data|joint_set|generic_joint)[^/]*\\.d\\.ts$/.test(path)){
+    if (/^(?:impulse_joint|multibody_joint|joint|joint_data|joint_set|generic_joint).*\.d\.ts$/.test(path.split('/').pop())) {
       selected.push(path);
       emit('DECLARATION_FILE',{path,source});
     }else{
-      const lines=source.split('\\n');
+      const lines = source.split('\n');
       const matches=[];
       for(let i=0;i<lines.length;i++){
         if(/(?:createImpulseJoint|removeImpulseJoint|impulseJoints|jointAxis|jointFrame|jointAnchor|jointLimits|jointMotor|jointReaction|jointImpulse|configureMotor|setMotorMax|setLocalAxis|setLocalFrame|raw.*Joint)/i.test(lines[i]))
