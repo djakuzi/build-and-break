@@ -273,6 +273,122 @@ export async function runPublicSimulation() {
         if(wake) check(label + ' wake velocity',close(ss.linearVelocityMetersPerSecond,v(0.05)));
         release(sw);
       }
+
+      // Each filter scenario starts in an independent zero-gravity world.
+      const disjoint = { membership: 2, filter: 2 };
+      const oneSide = { membership: 1, filter: 2 };
+      const policies = [
+        { name: 'solid', collision: match, solver: match, sensor: false, start: true, force: true, manifold: true, reverse: false },
+        { name: 'solid reversed creation', collision: match, solver: match, sensor: false, start: true, force: true, manifold: true, reverse: true },
+        { name: 'sensor', collision: match, solver: match, sensor: true, start: true, force: false, manifold: false, reverse: false },
+        { name: 'collision reject', collision: disjoint, solver: match, sensor: false, start: false, force: false, manifold: false, reverse: false },
+        { name: 'one-sided collision reject', collision: oneSide, solver: match, sensor: false, start: false, force: false, manifold: false, reverse: false },
+        { name: 'solver reject', collision: match, solver: disjoint, sensor: false, start: true, force: false, manifold: true, reverse: false },
+        { name: 'one-sided solver reject', collision: match, solver: oneSide, sensor: false, start: true, force: false, manifold: true, reverse: false },
+      ];
+      for (const p of policies) {
+        const name = label + ' ' + p.name;
+        const cw = own(n);
+        const fd = floor();
+        const original = fd.colliders[0];
+        if (!original) throw Error('Missing floor descriptor');
+        const floorDesc = {
+          ...fd,
+          colliders: [{ ...original, sensor: p.sensor, collisionGroups: p.collision, solverGroups: p.solver }],
+        };
+        const ballDesc = dynamic([ball()], v(0, 0.6), v(0, -2));
+        const firstBody = cw.createBody(p.reverse ? ballDesc : floorDesc);
+        const secondBody = cw.createBody(p.reverse ? floorDesc : ballDesc);
+        const floorRef = (p.reverse ? secondBody : firstBody).colliders[0];
+        const ballRef = (p.reverse ? firstBody : secondBody).colliders[0];
+        const moving = (p.reverse ? firstBody : secondBody).body;
+        if (!floorRef || !ballRef) throw Error('Missing contact fixture references');
+        const known = (pair: readonly unknown[]) =>
+          pair.length === 2 &&
+          ((pair[0] === floorRef && pair[1] === ballRef) ||
+            (pair[0] === ballRef && pair[1] === floorRef));
+        const canonical = (pair: readonly unknown[]) =>
+          pair[0] === (p.reverse ? ballRef : floorRef) &&
+          pair[1] === (p.reverse ? floorRef : ballRef);
+        const cl = tickFixture(cw, n, name);
+        let starts = 0;
+        let forceCount = 0;
+        let manifoldCount = 0;
+        let retained: iSimulationStepObservation | undefined;
+        for (let k = 0; k < 30; k++) {
+          for (const batch of cl.tick()) {
+            for (const event of batch.collisions) {
+              check(name + ' mapped collision ' + batch.stepIndex,
+                known(event.pair) && Object.isFrozen(event) && Object.isFrozen(event.pair));
+              if (event.started) starts++;
+            }
+            for (const event of batch.forces) {
+              check(name + ' copied force ' + batch.stepIndex,
+                known(event.pair) && Object.isFrozen(event) && Object.isFrozen(event.pair) &&
+                Object.isFrozen(event.totalForceNewtons) && Object.isFrozen(event.maxForceDirectionWorld) &&
+                Number.isFinite(event.totalForceMagnitudeNewtons) && event.totalForceMagnitudeNewtons >= 0 &&
+                Number.isFinite(event.maxForceMagnitudeNewtons) && event.maxForceMagnitudeNewtons >= 0);
+              forceCount++;
+              if (event.totalForceMagnitudeNewtons > 0 && !retained) retained = batch;
+            }
+            for (const manifold of batch.manifolds) {
+              check(name + ' copied manifold ' + batch.stepIndex,
+                canonical(manifold.pair) && Object.isFrozen(manifold) && Object.isFrozen(manifold.pair) &&
+                Object.isFrozen(manifold.normalWorld) && Object.isFrozen(manifold.points) &&
+                Object.isFrozen(manifold.solverPointsWorldMeters) &&
+                manifold.points.every(pt => Object.isFrozen(pt) &&
+                  Object.isFrozen(pt.localPointAMeters) && Object.isFrozen(pt.localPointBMeters) &&
+                  Number.isFinite(pt.contactImpulseNewtonSeconds) && pt.contactImpulseNewtonSeconds >= 0) &&
+                manifold.solverPointsWorldMeters.every(pt => Object.isFrozen(pt)));
+              manifoldCount++;
+            }
+          }
+        }
+        check(name + ' logical tick and substep counts', cl.completedTick === 30 && cl.ordinal === 30*n);
+        check(name + ' collision start policy', p.start ? starts > 0 : starts === 0);
+        check(name + ' force policy', p.force ? retained !== undefined && forceCount > 0 : forceCount === 0);
+        check(name + ' geometric manifold policy', p.manifold ? manifoldCount > 0 : manifoldCount === 0);
+        const final = state(cw, moving, name + ' final');
+        if (p.force) {
+          check(name + ' blocked motion', final.pose.position.y >= 0.45 &&
+            Math.abs(final.linearVelocityMetersPerSecond.y) <= 0.25);
+          if (!retained) throw Error('Missing impact observation');
+          const impact = retained;
+          const event = impact.forces.find(e => e.totalForceMagnitudeNewtons > 0);
+          const m = impact.manifolds.find(m => m.points.some(pt => pt.contactImpulseNewtonSeconds > 0));
+          const point = m?.points[0];
+          if (!event || !m || !point) throw Error('Missing impact force/manifold');
+          const expectedImpulse = 2 * 1.0471975511965976;
+          check(name + ' impact impulse oracle',
+            Math.abs(point.contactImpulseNewtonSeconds - expectedImpulse) <= 1e-4 + 1e-3*expectedImpulse);
+          check(name + ' force interval integral',
+            Math.abs(event.totalForceMagnitudeNewtons * impact.dtSeconds - expectedImpulse) <= 1e-4 + 1e-3*expectedImpulse);
+          check(name + ' canonical impact normal and local points',
+            close(m.normalWorld, v(0,p.reverse ? -1 : 1)) &&
+            close(point.localPointAMeters, v(0,p.reverse ? -0.5 : 0.5)) &&
+            close(point.localPointBMeters, v(0,p.reverse ? 0.5 : -0.5)));
+          check(name + ' solver point observed', m.solverPointsWorldMeters.length === 1 &&
+            Math.hypot(...Object.values(m.solverPointsWorldMeters[0] ?? v(Infinity))) <= 0.001);
+          const serialized = JSON.stringify(impact);
+          cw.setBodyTranslationAndLinearVelocity(moving,v(0,10),v(),true);
+          let stopped = false;
+          for(let k=0;k<60 && !stopped;k++){
+            for(const batch of cl.tick()){
+              stopped ||= batch.collisions.some(e => !e.started && known(e.pair));
+            }
+          }
+          check(name + ' native collision end', stopped);
+          check(name + ' retained after later steps', JSON.stringify(impact) === serialized);
+          release(cw);
+          check(name + ' retained after disposal', JSON.stringify(impact) === serialized &&
+            canonical(m.pair) && known(event.pair));
+          observations.push({label:name + ' impact',state:impact});
+        } else {
+          check(name + ' free motion', Math.abs(final.pose.position.y + 0.4) <= 0.001 &&
+            close(final.linearVelocityMetersPerSecond, v(0,-2)));
+          release(cw);
+        }
+      }
     }
   } catch (e) {
     error = String(e);
