@@ -1,8 +1,12 @@
 # Physics world and solver boundary
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. Runtime not implemented or qualified.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. PH01 bounded native runtime implemented and qualified; remaining contracts below are design candidates.
 
-**Owner:** Engine Physics (ARCH-PHY01–26). Private @dimforge/rapier3d-compat@0.21.0 conditional pin, Apache-2.0. No second solver; Jolt fallback only after evidence and review. Physics imports public Math only, no ECS/Game/browser/Node/network, renderer or wall time. Public contract types never expose native SDK objects or IDs.
+**Owner:** Engine Physics (ARCH-PHY01–26). Private @dimforge/rapier3d-compat@0.21.0 exact locked pin, Apache-2.0. No second solver; Jolt fallback only after evidence and review. Physics imports public Math only, no ECS/Game/browser/Node/network, renderer or wall time. Public contract types never expose native SDK objects or IDs.
+
+## Actual PH01 profile
+
+The exact @engine public entry exposes preparePhysicsRuntime, getPhysicsRuntimeStatus, createPhysicsWorld and restorePhysicsWorld with neutral world, reference and snapshot types. Explicit ph01-x-axis-v1 only: zero gravity, 1/60s step, fixed/dynamic bodies, ball colliders, fixed impulse joints and trusted in-memory snapshot association. Concurrent preparation shares one promise; failure is terminal in that module context. Worlds own native resources, validate token identity and invalidate cascaded references; restoration creates fresh tokens. Disposal is explicit and idempotent. No general 3D descriptors, mass/inertia, query/event or motor API is qualified. See [actual public contract](../../../engine/src/physics/world/world.types.ts), [implementation](../../../engine/src/physics/world/createPhysicsWorld.ts) and [PH01 acceptance](../../project/workflow/sections/ph01-final-acceptance.md). The exact private compiler exception is mapped in the acceptance report; no SDK types leak through the public entry.
 
 ## Runtime, world and native resources (ARCH-PHY01–05,25–26)
 
@@ -36,7 +40,7 @@ Native snapshot candidate opaque owned compatible bytes + association metadata, 
 
 ## Qualification
 
-PH01–12 / Q02–Q03 and PHY-A01–22 are later real native/structural evidence, not pass from API documentation. See [verification](verification.md). Open critical risks include compound load approximation, motor/reaction capability, merge/split, partial mutation, native snapshot continuation and remapping. No production implementation or risk closure in F08.3.
+PH01 / PHY-A01–02 PASS in the bounded profile. PH02–12 / Q02–Q03 and PHY-A03–22 require further actual evidence, not pass from API documentation. See [verification](verification.md). Open critical risks include compound load approximation, motor/reaction capability, merge/split, partial mutation, native snapshot continuation and remapping. No production implementation or risk closure in F08.3.
 
 ## Source trace
 
