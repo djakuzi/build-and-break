@@ -881,7 +881,7 @@ function createGeometryRegistry(world: RAPIER.World) {
       finally{bodies.clear();colliders.clear()}
     },
   };
-  return {lifecycle,live,bodyEntry,colliderEntry,checked,refresh,colliders};
+  return Object.freeze(lifecycle satisfies iPhysicsGeometryWorld);
 }
 
 function geometryRotate(q:iGeometryQuaternion,p:iGeometryVector):iGeometryVector {
@@ -918,4 +918,23 @@ function geometryQueryFilter(value:iGeometryFilter):iGeometryFilter {
 }
 function geometryEligible(descriptor:iGeometryColliderDescriptor,policy:iGeometryFilter):boolean {
   return (policy.includeSensors||!descriptor.sensor)&&(policy.membership&descriptor.filter)!==0&&(descriptor.membership&policy.filter)!==0;
+}
+
+export function createOwnedGeometryWorld(): iPhysicsGeometryWorld {
+  if (readiness !== 'ready') throw Error('Physics runtime not ready');
+  const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  try {
+    world.timestep = 1 / 60;
+    if (world.gravity.x !== 0 || world.gravity.y !== 0 || world.gravity.z !== 0 ||
+        !Number.isFinite(world.timestep) || world.timestep < 1 / 60 - 0.00000001 ||
+        world.timestep > 1 / 60 + 0.00000001) throw Error('Native geometry config mismatch');
+    return createGeometryRegistry(world);
+  } catch {
+    try {
+      world.free();
+    } catch {
+      throw Error('Geometry world acquisition and cleanup failed');
+    }
+    throw Error('Geometry world acquisition failed');
+  }
 }
