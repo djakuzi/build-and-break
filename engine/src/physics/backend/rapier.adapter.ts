@@ -829,6 +829,47 @@ function createGeometryRegistry(world: RAPIER.World) {
       if(entry.kind!=='dynamic')throw Error('Mass properties require dynamic geometry');
       return checked(()=>{verify();return geometryReadMass(entry.native)});
     },
+    raycast(origin:iGeometryVector,direction:iGeometryVector,maxDistanceMeters:number,filter:iGeometryFilter):{readonly collider:iGeometryColliderRef;readonly distanceMeters:number}|null {
+      live();
+      const p=geometryVector(origin),d=geometryVector(direction,-1.000001,1.000001);
+      const n=(d.x*d.x+d.y*d.y+d.z*d.z)**0.5;
+      geometryNumber(n,0.999999,1.000001);
+      const unit={x:d.x/n,y:d.y/n,z:d.z/n};
+      const max=geometryNumber(maxDistanceMeters,0,200),policy=geometryQueryFilter(filter);
+      return checked(()=>{
+        refresh();
+        const ray=new RAPIER.Ray(p,unit);
+        let nearest:{readonly collider:iGeometryColliderRef;readonly distanceMeters:number}|null=null;
+        // Map insertion order is the technical tie-break order. Updating an existing
+        // entry preserves its position; removal and recreation append a fresh entry.
+        for(const [ref,entry] of colliders){
+          if(!geometryEligible(entry.descriptor,policy))continue;
+          geometryReadPose(entry.native);
+          const distance=entry.native.castRay(ray,max,true);
+          if(distance===-1)continue;
+          geometryNumber(distance,0,max);
+          if(nearest===null||distance<nearest.distanceMeters)nearest={collider:ref,distanceMeters:distance};
+        }
+        return nearest===null?null:Object.freeze(nearest);
+      });
+    },
+    overlapBall(center:iGeometryVector,radiusMeters:number,filter:iGeometryFilter):readonly iGeometryColliderRef[] {
+      live();
+      const p=geometryVector(center),radius=geometryNumber(radiusMeters,0.01,10),policy=geometryQueryFilter(filter);
+      return checked(()=>{
+        refresh();
+        const shape=new RAPIER.Ball(radius),rotation={x:0,y:0,z:0,w:1};
+        const refs:iGeometryColliderRef[]=[];
+        for(const [ref,entry] of colliders){
+          if(!geometryEligible(entry.descriptor,policy))continue;
+          geometryReadPose(entry.native);
+          const hit=entry.native.intersectsShape(shape,p,rotation);
+          if(typeof hit!=='boolean')throw Error('Invalid native overlap result');
+          if(hit)refs.push(ref);
+        }
+        return Object.freeze(refs);
+      });
+    },
     counts():{readonly bodies:number;readonly colliders:number}{
       live();
       return checked(()=>{verify();return Object.freeze({bodies:bodies.size,colliders:colliders.size})});
@@ -870,4 +911,11 @@ function geometryReadMass(native:RAPIER.RigidBody):iGeometryMassProperties {
     geometryRotate(rotation,localAxes[0]),geometryRotate(rotation,localAxes[1]),geometryRotate(rotation,localAxes[2])
   ];
   return {massKg,localComMeters,worldComMeters,localTensor:geometryTensor(localAxes,moments),worldTensor:geometryTensor(worldAxes,moments)};
+}
+
+function geometryQueryFilter(value:iGeometryFilter):iGeometryFilter {
+  return {membership:geometryMask(value.membership),filter:geometryMask(value.filter),includeSensors:geometryBoolean(value.includeSensors)};
+}
+function geometryEligible(descriptor:iGeometryColliderDescriptor,policy:iGeometryFilter):boolean {
+  return (policy.includeSensors||!descriptor.sensor)&&(policy.membership&descriptor.filter)!==0&&(descriptor.membership&policy.filter)!==0;
 }
