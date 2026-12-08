@@ -105,6 +105,13 @@ async function qualifyFaults() {
   assert.equal(acquire.observedQueueFrees,0);
   cases.push('queue acquisition failure releases world once');
 
+  const lateAcquire = await load('post-queue-acquisition','return createSimulationRegistry(world, queue, config);',
+    'throw Error("injected after successful queue acquisition");');
+  assert.throws(()=>lateAcquire.createOwnedSimulationWorld(config),{message:'Simulation world acquisition failed'});
+  assert.equal(lateAcquire.observedWorldFrees,1);
+  assert.equal(lateAcquire.observedQueueFrees,1);
+  cases.push('post-queue acquisition failure releases both resources once');
+
   const partial = await load('partial-effect','native.resetTorques(false);',
     'native.resetTorques(false); throw Error("injected after native reset");');
   const broken=partial.createOwnedSimulationWorld(config);
@@ -131,6 +138,7 @@ async function qualifyFaults() {
   for(const [name,anchor,replacement] of [
     ['unmapped','const refs = pair(event.collider1(), event.collider2());','const refs = pair(NaN, event.collider2());'],
     ['null-point','const first = simulationRequiredPoint(manifold.localContactPoint1(k));','const first = simulationRequiredPoint(null);'],
+    ['nonfinite-force','const totalForceMagnitudeNewtons = simulationNonnegative(event.totalForceMagnitude());','const totalForceMagnitudeNewtons = simulationNonnegative(NaN);'],
     ['overflow','const simulationObservationLimit = 64;','const simulationObservationLimit = 0;'],
   ]) {
     const injected=await load(name,anchor,replacement);
