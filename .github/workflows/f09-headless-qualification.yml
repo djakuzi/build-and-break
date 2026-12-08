@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: a510d6adb053455d29c3038bc73caf3696ceda6f
+          ref: 173cc4bcbaf02481b71fde43808dfb40cd6a6c44
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           export npm_config_cache="$RUNNER_TEMP/f09-cache"
-          test "$(git rev-parse HEAD)" = "a510d6adb053455d29c3038bc73caf3696ceda6f"
+          test "$(git rev-parse HEAD)" = "173cc4bcbaf02481b71fde43808dfb40cd6a6c44"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -56,6 +56,7 @@ jobs:
           run lint npm run lint
           run format npm run format:check
           run required-headless node tests/foundation/f09-headless-qualification.mjs
+          run boundary-regression node tests/architecture/boundary-gate.fixtures.mjs
           run root-check npm run check
           if [ "$fail" -ne 0 ]; then
             node --input-type=module <<'JS'

@@ -59,6 +59,8 @@ it('F09 two real instances isolate configured IDs state and history', async () =
     expect(a).not.toBe(b);
     expect(a.getState()).not.toBe(b.getState());
     expect(a.getState()?.participantIds).not.toBe(b.getState()?.participantIds);
+    expect(Object.isFrozen(a.getState())).toBe(true);
+    expect(Object.isFrozen(a.getState()?.participantIds)).toBe(true);
     ids[0] = 77;
     expect(a.getState()?.participantIds).toEqual([1, 2]);
     expect(b.getState()?.participantIds).toEqual([1, 2]);
@@ -94,6 +96,8 @@ it('F09 fixed logical time advances only on successful lifecycle transitions', a
       expect(game.getState()?.elapsedSeconds).toBe(120 / rate);
       expect(game.getState()?.continuationRevision).toBe(120);
       expect(game.getState()?.participantIds).toEqual([1]);
+      expect(game.getHistoryInfo()?.entries.map((x) => x.completedTick)).toEqual([118, 119, 120]);
+      expect(game.getHistoryInfo()?.retainedBytes).toBe(216);
     } finally {
       game.dispose();
     }
