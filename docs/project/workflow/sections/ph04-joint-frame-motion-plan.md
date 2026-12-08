@@ -1,6 +1,6 @@
 # PH04.2B — Independent joint frames, passive motion and limits
 
-**Status:** PREPARED / NOT_RUN. Parent [PH04](ph04-constraints-motors-work-plan.md), [installed API evidence](ph04-joint-frame-api-plan.md), PHY-A09. Exact starting candidate bc4f08eb058ad6c207775a3e51200d86d72d76ba. New experiment-only engine/tests/qualification/ph04JointFrames.mjs; temporary hosted workflow only on stage11/ph04-hosted-verification. No production API or dependency edits.
+**Status:** PASS — bounded PH04.2B passive native fixture; full regression pending. Parent [PH04](ph04-constraints-motors-work-plan.md), [installed API evidence](ph04-joint-frame-api-plan.md), PHY-A09. Exact starting candidate bc4f08eb058ad6c207775a3e51200d86d72d76ba. New experiment-only engine/tests/qualification/ph04JointFrames.mjs; temporary hosted workflow only on stage11/ph04-hosted-verification. No production API or dependency edits.
 
 ## Frozen fixtures
 
@@ -13,3 +13,18 @@ Separate revoluteWithAxes constructor-only observations per N, independent world
 ## Evidence
 
 Require both actual Node and Chromium, exact matching test names and counts, record all case outcomes (do not skip remaining independent fixtures on first failed case), raw bounded diagnostic summary, native versions, dt, mass, resource counts/errors, browser external/error arrays. Preserve failures and exact correction hypotheses. Full PH03 baseline32 and new gates required before final acceptance; this focused gate alone cannot close PHY-A09 (drive/motor capabilities still PH04.3). No Q02 closure. Main unchanged.
+
+## Actual qualification result
+
+Candidate f5e81e5396dd74ba2774b047584014e35d52ce89, temporary workflow 51c165a261c0244bbb7a3e66d081c89f38fd82b2, [CI 48118428582](https://github.com/djakuzi/build-and-break/actions/runs/48118428582), job147662087074 SUCCESS; joint-frames exit0. Node and Chromium each 353 checks, 45 independent worlds, 10080 native steps, failures=[], ownedRemaining=0, cleanupErrors=[], browser errors/external=[]. 18 revolute and18 prismatic motion runs per environment, 9 zero-step constructor controls. Identical reported aggregate metrics in these environments, no universal determinism claim.
+
+| Metric | Revolute | Prismatic |
+| --- | ---: | ---: |
+| Peak anchor/transverse error m | 0.000005865966818680205 | 7.820430986307816e-8 |
+| Peak axis angle rad (computed) | 0 | 0 |
+| Peak full relative rotation rad | 0.3000385937436097 | 0 |
+| Worst settled coordinate error rad or m | 0.00003956404473376418 | 5.0988444133537314e-8 |
+| Peak absolute coordinate rad or m | 0.30003859374360864 | 0.30000025960468657 |
+| Minimum abs coordinate at tick15 | 0.07507673046663578 | 0.06276037114372851 |
+
+Independent axes constructor revoluteWithAxes gave reconstructed coincident world axes, zero initial relative rotation and coordinate in this particular fixture for each N. Shared-local-X negative control for both types gave axis mismatch pi/2 and full relative rotation 2.0943951023931957 rad; no step taken. Full-frame setters support the tested bodyFromJoint quaternion convention, anchor reconstruction, sign and endpoint-order transformation. Revolute peak full relative rotation is permitted motion, not locked-axis error. Removal verified after each primary motion run with both bodies retained. Exact hosted formatted runner applied at 2b747535625c867f286b5e86733a0cc45c96dbd4 and readback matched. PH04.2 completed in bounded native API/passive frame scope. PHY-A09 motor/effort aspects remain PH04.3; no full 600-tick stability, dynamic-dynamic general frame, energy or Q02 acceptance. No production code change.
