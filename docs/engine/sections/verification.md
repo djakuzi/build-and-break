@@ -20,7 +20,8 @@ Root commands (see [actual command contract](../../project/code/rules/codeVerifi
 | Math | Analytic/property frames, quaternion/matrix/order, finite/degenerate/alias, precision/conversion, COM/inertia independent reference | NOT_RUN |
 | ECS | Actual pinned API, independent worlds, stale/foreign token and eid reuse, attach/detach/data/query coherence, growth and remapping, cleanup and license evidence | NOT_RUN |
 | PH01 / PHY-A01–02 / FT-A18 (Rapier slice) | Actual WASM Node/browser, independent owned worlds, stale refs, bounded snapshot and disposal | PASS — bounded PH01 profile |
-| PH02–04 / Q02 | Shape/query/mass, substeps/forces/contacts and constraints/motor/work feasibility | NOT_RUN |
+| PH02 / PHY-A03–05 | Bounded shape/frame, mass/COM/tensor and direct query | PASS — bounded technical profile; Game semantic mapping deferred |
+| PH03–04 / Q02 | Substeps/forces/contacts and constraints/motor/work feasibility | NOT_RUN |
 | PH05–12 / Q03 | Game graph, native merge/split, incident remap, structural load approximation, coherent failure and checkpoint continuation, scoped performance/dossier | NOT_RUN |
 | Time / Match | Tick bounds, partition, actual order/one-shot effect, debt/rebase/restore tests at owner boundary | NOT_RUN |
 
@@ -43,3 +44,5 @@ Open source risk families ARCH-ENGR, ARCH-MATHR, ARCH-ECSR, ARCH-PHYR, ARCH-TIME
 - [Actual production context](../../../engine/tsconfig.json)
 - [Actual test context](../../../engine/tsconfig.test.json)
 - [Actual dependencies and scripts](../../../package.json)
+
+[PH02 final acceptance](../../project/workflow/sections/ph02-final-acceptance.md): 28/28 gates, 76 public cases per Node/Chromium, 6 injected Node fault checks, 31/47/35 native shape/mass/direct cases per environment. Original World query failure retained. No general physics, structural or Q02 closure.
