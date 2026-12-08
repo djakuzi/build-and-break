@@ -1,6 +1,6 @@
 # Time and fixed-step infrastructure
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 bounded Time arithmetic is implemented and qualified; broader timing, native physics integration and Match scheduling remain candidates.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 bounded Time arithmetic is implemented and qualified; PH03 qualifies a Game-owned public-only 60Hz fixture over explicit native substeps; broader timing, production physics orchestration and Match scheduling remain candidates.
 
 **Owner:** Engine Time for neutral arithmetic; Game for logical time/phase; external Match Runner for elapsed scheduling (ARCH-TIME01–21).
 
@@ -39,3 +39,7 @@ Analytical safe tick arithmetic, bounds/overflow, seconds-to-ticks rounding, N×
 - [8.11 PHY-A06](../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md)
 - [Engine boundary](engine-flow.md)
 - [Verification](verification.md)
+
+## PH03 actual fixture boundary
+
+[PH03 qualification](../../project/workflow/sections/ph03-final-acceptance.md) uses createFixedStep(60), getNextTick and explicit N=1/2/4 native substeps per fixture tick. The Engine simulation profile publishes a technical step ordinal and actual native dt, not a Game logical tick or elapsed-time scheduler. One-shot impulse is admitted once; persistent aggregate force/torque is not divided by N and is explicitly replaced. Time production source unchanged. No Match scheduler or catch-up policy qualification.
