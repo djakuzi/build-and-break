@@ -1,4 +1,4 @@
-name: PH04 event-time native response and detection regression (temporary)
+name: PH04 mixed-world CCD scheduling and prior response regression (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9b349b04b59d6d93f079f73d9494d9386af9e2b7
+          ref: 34bfc6c6914bf9b09e3fd67f373564f2d4f2dbc0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "9b349b04b59d6d93f079f73d9494d9386af9e2b7"
+          test "$(git rev-parse HEAD)" = "34bfc6c6914bf9b09e3fd67f373564f2d4f2dbc0"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,15 +54,15 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Event-time native response and detection regression
+      - name: Mixed-world CCD and prior response regression
         shell: bash
         run: |
           set -uo pipefail
-          node --check engine/tests/qualification/ph04CcdEventTime.mjs || exit 1
+          node --check engine/tests/qualification/ph04CcdMixedWorld.mjs || exit 1
           node --input-type=module <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          const path='engine/tests/qualification/ph04CcdEventTime.mjs';
+          const path='engine/tests/qualification/ph04CcdMixedWorld.mjs';
           const source=readFileSync(path,'utf8');
           const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
           if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
@@ -75,7 +75,10 @@ jobs:
           response=0
           node engine/tests/qualification/ph04CcdEventTime.mjs || response=$?
           printf 'F10_GATE ccd-event-time %s\n' "$response"
+          mixed=0
+          node engine/tests/qualification/ph04CcdMixedWorld.mjs || mixed=$?
+          printf 'F10_GATE ccd-mixed-world %s\n' "$mixed"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          test "$sweep" -eq 0 && test "$response" -eq 0
+          test "$sweep" -eq 0 && test "$response" -eq 0 && test "$mixed" -eq 0
