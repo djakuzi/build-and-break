@@ -1,4 +1,4 @@
-name: PH01 F10 lock admission (temporary)
+name: PH01 private compiler emission (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 0114397870f2291e1cd3e0934cd00030be7ee0e0
+          ref: 93a90e798c2541e6fe10522caab72b0e57420de1
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "0114397870f2291e1cd3e0934cd00030be7ee0e0"
+          test "$(git rev-parse HEAD)" = "93a90e798c2541e6fe10522caab72b0e57420de1"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,36 +54,21 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Actual checks, independent native experiment and static regression
+      - name: Prepare exact formatted candidate and actual compiler emission
         shell: bash
         run: |
-          set -uo pipefail
-          fail=0
-          run() {
-            local label="$1"
-            shift
-            local code=0
-            "$@" || code=$?
-            printf 'F10_GATE %s %s\n' "$label" "$code"
-            if [ "$code" -ne 0 ]; then fail=1; fi
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          const paths=['engine/src/physics/backend/rapier.adapter.ts','engine/src/physics/backend/qualificationWorld.ts','engine/tsconfig.rapier.json','engine/tsconfig.json','eslint.config.mjs','tests/architecture/private-rapier.mjs'];
+          for (const path of paths) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted){writeFileSync(path,formatted);console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));}
           }
-          run root-check npm run check
-          run architecture-actual npm run architecture:check:actual
-          run f09 node tests/foundation/f09-headless-qualification.mjs
-          run boundary node engine/tests/qualification/ph01BoundaryQualification.mjs
-          run e2e npm run test:e2e
-          run build npm run build
-          run artifact npm run artifact:check
-          run inventory npm run artifact:inventory
-          run static-bytes bash -c 'printf "%s  %s\n" 043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c dist/assets/index-DbEGdB_2.js 7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78 dist/index.html | sha256sum -c -'
-          npm audit --json --omit=dev --ignore-scripts --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/f10-audit.json" 2>"$RUNNER_TEMP/f10-audit.stderr"
-          audit_code=$?
-          node --input-type=module - "$RUNNER_TEMP/f10-audit.json" "$audit_code" <<'JS'
-          import {readFileSync} from 'node:fs';
-          const [path,exit]=process.argv.slice(2);
-          try {const v=JSON.parse(readFileSync(path,'utf8'));console.log('F10_ADVISORY '+JSON.stringify({exit:Number(exit),error:v.error??null,metadata:v.metadata??null,vulnerabilities:Object.entries(v.vulnerabilities??{}).map(([name,x])=>({name,severity:x.severity,range:x.range,isDirect:x.isDirect}))}));} catch(e){console.log('F10_ADVISORY '+JSON.stringify({exit:Number(exit),error:String(e)}));}
           JS
-          sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
-          git diff --exit-code || exit 1
-          test -z "$(git status --porcelain=v1)" || exit 1
-          exit "$fail"
+          node tests/architecture/private-rapier.mjs --print
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
+          git diff --stat
+          echo 'F10_EMISSION_EXPERIMENT_ONLY'

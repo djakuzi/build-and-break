@@ -16,3 +16,6 @@ package-lock.json
 **/*.wasm
 **/*.glb
 **/*.blend
+# Exact compiler-emitted Rapier projection; verified byte-for-byte by F10.
+engine/src/physics/backend/rapier.generated.js
+engine/src/physics/backend/rapier.generated.d.ts
