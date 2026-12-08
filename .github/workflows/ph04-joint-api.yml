@@ -1,4 +1,4 @@
-name: PH04 long duration stability sweep (temporary)
+name: PH04 corrected lever reversal stability sweep (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 42c2fb53548b8377b60102d35212714d3fe43b11
+          ref: acf3d152653f74254fceb8b833fe1e7cce9ebc2b
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "42c2fb53548b8377b60102d35212714d3fe43b11"
+          test "$(git rev-parse HEAD)" = "acf3d152653f74254fceb8b833fe1e7cce9ebc2b"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
