@@ -70,117 +70,187 @@ function replaceOnce(source, anchor, replacement) {
   return source.replace(anchor, replacement);
 }
 async function qualifyFaults() {
-  const projection = readFileSync(join(root, 'engine/src/physics/backend/rapier.generated.js'), 'utf8');
+  const projection = readFileSync(
+    join(root, 'engine/src/physics/backend/rapier.generated.js'),
+    'utf8',
+  );
   const start = projection.indexOf('function simulationVector(value, cap)');
   assert.ok(start > 0);
-  const prefix = projection.slice(0,start);
+  const prefix = projection.slice(0, start);
   let scoped = projection.slice(start);
   scoped = replaceOnce(scoped, 'world.free();', 'world.free(); observedWorldFrees++;');
   scoped = replaceOnce(scoped, 'queue.free();', 'queue.free(); observedQueueFrees++;');
   scoped = replaceOnce(scoped, 'world.step(queue);', 'world.step(queue); observedSteps++;');
-  const v = (x=0,y=0,z=0)=>({x,y,z});
-  const config = {substeps:1,baseGravityMetersPerSecondSquared:v()};
-  const groups = {membership:1,filter:1};
+  const v = (x = 0, y = 0, z = 0) => ({ x, y, z });
+  const config = { substeps: 1, baseGravityMetersPerSecondSquared: v() };
+  const groups = { membership: 1, filter: 1 };
   const cube = {
-    shape:{kind:'cuboid',halfExtentsMeters:v(0.5,0.5,0.5)},localPositionMeters:v(),
-    densityKgPerM3:2,sensor:false,collisionGroups:groups,solverGroups:groups,
+    shape: { kind: 'cuboid', halfExtentsMeters: v(0.5, 0.5, 0.5) },
+    localPositionMeters: v(),
+    densityKgPerM3: 2,
+    sensor: false,
+    collisionGroups: groups,
+    solverGroups: groups,
   };
-  const body = {kind:'dynamic',positionMeters:v(),linearVelocityMetersPerSecond:v(),gravityScale:1,canSleep:false,colliders:[cube]};
-  const floor = {...body,kind:'fixed',positionMeters:v(0,-0.5),gravityScale:0,
-    colliders:[{...cube,shape:{kind:'cuboid',halfExtentsMeters:v(4,0.5,4)},densityKgPerM3:0}]};
-  const ball = {...body,positionMeters:v(0,0.6),linearVelocityMetersPerSecond:v(0,-2),
-    colliders:[{...cube,shape:{kind:'ball',radiusMeters:0.5}}]};
+  const body = {
+    kind: 'dynamic',
+    positionMeters: v(),
+    linearVelocityMetersPerSecond: v(),
+    gravityScale: 1,
+    canSleep: false,
+    colliders: [cube],
+  };
+  const floor = {
+    ...body,
+    kind: 'fixed',
+    positionMeters: v(0, -0.5),
+    gravityScale: 0,
+    colliders: [
+      { ...cube, shape: { kind: 'cuboid', halfExtentsMeters: v(4, 0.5, 4) }, densityKgPerM3: 0 },
+    ],
+  };
+  const ball = {
+    ...body,
+    positionMeters: v(0, 0.6),
+    linearVelocityMetersPerSecond: v(0, -2),
+    colliders: [{ ...cube, shape: { kind: 'ball', radiusMeters: 0.5 } }],
+  };
   const cases = [];
-  async function load(name,anchor,replacement) {
-    const file = 'simulation-'+name+'.mjs';
-    put(file,'export let observedWorldFrees=0, observedQueueFrees=0, observedSteps=0;\n'+prefix+replaceOnce(scoped,anchor,replacement));
-    const module = await import(pathToFileURL(join(scratch,file)));
+  async function load(name, anchor, replacement) {
+    const file = 'simulation-' + name + '.mjs';
+    put(
+      file,
+      'export let observedWorldFrees=0, observedQueueFrees=0, observedSteps=0;\n' +
+        prefix +
+        replaceOnce(scoped, anchor, replacement),
+    );
+    const module = await import(pathToFileURL(join(scratch, file)));
     await module.prepareRuntime();
     return module;
   }
-  const acquire = await load('queue-acquisition','queue = new RAPIER.EventQueue(false);',
-    'throw Error("injected before queue acquisition");');
-  assert.throws(()=>acquire.createOwnedSimulationWorld(config),{message:'Simulation world acquisition failed'});
-  assert.equal(acquire.observedWorldFrees,1);
-  assert.equal(acquire.observedQueueFrees,0);
+  const acquire = await load(
+    'queue-acquisition',
+    'queue = new RAPIER.EventQueue(false);',
+    'throw Error("injected before queue acquisition");',
+  );
+  assert.throws(() => acquire.createOwnedSimulationWorld(config), {
+    message: 'Simulation world acquisition failed',
+  });
+  assert.equal(acquire.observedWorldFrees, 1);
+  assert.equal(acquire.observedQueueFrees, 0);
   cases.push('queue acquisition failure releases world once');
 
-  const lateAcquire = await load('post-queue-acquisition','return createSimulationRegistry(world, queue, config);',
-    'throw Error("injected after successful queue acquisition");');
-  assert.throws(()=>lateAcquire.createOwnedSimulationWorld(config),{message:'Simulation world acquisition failed'});
-  assert.equal(lateAcquire.observedWorldFrees,1);
-  assert.equal(lateAcquire.observedQueueFrees,1);
+  const lateAcquire = await load(
+    'post-queue-acquisition',
+    'return createSimulationRegistry(world, queue, config);',
+    'throw Error("injected after successful queue acquisition");',
+  );
+  assert.throws(() => lateAcquire.createOwnedSimulationWorld(config), {
+    message: 'Simulation world acquisition failed',
+  });
+  assert.equal(lateAcquire.observedWorldFrees, 1);
+  assert.equal(lateAcquire.observedQueueFrees, 1);
   cases.push('post-queue acquisition failure releases both resources once');
 
-  const partial = await load('partial-effect','native.resetTorques(false);',
-    'native.resetTorques(false); throw Error("injected after native reset");');
-  const broken=partial.createOwnedSimulationWorld(config);
-  const survivor=partial.createOwnedSimulationWorld(config);
+  const partial = await load(
+    'partial-effect',
+    'native.resetTorques(false);',
+    'native.resetTorques(false); throw Error("injected after native reset");',
+  );
+  const broken = partial.createOwnedSimulationWorld(config);
+  const survivor = partial.createOwnedSimulationWorld(config);
   try {
-    const b=broken.createBody(body).body;
-    assert.throws(()=>broken.replaceContinuousEffects(b,v(6),v(),true),{message:'Simulation world integrity fault'});
-    assert.equal(broken.status(),'faulted');
-    assert.throws(()=>broken.step(),{message:'Simulation world not ready'});
-    assert.equal(partial.observedSteps,0);
+    const b = broken.createBody(body).body;
+    assert.throws(() => broken.replaceContinuousEffects(b, v(6), v(), true), {
+      message: 'Simulation world integrity fault',
+    });
+    assert.equal(broken.status(), 'faulted');
+    assert.throws(() => broken.step(), { message: 'Simulation world not ready' });
+    assert.equal(partial.observedSteps, 0);
     broken.dispose();
     broken.dispose();
-    assert.equal(partial.observedWorldFrees,1);
-    assert.equal(partial.observedQueueFrees,1);
-    const s=survivor.createBody(body).body;
-    survivor.applyImpulse(s,v(2),true);
-    assert.equal(survivor.step().stepIndex,1);
-    assert.ok(Math.abs(survivor.readBodyState(s).linearVelocityMetersPerSecond.x-1)<0.001);
-    cases.push('partial effect terminal fault','independent survivor after fault');
-  } finally { broken.dispose(); survivor.dispose(); }
-  assert.equal(partial.observedWorldFrees,2);
-  assert.equal(partial.observedQueueFrees,2);
+    assert.equal(partial.observedWorldFrees, 1);
+    assert.equal(partial.observedQueueFrees, 1);
+    const s = survivor.createBody(body).body;
+    survivor.applyImpulse(s, v(2), true);
+    assert.equal(survivor.step().stepIndex, 1);
+    assert.ok(Math.abs(survivor.readBodyState(s).linearVelocityMetersPerSecond.x - 1) < 0.001);
+    cases.push('partial effect terminal fault', 'independent survivor after fault');
+  } finally {
+    broken.dispose();
+    survivor.dispose();
+  }
+  assert.equal(partial.observedWorldFrees, 2);
+  assert.equal(partial.observedQueueFrees, 2);
 
-  for(const [name,anchor,replacement] of [
-    ['unmapped','const refs = pair(event.collider1(), event.collider2());','const refs = pair(NaN, event.collider2());'],
-    ['null-point','const first = simulationRequiredPoint(manifold.localContactPoint1(k));','const first = simulationRequiredPoint(null);'],
-    ['nonfinite-force','const totalForceMagnitudeNewtons = simulationNonnegative(event.totalForceMagnitude());','const totalForceMagnitudeNewtons = simulationNonnegative(NaN);'],
-    ['overflow','const simulationObservationLimit = 64;','const simulationObservationLimit = 0;'],
+  for (const [name, anchor, replacement] of [
+    [
+      'unmapped',
+      'const refs = pair(event.collider1(), event.collider2());',
+      'const refs = pair(NaN, event.collider2());',
+    ],
+    [
+      'null-point',
+      'const first = simulationRequiredPoint(manifold.localContactPoint1(k));',
+      'const first = simulationRequiredPoint(null);',
+    ],
+    [
+      'nonfinite-force',
+      'const totalForceMagnitudeNewtons = simulationNonnegative(event.totalForceMagnitude());',
+      'const totalForceMagnitudeNewtons = simulationNonnegative(NaN);',
+    ],
+    ['overflow', 'const simulationObservationLimit = 64;', 'const simulationObservationLimit = 0;'],
   ]) {
-    const injected=await load(name,anchor,replacement);
-    const w=injected.createOwnedSimulationWorld(config);
+    const injected = await load(name, anchor, replacement);
+    const w = injected.createOwnedSimulationWorld(config);
     try {
       w.createBody(floor);
       w.createBody(ball);
-      let published=0;
-      let failed=false;
-      for(let i=0;i<60;i++){
+      let published = 0;
+      let failed = false;
+      for (let i = 0; i < 60; i++) {
         try {
-          const batch=w.step();
+          const batch = w.step();
           published++;
-          assert.equal(batch.stepIndex,published);
-        } catch(e) {
-          assert.equal(e.message,'Simulation world integrity fault');
-          failed=true;
+          assert.equal(batch.stepIndex, published);
+        } catch (e) {
+          assert.equal(e.message, 'Simulation world integrity fault');
+          failed = true;
           break;
         }
       }
-      assert.equal(failed,true,name);
-      assert.equal(injected.observedSteps,published+1);
-      assert.equal(w.status(),'faulted');
-      assert.throws(()=>w.step(),{message:'Simulation world not ready'});
-      assert.equal(injected.observedSteps,published+1);
-      cases.push(name+' post-step fault without publication or retry');
-    } finally { w.dispose(); w.dispose(); }
-    assert.equal(injected.observedWorldFrees,1);
-    assert.equal(injected.observedQueueFrees,1);
+      assert.equal(failed, true, name);
+      assert.equal(injected.observedSteps, published + 1);
+      assert.equal(w.status(), 'faulted');
+      assert.throws(() => w.step(), { message: 'Simulation world not ready' });
+      assert.equal(injected.observedSteps, published + 1);
+      cases.push(name + ' post-step fault without publication or retry');
+    } finally {
+      w.dispose();
+      w.dispose();
+    }
+    assert.equal(injected.observedWorldFrees, 1);
+    assert.equal(injected.observedQueueFrees, 1);
   }
 
-  for(const [name,anchor] of [['queue','queue.free(); observedQueueFrees++;'],['world','world.free(); observedWorldFrees++;']]){
-    const injected=await load('dispose-'+name,anchor,anchor+' throw Error("injected after successful native free");');
-    const w=injected.createOwnedSimulationWorld(config);
-    assert.throws(()=>w.dispose(),{message:'Simulation resource disposal failed'});
-    assert.equal(w.status(),'disposed');
+  for (const [name, anchor] of [
+    ['queue', 'queue.free(); observedQueueFrees++;'],
+    ['world', 'world.free(); observedWorldFrees++;'],
+  ]) {
+    const injected = await load(
+      'dispose-' + name,
+      anchor,
+      anchor + ' throw Error("injected after successful native free");',
+    );
+    const w = injected.createOwnedSimulationWorld(config);
+    assert.throws(() => w.dispose(), { message: 'Simulation resource disposal failed' });
+    assert.equal(w.status(), 'disposed');
     w.dispose();
-    assert.equal(injected.observedWorldFrees,1);
-    assert.equal(injected.observedQueueFrees,1);
-    cases.push(name+' release error attempts both frees once');
+    assert.equal(injected.observedWorldFrees, 1);
+    assert.equal(injected.observedQueueFrees, 1);
+    cases.push(name + ' release error attempts both frees once');
   }
-  emit('FAULTS',{status:'PASS',scope:'INJECTED_NODE_ORCHESTRATION_ONLY',cases});
+  emit('FAULTS', { status: 'PASS', scope: 'INJECTED_NODE_ORCHESTRATION_ONLY', cases });
 }
 let browser;
 let server;
@@ -258,7 +328,9 @@ try {
   );
   put(
     'browser.mjs',
-    "import {runPublicSimulation} from './" + fixture + "';window.result=await runPublicSimulation();",
+    "import {runPublicSimulation} from './" +
+      fixture +
+      "';window.result=await runPublicSimulation();",
   );
   await build({
     root: scratch,
@@ -310,10 +382,10 @@ try {
   assert.equal(result.status, 'PASS', result.error);
   assert.deepEqual(result.checks, node.checks);
   assert.equal(result.steps, node.steps);
-  assert.equal(result.ownedRemaining,0);
-  assert.equal(node.ownedRemaining,0);
-  assert.deepEqual(node.cleanupErrors,[]);
-  assert.deepEqual(result.cleanupErrors,[]);
+  assert.equal(result.ownedRemaining, 0);
+  assert.equal(node.ownedRemaining, 0);
+  assert.deepEqual(node.cleanupErrors, []);
+  assert.deepEqual(result.cleanupErrors, []);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   await qualifyFaults();
