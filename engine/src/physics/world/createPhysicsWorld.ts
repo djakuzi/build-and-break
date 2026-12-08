@@ -1,11 +1,13 @@
 import {
   createOwnedWorld,
+  createOwnedGeometryWorld,
   getRuntimeStatus,
   prepareRuntime,
   restoreOwnedWorld,
 } from '../backend/rapier.generated.js';
 import type {
   iPhysicsRestoredWorld,
+  iPhysicsGeometryWorld,
   iPhysicsSnapshot,
   iPhysicsWorld,
   tPhysicsProfile,
@@ -32,4 +34,9 @@ export function restorePhysicsWorld(
 ): iPhysicsRestoredWorld {
   validateProfile(profile);
   return restoreOwnedWorld(snapshot);
+}
+
+export function createPhysicsGeometryWorld(profile: 'ph02-geometry-v1'): iPhysicsGeometryWorld {
+  if (profile !== 'ph02-geometry-v1') throw Error('Unsupported geometry physics profile');
+  return createOwnedGeometryWorld();
 }
