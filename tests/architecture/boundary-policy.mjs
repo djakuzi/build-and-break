@@ -128,7 +128,10 @@ export function checkProjectEdge({ from, to, specifier, kind }) {
   if (!known(top, b.owner)) return deny('UNKNOWN_TARGET_OWNER');
   if (from === to) return deny('SELF_EDGE');
   if (from === privateSource || to === privateSource) return deny('PRIVATE_SOURCE_EDGE');
-  if (to === privateDeclaration && (from !== privateConsumer || specifier !== './rapier.generated.js'))
+  if (
+    to === privateDeclaration &&
+    (from !== privateConsumer || specifier !== './rapier.generated.js')
+  )
     return deny('PRIVATE_GENERATED_EDGE');
   if (a.owner !== b.owner) {
     if (!has(top, a.owner, b.owner)) return deny('OWNER_EDGE');

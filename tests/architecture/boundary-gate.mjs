@@ -13,7 +13,12 @@ const required = [
   'apps/client/src/main.ts',
   'apps/client/src/App.vue',
 ];
-export async function inspectArchitecture({ root: input, viteEnvironment, vitestEnvironment, requirePrivate = false }) {
+export async function inspectArchitecture({
+  root: input,
+  viteEnvironment,
+  vitestEnvironment,
+  requirePrivate = false,
+}) {
   const root = realpathSync(input),
     resolver = createBoundaryResolver(root);
   const scan = resolver.scan();
@@ -22,7 +27,15 @@ export async function inspectArchitecture({ root: input, viteEnvironment, vitest
     if (!scan.files.includes(privateSource) || !scan.files.includes(privateDeclaration)) {
       scan.issues.push({ code: 'PRIVATE_GRAPH_UNSCANNED' });
     } else {
-      scan.edges.push({ from: privateDeclaration, to: privateSource, kind: 'runtime', syntax: 'verified-generated-source', allowed: true, external: false, code: 'ALLOW' });
+      scan.edges.push({
+        from: privateDeclaration,
+        to: privateSource,
+        kind: 'runtime',
+        syntax: 'verified-generated-source',
+        allowed: true,
+        external: false,
+        code: 'ALLOW',
+      });
     }
   }
   const graph = analyzeDependencyGraph(scan);
