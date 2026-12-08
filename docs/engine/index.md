@@ -1,6 +1,6 @@
 # Engine documentation
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 adds and qualifies the narrow actual Time entry; PH01 qualifies the bounded native Physics profile; PH02 qualifies the separate bounded geometry profile; general Physics and Math/ECS remain planned.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 adds and qualifies the narrow actual Time entry; PH01 qualifies the bounded native Physics profile; PH02 qualifies the separate bounded geometry profile; PH03 qualifies the separate bounded simulation profile; general Physics and Math/ECS remain planned.
 
 **Owner:** Engine. Scope: headless Math, ECS, Physics and Time. Game is the semantic composition owner. Client consumes Game, not direct Engine or raw solver/ECS state.
 
@@ -22,4 +22,6 @@ Engine contained only compiler contexts at F08.2 revision 678d678c1893f26368f712
 - [6.9 Time](../stages/06-architecture/09-time-and-simulation-infrastructure.md)
 - [6.42 reconciliation](../stages/06-architecture/42-architecture-review.md)
 
-Actual PH02: [bounded geometry qualification](../project/workflow/sections/ph02-final-acceptance.md), separate ph02-geometry-v1 public factory, fixed primitive geometry, restricted dynamic mass/tensor and direct spatial queries. General stepping/contact/motor/structural physics remains open.
+Actual PH02: [bounded geometry qualification](../project/workflow/sections/ph02-final-acceptance.md), separate ph02-geometry-v1 public factory, fixed primitive geometry, restricted dynamic mass/tensor and direct spatial queries. General motor/structural physics remains open; PH03 adds only a bounded stepping/contact capability.
+
+Actual PH03: [bounded simulation qualification](../project/workflow/sections/ph03-final-acceptance.md), separate ph03-simulation-v1 public factory, one native step per call, explicit aggregate effects, copied contact observations and restricted filter/gravity fixtures. No production Game time scheduler, general physics or Q02 closure.
