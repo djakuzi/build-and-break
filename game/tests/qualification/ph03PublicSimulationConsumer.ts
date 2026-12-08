@@ -257,10 +257,17 @@ export async function runPublicSimulation() {
       w.replaceContinuousEffects(b, v(6), v(), true);
       // A malformed second component must not erase the previously admitted force.
       rejects(label + ' invalid torque preserves force', () => w.replaceContinuousEffects(b, v(), v(0, NaN), true));
+      let impulseApplications = 0;
       w.applyImpulse(b, v(2), true);
+      impulseApplications++;
       const first = loop.tick();
-      check(label + ' combined velocity', close(state(w, b, label + ' combined first').linearVelocityMetersPerSecond, v(1.05)));
-      check(label + ' logical tick once', loop.completedTick === 1 && loop.ordinal === n);
+      const firstVelocity = state(w, b, label + ' combined first').linearVelocityMetersPerSecond;
+      check(label + ' combined velocity', close(firstVelocity, v(1.05)));
+      check(label + ' logical tick and impulse once', loop.completedTick === 1 && loop.ordinal === n && impulseApplications === 1);
+      if (n > 1) {
+        check(label + ' duplicated impulse oracle rejected', !close(firstVelocity, v(n + 0.05)));
+        check(label + ' divided force oracle rejected', !close(firstVelocity, v(1 + 0.05 / n)));
+      }
       check(label + ' no unexpected observations', first.every(s => !s.collisions.length && !s.forces.length && !s.manifolds.length));
       rejects(label + ' topology closed', () => w.createBody(dynamic()));
       loop.tick();
@@ -268,6 +275,7 @@ export async function runPublicSimulation() {
       w.replaceContinuousEffects(b, v(), v(), true);
       loop.tick();
       check(label + ' cleared force', close(state(w, b, label + ' cleared').linearVelocityMetersPerSecond, v(1.10)));
+      check(label + ' exact combined counts', loop.completedTick === 3 && loop.ordinal === 3 * n && impulseApplications === 1);
       release(w);
 
       const torque = own(n), tb = torque.createBody(dynamic()).body;
@@ -377,6 +385,7 @@ export async function runPublicSimulation() {
         let forceCount = 0;
         let manifoldCount = 0;
         let retained: iSimulationStepObservation | undefined;
+        let retainedAtImpact: string | undefined;
         for (let k = 0; k < 30; k++) {
           for (const batch of cl.tick()) {
             for (const event of batch.collisions) {
@@ -391,7 +400,10 @@ export async function runPublicSimulation() {
                 Number.isFinite(event.totalForceMagnitudeNewtons) && event.totalForceMagnitudeNewtons >= 0 &&
                 Number.isFinite(event.maxForceMagnitudeNewtons) && event.maxForceMagnitudeNewtons >= 0);
               forceCount++;
-              if (event.totalForceMagnitudeNewtons > 0 && !retained) retained = batch;
+              if (event.totalForceMagnitudeNewtons > 0 && !retained) {
+                retained = batch;
+                retainedAtImpact = JSON.stringify(batch);
+              }
             }
             for (const manifold of batch.manifolds) {
               check(name + ' copied manifold ' + batch.stepIndex,
@@ -416,6 +428,7 @@ export async function runPublicSimulation() {
             Math.abs(final.linearVelocityMetersPerSecond.y) <= 0.25);
           if (!retained) throw Error('Missing impact observation');
           const impact = retained;
+          check(name + ' retained throughout contact steps', retainedAtImpact !== undefined && JSON.stringify(impact) === retainedAtImpact);
           const event = impact.forces.find(e => e.totalForceMagnitudeNewtons > 0);
           const m = impact.manifolds.find(m => m.points.some(pt => pt.contactImpulseNewtonSeconds > 0));
           const point = m?.points[0];
@@ -431,7 +444,7 @@ export async function runPublicSimulation() {
             close(point.localPointBMeters, v(0,p.reverse ? 0.5 : -0.5)));
           check(name + ' solver point observed', m.solverPointsWorldMeters.length === 1 &&
             Math.hypot(...Object.values(m.solverPointsWorldMeters[0] ?? v(Infinity))) <= 0.001);
-          const serialized = JSON.stringify(impact);
+          const serialized = retainedAtImpact;
           cw.setBodyTranslationAndLinearVelocity(moving,v(0,10),v(),true);
           let stopped = false;
           for(let k=0;k<60 && !stopped;k++){
