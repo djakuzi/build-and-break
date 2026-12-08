@@ -1,6 +1,6 @@
 # Engine verification and open gates
 
-**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 actual Time/headless boundary evidence is available; PH01 bounded native evidence is available; broader native and gameplay qualification remains pending.
+**Status:** Stage 10 consolidation of reviewed design. Historical decisions remain normative until explicitly mapped supersession; named APIs and files below are design candidates unless identified as actual. F09 actual Time/headless boundary evidence is available; PH01 and PH02 bounded native and public evidence is available; broader native and gameplay qualification remains pending.
 
 **Owner:** Engine / Verification, with Game and Client for cross-owner evidence.
 
@@ -23,7 +23,8 @@ Root commands (see [actual command contract](../../project/code/rules/codeVerifi
 | PH02 / PHY-A03–05 | Bounded shape/frame, mass/COM/tensor and direct query | PASS — bounded technical profile; Game semantic mapping deferred |
 | PH03–04 / Q02 | Substeps/forces/contacts and constraints/motor/work feasibility | NOT_RUN |
 | PH05–12 / Q03 | Game graph, native merge/split, incident remap, structural load approximation, coherent failure and checkpoint continuation, scoped performance/dossier | NOT_RUN |
-| Time / Match | Tick bounds, partition, actual order/one-shot effect, debt/rebase/restore tests at owner boundary | NOT_RUN |
+| Time / F09 | Supported rates and checked next-tick arithmetic, bounded headless fixture | PASS — bounded F09 only |
+| Time / Physics / Match | Native substep composition, actual order/one-shot effect, debt/rebase/restore tests at owner boundary | Not yet accepted |
 
 PH01–12/PHY-A01–22 must be individually qualified from exact 8.11 register, not inferred from grouping. In particular PHY-A01–02 independent native worlds/stale refs, A03–05 frame/mass/query, A06–08 step/contact/gravity/filter, A09–11 actual motor/work/stability, A12–18 graph/merge-split/remap/load/damage, A19–20 failure/restore including actual continuation at 1/30/120 ticks, A21–22 scoped measured rebuild and evidence dossier. Preserve the source owner and gate (including Game-owned checks); do not assign all to Engine.
 
