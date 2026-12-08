@@ -111,8 +111,11 @@ export function restoreOwnedWorld(snapshot: iSnapshot): iRestoredWorld {
   if (readiness !== 'ready') throw Error('Physics runtime not ready');
   const payload = snapshots.get(snapshot);
   if (!payload) throw Error('Invalid physics snapshot');
-  if (payload.bytes.byteLength === 0 || payload.bytes.byteLength > maxSnapshotBytes ||
-      payload.bodies.length + payload.colliders.length + payload.joints.length > maxSnapshotEntries)
+  if (
+    payload.bytes.byteLength === 0 ||
+    payload.bytes.byteLength > maxSnapshotBytes ||
+    payload.bodies.length + payload.colliders.length + payload.joints.length > maxSnapshotEntries
+  )
     throw Error('Invalid physics snapshot');
   let world: RAPIER.World;
   try {
@@ -129,8 +132,14 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
       world.timestep = 1 / 60;
     }
     const dt = world.timestep;
-    if (!Number.isFinite(dt) || dt < 1 / 60 - 0.00000001 || dt > 1 / 60 + 0.00000001 ||
-        world.gravity.x !== 0 || world.gravity.y !== 0 || world.gravity.z !== 0)
+    if (
+      !Number.isFinite(dt) ||
+      dt < 1 / 60 - 0.00000001 ||
+      dt > 1 / 60 + 0.00000001 ||
+      world.gravity.x !== 0 ||
+      world.gravity.y !== 0 ||
+      world.gravity.z !== 0
+    )
       throw Error('Native world config mismatch');
     let state: 'ready' | 'faulted' | 'disposed' = 'ready';
     const bodies = new Map<
@@ -141,7 +150,10 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
       iColliderRef,
       { native: RAPIER.Collider; handle: number; body: iBodyRef }
     >();
-    const joints = new Map<iJointRef, { native: RAPIER.ImpulseJoint; handle: number; a: iBodyRef; b: iBodyRef }>();
+    const joints = new Map<
+      iJointRef,
+      { native: RAPIER.ImpulseJoint; handle: number; a: iBodyRef; b: iBodyRef }
+    >();
     const reverseJoints = new Map<number, iJointRef>();
     const reverseBodies = new Map<number, iBodyRef>();
     const reverseColliders = new Map<number, iColliderRef>();
@@ -198,23 +210,45 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
         const rotation = entry.native.rotation();
         const velocity = entry.native.linvel();
         const angular = entry.native.angvel();
-        if (reverseBodies.get(entry.handle) !== ref ||
-            !entry.native.isValid() ||
-            (entry.dynamic ? !entry.native.isDynamic() : !entry.native.isFixed()) ||
-            ![pose.x,pose.y,pose.z,rotation.x,rotation.y,rotation.z,rotation.w,
-              velocity.x,velocity.y,velocity.z,angular.x,angular.y,angular.z].every(Number.isFinite))
+        if (
+          reverseBodies.get(entry.handle) !== ref ||
+          !entry.native.isValid() ||
+          (entry.dynamic ? !entry.native.isDynamic() : !entry.native.isFixed()) ||
+          ![
+            pose.x,
+            pose.y,
+            pose.z,
+            rotation.x,
+            rotation.y,
+            rotation.z,
+            rotation.w,
+            velocity.x,
+            velocity.y,
+            velocity.z,
+            angular.x,
+            angular.y,
+            angular.z,
+          ].every(Number.isFinite)
+        )
           throw Error('Native body mismatch');
       }
       for (const [ref, entry] of colliders) {
-        if (reverseColliders.get(entry.handle) !== ref || !entry.native.isValid() ||
-            entry.native.parent()?.handle !== bodies.get(entry.body)?.handle)
+        if (
+          reverseColliders.get(entry.handle) !== ref ||
+          !entry.native.isValid() ||
+          entry.native.parent()?.handle !== bodies.get(entry.body)?.handle
+        )
           throw Error('Native collider association mismatch');
       }
       for (const [ref, entry] of joints) {
-        if (reverseJoints.get(entry.handle) !== ref || !entry.native.isValid() ||
-            entry.native.body1().handle !== bodies.get(entry.a)?.handle ||
-            entry.native.body2().handle !== bodies.get(entry.b)?.handle ||
-            entry.native.type() !== RAPIER.JointType.Fixed || entry.native.contactsEnabled())
+        if (
+          reverseJoints.get(entry.handle) !== ref ||
+          !entry.native.isValid() ||
+          entry.native.body1().handle !== bodies.get(entry.a)?.handle ||
+          entry.native.body2().handle !== bodies.get(entry.b)?.handle ||
+          entry.native.type() !== RAPIER.JointType.Fixed ||
+          entry.native.contactsEnabled()
+        )
           throw Error('Native joint association mismatch');
       }
     }
@@ -246,7 +280,14 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
         const native = world.getImpulseJoint(item.handle);
         const a = reverseBodies.get(item.a);
         const b = reverseBodies.get(item.b);
-        if (!native || native.handle !== item.handle || !a || !b || a === b || reverseJoints.has(item.handle))
+        if (
+          !native ||
+          native.handle !== item.handle ||
+          !a ||
+          !b ||
+          a === b ||
+          reverseJoints.has(item.handle)
+        )
           throw Error('Native joint restore association missing');
         const ref: iJointRef = Object.freeze({ kind: 'joint' });
         joints.set(ref, { native, handle: item.handle, a, b });
@@ -319,13 +360,16 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
         return checked(() => {
           const frame = { x: 0, y: 0, z: 0, w: 1 };
           const data = RAPIER.JointData.fixed(
-            { x: anchorA, y: 0, z: 0 }, frame,
-            { x: anchorB, y: 0, z: 0 }, frame,
+            { x: anchorA, y: 0, z: 0 },
+            frame,
+            { x: anchorB, y: 0, z: 0 },
+            frame,
           );
           const native = world.createImpulseJoint(data, first.native, second.native, true);
           native.setContactsEnabled(false);
           const handle = native.handle;
-          if (!Number.isFinite(handle) || reverseJoints.has(handle)) throw Error('Invalid joint handle');
+          if (!Number.isFinite(handle) || reverseJoints.has(handle))
+            throw Error('Invalid joint handle');
           const ref: iJointRef = Object.freeze({ kind: 'joint' });
           joints.set(ref, { native, handle, a, b });
           reverseJoints.set(handle, ref);
@@ -386,10 +430,18 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
             jointRecords.push({ key, handle: entry.handle, a: a.handle, b: b.handle });
           }
           const snapshot: iSnapshot = Object.freeze({ kind: 'physics-snapshot' });
-          snapshots.set(snapshot, { bytes: bytes.slice(), bodies: bodyRecords, colliders: colliderRecords, joints: jointRecords });
+          snapshots.set(snapshot, {
+            bytes: bytes.slice(),
+            bodies: bodyRecords,
+            colliders: colliderRecords,
+            joints: jointRecords,
+          });
           return Object.freeze({
-            snapshot, byteLength: bytes.byteLength,
-            bodies: Object.freeze(bodyLinks), colliders: Object.freeze(colliderLinks), joints: Object.freeze(jointLinks),
+            snapshot,
+            byteLength: bytes.byteLength,
+            bodies: Object.freeze(bodyLinks),
+            colliders: Object.freeze(colliderLinks),
+            joints: Object.freeze(jointLinks),
           });
         });
       },
@@ -436,7 +488,11 @@ function adoptWorld(world: RAPIER.World, payload?: iSnapshotPayload): iRestoredW
         live();
         return checked(() => {
           verifyCounts();
-          return Object.freeze({ bodies: bodies.size, colliders: colliders.size, joints: joints.size });
+          return Object.freeze({
+            bodies: bodies.size,
+            colliders: colliders.size,
+            joints: joints.size,
+          });
         });
       },
       step(): void {
