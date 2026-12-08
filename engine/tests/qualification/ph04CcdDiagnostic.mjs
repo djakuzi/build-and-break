@@ -93,27 +93,26 @@ export async function run(){
       w.createCollider(sdk.ColliderDesc.ball(.1).setDensity(2).setFriction(0).setRestitution(0),ball);
       ball.recomputeMassPropertiesFromColliders();
       const defaults={softCcd:read(ball,'softCcdPrediction'),predictionDistance:read(w,'predictionDistance'),
-        normalizedPredictionDistance:read(w,'normalizedPredictionDistance'),allowedLinearError:read(w,'allowedLinearError'),
-        normalizedAllowedLinearError:read(w,'normalizedAllowedLinearError')};
+        normalizedPredictionDistance:read(w.integrationParameters,'normalizedPredictionDistance'),allowedLinearError:read(w,'allowedLinearError'),
+        normalizedAllowedLinearError:read(w.integrationParameters,'normalizedAllowedLinearError')};
       if(policy!=='default'){
         if(typeof ball.setSoftCcdPrediction!=='function'||typeof ball.softCcdPrediction!=='function')throw Error('public soft CCD getter/setter unsupported');
         ball.setSoftCcdPrediction(0);
         if(ball.softCcdPrediction()!==0)throw Error('soft CCD readback mismatch');
       }
       if(policy==='zero-soft-world'){
-        const property=['normalizedPredictionDistance','predictionDistance'].find(k=>{
-          for(let p=w;p;p=Object.getPrototypeOf(p)){
-            const d=Object.getOwnPropertyDescriptor(p,k);if(d)return typeof d.set==='function'||d.writable===true;
-          }
-          return false;
-        });
-        if(!property)throw Error('public writable prediction distance unsupported');
-        w[property]=0;
-        if(w[property]!==0)throw Error('world prediction readback mismatch');
+        // Installed public IntegrationParameters accessor, not a World property.
+        const params=w.integrationParameters;
+        let descriptor;
+        for(let p=params;p&&!descriptor;p=Object.getPrototypeOf(p))
+          descriptor=Object.getOwnPropertyDescriptor(p,'normalizedPredictionDistance');
+        if(!descriptor||typeof descriptor.set!=='function')throw Error('public IntegrationParameters prediction setter unsupported');
+        params.normalizedPredictionDistance=0;
+        if(params.normalizedPredictionDistance!==0)throw Error('integration prediction readback mismatch');
       }
       const actual={softCcd:read(ball,'softCcdPrediction'),predictionDistance:read(w,'predictionDistance'),
-        normalizedPredictionDistance:read(w,'normalizedPredictionDistance'),allowedLinearError:read(w,'allowedLinearError'),
-        normalizedAllowedLinearError:read(w,'normalizedAllowedLinearError')};
+        normalizedPredictionDistance:read(w.integrationParameters,'normalizedPredictionDistance'),allowedLinearError:read(w,'allowedLinearError'),
+        normalizedAllowedLinearError:read(w.integrationParameters,'normalizedAllowedLinearError')};
       const methods={body:inspect(ball),world:inspect(w),integration:inspect(w.integrationParameters)};
       check(name+' config',ball.isCcdEnabled()===enabled&&Math.abs(w.timestep-1/(60*n))<=1e-8&&w.numSolverIterations===4&&w.maxCcdSubsteps===1&&
         near(ball.translation(),v(start),1e-6)&&near(ball.linvel(),v(360),1e-6),{defaults,actual,methods},'verified diagnostic configuration');
