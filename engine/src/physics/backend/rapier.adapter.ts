@@ -1287,8 +1287,7 @@ function simulationVector(value: iGeometryVector, cap?: number): iGeometryVector
     !Number.isFinite(x) ||
     !Number.isFinite(y) ||
     !Number.isFinite(z) ||
-    (cap !== undefined &&
-      (x < -cap || x > cap || y < -cap || y > cap || z < -cap || z > cap))
+    (cap !== undefined && (x < -cap || x > cap || y < -cap || y > cap || z < -cap || z > cap))
   )
     throw Error('Invalid simulation vector');
   return Object.freeze({ x, y, z });
@@ -1366,11 +1365,7 @@ function simulationIsCube(d: iSimulationColliderDescriptor, x: number): boolean 
   );
 }
 
-function simulationIsBall(
-  d: iSimulationColliderDescriptor,
-  sensor: boolean,
-  y: number,
-): boolean {
+function simulationIsBall(d: iSimulationColliderDescriptor, sensor: boolean, y: number): boolean {
   return (
     d.sensor === sensor &&
     d.densityKgPerM3 === (sensor ? 0 : 2) &&
@@ -1398,7 +1393,8 @@ function simulationBody(value: iSimulationBodyDescriptor): iSimulationBodyDescri
     if (!child) throw Error('Invalid simulation collider');
     colliders.push(simulationCollider(child));
   }
-  const first = colliders[0], second = colliders[1];
+  const first = colliders[0],
+    second = colliders[1];
   if (!first) throw Error('Missing simulation collider');
   if (kind === 'fixed') {
     if (
@@ -1414,8 +1410,7 @@ function simulationBody(value: iSimulationBodyDescriptor): iSimulationBodyDescri
       throw Error('Unsupported fixed simulation descriptor');
   } else {
     const single =
-      colliders.length === 1 &&
-      (simulationIsCube(first, 0) || simulationIsBall(first, false, 0));
+      colliders.length === 1 && (simulationIsCube(first, 0) || simulationIsBall(first, false, 0));
     const compound =
       colliders.length === 2 &&
       second !== undefined &&
@@ -1467,7 +1462,9 @@ function simulationNativeCollider(d: iSimulationColliderDescriptor): RAPIER.Coll
     .setSolverGroups(simulationPackedGroups(d.solverGroups))
     .setFriction(0)
     .setRestitution(0)
-    .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
+    .setActiveEvents(
+      RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS,
+    )
     .setContactForceEventThreshold(0);
 }
 
@@ -1625,7 +1622,8 @@ function createSimulationRegistry(
     }
   }
   function pair(a: number, b: number): readonly [iSimulationColliderRef, iSimulationColliderRef] {
-    const ar = colliderHandles.get(a), br = colliderHandles.get(b);
+    const ar = colliderHandles.get(a),
+      br = colliderHandles.get(b);
     if (!ar || !br || ar === br) throw Error('Unmapped simulation collider pair');
     return Object.freeze([ar, br] as const);
   }
@@ -1843,8 +1841,12 @@ function simulationObserve(
   const forces: iSimulationForceObservation[] = [];
   const manifolds: iSimulationManifoldObservation[] = [];
   const dtSeconds = world.timestep;
-  if (!Number.isFinite(dtSeconds) || dtSeconds <= 0 ||
-      !Number.isSafeInteger(stepIndex) || stepIndex <= 0)
+  if (
+    !Number.isFinite(dtSeconds) ||
+    dtSeconds <= 0 ||
+    !Number.isSafeInteger(stepIndex) ||
+    stepIndex <= 0
+  )
     throw Error('Invalid simulation observation sample');
   let failed = false;
   let geometricPoints = 0;
@@ -1880,13 +1882,15 @@ function simulationObserve(
         event.maxForceDirection(),
         maxForceMagnitudeNewtons === 0,
       );
-      forces.push(Object.freeze({
-        pair: refs,
-        totalForceNewtons,
-        totalForceMagnitudeNewtons,
-        maxForceDirectionWorld,
-        maxForceMagnitudeNewtons,
-      }));
+      forces.push(
+        Object.freeze({
+          pair: refs,
+          totalForceNewtons,
+          totalForceMagnitudeNewtons,
+          maxForceDirectionWorld,
+          maxForceMagnitudeNewtons,
+        }),
+      );
     });
   });
   if (failed) throw Error('Simulation event extraction failed');
@@ -1923,21 +1927,25 @@ function simulationObserve(
           for (let k = 0; k < count; k++) {
             const first = simulationRequiredPoint(manifold.localContactPoint1(k));
             const second = simulationRequiredPoint(manifold.localContactPoint2(k));
-            points.push(Object.freeze({
-              localPointAMeters: reversed ? second : first,
-              localPointBMeters: reversed ? first : second,
-              contactImpulseNewtonSeconds: simulationNonnegative(manifold.contactImpulse(k)),
-            }));
+            points.push(
+              Object.freeze({
+                localPointAMeters: reversed ? second : first,
+                localPointBMeters: reversed ? first : second,
+                contactImpulseNewtonSeconds: simulationNonnegative(manifold.contactImpulse(k)),
+              }),
+            );
           }
           for (let k = 0; k < solverCount; k++) {
             solverPointsWorldMeters.push(simulationRequiredPoint(manifold.solverContactPoint(k)));
           }
-          manifolds.push(Object.freeze({
-            pair: pair(a.native.handle, b.native.handle),
-            normalWorld,
-            points: Object.freeze(points),
-            solverPointsWorldMeters: Object.freeze(solverPointsWorldMeters),
-          }));
+          manifolds.push(
+            Object.freeze({
+              pair: pair(a.native.handle, b.native.handle),
+              normalWorld,
+              points: Object.freeze(points),
+              solverPointsWorldMeters: Object.freeze(solverPointsWorldMeters),
+            }),
+          );
           geometricPoints += count;
           solverPoints += solverCount;
         });
