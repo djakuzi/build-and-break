@@ -135,8 +135,11 @@ export async function run(){
 let browser;
 let server;
 try {
-  const declaration=readFileSync(join(root,'node_modules/@dimforge/rapier3d-compat/dist/pipeline/world.d.ts'),'utf8');
-  assert.ok(declaration.includes('set maxCcdSubsteps('),'installed global CCD setter');
+  const declaration = readFileSync(
+    join(root, 'node_modules/@dimforge/rapier3d-compat/dist/pipeline/world.d.ts'),
+    'utf8',
+  );
+  assert.ok(declaration.includes('set maxCcdSubsteps('), 'installed global CCD setter');
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
