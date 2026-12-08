@@ -553,6 +553,7 @@ function geometryMassScope(d) {
         q.y !== 0 ||
         q.z !== 0 ||
         (q.w !== 1 && q.w !== -1) ||
+        (d.densityKgPerM3 > 0 && d.densityKgPerM3 < 0.01) ||
         (!d.sensor && (p.y !== 0 || p.z !== 0)))
         throw Error('Unsupported dynamic geometry');
 }
