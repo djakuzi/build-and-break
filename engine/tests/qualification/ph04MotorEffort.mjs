@@ -201,9 +201,19 @@ export async function run(){
 let browser;
 let server;
 try {
-  const declaration=readFileSync(join(root,'node_modules/@dimforge/rapier3d-compat/dist/dynamics/impulse_joint.d.ts'),'utf8');
-  for(const name of ['configureMotorModel','configureMotorVelocity','configureMotorPosition','setMotorMaxForce','setLocalFrame1','setLocalFrame2'])
-    assert.ok(declaration.includes(name+'('),name+' missing installed declaration');
+  const declaration = readFileSync(
+    join(root, 'node_modules/@dimforge/rapier3d-compat/dist/dynamics/impulse_joint.d.ts'),
+    'utf8',
+  );
+  for (const name of [
+    'configureMotorModel',
+    'configureMotorVelocity',
+    'configureMotorPosition',
+    'setMotorMaxForce',
+    'setLocalFrame1',
+    'setLocalFrame2',
+  ])
+    assert.ok(declaration.includes(name + '('), name + ' missing installed declaration');
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
