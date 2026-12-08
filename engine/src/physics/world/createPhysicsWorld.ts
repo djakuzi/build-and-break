@@ -1,6 +1,7 @@
 import {
   createOwnedWorld,
   createOwnedGeometryWorld,
+  createOwnedSimulationWorld,
   getRuntimeStatus,
   prepareRuntime,
   restoreOwnedWorld,
@@ -8,6 +9,8 @@ import {
 import type {
   iPhysicsRestoredWorld,
   iPhysicsGeometryWorld,
+  iPhysicsSimulationWorld,
+  iSimulationConfig,
   iPhysicsSnapshot,
   iPhysicsWorld,
   tPhysicsProfile,
@@ -39,4 +42,12 @@ export function restorePhysicsWorld(
 export function createPhysicsGeometryWorld(profile: 'ph02-geometry-v1'): iPhysicsGeometryWorld {
   if (profile !== 'ph02-geometry-v1') throw Error('Unsupported geometry physics profile');
   return createOwnedGeometryWorld();
+}
+
+export function createPhysicsSimulationWorld(
+  profile: 'ph03-simulation-v1',
+  config: iSimulationConfig,
+): iPhysicsSimulationWorld {
+  if (profile !== 'ph03-simulation-v1') throw Error('Unsupported simulation physics profile');
+  return createOwnedSimulationWorld(config);
 }
