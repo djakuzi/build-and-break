@@ -52,12 +52,18 @@ const commandLeaves = [
   'game/src/commands/precheckConstructionCommand.ts',
 ];
 // Production closure is 16 leaves. Real fixture capabilities add five more.
-const roots = [...commandLeaves, definitions + 'catalog/createCatalog.ts',
+const roots = [
+  ...commandLeaves,
+  definitions + 'catalog/createCatalog.ts',
   'game/src/modes/rules/resolveModePermission.ts',
   'game/src/participants/participant/participantRegistry.ts',
   'game/src/participants/permissions/evaluatePermission.ts',
 ];
-const expectedClosure = [...commandLeaves, ...permissionLeaves, ...leaves.map((leaf) => definitions + leaf)].sort();
+const expectedClosure = [
+  ...commandLeaves,
+  ...permissionLeaves,
+  ...leaves.map((leaf) => definitions + leaf),
+].sort();
 const expectedIds = Array.from({ length: 72 }, (_, i) => 'D' + String(i + 1).padStart(2, '0'));
 const verify = (result) => {
   assert.equal(result.status, 'PASS');
