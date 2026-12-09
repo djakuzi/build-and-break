@@ -25,7 +25,9 @@ function validatePolicy(input: unknown): tResourceResult<tResourcePolicy> {
   const { limitUnits, spentUnits } = record;
   if (!isResourceUnits(limitUnits) || !isResourceUnits(spentUnits) || spentUnits > limitUnits)
     return rejectResource('invalidValue');
-  return acceptResource(Object.freeze({ kind: 'finiteConstructionBudget', limitUnits, spentUnits }));
+  return acceptResource(
+    Object.freeze({ kind: 'finiteConstructionBudget', limitUnits, spentUnits }),
+  );
 }
 
 function validateAccount(input: unknown): tResourceResult<iResourceAccount> {
@@ -47,8 +49,13 @@ export function createResourceAccountRegistry(
 ): tResourceResult<iResourceAccountRegistry> {
   const members = readDefinitionArray(roster, 1, 2);
   if (members.kind === 'rejected')
-    return rejectResource(members.reason === 'capacity' ? 'capacity' :
-      members.reason === 'invalidValue' ? 'invalidValue' : 'invalidShape');
+    return rejectResource(
+      members.reason === 'capacity'
+        ? 'capacity'
+        : members.reason === 'invalidValue'
+          ? 'invalidValue'
+          : 'invalidShape',
+    );
   const ids = new Set<number>();
   for (const id of members.value) {
     if (!isDefinitionRevision(id)) return rejectResource('invalidValue');
@@ -57,8 +64,13 @@ export function createResourceAccountRegistry(
   }
   const supplied = readDefinitionArray(accounts, 1, 2);
   if (supplied.kind === 'rejected')
-    return rejectResource(supplied.reason === 'capacity' ? 'capacity' :
-      supplied.reason === 'invalidValue' ? 'invalidValue' : 'invalidShape');
+    return rejectResource(
+      supplied.reason === 'capacity'
+        ? 'capacity'
+        : supplied.reason === 'invalidValue'
+          ? 'invalidValue'
+          : 'invalidShape',
+    );
   const index = new Map<number, iResourceAccount>();
   for (const input of supplied.value) {
     const account = validateAccount(input);
