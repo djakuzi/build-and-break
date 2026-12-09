@@ -1,6 +1,14 @@
-import type { iDefinitionRef, tDefinitionResult, tDefinitionRole } from '../identity/definitionRef.types';
+import type {
+  iDefinitionRef,
+  tDefinitionResult,
+  tDefinitionRole,
+} from '../identity/definitionRef.types';
 import { acceptDefinition, rejectDefinition } from '../identity/definitionRef.types';
-import { isDefinitionRevision, readDefinitionRole, validateDefinitionRef } from '../identity/validateDefinitionId';
+import {
+  isDefinitionRevision,
+  readDefinitionRole,
+  validateDefinitionRef,
+} from '../identity/validateDefinitionId';
 import {
   hasExactDefinitionKeys,
   readDefinitionArray,
@@ -67,16 +75,21 @@ function manifestEntries<T extends tReferenced>(
   index: Map<string, T>,
   kind: tDefinitionRole,
 ): iCatalogManifestEntry[] {
-  return [...index.values()].map(({ ref }) => Object.freeze({
-    id: ref.id,
-    revision: ref.revision,
-    kind,
-  }));
+  return [...index.values()].map(({ ref }) =>
+    Object.freeze({
+      id: ref.id,
+      revision: ref.revision,
+      kind,
+    }),
+  );
 }
 
 export function createCatalog(input: unknown): tDefinitionResult<iDefinitionCatalog> {
   const record = readDefinitionRecord(input);
-  if (!record || !hasExactDefinitionKeys(record, ['revision', 'materials', 'parts', 'connections', 'entries']))
+  if (
+    !record ||
+    !hasExactDefinitionKeys(record, ['revision', 'materials', 'parts', 'connections', 'entries'])
+  )
     return rejectDefinition('invalidShape');
   const { revision } = record;
   if (!isDefinitionRevision(revision)) return rejectDefinition('invalidValue');
@@ -95,9 +108,10 @@ export function createCatalog(input: unknown): tDefinitionResult<iDefinitionCata
     if (material.kind === 'rejected') return material;
   }
   for (const entry of entries.value.values()) {
-    const definition = readDefinitionRole(entry.definitionRef.id) === 'part'
-      ? lookup(parts.value, entry.definitionRef)
-      : lookup(connections.value, entry.definitionRef);
+    const definition =
+      readDefinitionRole(entry.definitionRef.id) === 'part'
+        ? lookup(parts.value, entry.definitionRef)
+        : lookup(connections.value, entry.definitionRef);
     if (definition.kind === 'rejected') return definition;
   }
 
@@ -107,7 +121,7 @@ export function createCatalog(input: unknown): tDefinitionResult<iDefinitionCata
     ...manifestEntries(connections.value, 'connection'),
     ...manifestEntries(entries.value, 'entry'),
   ];
-  identities.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  identities.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const manifest = Object.freeze({ revision, entries: Object.freeze(identities) });
   const catalog: iDefinitionCatalog = Object.freeze({
     revision,
