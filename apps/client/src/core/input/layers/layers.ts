@@ -1,11 +1,6 @@
 import { inputLimits } from '../type';
 import type { iContextHandle, iLayerHandle, tInputResult } from '../type';
-import {
-  inputOk,
-  inputRejected,
-  isInputIdentifier,
-  nextInputCounter,
-} from '../contexts/bindings';
+import { inputOk, inputRejected, isInputIdentifier, nextInputCounter } from '../contexts/bindings';
 import type { iContextRegistry } from '../contexts/contexts';
 
 export interface iLayerEntry {
@@ -47,11 +42,7 @@ export function createLayerRegistry(contexts: iContextRegistry): iLayerRegistry 
     return total;
   }
 
-  function open(
-    context: unknown,
-    layerId: unknown,
-    priority: unknown,
-  ): tInputResult<iLayerHandle> {
+  function open(context: unknown, layerId: unknown, priority: unknown): tInputResult<iLayerHandle> {
     const current = contexts.read(context);
     if (!current) return inputRejected('stale');
     if (!isInputIdentifier(layerId) || typeof priority !== 'number' || !Number.isFinite(priority))
@@ -63,8 +54,10 @@ export function createLayerRegistry(contexts: iContextRegistry): iLayerRegistry 
       if (entry.handle.layerId === layerId) return inputRejected('invalidConfig');
       total++;
     }
-    if (total >= inputLimits.layersPerContext ||
-        entries.size >= inputLimits.contexts * inputLimits.layersPerContext)
+    if (
+      total >= inputLimits.layersPerContext ||
+      entries.size >= inputLimits.contexts * inputLimits.layersPerContext
+    )
       return inputRejected('capacity');
 
     const ordinal = nextInputCounter(lastOrdinal);
@@ -99,8 +92,11 @@ export function createLayerRegistry(contexts: iContextRegistry): iLayerRegistry 
     for (const entry of entries.values()) {
       if (entry.context !== context.handle) continue;
       // Direct comparison avoids overflow from subtraction of finite extremes.
-      if (!winner || entry.priority > winner.priority ||
-          (entry.priority === winner.priority && entry.handle.ordinal > winner.handle.ordinal))
+      if (
+        !winner ||
+        entry.priority > winner.priority ||
+        (entry.priority === winner.priority && entry.handle.ordinal > winner.handle.ordinal)
+      )
         winner = entry;
     }
     // Eligibility and binding matching are deliberately not part of arbitration.

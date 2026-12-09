@@ -22,8 +22,7 @@ export function aggregateBindings(
     } else if (action.kind === 'heldAxis') {
       let sum = 0;
       for (const entry of contributions) {
-        if (entry.kind === 'heldAxis' && entry.actionId === action.actionId)
-          sum += entry.value;
+        if (entry.kind === 'heldAxis' && entry.actionId === action.actionId) sum += entry.value;
       }
       const value = sum > 0 ? 1 : sum < 0 ? -1 : 0;
       values.push(Object.freeze({ actionId: action.actionId, kind: 'heldAxis', value }));

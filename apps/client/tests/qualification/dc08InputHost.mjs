@@ -22,7 +22,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-dc08-input-')));
-const emit = (label, data) => console.log('DC08_CLIENT_INPUT_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('DC08_CLIENT_INPUT_' + label + ' ' + JSON.stringify(data));
 const suite = 'apps/client/tests/qualification/dc08Input.mjs';
 // Exact 15 leased production leaves; do not discover or widen this inventory.
 const roots = [
@@ -47,18 +48,33 @@ const browserSuite = 'apps/client/tests/qualification/dc08InputBrowser.mjs';
 const expectedIds = Array.from({ length: 112 }, (_, i) => 'I' + String(i + 1).padStart(3, '0'));
 const domIds = Array.from({ length: 16 }, (_, i) => 'B' + String(i + 1).padStart(3, '0'));
 const evidenceClasses = [
-  'trusted-keyboard-real-dom', 'synthetic-keyboard-real-dom', 'trusted-repeat-real-dom',
-  'trusted-editable-real-dom', 'trusted-native-keyboard', 'trusted-native-click',
-  'synthetic-composition-real-dom', 'real-focus-synthetic-keyboard',
-  'synthetic-pointer-chord-real-dom', 'trusted-pointer-compatibility',
-  'synthetic-pointer-cancellation', 'synthetic-blur-real-dom', 'actual-dom-eligibility',
-  'synthetic-cancelable-real-dom', 'actual-visibility-and-injected-hidden',
+  'trusted-keyboard-real-dom',
+  'synthetic-keyboard-real-dom',
+  'trusted-repeat-real-dom',
+  'trusted-editable-real-dom',
+  'trusted-native-keyboard',
+  'trusted-native-click',
+  'synthetic-composition-real-dom',
+  'real-focus-synthetic-keyboard',
+  'synthetic-pointer-chord-real-dom',
+  'trusted-pointer-compatibility',
+  'synthetic-pointer-cancellation',
+  'synthetic-blur-real-dom',
+  'actual-dom-eligibility',
+  'synthetic-cancelable-real-dom',
+  'actual-visibility-and-injected-hidden',
   'actual-listeners-stale-callback-injection',
 ];
 function verify(result, ids, dom = false) {
-  assert.deepEqual(Object.keys(result).sort(), dom ? ['cases', 'evidence', 'failures'] : ['cases', 'failures']);
+  assert.deepEqual(
+    Object.keys(result).sort(),
+    dom ? ['cases', 'evidence', 'failures'] : ['cases', 'failures'],
+  );
   assert.ok(Array.isArray(result.cases));
-  assert.deepEqual(result.cases.map((c) => c.id), ids);
+  assert.deepEqual(
+    result.cases.map((c) => c.id),
+    ids,
+  );
   for (const item of result.cases) {
     assert.deepEqual(Object.keys(item).sort(), ['id', 'name', 'pass']);
     assert.equal(item.pass, true, item.id);
@@ -66,20 +82,35 @@ function verify(result, ids, dom = false) {
   }
   assert.deepEqual(result.failures, []);
   assert.equal(new Set(result.cases.map((c) => c.name)).size, ids.length);
-  if (dom) assert.deepEqual(result.evidence, ids.map((id, i) => ({ id, classification: evidenceClasses[i] })));
+  if (dom)
+    assert.deepEqual(
+      result.evidence,
+      ids.map((id, i) => ({ id, classification: evidenceClasses[i] })),
+    );
 }
 function verifyProbe(probe) {
   assert.deepEqual(Object.keys(probe).sort(), [
-    'changes', 'cleanupPending', 'controllerDisposed', 'errors', 'finalElement',
-    'gestures', 'observedOwned', 'reason', 'requestSettlement', 'requests',
-    'status', 'supported', 'unsafe',
+    'changes',
+    'cleanupPending',
+    'controllerDisposed',
+    'errors',
+    'finalElement',
+    'gestures',
+    'observedOwned',
+    'reason',
+    'requestSettlement',
+    'requests',
+    'status',
+    'supported',
+    'unsafe',
   ]);
   assert.ok(['PASS', 'BLOCKED'].includes(probe.status), 'native probe: ' + JSON.stringify(probe));
   assert.equal(probe.unsafe, false);
   assert.equal(probe.cleanupPending, false);
   assert.equal(probe.controllerDisposed, true);
   assert.equal(typeof probe.supported, 'boolean');
-  for (const list of [probe.changes, probe.errors, probe.gestures, probe.requests]) assert.ok(Array.isArray(list));
+  for (const list of [probe.changes, probe.errors, probe.gestures, probe.requests])
+    assert.ok(Array.isArray(list));
   for (const observation of [...probe.changes, ...probe.requests]) {
     assert.notEqual(observation.element, 'foreign');
     if (observation.route === 'captured') assert.equal(observation.element, 'target');
@@ -91,14 +122,21 @@ function verifyProbe(probe) {
     assert.equal(probe.requests.length, 1);
     assert.equal(probe.requests[0].accepted, true);
     assert.equal(probe.observedOwned, true);
-    assert.ok(probe.changes.some((change) => change.element === 'target' && change.route === 'captured'));
-    assert.ok(probe.changes.some((change) => change.element === 'none' && change.route !== 'captured'));
+    assert.ok(
+      probe.changes.some((change) => change.element === 'target' && change.route === 'captured'),
+    );
+    assert.ok(
+      probe.changes.some((change) => change.element === 'none' && change.route !== 'captured'),
+    );
     assert.equal(probe.finalElement, 'none');
     assert.deepEqual(probe.errors, []);
   } else {
     assert.equal(probe.observedOwned, false);
-    assert.ok(![...probe.changes, ...probe.requests].some((change) =>
-      change.element === 'target' || change.route === 'captured'));
+    assert.ok(
+      ![...probe.changes, ...probe.requests].some(
+        (change) => change.element === 'target' || change.route === 'captured',
+      ),
+    );
     if (probe.reason === 'capabilityUnavailable') {
       assert.equal(probe.supported, false);
       assert.deepEqual(probe.gestures, []);
@@ -111,8 +149,11 @@ function verifyProbe(probe) {
       assert.deepEqual(probe.gestures, [{ trusted: true, type: 'click' }]);
       assert.equal(probe.requests.length, 1);
       assert.equal(probe.finalElement, 'none');
-      assert.ok(probe.errors.length > 0 || ['rejected', 'threw'].includes(probe.requestSettlement) ||
-        (probe.requests[0].accepted === false && probe.requestSettlement === 'notIssued'));
+      assert.ok(
+        probe.errors.length > 0 ||
+          ['rejected', 'threw'].includes(probe.requestSettlement) ||
+          (probe.requests[0].accepted === false && probe.requestSettlement === 'notIssued'),
+      );
     }
   }
 }
@@ -213,11 +254,15 @@ try {
   );
   writeFileSync(
     join(scratch, 'browser.mjs'),
-    "import {run} from './" + suite + "';" +
-    "import {runBrowser,runNativeLockProbe} from './" + browserSuite + "';" +
-    "window.dc08RunBrowser=()=>runBrowser(window.dc08Driver);" +
-    "window.dc08RunNativeLockProbe=()=>runNativeLockProbe(window.dc08Driver);" +
-    "window.result=await run();",
+    "import {run} from './" +
+      suite +
+      "';" +
+      "import {runBrowser,runNativeLockProbe} from './" +
+      browserSuite +
+      "';" +
+      'window.dc08RunBrowser=()=>runBrowser(window.dc08Driver);' +
+      'window.dc08RunNativeLockProbe=()=>runNativeLockProbe(window.dc08Driver);' +
+      'window.result=await run();',
   );
   await build({
     root: scratch,
@@ -276,7 +321,9 @@ try {
   page.setDefaultTimeout(10000);
   const keys = new Set(['w', 'Space']);
   const selectors = Object.freeze({
-    surface: '#dc08-surface', button: '#dc08-button', editor: '#dc08-editor',
+    surface: '#dc08-surface',
+    button: '#dc08-button',
+    editor: '#dc08-editor',
     nativeLock: '#dc08-native-lock',
   });
   const heldKeys = new Set();
@@ -315,7 +362,9 @@ try {
           timer = setTimeout(() => reject(Error('browser qualification timeout')), ms);
         }),
       ]);
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+    }
   };
   const dom = await boundedEvaluate(() => window.dc08RunBrowser(), 90000);
   emit('DOM', dom);
@@ -368,7 +417,9 @@ try {
       };
       emit('CLEANUP', cleanup);
       assert.deepEqual(cleanup, {
-        scratchRemoved: true, serverListening: false, browserConnected: false,
+        scratchRemoved: true,
+        serverListening: false,
+        browserConnected: false,
       });
     }
   }

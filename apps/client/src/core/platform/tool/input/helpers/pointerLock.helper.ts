@@ -37,7 +37,9 @@ function nextCounter(value: number): number | undefined {
 
 // All state and the native observation capability belong to one controller.
 // No acquisition at construction, no timer, and at most one unresolved request.
-export function createPointerLockController(native: iPointerLockNativePort): iPointerLockController {
+export function createPointerLockController(
+  native: iPointerLockNativePort,
+): iPointerLockController {
   let lifecycle: tPointerLockLifecycle = 'stopped';
   let lifecycleGeneration = 0;
   let operationGeneration = 0;
@@ -61,11 +63,15 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
   function readFacts(): iPointerLockNativeFacts {
     try {
       const current = native.read();
-      if ((current.element === 'none' || current.element === 'target' ||
-          current.element === 'foreign' || current.element === 'unknown') &&
-          typeof current.supported === 'boolean' &&
-          typeof current.targetEligible === 'boolean' &&
-          typeof current.exclusive === 'boolean') {
+      if (
+        (current.element === 'none' ||
+          current.element === 'target' ||
+          current.element === 'foreign' ||
+          current.element === 'unknown') &&
+        typeof current.supported === 'boolean' &&
+        typeof current.targetEligible === 'boolean' &&
+        typeof current.exclusive === 'boolean'
+      ) {
         return Object.freeze({
           element: current.element,
           supported: current.supported,
@@ -73,26 +79,40 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
           exclusive: current.exclusive,
         });
       }
-    } catch { /* Unknown is never an observed release. */ }
+    } catch {
+      /* Unknown is never an observed release. */
+    }
     return unknownFacts;
   }
 
   function state(): tPointerLockState {
     if (operation?.custody === 'retired') return 'retiredCleanup';
     if (operation?.custody === 'current')
-      return operation.observedAcquisition && facts.element === 'target' &&
-        facts.exclusive && facts.supported && facts.targetEligible &&
-        lifecycle === 'running' ? 'locked' : 'requesting';
+      return operation.observedAcquisition &&
+        facts.element === 'target' &&
+        facts.exclusive &&
+        facts.supported &&
+        facts.targetEligible &&
+        lifecycle === 'running'
+        ? 'locked'
+        : 'requesting';
     return failure === undefined ? 'idle' : 'unavailableOrFailed';
   }
 
   function observation(): iPointerLockObservation {
     const current = state();
-    const cleanupPending = operation?.custody === 'retired' ||
-      subscriptionUncertain || (lifecycle !== 'running' && removeNative !== undefined);
-    const route = lifecycle !== 'running' || cleanupPending ? 'blocked' :
-      current === 'locked' ? 'captured' :
-        operation !== undefined || facts.element !== 'none' ? 'blocked' : 'unlocked';
+    const cleanupPending =
+      operation?.custody === 'retired' ||
+      subscriptionUncertain ||
+      (lifecycle !== 'running' && removeNative !== undefined);
+    const route =
+      lifecycle !== 'running' || cleanupPending
+        ? 'blocked'
+        : current === 'locked'
+          ? 'captured'
+          : operation !== undefined || facts.element !== 'none'
+            ? 'blocked'
+            : 'unlocked';
     return Object.freeze({ route, cleanupPending });
   }
 
@@ -104,12 +124,19 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
       // is allowed; reentrant request/start is denied. No unbounded callbacks.
       for (let pass = 0; pass < 3; pass++) {
         const current = observation();
-        if (published.route === current.route &&
-            published.cleanupPending === current.cleanupPending) break;
+        if (
+          published.route === current.route &&
+          published.cleanupPending === current.cleanupPending
+        )
+          break;
         published = current;
         for (const listener of [...listeners]) {
           if (!listeners.has(listener)) continue;
-          try { listener.callback(); } catch { /* Observer failure is isolated. */ }
+          try {
+            listener.callback();
+          } catch {
+            /* Observer failure is isolated. */
+          }
         }
       }
     } finally {
@@ -167,9 +194,12 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
     // A settled rejected request, observed acquisition followed by loss, or
     // explicit native error for a void request is terminal evidence. Merely
     // observing null while a request is unresolved is NOT terminal evidence.
-    if (retired.settlement !== 'pending' &&
-        (retired.settlement === 'rejected' || retired.observedAcquisition ||
-          (retired.settlement === 'void' && retired.nativeError))) {
+    if (
+      retired.settlement !== 'pending' &&
+      (retired.settlement === 'rejected' ||
+        retired.observedAcquisition ||
+        (retired.settlement === 'void' && retired.nativeError))
+    ) {
       operation = undefined;
     }
   }
@@ -304,22 +334,39 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
   }
 
   function request(gesture: Event): boolean {
-    if (mutating || notifying || lifecycle !== 'running' || !removeNative ||
-        operation || subscriptionUncertain) return false;
+    if (
+      mutating ||
+      notifying ||
+      lifecycle !== 'running' ||
+      !removeNative ||
+      operation ||
+      subscriptionUncertain
+    )
+      return false;
     return transact(() => {
       reconcile('read');
-      if (operation || facts.element !== 'none' || !facts.supported ||
-          !facts.targetEligible || !facts.exclusive) return false;
+      if (
+        operation ||
+        facts.element !== 'none' ||
+        !facts.supported ||
+        !facts.targetEligible ||
+        !facts.exclusive
+      )
+        return false;
       let eligible = false;
-      try { eligible = native.canRequest(gesture) === true; } catch { /* Deny. */ }
+      try {
+        eligible = native.canRequest(gesture) === true;
+      } catch {
+        /* Deny. */
+      }
       if (!eligible) {
         failure = 'ineligible';
         return false;
       }
       // Recheck after the injected owner gesture predicate.
       facts = readFacts();
-      if (facts.element !== 'none' || !facts.supported ||
-          !facts.targetEligible || !facts.exclusive) return false;
+      if (facts.element !== 'none' || !facts.supported || !facts.targetEligible || !facts.exclusive)
+        return false;
       const generation = nextCounter(operationGeneration);
       if (generation === undefined) {
         failure = 'counterExhausted';
@@ -390,11 +437,17 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
   }
 
   function subscribe(callback: () => void): () => void {
-    if (typeof callback !== 'function' || lifecycle === 'disposed' ||
-        listeners.size >= maxListeners) throw Error('Pointer lock observer unavailable');
+    if (
+      typeof callback !== 'function' ||
+      lifecycle === 'disposed' ||
+      listeners.size >= maxListeners
+    )
+      throw Error('Pointer lock observer unavailable');
     const entry = Object.freeze({ callback });
     listeners.add(entry);
-    return () => { listeners.delete(entry); };
+    return () => {
+      listeners.delete(entry);
+    };
   }
 
   function snapshot(): iPointerLockSnapshot {
@@ -407,14 +460,16 @@ export function createPointerLockController(native: iPointerLockNativePort): iPo
       failure,
       lifecycleGeneration,
       operationGeneration,
-      operation: active ? Object.freeze({
-        custody: active.custody,
-        generation: active.generation,
-        lifecycleGeneration: active.lifecycleGeneration,
-        settlement: active.settlement,
-        observedAcquisition: active.observedAcquisition,
-        exitRequested: active.exitRequested,
-      }) : undefined,
+      operation: active
+        ? Object.freeze({
+            custody: active.custody,
+            generation: active.generation,
+            lifecycleGeneration: active.lifecycleGeneration,
+            settlement: active.settlement,
+            observedAcquisition: active.observedAcquisition,
+            exitRequested: active.exitRequested,
+          })
+        : undefined,
       element: facts.element,
       observing: removeNative !== undefined,
     });

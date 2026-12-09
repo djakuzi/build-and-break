@@ -28,22 +28,33 @@ export function createBrowserPointerLockAdapter(
 
   function targetEligible(): boolean {
     const view = document.defaultView;
-    if (!view || !(target instanceof view.Element) ||
-        target.ownerDocument !== document || !target.isConnected ||
-        !document.documentElement.contains(target) ||
-        document.visibilityState !== 'visible' || !document.hasFocus())
+    if (
+      !view ||
+      !(target instanceof view.Element) ||
+      target.ownerDocument !== document ||
+      !target.isConnected ||
+      !document.documentElement.contains(target) ||
+      document.visibilityState !== 'visible' ||
+      !document.hasFocus()
+    )
       return false;
     // The qualified candidate is ordinary light DOM only. An unavailable
     // target must not become eligible through an inert/hidden ancestor.
     let current: Element | null = target;
     for (let depth = 0; current !== null && depth < 128; depth++) {
       const style = view.getComputedStyle(current);
-      if (current.hasAttribute('hidden') || current.hasAttribute('inert') ||
-          current.hasAttribute('disabled') || current.matches(':disabled') ||
-          current.getAttribute('aria-disabled') === 'true' ||
-          current.getAttribute('aria-hidden') === 'true' ||
-          style.display === 'none' || style.visibility === 'hidden' ||
-          style.visibility === 'collapse' || style.contentVisibility === 'hidden')
+      if (
+        current.hasAttribute('hidden') ||
+        current.hasAttribute('inert') ||
+        current.hasAttribute('disabled') ||
+        current.matches(':disabled') ||
+        current.getAttribute('aria-disabled') === 'true' ||
+        current.getAttribute('aria-hidden') === 'true' ||
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        style.visibility === 'collapse' ||
+        style.contentVisibility === 'hidden'
+      )
         return false;
       if (current === document.documentElement) return true;
       current = current.parentElement;
@@ -77,7 +88,8 @@ export function createBrowserPointerLockAdapter(
     // those conditions close activation but do not prove native release.
     const element = observedElement();
     try {
-      const supported = 'pointerLockElement' in document &&
+      const supported =
+        'pointerLockElement' in document &&
         typeof target.requestPointerLock === 'function' &&
         typeof document.exitPointerLock === 'function';
       return Object.freeze({
@@ -94,23 +106,38 @@ export function createBrowserPointerLockAdapter(
   function isGesture(gesture: Event): boolean {
     try {
       const view = document.defaultView;
-      if (!view || !(gesture instanceof view.MouseEvent) ||
-          gesture.isTrusted !== true || gesture.eventPhase === 0 ||
-          gesture.defaultPrevented || gesture.button !== 0 ||
-          !['pointerdown', 'mousedown', 'click'].includes(gesture.type))
+      if (
+        !view ||
+        !(gesture instanceof view.MouseEvent) ||
+        gesture.isTrusted !== true ||
+        gesture.eventPhase === 0 ||
+        gesture.defaultPrevented ||
+        gesture.button !== 0 ||
+        !['pointerdown', 'mousedown', 'click'].includes(gesture.type)
+      )
         return false;
       if (gesture.type === 'pointerdown') {
-        if (typeof view.PointerEvent !== 'function' ||
-            !(gesture instanceof view.PointerEvent) || gesture.pointerType !== 'mouse' ||
-            gesture.isPrimary !== true)
+        if (
+          typeof view.PointerEvent !== 'function' ||
+          !(gesture instanceof view.PointerEvent) ||
+          gesture.pointerType !== 'mouse' ||
+          gesture.isPrimary !== true
+        )
           return false;
       }
       if (gesture.type === 'click' && gesture.detail < 1) return false;
       const origin = gesture.target;
       const path = gesture.composedPath();
-      if (!(origin instanceof view.Element) || origin.ownerDocument !== document ||
-          !target.contains(origin) || path.length === 0 || path.length > 128 ||
-          path[0] !== origin || !path.includes(target) || !path.includes(document))
+      if (
+        !(origin instanceof view.Element) ||
+        origin.ownerDocument !== document ||
+        !target.contains(origin) ||
+        path.length === 0 ||
+        path.length > 128 ||
+        path[0] !== origin ||
+        !path.includes(target) ||
+        !path.includes(document)
+      )
         return false;
       // Do not require a separate fullscreen transition. When the activation
       // API is present, reject a gesture with no current transient activation.
@@ -124,8 +151,13 @@ export function createBrowserPointerLockAdapter(
 
   function canRequest(gesture: Event): boolean {
     const before = read();
-    if (before.element !== 'none' || !before.supported ||
-        !before.targetEligible || !before.exclusive || !isGesture(gesture))
+    if (
+      before.element !== 'none' ||
+      !before.supported ||
+      !before.targetEligible ||
+      !before.exclusive ||
+      !isGesture(gesture)
+    )
       return false;
     try {
       if (options.allowGesture !== undefined && options.allowGesture(gesture) !== true)
@@ -135,8 +167,13 @@ export function createBrowserPointerLockAdapter(
     }
     // An owner callback may change the document, eligibility or custody.
     const after = read();
-    return after.element === 'none' && after.supported &&
-      after.targetEligible && after.exclusive && isGesture(gesture);
+    return (
+      after.element === 'none' &&
+      after.supported &&
+      after.targetEligible &&
+      after.exclusive &&
+      isGesture(gesture)
+    );
   }
 
   function request(gesture: Event): void | Promise<void> {
@@ -150,8 +187,11 @@ export function createBrowserPointerLockAdapter(
   function exit(): void {
     // Exit remains permitted after eligibility is lost, but only for the
     // exact observed target while the injected exclusive lease still holds.
-    if (!exclusive() || observedElement() !== 'target' ||
-        typeof document.exitPointerLock !== 'function')
+    if (
+      !exclusive() ||
+      observedElement() !== 'target' ||
+      typeof document.exitPointerLock !== 'function'
+    )
       throw Error('Pointer lock exit denied');
     document.exitPointerLock();
   }

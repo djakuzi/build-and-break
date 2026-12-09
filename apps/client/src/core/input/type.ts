@@ -180,7 +180,11 @@ export interface iInput {
   replaceBindings(handle: unknown, bindings: unknown): tInputResult<number>;
   openLayer(context: unknown, layerId: unknown, priority: unknown): tInputResult<iLayerHandle>;
   closeLayer(handle: unknown): tInputResult<void>;
-  subscribe(layer: unknown, actionId: unknown, listener: unknown): tInputResult<iRegistrationHandle>;
+  subscribe(
+    layer: unknown,
+    actionId: unknown,
+    listener: unknown,
+  ): tInputResult<iRegistrationHandle>;
   unsubscribe(handle: unknown): tInputResult<void>;
   observeEligibility(observation: unknown): tInputResult<void>;
   press(event: unknown): tInputResult<iInputDelivery>;

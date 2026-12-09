@@ -73,8 +73,14 @@ export interface iSessionStore {
   cancelModifiers(modifiers: number): void;
   cancelAll(resetPhysical: boolean): void;
   unsubscribe(handle: iRegistrationHandle): void;
-  startRecipient(session: iPhysicalSession, handle: iRegistrationHandle): iSessionDelivery | undefined;
-  moveRecipient(session: iPhysicalSession, handle: iRegistrationHandle): iSessionDelivery | undefined;
+  startRecipient(
+    session: iPhysicalSession,
+    handle: iRegistrationHandle,
+  ): iSessionDelivery | undefined;
+  moveRecipient(
+    session: iPhysicalSession,
+    handle: iRegistrationHandle,
+  ): iSessionDelivery | undefined;
   recipientHandles(session: iPhysicalSession): readonly iRegistrationHandle[];
   takeTerminal(): iSessionDelivery | undefined;
   hasTerminals(): boolean;
@@ -108,8 +114,7 @@ function delivery(
 
 function makeContribution(plan: iSessionPlan): tHeldContribution | undefined {
   const actionId = plan.action.actionId;
-  if (plan.action.kind === 'heldBoolean')
-    return Object.freeze({ actionId, kind: 'heldBoolean' });
+  if (plan.action.kind === 'heldBoolean') return Object.freeze({ actionId, kind: 'heldBoolean' });
   if (plan.action.kind === 'heldAxis' && plan.binding.contribution !== undefined)
     return Object.freeze({ actionId, kind: 'heldAxis', value: plan.binding.contribution });
   return undefined;
@@ -137,12 +142,14 @@ export function createSessionStore(): iSessionStore {
 
   function enqueueOccurrence(session: iPhysicalSession, trigger: tInputTrigger): void {
     // All callers reserve capacity before publishing the relevant transition.
-    occurrences.push(Object.freeze({
-      sessionId: session.sessionId,
-      actionId: session.action.actionId,
-      trigger,
-      scope: session.scope,
-    }));
+    occurrences.push(
+      Object.freeze({
+        sessionId: session.sessionId,
+        actionId: session.action.actionId,
+        trigger,
+        scope: session.scope,
+      }),
+    );
   }
 
   function discardSessionOccurrences(sessionId: number): void {
@@ -180,8 +187,10 @@ export function createSessionStore(): iSessionStore {
     }
 
     // Reject capacity before adding any new action, physical record or obligation.
-    if (live.size >= inputLimits.sessions ||
-        obligationCount() + plan.recipients.length > inputLimits.terminalObligations)
+    if (
+      live.size >= inputLimits.sessions ||
+      obligationCount() + plan.recipients.length > inputLimits.terminalObligations
+    )
       return fault('overflow');
 
     const pressEdge = plan.action.kind === 'discrete' && plan.action.trigger === 'press';
@@ -190,9 +199,11 @@ export function createSessionStore(): iSessionStore {
     if (sessionId === undefined) return fault('counterExhausted');
 
     const contribution = makeContribution(plan);
-    if (plan.binding.actionId !== plan.action.actionId ||
-        plan.binding.modifiers !== event.modifiers ||
-        (plan.action.kind === 'heldAxis' && contribution === undefined))
+    if (
+      plan.binding.actionId !== plan.action.actionId ||
+      plan.binding.modifiers !== event.modifiers ||
+      (plan.action.kind === 'heldAxis' && contribution === undefined)
+    )
       return fault('integrityFault');
 
     const recipients = new Map<iRegistrationHandle, iRecipientReservation>();
@@ -217,10 +228,7 @@ export function createSessionStore(): iSessionStore {
     return ok(Object.freeze({ handled: true, session }));
   }
 
-  function release(
-    event: iNormalizedPhysicalEvent,
-    eligible: boolean,
-  ): tSessionMutation<boolean> {
+  function release(event: iNormalizedPhysicalEvent, eligible: boolean): tSessionMutation<boolean> {
     const key = physicalControlKey(event.physical);
     if (!down.has(key)) return ok(false);
     const entry = live.get(key);
@@ -231,10 +239,9 @@ export function createSessionStore(): iSessionStore {
 
     const session = entry.session;
     const validRelease = eligible && session.modifiers === event.modifiers;
-    const releaseEdge = validRelease && session.action.kind === 'discrete' &&
-      session.action.trigger === 'release';
-    if (releaseEdge && occurrences.length >= inputLimits.occurrences)
-      return fault('overflow');
+    const releaseEdge =
+      validRelease && session.action.kind === 'discrete' && session.action.trigger === 'release';
+    if (releaseEdge && occurrences.length >= inputLimits.occurrences) return fault('overflow');
 
     down.delete(key);
     detach(entry, validRelease ? 'release' : 'cancel');

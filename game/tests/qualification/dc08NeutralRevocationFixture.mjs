@@ -11,8 +11,17 @@ import {
 } from '../../src/participants/control/heldControl.ts';
 import { executeCandidateBatch } from '../../src/game/executeCandidateBatch.ts';
 import {
-  check, equal, freeze, frozen, ok, reject, throws, fixture,
-  held, neutral, remove,
+  check,
+  equal,
+  freeze,
+  frozen,
+  ok,
+  reject,
+  throws,
+  fixture,
+  held,
+  neutral,
+  remove,
 } from './dc04ResultEventFixture.mjs';
 
 export { check, equal, freeze, frozen, ok, reject, throws, held, neutral, remove };
@@ -20,7 +29,12 @@ export const MAX = 9007199254740991;
 
 export const locomotion = (forward = 0, right = 0) => ({ kind: 'locomotion', forward, right });
 export const coast = () => ({ kind: 'drive', mode: 'coast' });
-export const drive = (throttle = 1, steer = 0) => ({ kind: 'drive', mode: 'drive', throttle, steer });
+export const drive = (throttle = 1, steer = 0) => ({
+  kind: 'drive',
+  mode: 'drive',
+  throttle,
+  steer,
+});
 export const brake = (strength = 0.5) => ({ kind: 'drive', mode: 'brake', strength });
 
 // Explicit oracle vectors. Neither the expected level nor classification is
@@ -28,10 +42,25 @@ export const brake = (strength = 0.5) => ({ kind: 'drive', mode: 'brake', streng
 export function neutralVectors() {
   return freeze([
     { interfaceKey: 'locomotion', input: locomotion(), expected: locomotion(), neutral: true },
-    { interfaceKey: 'locomotion', input: locomotion(-0, -0), expected: locomotion(), neutral: true },
-    { interfaceKey: 'locomotion', input: locomotion(0.000001, 0), expected: locomotion(0.000001, 0), neutral: false },
-    { interfaceKey: 'locomotion', input: locomotion(1, 1), expected: locomotion(1, 1), neutral: false,
-      sample: locomotion(0.7071067811865475, 0.7071067811865475) },
+    {
+      interfaceKey: 'locomotion',
+      input: locomotion(-0, -0),
+      expected: locomotion(),
+      neutral: true,
+    },
+    {
+      interfaceKey: 'locomotion',
+      input: locomotion(0.000001, 0),
+      expected: locomotion(0.000001, 0),
+      neutral: false,
+    },
+    {
+      interfaceKey: 'locomotion',
+      input: locomotion(1, 1),
+      expected: locomotion(1, 1),
+      neutral: false,
+      sample: locomotion(0.7071067811865475, 0.7071067811865475),
+    },
     { interfaceKey: 'driveA', input: coast(), expected: coast(), neutral: true },
     { interfaceKey: 'driveB', input: coast(), expected: coast(), neutral: true },
     { interfaceKey: 'driveA', input: drive(0, 0), expected: drive(0, 0), neutral: false },
@@ -41,11 +70,20 @@ export function neutralVectors() {
   ]);
 }
 
-export function binding(participantId = 1, interfaceKey = 'driveA', bindingRevision = 2,
+export function binding(
+  participantId = 1,
+  interfaceKey = 'driveA',
+  bindingRevision = 2,
   targetId = interfaceKey === 'locomotion' ? 11 : 21,
-  interfaceRevision = interfaceKey === 'locomotion' ? 1 : 2) {
-  return { participantId, targetId, interfaceKey, expectedInterfaceRevision: interfaceRevision,
-    expectedBindingRevision: bindingRevision };
+  interfaceRevision = interfaceKey === 'locomotion' ? 1 : 2,
+) {
+  return {
+    participantId,
+    targetId,
+    interfaceKey,
+    expectedInterfaceRevision: interfaceRevision,
+    expectedBindingRevision: bindingRevision,
+  };
 }
 
 export function grant(ref = binding(1, 'driveA', 1)) {
@@ -90,8 +128,13 @@ export function unavailable(participantId = 1, bindingRevision = 2) {
   return { kind: 'unavailable', participantId, bindingRevision };
 }
 
-export function eligibilityFact(participantId, targetId, interfaceKey, interfaceRevision,
-  eligible = true) {
+export function eligibilityFact(
+  participantId,
+  targetId,
+  interfaceKey,
+  interfaceRevision,
+  eligible = true,
+) {
   return { participantId, targetId, interfaceKey, interfaceRevision, eligible };
 }
 
@@ -123,9 +166,14 @@ export function controlFixture(ids = [1, 2]) {
   const autonomous = autonomousSentinel();
   function readEligibility(participantId, targetId, interfaceKey) {
     trace.push([participantId, targetId, interfaceKey]);
-    const original = facts.find((item) => item.participantId === participantId &&
-      item.targetId === targetId && item.interfaceKey === interfaceKey);
-    return hooks.eligibility ? hooks.eligibility(original, participantId, targetId, interfaceKey)
+    const original = facts.find(
+      (item) =>
+        item.participantId === participantId &&
+        item.targetId === targetId &&
+        item.interfaceKey === interfaceKey,
+    );
+    return hooks.eligibility
+      ? hooks.eligibility(original, participantId, targetId, interfaceKey)
       : original;
   }
   function transition(state, request) {
@@ -140,8 +188,19 @@ export function controlFixture(ids = [1, 2]) {
   function clearTrace() {
     trace.length = 0;
   }
-  return { roster, initial, facts, trace, hooks, autonomous,
-    readEligibility, transition, apply, sample, clearTrace };
+  return {
+    roster,
+    initial,
+    facts,
+    trace,
+    hooks,
+    autonomous,
+    readEligibility,
+    transition,
+    apply,
+    sample,
+    clearTrace,
+  };
 }
 
 export function pendingRoot(f) {
@@ -173,26 +232,48 @@ export function initialRoot(ids = [1, 2]) {
   };
 }
 
-export function outcome(commandId, participantId, correlationId, commandKind, applied = true,
-  completedTick = 1) {
+export function outcome(
+  commandId,
+  participantId,
+  correlationId,
+  commandKind,
+  applied = true,
+  completedTick = 1,
+) {
   return applied
     ? { kind: 'applied', commandId, participantId, correlationId, commandKind, completedTick }
-    : { kind: 'executionRejected', commandId, participantId, correlationId, commandKind,
-        completedTick, reason: 'notPermitted' };
+    : {
+        kind: 'executionRejected',
+        commandId,
+        participantId,
+        correlationId,
+        commandKind,
+        completedTick,
+        reason: 'notPermitted',
+      };
 }
 
 export function scopedOutcome(correlationId, commandKind, applied = true, completedTick = 1) {
   return applied
     ? { kind: 'applied', correlationId, commandKind, completedTick }
-    : { kind: 'executionRejected', correlationId, commandKind, completedTick, reason: 'notPermitted' };
+    : {
+        kind: 'executionRejected',
+        correlationId,
+        commandKind,
+        completedTick,
+        reason: 'notPermitted',
+      };
 }
 export function scopedBatch(...facts) {
   return { completedTick: 1, items: facts.map((fact, index) => ({ order: index + 1, fact })) };
 }
 export function pendingIdentity(root) {
   return root.pending.map((entry) => [
-    entry.commandId, entry.command.participantId, entry.correlationId,
-    entry.earliestEligibleTick, entry.command.kind,
+    entry.commandId,
+    entry.command.participantId,
+    entry.correlationId,
+    entry.earliestEligibleTick,
+    entry.command.kind,
   ]);
 }
 
@@ -208,13 +289,20 @@ export function candidateFixture(options = {}) {
   const f = fixture(options);
   const autonomous = autonomousSentinel();
   function transitionOwner(state, request) {
-    const next = ok(transitionControlBinding(f.r, state.control,
-      (actor, target, key) => f.ports.readEligibility(state, actor, target, key), request));
+    const next = ok(
+      transitionControlBinding(
+        f.r,
+        state.control,
+        (actor, target, key) => f.ports.readEligibility(state, actor, target, key),
+        request,
+      ),
+    );
     return freeze({ construction: state.construction, control: next });
   }
   function sample(state = ownerState(f)) {
-    return sampleControlState(f.r, state.control,
-      (actor, target, key) => f.ports.readEligibility(state, actor, target, key));
+    return sampleControlState(f.r, state.control, (actor, target, key) =>
+      f.ports.readEligibility(state, actor, target, key),
+    );
   }
   function observeWithoutAdvance() {
     const before = f.game.inspect();
@@ -239,6 +327,13 @@ export function candidateFixture(options = {}) {
     equal(subscriber.batches, []);
     equal(f.game.step(), { kind: 'faulted' });
   }
-  return { ...f, autonomous, transitionOwner, sample, observeWithoutAdvance,
-    prepare, assertFaultPreservesRoot };
+  return {
+    ...f,
+    autonomous,
+    transitionOwner,
+    sample,
+    observeWithoutAdvance,
+    prepare,
+    assertFaultPreservesRoot,
+  };
 }

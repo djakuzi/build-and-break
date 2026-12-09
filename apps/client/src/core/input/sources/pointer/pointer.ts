@@ -102,8 +102,7 @@ export function reconcileMouseMask(
   }
   for (const current of buttons) {
     const bit = mouseButtonBit(current);
-    if ((mask & bit) === 0 || (previous.down & bit) !== 0 || current === explicit)
-      continue;
+    if ((mask & bit) === 0 || (previous.down & bit) !== 0 || current === explicit) continue;
     suppressed |= bit;
     append('suppress', current);
   }
@@ -123,8 +122,7 @@ export function reconcileMouseMask(
   } else if (transition === 'move' && !previous.fenced) {
     for (const current of buttons) {
       const bit = mouseButtonBit(current);
-      if ((previous.down & mask & bit) !== 0 && (suppressed & bit) === 0)
-        append('move', current);
+      if ((previous.down & mask & bit) !== 0 && (suppressed & bit) === 0) append('move', current);
     }
   }
   return Object.freeze({

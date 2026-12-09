@@ -49,9 +49,7 @@ function sameScope(
   left: iInputScopeStamp | undefined,
   right: iInputScopeStamp | undefined,
 ): boolean {
-  return left === undefined || right === undefined
-    ? left === right
-    : equalInputScope(left, right);
+  return left === undefined || right === undefined ? left === right : equalInputScope(left, right);
 }
 
 function handled(value: boolean): tInputResult<iInputDelivery> {
@@ -300,7 +298,11 @@ export function createInput(): iInput {
     });
   }
 
-  function openLayer(context: unknown, layerId: unknown, priority: unknown): tInputResult<iLayerHandle> {
+  function openLayer(
+    context: unknown,
+    layerId: unknown,
+    priority: unknown,
+  ): tInputResult<iLayerHandle> {
     return mutate(() => {
       const rejected = configurationGuard();
       if (rejected) return inputRejected(rejected);
@@ -326,15 +328,23 @@ export function createInput(): iInput {
     });
   }
 
-  function subscribe(layer: unknown, actionId: unknown, listener: unknown): tInputResult<iRegistrationHandle> {
+  function subscribe(
+    layer: unknown,
+    actionId: unknown,
+    listener: unknown,
+  ): tInputResult<iRegistrationHandle> {
     return mutate(() => {
       const rejected = configurationGuard();
       if (rejected) return inputRejected(rejected);
       const entry = layers.read(layer);
       if (!entry) return inputRejected('stale');
       const context = contexts.read(entry.context);
-      if (!context || !isInputIdentifier(actionId) || typeof listener !== 'function' ||
-          !context.config.actions.some((action) => action.actionId === actionId))
+      if (
+        !context ||
+        !isInputIdentifier(actionId) ||
+        typeof listener !== 'function' ||
+        !context.config.actions.some((action) => action.actionId === actionId)
+      )
         return inputRejected('invalidConfig');
       if (registrations.size >= inputLimits.registrations) return inputRejected('capacity');
       const ordinal = nextInputCounter(lastRegistrationOrdinal);
@@ -343,12 +353,15 @@ export function createInput(): iInput {
         return inputRejected('faulted');
       }
       const handle = Object.freeze({ ordinal });
-      registrations.set(handle, Object.freeze({
+      registrations.set(
         handle,
-        layer: entry.handle,
-        actionId,
-        listener: listener as tInputListener,
-      }));
+        Object.freeze({
+          handle,
+          layer: entry.handle,
+          actionId,
+          listener: listener as tInputListener,
+        }),
+      );
       lastRegistrationOrdinal = ordinal;
       return inputOk(handle);
     });
@@ -383,9 +396,11 @@ export function createInput(): iInput {
   }
 
   function routeMatches(event: iNormalizedPhysicalEvent): boolean {
-    return event.physical.kind === 'keyboard' ||
+    return (
+      event.physical.kind === 'keyboard' ||
       (event.physical.kind === 'pointer' && route === 'unlocked') ||
-      (event.physical.kind === 'lockedMouse' && route === 'captured');
+      (event.physical.kind === 'lockedMouse' && route === 'captured')
+    );
   }
 
   function plan(event: iNormalizedPhysicalEvent): iSessionPlan | undefined {
@@ -399,15 +414,19 @@ export function createInput(): iInput {
     if (!action) throw Error('Invalid owned input binding');
     const recipients: iSessionRecipient[] = [];
     for (const entry of registrations.values()) {
-      if (entry.layer === layer.handle && entry.actionId === action.actionId) recipients.push(entry);
+      if (entry.layer === layer.handle && entry.actionId === action.actionId)
+        recipients.push(entry);
     }
     return Object.freeze({ scope: stamp, binding, action, recipients: Object.freeze(recipients) });
   }
 
   function currentSession(session: iPhysicalSession): boolean {
     const stamp = eligibleScope();
-    return stamp !== undefined && equalInputScope(stamp, session.scope) &&
-      sessions.read(session.physical) === session;
+    return (
+      stamp !== undefined &&
+      equalInputScope(stamp, session.scope) &&
+      sessions.read(session.physical) === session
+    );
   }
 
   function dispatch(session: iPhysicalSession, phase: 'press' | 'move'): void {
@@ -415,9 +434,10 @@ export function createInput(): iInput {
     for (const handle of handles) {
       if (!currentSession(session)) break;
       if (!registrations.has(handle)) continue;
-      const item = phase === 'press'
-        ? sessions.startRecipient(session, handle)
-        : sessions.moveRecipient(session, handle);
+      const item =
+        phase === 'press'
+          ? sessions.startRecipient(session, handle)
+          : sessions.moveRecipient(session, handle);
       if (item) invoke(item);
     }
     // A callback may have detached this or another session. Drain at the
@@ -446,8 +466,11 @@ export function createInput(): iInput {
       }
       if (result.value.session) dispatch(result.value.session, 'press');
       // Do not request default prevention for a newly invalidated activation.
-      return handled(result.value.handled && result.value.session !== undefined &&
-        currentSession(result.value.session));
+      return handled(
+        result.value.handled &&
+          result.value.session !== undefined &&
+          currentSession(result.value.session),
+      );
     });
   }
 

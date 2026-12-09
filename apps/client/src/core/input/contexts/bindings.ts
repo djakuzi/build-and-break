@@ -49,8 +49,10 @@ export function exactInputKeys(
   record: Record<string, unknown>,
   expected: readonly string[],
 ): boolean {
-  return Object.keys(record).length === expected.length &&
-    expected.every((key) => Object.hasOwn(record, key));
+  return (
+    Object.keys(record).length === expected.length &&
+    expected.every((key) => Object.hasOwn(record, key))
+  );
 }
 
 function readDenseInputArray(input: unknown, limit: number): readonly unknown[] | undefined {
@@ -69,15 +71,24 @@ function readDenseInputArray(input: unknown, limit: number): readonly unknown[] 
 }
 
 export function isInputIdentifier(input: unknown): input is string {
-  return typeof input === 'string' && input.length >= 1 &&
+  return (
+    typeof input === 'string' &&
+    input.length >= 1 &&
     input.length <= inputLimits.identifierLength &&
-    /^[A-Za-z]/.test(input) && !/[^A-Za-z0-9_-]/.test(input);
+    /^[A-Za-z]/.test(input) &&
+    !/[^A-Za-z0-9_-]/.test(input)
+  );
 }
 
 export function isPhysicalCode(input: unknown): input is string {
-  return typeof input === 'string' && input !== 'Unidentified' &&
-    input.length >= 1 && input.length <= inputLimits.identifierLength &&
-    /^[A-Za-z]/.test(input) && !/[^A-Za-z0-9]/.test(input);
+  return (
+    typeof input === 'string' &&
+    input !== 'Unidentified' &&
+    input.length >= 1 &&
+    input.length <= inputLimits.identifierLength &&
+    /^[A-Za-z]/.test(input) &&
+    !/[^A-Za-z0-9]/.test(input)
+  );
 }
 
 export function isPositiveInputCounter(input: unknown): input is number {
@@ -87,35 +98,58 @@ export function isPositiveInputCounter(input: unknown): input is number {
 // Zero is the unused initial ordinal; undefined signals invalid/exhausted input.
 // No MAX+1 calculation and no mutation of any live counter.
 export function nextInputCounter(current: unknown): number | undefined {
-  return typeof current === 'number' && Number.isSafeInteger(current) &&
-    current >= 0 && !Object.is(current, -0) && current < Number.MAX_SAFE_INTEGER
+  return typeof current === 'number' &&
+    Number.isSafeInteger(current) &&
+    current >= 0 &&
+    !Object.is(current, -0) &&
+    current < Number.MAX_SAFE_INTEGER
     ? current + 1
     : undefined;
 }
 
 export function isMouseButton(input: unknown): input is tMouseButton {
-  return typeof input === 'number' && Number.isInteger(input) &&
-    !Object.is(input, -0) && input >= 0 && input <= 4;
+  return (
+    typeof input === 'number' &&
+    Number.isInteger(input) &&
+    !Object.is(input, -0) &&
+    input >= 0 &&
+    input <= 4
+  );
 }
 
 export function isModifierMask(input: unknown): input is number {
-  return typeof input === 'number' && Number.isInteger(input) &&
-    !Object.is(input, -0) && input >= 0 && input <= 15;
+  return (
+    typeof input === 'number' &&
+    Number.isInteger(input) &&
+    !Object.is(input, -0) &&
+    input >= 0 &&
+    input <= 15
+  );
 }
 
 export function readPhysicalControl(input: unknown): tPhysicalControl | undefined {
   const fields = readInputRecord(input, 3);
   if (!fields || !Object.hasOwn(fields, 'kind')) return undefined;
-  if (fields.kind === 'keyboard' && exactInputKeys(fields, ['kind', 'code']) &&
-      isPhysicalCode(fields.code)) {
+  if (
+    fields.kind === 'keyboard' &&
+    exactInputKeys(fields, ['kind', 'code']) &&
+    isPhysicalCode(fields.code)
+  ) {
     return Object.freeze({ kind: 'keyboard', code: fields.code });
   }
-  if (fields.kind === 'pointer' && exactInputKeys(fields, ['kind', 'pointerId', 'button']) &&
-      isPositiveInputCounter(fields.pointerId) && isMouseButton(fields.button)) {
+  if (
+    fields.kind === 'pointer' &&
+    exactInputKeys(fields, ['kind', 'pointerId', 'button']) &&
+    isPositiveInputCounter(fields.pointerId) &&
+    isMouseButton(fields.button)
+  ) {
     return Object.freeze({ kind: 'pointer', pointerId: fields.pointerId, button: fields.button });
   }
-  if (fields.kind === 'lockedMouse' && exactInputKeys(fields, ['kind', 'button']) &&
-      isMouseButton(fields.button)) {
+  if (
+    fields.kind === 'lockedMouse' &&
+    exactInputKeys(fields, ['kind', 'button']) &&
+    isMouseButton(fields.button)
+  ) {
     return Object.freeze({ kind: 'lockedMouse', button: fields.button });
   }
   return undefined;
@@ -124,12 +158,18 @@ export function readPhysicalControl(input: unknown): tPhysicalControl | undefine
 export function readPhysicalSelector(input: unknown): tPhysicalSelector | undefined {
   const fields = readInputRecord(input, 2);
   if (!fields) return undefined;
-  if (fields.kind === 'keyboard' && exactInputKeys(fields, ['kind', 'code']) &&
-      isPhysicalCode(fields.code)) {
+  if (
+    fields.kind === 'keyboard' &&
+    exactInputKeys(fields, ['kind', 'code']) &&
+    isPhysicalCode(fields.code)
+  ) {
     return Object.freeze({ kind: 'keyboard', code: fields.code });
   }
-  if (fields.kind === 'mouse' && exactInputKeys(fields, ['kind', 'button']) &&
-      isMouseButton(fields.button)) {
+  if (
+    fields.kind === 'mouse' &&
+    exactInputKeys(fields, ['kind', 'button']) &&
+    isMouseButton(fields.button)
+  ) {
     return Object.freeze({ kind: 'mouse', button: fields.button });
   }
   return undefined;
@@ -144,15 +184,19 @@ export function physicalControlKey(physical: tPhysicalControl): string {
 }
 
 function selectorKey(selector: tPhysicalSelector, modifiers: number): string {
-  return (selector.kind === 'keyboard' ? 'keyboard:' + selector.code : 'mouse:' + selector.button) +
-    ':' + modifiers;
+  return (
+    (selector.kind === 'keyboard' ? 'keyboard:' + selector.code : 'mouse:' + selector.button) +
+    ':' +
+    modifiers
+  );
 }
 
 export function matchesPhysicalSelector(
   selector: tPhysicalSelector,
   physical: tPhysicalControl,
 ): boolean {
-  if (selector.kind === 'keyboard') return physical.kind === 'keyboard' && selector.code === physical.code;
+  if (selector.kind === 'keyboard')
+    return physical.kind === 'keyboard' && selector.code === physical.code;
   return physical.kind !== 'keyboard' && selector.button === physical.button;
 }
 
@@ -161,8 +205,11 @@ function readAction(input: unknown): tActionDescriptor | undefined {
   if (!fields || !isInputIdentifier(fields.actionId)) return undefined;
   const actionId = fields.actionId;
   if (fields.kind === 'discrete') {
-    if (!exactInputKeys(fields, ['actionId', 'kind', 'trigger']) ||
-        (fields.trigger !== 'press' && fields.trigger !== 'release')) return undefined;
+    if (
+      !exactInputKeys(fields, ['actionId', 'kind', 'trigger']) ||
+      (fields.trigger !== 'press' && fields.trigger !== 'release')
+    )
+      return undefined;
     return Object.freeze({ actionId, kind: 'discrete', trigger: fields.trigger });
   }
   if (!exactInputKeys(fields, ['actionId', 'kind'])) return undefined;
@@ -205,8 +252,11 @@ export function readInputBindings(
     if (seen.has(key)) return undefined;
     const base = { selector, modifiers: fields.modifiers, actionId: fields.actionId };
     if (action.kind === 'heldAxis') {
-      if (!exactInputKeys(fields, ['selector', 'modifiers', 'actionId', 'contribution']) ||
-          (fields.contribution !== -1 && fields.contribution !== 1)) return undefined;
+      if (
+        !exactInputKeys(fields, ['selector', 'modifiers', 'actionId', 'contribution']) ||
+        (fields.contribution !== -1 && fields.contribution !== 1)
+      )
+        return undefined;
       bindings.push(Object.freeze({ ...base, contribution: fields.contribution }));
     } else {
       if (!exactInputKeys(fields, ['selector', 'modifiers', 'actionId'])) return undefined;
@@ -219,8 +269,12 @@ export function readInputBindings(
 
 export function readInputContextConfig(input: unknown): iInputContextConfig | undefined {
   const fields = readInputRecord(input, 3);
-  if (!fields || !exactInputKeys(fields, ['contextId', 'actions', 'bindings']) ||
-      !isInputIdentifier(fields.contextId)) return undefined;
+  if (
+    !fields ||
+    !exactInputKeys(fields, ['contextId', 'actions', 'bindings']) ||
+    !isInputIdentifier(fields.contextId)
+  )
+    return undefined;
   const actions = readActions(fields.actions);
   if (!actions) return undefined;
   const bindings = readInputBindings(fields.bindings, actions);
@@ -233,12 +287,19 @@ export function equalInputBindings(
   left: readonly iInputBinding[],
   right: readonly iInputBinding[],
 ): boolean {
-  return left.length === right.length && left.every((entry, index) => {
-    const other = right[index];
-    return other !== undefined && entry.actionId === other.actionId &&
-      entry.contribution === other.contribution &&
-      selectorKey(entry.selector, entry.modifiers) === selectorKey(other.selector, other.modifiers);
-  });
+  return (
+    left.length === right.length &&
+    left.every((entry, index) => {
+      const other = right[index];
+      return (
+        other !== undefined &&
+        entry.actionId === other.actionId &&
+        entry.contribution === other.contribution &&
+        selectorKey(entry.selector, entry.modifiers) ===
+          selectorKey(other.selector, other.modifiers)
+      );
+    })
+  );
 }
 
 export function resolveInputBinding(
@@ -246,13 +307,12 @@ export function resolveInputBinding(
   physical: tPhysicalControl,
   modifiers: number,
 ): iInputBinding | undefined {
-  return bindings.find((entry) => entry.modifiers === modifiers &&
-    matchesPhysicalSelector(entry.selector, physical));
+  return bindings.find(
+    (entry) => entry.modifiers === modifiers && matchesPhysicalSelector(entry.selector, physical),
+  );
 }
 
-function normalizedFields(
-  fields: Record<string, unknown>,
-): iNormalizedPhysicalEvent | undefined {
+function normalizedFields(fields: Record<string, unknown>): iNormalizedPhysicalEvent | undefined {
   if (!isPositiveInputCounter(fields.sourceGeneration) || !isModifierMask(fields.modifiers))
     return undefined;
   const physical = readPhysicalControl(fields.physical);
@@ -273,25 +333,41 @@ export function readNormalizedPhysicalEvent(input: unknown): iNormalizedPhysical
 
 export function readNormalizedPress(input: unknown): iNormalizedPress | undefined {
   const fields = readInputRecord(input, 4);
-  if (!fields || !exactInputKeys(fields, ['sourceGeneration', 'physical', 'modifiers', 'repeat']) ||
-      typeof fields.repeat !== 'boolean') return undefined;
+  if (
+    !fields ||
+    !exactInputKeys(fields, ['sourceGeneration', 'physical', 'modifiers', 'repeat']) ||
+    typeof fields.repeat !== 'boolean'
+  )
+    return undefined;
   const event = normalizedFields(fields);
   if (!event || (event.physical.kind !== 'keyboard' && fields.repeat)) return undefined;
   return Object.freeze({ ...event, repeat: fields.repeat });
 }
 
 function isRouteEligibility(value: unknown): value is tRouteEligibility {
-  return value === 'eligible' || value === 'native' || value === 'editable' ||
-    value === 'composing' || value === 'focusBlocked' || value === 'rootBlocked' ||
-    value === 'lockBlocked' || value === 'unavailable';
+  return (
+    value === 'eligible' ||
+    value === 'native' ||
+    value === 'editable' ||
+    value === 'composing' ||
+    value === 'focusBlocked' ||
+    value === 'rootBlocked' ||
+    value === 'lockBlocked' ||
+    value === 'unavailable'
+  );
 }
 
 export function readEligibilityObservation(input: unknown): iEligibilityObservation | undefined {
   const fields = readInputRecord(input, 3);
-  if (!fields || !exactInputKeys(fields, ['sourceGeneration', 'eligibility', 'route']) ||
-      !isPositiveInputCounter(fields.sourceGeneration) || !isRouteEligibility(fields.eligibility) ||
-      (fields.route !== 'unlocked' && fields.route !== 'captured' && fields.route !== 'blocked') ||
-      (fields.route === 'blocked' && fields.eligibility === 'eligible')) return undefined;
+  if (
+    !fields ||
+    !exactInputKeys(fields, ['sourceGeneration', 'eligibility', 'route']) ||
+    !isPositiveInputCounter(fields.sourceGeneration) ||
+    !isRouteEligibility(fields.eligibility) ||
+    (fields.route !== 'unlocked' && fields.route !== 'captured' && fields.route !== 'blocked') ||
+    (fields.route === 'blocked' && fields.eligibility === 'eligible')
+  )
+    return undefined;
   return Object.freeze({
     sourceGeneration: fields.sourceGeneration,
     eligibility: fields.eligibility,
@@ -301,11 +377,23 @@ export function readEligibilityObservation(input: unknown): iEligibilityObservat
 
 export function readInputScopeStamp(input: unknown): iInputScopeStamp | undefined {
   const fields = readInputRecord(input, 6);
-  if (!fields || !exactInputKeys(fields, [
-      'contextId', 'contextOrdinal', 'layerId', 'layerOrdinal', 'bindingRevision', 'eligibilityGeneration',
-    ]) || !isInputIdentifier(fields.contextId) || !isInputIdentifier(fields.layerId) ||
-    !isPositiveInputCounter(fields.contextOrdinal) || !isPositiveInputCounter(fields.layerOrdinal) ||
-    !isPositiveInputCounter(fields.bindingRevision) || !isPositiveInputCounter(fields.eligibilityGeneration))
+  if (
+    !fields ||
+    !exactInputKeys(fields, [
+      'contextId',
+      'contextOrdinal',
+      'layerId',
+      'layerOrdinal',
+      'bindingRevision',
+      'eligibilityGeneration',
+    ]) ||
+    !isInputIdentifier(fields.contextId) ||
+    !isInputIdentifier(fields.layerId) ||
+    !isPositiveInputCounter(fields.contextOrdinal) ||
+    !isPositiveInputCounter(fields.layerOrdinal) ||
+    !isPositiveInputCounter(fields.bindingRevision) ||
+    !isPositiveInputCounter(fields.eligibilityGeneration)
+  )
     return undefined;
   return Object.freeze({
     contextId: fields.contextId,
@@ -318,8 +406,12 @@ export function readInputScopeStamp(input: unknown): iInputScopeStamp | undefine
 }
 
 export function equalInputScope(left: iInputScopeStamp, right: iInputScopeStamp): boolean {
-  return left.contextId === right.contextId && left.contextOrdinal === right.contextOrdinal &&
-    left.layerId === right.layerId && left.layerOrdinal === right.layerOrdinal &&
+  return (
+    left.contextId === right.contextId &&
+    left.contextOrdinal === right.contextOrdinal &&
+    left.layerId === right.layerId &&
+    left.layerOrdinal === right.layerOrdinal &&
     left.bindingRevision === right.bindingRevision &&
-    left.eligibilityGeneration === right.eligibilityGeneration;
+    left.eligibilityGeneration === right.eligibilityGeneration
+  );
 }

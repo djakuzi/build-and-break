@@ -17,21 +17,38 @@ export interface iDomObservation {
 
 const maxAncestry = 128;
 const nativeRoles = new Set([
-  'button', 'link', 'checkbox', 'radio', 'switch', 'textbox', 'combobox',
-  'listbox', 'option', 'menu', 'menubar', 'menuitem', 'menuitemcheckbox',
-  'menuitemradio', 'slider', 'spinbutton', 'tab', 'tree', 'treeitem',
+  'button',
+  'link',
+  'checkbox',
+  'radio',
+  'switch',
+  'textbox',
+  'combobox',
+  'listbox',
+  'option',
+  'menu',
+  'menubar',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'slider',
+  'spinbutton',
+  'tab',
+  'tree',
+  'treeitem',
 ]);
 
 function ownedElement(document: Document, value: unknown): value is Element {
   const view = document.defaultView;
-  return view !== null && value instanceof view.Element &&
-    value.ownerDocument === document && value.isConnected;
+  return (
+    view !== null &&
+    value instanceof view.Element &&
+    value.ownerDocument === document &&
+    value.isConnected
+  );
 }
 
-function classifyAncestry(
-  options: iDomAvailabilityOptions,
-  start: Element,
-): tRouteEligibility {
+function classifyAncestry(options: iDomAvailabilityOptions, start: Element): tRouteEligibility {
   const { document, root } = options;
   const view = document.defaultView;
   if (!view) return 'unavailable';
@@ -47,26 +64,37 @@ function classifyAncestry(
     if (!ownedElement(document, current)) return 'rootBlocked';
     if (current === root) reachedRoot = true;
     const style = view.getComputedStyle(current);
-    if (current.hasAttribute('hidden') || current.hasAttribute('inert') ||
-        current.hasAttribute('disabled') || current.matches(':disabled') ||
-        current.getAttribute('aria-disabled') === 'true' ||
-        current.getAttribute('aria-hidden') === 'true' ||
-        style.display === 'none' || style.visibility === 'hidden' ||
-        style.visibility === 'collapse' || style.contentVisibility === 'hidden')
+    if (
+      current.hasAttribute('hidden') ||
+      current.hasAttribute('inert') ||
+      current.hasAttribute('disabled') ||
+      current.matches(':disabled') ||
+      current.getAttribute('aria-disabled') === 'true' ||
+      current.getAttribute('aria-hidden') === 'true' ||
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      style.contentVisibility === 'hidden'
+    )
       return 'rootBlocked';
 
-    if (current instanceof view.HTMLElement && current.isContentEditable)
-      editable = true;
+    if (current instanceof view.HTMLElement && current.isContentEditable) editable = true;
     const contentEditable = current.getAttribute('contenteditable');
-    if (contentEditable !== null &&
-        ['', 'true', 'plaintext-only'].includes(contentEditable.toLowerCase()))
+    if (
+      contentEditable !== null &&
+      ['', 'true', 'plaintext-only'].includes(contentEditable.toLowerCase())
+    )
       editable = true;
     if (current.matches('input, textarea, select')) editable = true;
 
     const role = current.getAttribute('role');
-    if (current.matches('button, a[href], area[href], label, summary, audio[controls], video[controls]') ||
-        (role !== null && role.split(/\s+/).some((value) => nativeRoles.has(value))) ||
-        options.isNativeRoot?.(current) === true)
+    if (
+      current.matches(
+        'button, a[href], area[href], label, summary, audio[controls], video[controls]',
+      ) ||
+      (role !== null && role.split(/\s+/).some((value) => nativeRoles.has(value))) ||
+      options.isNativeRoot?.(current) === true
+    )
       native = true;
 
     if (current === document.documentElement)
@@ -76,18 +104,20 @@ function classifyAncestry(
   return 'rootBlocked';
 }
 
-function readEventTarget(
-  options: iDomAvailabilityOptions,
-  event: Event,
-): Element | undefined {
+function readEventTarget(options: iDomAvailabilityOptions, event: Event): Element | undefined {
   const { document, root } = options;
   const target = event.target;
   if (!ownedElement(document, target) || !root.contains(target)) return undefined;
   const path = event.composedPath();
   // Only an actual in-dispatch path for the selected ordinary DOM tree is
   // accepted. No retargeting through a foreign or closed root.
-  if (path.length === 0 || path.length > maxAncestry ||
-      path[0] !== target || !path.includes(root) || !path.includes(document))
+  if (
+    path.length === 0 ||
+    path.length > maxAncestry ||
+    path[0] !== target ||
+    !path.includes(root) ||
+    !path.includes(document)
+  )
     return undefined;
   return target;
 }
@@ -107,17 +137,15 @@ export function readDomAvailability(
     if (observation.composing) return 'composing';
 
     const focused = document.activeElement;
-    if (!ownedElement(document, focused) || !root.contains(focused))
-      return 'focusBlocked';
+    if (!ownedElement(document, focused) || !root.contains(focused)) return 'focusBlocked';
     const focusEligibility = classifyAncestry(options, focused);
     if (focusEligibility !== 'eligible') return focusEligibility;
 
     const event = observation.event;
     const target = event === undefined ? focused : readEventTarget(options, event);
     if (!target) return 'rootBlocked';
-    const targetEligibility = target === focused
-      ? focusEligibility
-      : classifyAncestry(options, target);
+    const targetEligibility =
+      target === focused ? focusEligibility : classifyAncestry(options, target);
     if (targetEligibility !== 'eligible') return targetEligibility;
     if (options.allowCustom !== undefined && options.allowCustom(target, focused) !== true)
       return 'rootBlocked';
@@ -135,8 +163,13 @@ export function preventHandledDefault(
   eligibility: tRouteEligibility,
   result: tInputResult<iInputDelivery>,
 ): boolean {
-  if (eligibility !== 'eligible' || result.kind !== 'ok' || !result.value.handled ||
-      !event.cancelable || event.defaultPrevented)
+  if (
+    eligibility !== 'eligible' ||
+    result.kind !== 'ok' ||
+    !result.value.handled ||
+    !event.cancelable ||
+    event.defaultPrevented
+  )
     return false;
   event.preventDefault();
   return event.defaultPrevented;

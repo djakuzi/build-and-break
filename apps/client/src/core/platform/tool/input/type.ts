@@ -4,11 +4,7 @@
 export type tPointerLockRoute = 'unlocked' | 'captured' | 'blocked';
 
 export type tPointerLockState =
-  | 'idle'
-  | 'requesting'
-  | 'locked'
-  | 'unavailableOrFailed'
-  | 'retiredCleanup';
+  'idle' | 'requesting' | 'locked' | 'unavailableOrFailed' | 'retiredCleanup';
 
 export type tPointerLockLifecycle = 'stopped' | 'running' | 'disposed';
 

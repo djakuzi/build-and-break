@@ -1,4 +1,10 @@
-import { inputLimits, type iNormalizedPhysicalEvent, type tMouseButton, type tObservedLockRoute, type tPhysicalControl } from '../../type';
+import {
+  inputLimits,
+  type iNormalizedPhysicalEvent,
+  type tMouseButton,
+  type tObservedLockRoute,
+  type tPhysicalControl,
+} from '../../type';
 import { isModifierMask, isMouseButton, isPositiveInputCounter } from '../../contexts/bindings';
 import { readKeyboardModifiers, type iModifierFacts } from '../keyboard/keyboard';
 import {
@@ -25,7 +31,9 @@ export interface iLockedMouseObservation {
   readonly buttons: unknown;
 }
 
-export function readLockedMouseObservation(facts: iLockedMouseFacts): iLockedMouseObservation | undefined {
+export function readLockedMouseObservation(
+  facts: iLockedMouseFacts,
+): iLockedMouseObservation | undefined {
   try {
     const modifiers = readKeyboardModifiers(facts);
     if (modifiers === undefined) return undefined;
@@ -41,8 +49,8 @@ export function readLockedMouseObservation(facts: iLockedMouseFacts): iLockedMou
   }
 }
 
-type tMouseIdentity = { readonly kind: 'pointer'; readonly pointerId: number } |
-  { readonly kind: 'lockedMouse' };
+type tMouseIdentity =
+  { readonly kind: 'pointer'; readonly pointerId: number } | { readonly kind: 'lockedMouse' };
 type tMousePhysical = Exclude<tPhysicalControl, { kind: 'keyboard' }>;
 
 export interface iMouseSourceOperation {
@@ -73,9 +81,11 @@ function batch(
 }
 
 function physical(identity: tMouseIdentity, button: tMouseButton): tMousePhysical {
-  return Object.freeze(identity.kind === 'pointer'
-    ? { kind: 'pointer', pointerId: identity.pointerId, button }
-    : { kind: 'lockedMouse', button });
+  return Object.freeze(
+    identity.kind === 'pointer'
+      ? { kind: 'pointer', pointerId: identity.pointerId, button }
+      : { kind: 'lockedMouse', button },
+  );
 }
 
 function append(
@@ -84,10 +94,12 @@ function append(
   operations: readonly tMouseButtonOperation[],
 ): void {
   for (const operation of operations) {
-    target.push(Object.freeze({
-      kind: operation.kind,
-      physical: physical(identity, operation.button),
-    }));
+    target.push(
+      Object.freeze({
+        kind: operation.kind,
+        physical: physical(identity, operation.button),
+      }),
+    );
   }
 }
 
@@ -102,8 +114,7 @@ export function normalizeMouseOperation(
   sourceGeneration: unknown,
   modifiers: unknown,
 ): iNormalizedPhysicalEvent | undefined {
-  if (!isPositiveInputCounter(sourceGeneration) || !isModifierMask(modifiers))
-    return undefined;
+  if (!isPositiveInputCounter(sourceGeneration) || !isModifierMask(modifiers)) return undefined;
   return Object.freeze({ sourceGeneration, physical: operation.physical, modifiers });
 }
 
@@ -123,10 +134,12 @@ export function createMouseRouteCustody() {
       carry |= device.mask.down;
       for (const button of buttonOrder) {
         if ((device.mask.down & mouseButtonBit(button)) === 0) continue;
-        operations.push(Object.freeze({
-          kind: 'retire',
-          physical: physical(device.identity, button),
-        }));
+        operations.push(
+          Object.freeze({
+            kind: 'retire',
+            physical: physical(device.identity, button),
+          }),
+        );
       }
     }
     devices.clear();
@@ -134,8 +147,7 @@ export function createMouseRouteCustody() {
   }
 
   function switchRoute(next: tObservedLockRoute): iMouseSourceBatch {
-    if (next !== 'unlocked' && next !== 'captured' && next !== 'blocked')
-      return batch('invalid');
+    if (next !== 'unlocked' && next !== 'captured' && next !== 'blocked') return batch('invalid');
     if (next === route) return batch('ignored');
     const operations = retireAll();
     route = next;
@@ -157,17 +169,28 @@ export function createMouseRouteCustody() {
     consumeDown: boolean,
   ): iMouseSourceBatch {
     if (capacityFault) return batch('capacity');
-    const previous = devices.get(key)?.mask ?? (carry === 0
-      ? initialMouseMaskState()
-      : Object.freeze({ down: carry, suppressed: carry, fenced: false }));
+    const previous =
+      devices.get(key)?.mask ??
+      (carry === 0
+        ? initialMouseMaskState()
+        : Object.freeze({ down: carry, suppressed: carry, fenced: false }));
     let result: iMouseMaskResult;
-    if (!observation ||
-        (!explicitMove && transition === 'move' &&
-          observation.button !== -1 && !isMouseButton(observation.button))) {
+    if (
+      !observation ||
+      (!explicitMove &&
+        transition === 'move' &&
+        observation.button !== -1 &&
+        !isMouseButton(observation.button))
+    ) {
       result = fenceMouseMask(previous);
     } else {
       result = reconcileMouseMask(
-        previous, transition, observation.button, observation.buttons, explicitMove, consumeDown,
+        previous,
+        transition,
+        observation.button,
+        observation.buttons,
+        explicitMove,
+        consumeDown,
       );
     }
 
@@ -178,8 +201,10 @@ export function createMouseRouteCustody() {
     for (const [otherKey, device] of devices) {
       if (otherKey !== key) tracked += countBits(device.mask.down);
     }
-    if (tracked > inputLimits.physicalControls ||
-        (retain && !devices.has(key) && devices.size >= inputLimits.physicalControls)) {
+    if (
+      tracked > inputLimits.physicalControls ||
+      (retain && !devices.has(key) && devices.size >= inputLimits.physicalControls)
+    ) {
       carry |= result.state.down;
       return overflow(observation?.modifiers);
     }
@@ -207,22 +232,29 @@ export function createMouseRouteCustody() {
       const observation = readPointerObservation(facts);
       const identity = Object.freeze({ kind: 'pointer' as const, pointerId });
       return reconcile(
-        pointerId, identity, transition,
+        pointerId,
+        identity,
+        transition,
         observation?.pointerId === pointerId ? observation : undefined,
-        true, consumeDown,
+        true,
+        consumeDown,
       );
     } catch {
       return batch('invalid');
     }
   }
 
-  function mouse(
-    transition: tMouseTransition,
-    facts: iLockedMouseFacts,
-  ): iMouseSourceBatch {
+  function mouse(transition: tMouseTransition, facts: iLockedMouseFacts): iMouseSourceBatch {
     if (route !== 'captured') return batch('ignored');
     // A MouseEvent move never denotes a fresh button transition.
-    return reconcile(0, lockedIdentity, transition, readLockedMouseObservation(facts), false, false);
+    return reconcile(
+      0,
+      lockedIdentity,
+      transition,
+      readLockedMouseObservation(facts),
+      false,
+      false,
+    );
   }
 
   function cancelPointer(pointerId: unknown): iMouseSourceBatch {

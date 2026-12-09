@@ -80,8 +80,7 @@ export function createContextRegistry(): iContextRegistry {
     if (!entry) return inputRejected('stale');
     const bindings = readInputBindings(input, entry.config.actions);
     if (!bindings) return inputRejected('invalidConfig');
-    if (equalInputBindings(entry.config.bindings, bindings))
-      return inputOk(entry.bindingRevision);
+    if (equalInputBindings(entry.config.bindings, bindings)) return inputOk(entry.bindingRevision);
     const bindingRevision = nextInputCounter(entry.bindingRevision);
     if (bindingRevision === undefined) return inputRejected('faulted');
 

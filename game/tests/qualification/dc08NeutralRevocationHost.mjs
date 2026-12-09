@@ -158,7 +158,9 @@ try {
     .sort();
   const platform = files
     .filter((f) =>
-      /lib\.(?:dom|webworker|scripthost)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName),
+      /lib\.(?:dom|webworker|scripthost)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(
+        f.fileName,
+      ),
     )
     .map((f) => f.fileName);
   emit('TYPES', { diagnostics, platform, actual });
@@ -288,7 +290,9 @@ try {
       };
       emit('CLEANUP', cleanup);
       assert.deepEqual(cleanup, {
-        scratchRemoved: true, serverListening: false, browserConnected: false,
+        scratchRemoved: true,
+        serverListening: false,
+        browserConnected: false,
       });
     }
   }

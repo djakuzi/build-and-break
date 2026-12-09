@@ -1,8 +1,4 @@
-import type {
-  iNormalizedPhysicalEvent,
-  iNormalizedPress,
-  tRouteEligibility,
-} from '../../type';
+import type { iNormalizedPhysicalEvent, iNormalizedPress, tRouteEligibility } from '../../type';
 import { isPhysicalCode, isPositiveInputCounter } from '../../contexts/bindings';
 
 // Structural browser-source facts. Native getters are read at the source
@@ -23,11 +19,14 @@ export interface iKeyboardFacts extends iModifierFacts {
 export function readKeyboardModifiers(facts: iModifierFacts): number | undefined {
   try {
     const { shiftKey, ctrlKey, altKey, metaKey } = facts;
-    if (typeof shiftKey !== 'boolean' || typeof ctrlKey !== 'boolean' ||
-        typeof altKey !== 'boolean' || typeof metaKey !== 'boolean')
+    if (
+      typeof shiftKey !== 'boolean' ||
+      typeof ctrlKey !== 'boolean' ||
+      typeof altKey !== 'boolean' ||
+      typeof metaKey !== 'boolean'
+    )
       return undefined;
-    return (shiftKey ? 1 : 0) | (ctrlKey ? 2 : 0) |
-      (altKey ? 4 : 0) | (metaKey ? 8 : 0);
+    return (shiftKey ? 1 : 0) | (ctrlKey ? 2 : 0) | (altKey ? 4 : 0) | (metaKey ? 8 : 0);
   } catch {
     return undefined;
   }
