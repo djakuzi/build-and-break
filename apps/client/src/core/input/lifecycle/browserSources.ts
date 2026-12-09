@@ -323,16 +323,20 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     expected: number,
     callback: (event: Event) => void,
     passive: boolean,
+    capture = true,
   ): void {
     const handler: EventListener = (event) => run(expected, () => callback(event));
-    target.addEventListener(name, handler, { capture: true, passive });
-    removals.push(() => target.removeEventListener(name, handler, true));
+    target.addEventListener(name, handler, { capture, passive });
+    removals.push(() => target.removeEventListener(name, handler, capture));
   }
 
   function install(expected: number): void {
     acquire(window, 'keydown', expected, (e) => keyboardEvent(expected, e as KeyboardEvent, true), false);
     acquire(window, 'keyup', expected, (e) => keyboardEvent(expected, e as KeyboardEvent, false), false);
-    acquire(window, 'blur', expected, () => physicalReset(expected), true);
+    // Element blur is non-bubbling but reaches a capturing Window listener.
+    // Only Window blur may clear physical custody; element focusout must
+    // retain suppressed down identities until release or real physical reset.
+    acquire(window, 'blur', expected, () => physicalReset(expected), true, false);
     acquire(document, 'focusin', expected, () => {
       focusBlocked = false;
       blurred = false;
