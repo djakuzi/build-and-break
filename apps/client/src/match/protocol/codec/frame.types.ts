@@ -31,8 +31,7 @@ export type tCodecFault =
   | 'ownerDenied';
 
 export type tProtocolResult<T, F extends tCodecFault = tCodecFault> =
-  | { readonly kind: 'ok'; readonly value: T }
-  | { readonly kind: 'rejected'; readonly reason: F };
+  { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'rejected'; readonly reason: F };
 
 // Structural metadata only. In particular, known reserved types are not
 // evidence of a selected descriptor, valid body or authorized dispatch.
