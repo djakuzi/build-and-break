@@ -3,15 +3,11 @@ import { acceptDefinition, rejectDefinition } from '../identity/definitionRef.ty
 import type { tMaterialLookup } from '../materials/material.types';
 import type { iPartDefinition, iResolvedMount, iResolvedPart } from './partDefinition.types';
 
-function resolveLength(
-  part: iPartDefinition,
-  configuration: unknown,
-): tDefinitionResult<number> {
+function resolveLength(part: iPartDefinition, configuration: unknown): tDefinitionResult<number> {
   if (typeof configuration !== 'object' || configuration === null)
     return rejectDefinition('invalidShape');
   const prototype: unknown = Object.getPrototypeOf(configuration);
-  if (prototype !== Object.prototype && prototype !== null)
-    return rejectDefinition('invalidShape');
+  if (prototype !== Object.prototype && prototype !== null) return rejectDefinition('invalidShape');
   const keys = Reflect.ownKeys(configuration);
   const geometry = part.geometry;
   if (geometry.kind === 'fixedCuboid')
@@ -47,24 +43,25 @@ export function resolvePartDefinition(
   if (length.kind === 'rejected') return length;
   const material = lookupMaterial(part.materialRef);
   if (material.kind === 'rejected') return material;
-  if (material.value.ref.id !== part.materialRef.id ||
-    material.value.ref.revision !== part.materialRef.revision)
+  if (
+    material.value.ref.id !== part.materialRef.id ||
+    material.value.ref.revision !== part.materialRef.revision
+  )
     throw Error('Inconsistent trusted material lookup');
   const lengthMeters = length.value;
   const { widthMeters, heightMeters } = part.geometry;
   const nominalMassKg = material.value.densityKgPerM3 * lengthMeters * widthMeters * heightMeters;
   if (!Number.isFinite(nominalMassKg) || nominalMassKg <= 0)
     throw Error('Inconsistent trusted nominal mass');
-  return acceptDefinition(Object.freeze({
-    definitionRef: Object.freeze({ ...part.ref }),
-    materialRef: Object.freeze({ ...part.materialRef }),
-    lengthMeters,
-    widthMeters,
-    heightMeters,
-    nominalMassKg,
-    mounts: Object.freeze([
-      mount('minusX', -lengthMeters / 2),
-      mount('plusX', lengthMeters / 2),
-    ]),
-  }));
+  return acceptDefinition(
+    Object.freeze({
+      definitionRef: Object.freeze({ ...part.ref }),
+      materialRef: Object.freeze({ ...part.materialRef }),
+      lengthMeters,
+      widthMeters,
+      heightMeters,
+      nominalMassKg,
+      mounts: Object.freeze([mount('minusX', -lengthMeters / 2), mount('plusX', lengthMeters / 2)]),
+    }),
+  );
 }
