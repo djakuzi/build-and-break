@@ -1,4 +1,4 @@
-name: PH05 typed topology qualification (temporary)
+name: PH05 typed graph change qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 604686b41702d27686812632ed86a9232ed69e2f
+          ref: 5049896adbc650e70861ee7ce5acca7ac89dde06
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "604686b41702d27686812632ed86a9232ed69e2f"
+          test "$(git rev-parse HEAD)" = "5049896adbc650e70861ee7ce5acca7ac89dde06"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,12 +54,12 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Typed topology and graph regression
+      - name: Typed graph change and prior regressions
         shell: bash
         run: |
           set -uo pipefail
-          node --check game/tests/qualification/ph05TypedTopology.mjs || exit 1
-          files=(game/src/construction/graph/structuralGraph.types.ts game/src/construction/graph/validateStructuralGraph.ts game/src/construction/graph/structuralGraph.ts game/src/construction/graph/findRigidComponents.ts game/tests/qualification/ph05TypedTopologyConsumer.ts game/tests/qualification/ph05TypedTopology.mjs)
+          node --check game/tests/qualification/ph05TypedGraphChange.mjs || exit 1
+          files=(game/src/construction/graph/graphChange.types.ts game/src/construction/graph/prepareGraphChange.ts game/src/construction/graph/findAffectedParts.ts game/src/construction/graph/buildArticulatedGraph.ts game/tests/qualification/ph05TypedGraphChangeConsumer.ts game/tests/qualification/ph05TypedGraphChange.mjs)
           node --input-type=module - "${files[@]}" <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
@@ -87,6 +87,7 @@ jobs:
           gate architecture-actual npm run architecture:check:actual
           gate graph-partition node game/tests/qualification/ph05GraphPartition.mjs
           gate typed-topology node game/tests/qualification/ph05TypedTopology.mjs
+          gate typed-graph-change node game/tests/qualification/ph05TypedGraphChange.mjs
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
