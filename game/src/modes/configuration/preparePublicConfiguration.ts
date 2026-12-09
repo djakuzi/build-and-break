@@ -138,7 +138,10 @@ function sameRef(a: iDefinitionRef, b: iDefinitionRef): boolean {
   return a.id === b.id && a.revision === b.revision;
 }
 
-function sameCandidate(a: iPublicConfigurationCandidate, b: iPublicConfigurationCandidate): boolean {
+function sameCandidate(
+  a: iPublicConfigurationCandidate,
+  b: iPublicConfigurationCandidate,
+): boolean {
   if (
     a.compatibility.catalogRevision !== b.compatibility.catalogRevision ||
     a.compatibility.ruleRevision !== b.compatibility.ruleRevision ||
