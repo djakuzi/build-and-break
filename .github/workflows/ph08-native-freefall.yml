@@ -1,0 +1,28 @@
+name: PH08 native freefall qualification
+on:
+  push:
+    branches: [stage11/ph08-freefall-hosted-verification-v2]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - name: Pinned environment
+        run: |
+          git rev-parse HEAD
+          node --version
+          npm --version
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          sha256sum package-lock.json
+          npm ci
+          sha256sum node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm
+          npx --no-install playwright install --with-deps chromium
+      - name: PH08 native public gate
+        run: node engine/tests/qualification/ph08NativeFreefall.mjs
