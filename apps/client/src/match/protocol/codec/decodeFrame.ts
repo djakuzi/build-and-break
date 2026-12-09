@@ -27,8 +27,7 @@ export function decodeFrame(
   if (!bytes || bytes.byteLength !== header.value.frameBytes)
     throw Error('Trusted frame custody changed');
 
-  const rawCap =
-    Math.min(route.routeCap, descriptor.value.maxEncodedBytes) - FRAME_HEADER_BYTES;
+  const rawCap = Math.min(route.routeCap, descriptor.value.maxEncodedBytes) - FRAME_HEADER_BYTES;
   // R uses ordinary structural limits even when the per-type byte cap is
   // 2048. Borrow the exact bounded body span only for this synchronous call.
   const body = new Uint8Array(
