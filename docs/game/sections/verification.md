@@ -15,7 +15,7 @@ M00 accepted scoped Foundation; at F08.3 revision 364fd3976c463f41f5ff72920c8ec3
 | Package / gate | Scope | Status |
 | --- | --- | --- |
 | F09/Q01 FT-A14–16 | Real public imports, two independent instances, init/step/dispose, no platform/native type leak, locale parity | PASS — bounded F09 profile only |
-| PH01–12/Q02–Q03 PHY-A01–22 | Native solver, actual structure, work, load, continuation and failure | PARTIAL — bounded PH01–03 and PH05 evidence; Q02/Q03 remain OPEN |
+| PH01–12/Q02–Q03 PHY-A01–22 | Native solver, actual structure, work, load, continuation and failure | PARTIAL — bounded PH01–03, PH05 and PH08 evidence; Q02/Q03 remain OPEN |
 | GP01–09/Q04 | Actual narrow normal-control build/test/use/break/improve prototype; no prebuilt substitute | NOT_RUN |
 | DC01–12/Q05–Q06 | Exact thin domain leaves, bounded invalid inputs, semantic neutral/revocation and actual fence | NOT_RUN |
 | Q09 | Actual scoped projection/replacement, identity/closure and sync feasibility | NOT_RUN |
@@ -40,6 +40,10 @@ All 18 GD-MVP decisions, 22 included scope entries, 24 catalog candidates, 14 ac
 ## PH05 scoped actual evidence
 
 [PH05 final acceptance](../../project/workflow/sections/ph05-final-acceptance.md) records 38/38 full regression gates on exact candidate, including 4404+354+4390+4513 named graph checks per Node/Chromium environment, strict compilation, independent BFS and BigInt allocation oracle, exact negative/capacity/exhaustion controls, unchanged baseline client bytes and zero reported architecture issues. No live owner/physics integration, general continuation or complete PHY-A12 runtime claim. Earlier failures and test-only upstream ID/functional controls remain explicit. Q02/PH04 and PH06 held; Q03/M02 OPEN.
+
+## PH08 scoped actual evidence
+
+[PH08 final acceptance](../../project/workflow/sections/ph08-final-acceptance.md) records 41/41 full regression gates on exact formatted candidate, including 30 synthetic, 18 bounded native and 54+18 production checks per Node/Chromium environment (240 fresh named checks in total). Independent analytical/KKT oracle, strict ES-only compiler closure, direct invalid/stale/coverage/unsupported/capacity controls, actual public Engine nonrotating freefall, immutable result isolation and cleanup all passed. PH05 ordered-name digests and 27322 named graph checks repeated unchanged; required Vitest19/19, E2E13/13, baseline static bytes and dependency identity passed. The first 39/41 regression and exact formatting-only remediation remain in the evidence. No general native per-part contact/torque attribution, actual support/motor reaction, calibrated strength, live publication, performance or complete PHY-A16/A17/Q03 claim.
 
 ## Source trace
 
