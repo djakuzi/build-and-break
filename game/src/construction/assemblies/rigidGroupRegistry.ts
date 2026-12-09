@@ -145,7 +145,9 @@ export function prepareRigidGroupChange(
   });
   if (allocated !== count) throw Error('Rigid group allocation count invariant');
   const retainedSet = new Set(retained);
-  const retired = previous.groups.filter((group) => !retainedSet.has(group.id)).map((group) => group.id);
+  const retired = previous.groups
+    .filter((group) => !retainedSet.has(group.id))
+    .map((group) => group.id);
   const state: iRigidGroupRegistry = Object.freeze({
     graph: result.graph,
     groups: Object.freeze(groups),
