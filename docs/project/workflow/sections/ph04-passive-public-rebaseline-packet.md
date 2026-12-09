@@ -1,0 +1,34 @@
+# PH04.9B — Passive public profile exact rebaseline packet
+
+**Status:** STATIC REVIEW COMPLETE / C2 PROPOSED / IMPLEMENTATION NOT_RUN AND BLOCKED. Stage11 IT03/M02/Q02, WP-PHYS-DRIVE-WORK, Engine Physics / Project Architecture / Game Machines. Exact current integrated main 3b7167ea35e2b802290b6ee705b52f6cd698364a; historical PH04 evidence branch stage11/ph04-constraints-motors-work at dff2bbaffc483633a90bf8219cbd7f8153c0d557. Review-only write leaf this document, no source changes or main integration. [Post-PH08 readiness](ph04-post-ph08-readiness-review.md), [exact proposed profile](ph04-passive-joint-contract-specification.md), [contract review](ph04-passive-joint-contract-review.md), [prior inventory](ph04-passive-joint-consumer-inventory.md), [change control](../rules/changeRule.md). Prior historical evidence remains unchanged. Remote-only source audit, not a local worktree or execution claim.
+
+## Newly identified exact compatibility obligations
+
+| ID | Actual current-main observation | Required proposed handling |
+| --- | --- | --- |
+| PJ-R09 | game/tests/qualification/ph01PublicPhysicsConsumer.ts lines47–49 exact Object.keys(engine) sorted equality currently expects eight runtime names. | Add only createPhysicsPassiveJointWorld to expected set after C2 review; retain exact equality, existing check name/denominator and all other assertions. This is an eleventh proposed code/test path, absent from earlier ten-path inventory. No silent bypass or broad relaxation. |
+| PJ-R10 | tests/architecture/private-rapier.mjs lines470–564 admits exactly one generated alias, iSimulationBodyState, with exact AST. Proposed iPassiveJointDescriptor is a common readonly intersection with a discriminated union. | Add only exact iPassiveJointDescriptor AST admission on both authored and generated sides; require exactly two aliases, each uniquely named, preserving all existing PH03 checks and forbidden SDK/platform edges. Verify exact common fields/ref types/false contact flag, two ordered kinds and nested readonly literal limits incl negative prefix-unary numeric literal; reject optional/mutable/extra fields, general intersections, aliases or broadened numbers. Do not compare only matching authored/generated text as an independent oracle. |
+| PJ-R11 | Current private public seam check also pins two imports, six Physics functions,34 Physics types, signatures, reexport sources and exactly two compiler projections. | Proposed additive change to seven Physics functions/44 Physics types, nine total Engine runtime exports incl Time,45 total Engine exported type names incl iFixedStep. Add only named private factory, public config and world type imports and exact annotated public factory; preserve profile unions, existing import topology and generated-byte checks. No generic allowlist or Math ambient exception. |
+| PJ-R12 | Existing PH01 integrated negative controls deliberately insert private imports/exports or arbitrary aliases; PH03 runner uses old exact native fault injection anchors; PH08 consumer uses existing simulation factory and state discriminant. | Preserve those checks and old source anchors. Retest current full41 gates; static inspection alone does not establish exact anchor compatibility. New passive-specific negative/fault controls need independent frozen denominator before execution. |
+
+## Proposed exact path inventory (11 code/test leaves, not a granted lease)
+
+- engine/src/physics/world/world.types.ts — ten neutral passive types; no alteration of PH01–03 types.
+- engine/src/physics/world/createPhysicsWorld.ts — one independent profile factory.
+- engine/src/physics/index.ts and engine/src/index.ts — exact additive public reexports.
+- engine/src/physics/backend/rapier.adapter.ts — separate private passive world implementation; original functions preserved.
+- engine/src/physics/backend/rapier.generated.js and engine/src/physics/backend/rapier.generated.d.ts — compiler output only, not hand edited.
+- tests/architecture/private-rapier.mjs — exact named surface and exact second-alias AST policy, no widened exemption.
+- game/tests/qualification/ph01PublicPhysicsConsumer.ts — only additive expected exact export string (PJ-R09).
+- game/tests/qualification/ph04PublicPassiveJointsConsumer.ts — new neutral public runtime oracle.
+- engine/tests/qualification/ph04PublicPassiveJoints.mjs — new strict public compile, Node/Chromium and independent injected orchestration runner.
+
+No manifest, lock, tsconfig, permanent CI, Game production, Engine Math, PH03 zero-joint profile or other architecture policy edit. Any unexpected additional path requires review; documentary plan/evidence and disposable workflow have separate exact leases. Future approved implementation starts from current main, not the old evidence branch. Current adapter1964 lines, private checker616 lines, single authored private compiler input; package scripts confirm check/lint/format/typecheck and artifact checks are available. Node24.23.0/npm11.21.3/Rapier0.21.0/TS6.0.3/Playwright1.65.2 pinned baseline.
+
+## Proposed acceptance obligations
+
+Preserve existing native frame/lifetime/initial-rate evidence, rerun applicable historical runners on exact compatible candidate, retain mandatory work/CCD failures. New public matrix and fault categories remain as prior specification/review:24 motion worlds,1680 native steps per environment in main matrix; separately freeze signed-stop, axis swap, q-sign, admission/rejection,32/33 capacity, immutable result, independent worlds, ten fault checkpoints and actual expected counts/anchors. Do not invent counts for not-yet-authored cases. Independent positive TS compile plus exact wrong-ref/profile, hidden private and deep alias negative diagnostics; exact neutral declaration closure. Add exact passive gate and applicable historical gates to all41 current regression gates; preserve PH01 check count44 and PH05/PH08 denominators/digests, static client bytes, lock and WASM identity. Generated JS/declaration hashes must be newly measured (not required to equal prior source after approved additive change); preserve old projection evidence and exact regeneration, no client byte change expected.
+
+## Review disposition
+
+Proposed C2 CHG-PH04-PASSIVE-PUBLIC-V1 remains pending explicit reviewed decision, including new PJ-R09/10 obligations and 11-path inventory. This document does not approve any public contract or change prior mandatory criteria. No tests run, no source, generated output, dependency or main changed. PH04 partial native evidence retained; PHY-A09/10/11 and Q02 remain incomplete. C3 motor/work and CCD/alternate solver separate; no passive-only substitution for full scope. Next: explicit reviewed C2 disposition and exact test/implementation lease, or independent authorized work without affected public mutation.
