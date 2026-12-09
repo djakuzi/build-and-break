@@ -22,8 +22,7 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-dc07-strict-thin-')));
-const emit = (label, data) =>
-  console.log('DC07_STRICT_THIN_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) => console.log('DC07_STRICT_THIN_' + label + ' ' + JSON.stringify(data));
 const suite = 'apps/client/tests/qualification/dc07StrictThinCodec.mjs';
 // All 14 leased Client production leaves; no other nondeclaration source.
 const roots = [
@@ -91,7 +90,11 @@ try {
     configPath,
   );
   assert.deepEqual(parsed.errors, []);
-  assert.deepEqual(parsed.options.lib, ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts']);
+  assert.deepEqual(parsed.options.lib, [
+    'lib.es2022.d.ts',
+    'lib.dom.d.ts',
+    'lib.dom.iterable.d.ts',
+  ]);
   assert.deepEqual(parsed.options.types, ['vite/client']);
   assert.equal(parsed.options.strict, true);
   assert.equal(parsed.options.noUncheckedIndexedAccess, true);
@@ -117,7 +120,9 @@ try {
     .sort();
   const platform = files
     .filter((f) =>
-      /(?:\/(?:game|engine)\/src\/|\/@types\/node\/|\/@dimforge\/|\/(?:vue|@vue|fast-check|@playwright)\/|lib\.webworker)/.test(f.fileName),
+      /(?:\/(?:game|engine)\/src\/|\/@types\/node\/|\/@dimforge\/|\/(?:vue|@vue|fast-check|@playwright)\/|lib\.webworker)/.test(
+        f.fileName,
+      ),
     )
     .map((f) => f.fileName);
   emit('TYPES', { diagnostics, platform, actual });
