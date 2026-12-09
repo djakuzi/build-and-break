@@ -66,6 +66,8 @@ export function findAffectedParts(
   }
   return Object.freeze({
     affectedOldPartIds: Object.freeze(oldGraph.topology.partIds.filter((part) => seen.has(part))),
-    affectedFinalPartIds: Object.freeze(finalGraph.topology.partIds.filter((part) => seen.has(part))),
+    affectedFinalPartIds: Object.freeze(
+      finalGraph.topology.partIds.filter((part) => seen.has(part)),
+    ),
   });
 }
