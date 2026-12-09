@@ -221,8 +221,11 @@ export async function runNativeFreefall(solve: Solve) {
         })), acceleration, parts });
         check(parts.every((p) => norm(p.force) <= 0.0004 && norm(p.moment) <= 0.0004),
           'part residual');
-        check(norm(add(parts[0].force, parts[1].force)) <= 0.001 &&
-          norm(add(parts[0].moment, parts[1].moment)) <= 0.001, 'group residual');
+        const [proximal, distal] = parts;
+        check(parts.length === 2 && proximal !== undefined && distal !== undefined,
+          'two measured part residuals required');
+        check(norm(add(proximal.force, distal.force)) <= 0.001 &&
+          norm(add(proximal.moment, distal.moment)) <= 0.001, 'group residual');
         const evidence: FixtureEvidence = { parts, complete: true, unknownContact: false,
           graphRevision: 1, evidenceRevision: 1 };
         const result = solve(modelInput(evidence, dt));
@@ -230,10 +233,11 @@ export async function runNativeFreefall(solve: Solve) {
         check(result.kind === 'ok' && result.method === 'tree' && result.loads.length === 1,
           'solver disposition');
         const cut = result.loads[0];
+        check(cut !== undefined, 'single cut required');
         check(cut.id === 1 && norm(cut.force) <= 0.001 && norm(cut.moment) <= 0.001,
           'independent zero cut oracle');
-        check(norm(sub(cut.force, parts[1].force)) <= 1e-8 &&
-          norm(sub(cut.moment, parts[1].moment)) <= 1e-8, 'measured distal cut');
+        check(norm(sub(cut.force, distal.force)) <= 1e-8 &&
+          norm(sub(cut.moment, distal.moment)) <= 1e-8, 'measured distal cut');
         saved = { evidence, dt };
       });
       test(prefix + 'disposal and stale token', () => {
