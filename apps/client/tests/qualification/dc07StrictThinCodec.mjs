@@ -1,9 +1,10 @@
 // DC07.6 ordered C001–C176 qualification register, populated in scoped packets.
-// C001–C120: reservation, framing, lexical parsing and seeded properties.
+// C001–C136: reservation, framing, lexical properties and selected schemas.
 import { validateUtf8 } from '../../src/core/lib/json/validateUtf8.ts';
 import { preflightJson } from '../../src/core/lib/json/preflightJson.ts';
 import { parseBoundedJson } from '../../src/core/lib/json/parseBoundedJson.ts';
-import { isPositiveSafeInteger, decodeCommandStatusRequest } from '../../src/match/protocol/schemas/commandResult.schema.ts';
+import { isPositiveSafeInteger, isCanonicalProtocolId, decodeCommandStatusRequest, decodeCommandStatus, decodeSelectedStatus } from '../../src/match/protocol/schemas/commandResult.schema.ts';
+import { encodeFrame, measureStatusDetail } from '../../src/match/protocol/codec/encodeFrame.ts';
 import { decodeFrameHeader } from '../../src/match/protocol/codec/decodeFrameHeader.ts';
 import { decodeFrame } from '../../src/match/protocol/codec/decodeFrame.ts';
 import { reservedMessages, readReservedMessage } from '../../src/match/protocol/registry/messageIds.const.ts';
@@ -14,6 +15,7 @@ import {
   structuralFrame, makeFrame, literalFrame, routeFor, statusBody,
   utf8, independentCounts, FORBIDDEN, NUMERIC_ACCEPTED, NUMERIC_REJECTED,
   property, validArbitrary, numberArbitrary, mutationArbitrary, frameMutationArbitrary,
+  MAX, OTHER_ID, BODY_VECTORS, literalBody, hex, accepted,
 } from './dc07StrictThinCodecFixture.mjs';
 
 const cases = [];
@@ -967,7 +969,252 @@ scenario('C120', 'respective early guards prevent parser schema and handler acce
   }
 });
 
-// Remaining C121–C176 are appended before the hosted qualification packet.
+// C121–C136: exact selected status schemas and canonical compact wire vectors.
+function schemaFor(id) {
+  return id === 603 ? decodeCommandStatusRequest : decodeCommandStatus;
+}
+function schemaBad(id, change) {
+  const input=statusBody(id);
+  change(input);
+  reject(schemaFor(id)(input),'schemaMismatch');
+  reject(decodeSelectedStatus(id,input),'schemaMismatch');
+}
+function compactVector(vector) {
+  const [id,n,text,bodyBytes,frameBytes,detailBytes,headerHex]=vector;
+  const input=JSON.parse(text);
+  equal(input,statusBody(id,n));
+  const body=accepted(schemaFor(id)(input),statusBody(id,n));
+  independent(body,input);
+  equal(JSON.stringify(body),text);
+  equal(utf8(text).length,bodyBytes);
+  equal(utf8(JSON.stringify(body.payload)).length,detailBytes);
+  equal(frameBytes,bodyBytes+12);
+  equal(Array.from(literalFrame(id,n).subarray(0,12)),Array.from(hex(headerHex)));
+  return body;
+}
+
+scenario('C121', 'literal 603 small and maximum schema sizes', () => {
+  const vectors=BODY_VECTORS.filter((v)=>v[0]===603);
+  equal(vectors.map((v)=>[v[1],v[3],v[4],v[5]]),[[1,240,252,74],[MAX,285,297,89]]);
+  for(const vector of vectors) compactVector(vector);
+});
+scenario('C122', 'literal 604 small and maximum unknown status sizes', () => {
+  const vectors=BODY_VECTORS.filter((v)=>v[0]===604);
+  equal(vectors.map((v)=>[v[1],v[3],v[4],v[5]]),[[1,286,298,120],[MAX,331,343,135]]);
+  for(const vector of vectors) {
+    const body=compactVector(vector);
+    equal(measureStatusDetail(body.payload),vector[5]);
+  }
+});
+scenario('C123', 'exact four independent binary roundtrip vectors', () => {
+  for(const [id,n,text,bodyBytes,frameBytes,_detailBytes,headerHex] of BODY_VECTORS) {
+    const f=registryFixture();
+    const route=routeFor(id,n);
+    const input=JSON.parse(text);
+    const expected=literalFrame(id,n);
+    const encoded=ok(encodeFrame(id,input,route,f.manifest,f.parse));
+    equal(encoded.byteLength,frameBytes);
+    equal(Array.from(encoded),Array.from(expected));
+    equal(Array.from(encoded.subarray(0,12)),Array.from(hex(headerHex)));
+    headerGood(encoded,id,bodyBytes);
+    equal(new TextDecoder().decode(encoded.subarray(12)),text);
+    const decoded=accepted(decodeFrame(expected,route,f.manifest,f.parse),
+      {messageId:id,body:statusBody(id,n)});
+    independent(decoded.body,input);
+    equal(f.handled,[]);
+    equal(f.trace,[
+      'phase:'+id,'decode:'+id,'scope:'+id,'owner:'+id,
+      'parse:ordinary:'+(id===603?2036:8180),
+      'phase:'+id,'parse:ordinary:'+(id===603?2036:8180),
+      'decode:'+id,'scope:'+id,'owner:'+id,
+    ]);
+  }
+});
+scenario('C124', 'reordered own data normalized to exact canonical DTO order', () => {
+  for(const id of [603,604]) {
+    const source=statusBody(id);
+    const reversed=(item)=>Object.fromEntries(Object.entries(item).reverse().map(
+      ([key,value])=>[key,value!==null && typeof value==='object'?reversed(value):value]));
+    const input=reversed(source);
+    check(JSON.stringify(input)!==literalBody(id));
+    const dto=accepted(schemaFor(id)(input),source);
+    equal(JSON.stringify(dto),literalBody(id));
+    equal(Object.keys(dto),['seq','context','payload']);
+    equal(Object.keys(dto.context),['sessionId','connectionGeneration','runId','authorityId']);
+    equal(Object.keys(dto.payload.commandRef),['operationOrdinal','requestId']);
+    equal(Object.keys(dto.payload),id===603?['commandRef']:['commandRef','evidence']);
+    const f=registryFixture();
+    equal(Array.from(ok(encodeFrame(id,input,routeFor(id),f.manifest,f.parse))),
+      Array.from(literalFrame(id)));
+  }
+});
+scenario('C125', 'fresh deep frozen DTO survives source mutation', () => {
+  for(const id of [603,604]) {
+    const input=statusBody(id);
+    const result=accepted(decodeSelectedStatus(id,input),{messageId:id,body:statusBody(id)});
+    independent(result.body,input);
+    input.seq=2;
+    input.context.runId=OTHER_ID;
+    input.payload.commandRef.requestId=OTHER_ID;
+    if(id===604) input.payload.evidence.kind='changed';
+    equal(result,{messageId:id,body:statusBody(id)});
+    check(frozen(result));
+    throws(()=>{result.body.seq=9;});
+    throws(()=>{result.body.context.authorityId=OTHER_ID;});
+    throws(()=>{result.body.payload.commandRef.operationOrdinal=9;});
+    if(id===604) throws(()=>{result.body.payload.evidence.kind='changed';});
+    // A second accepted call owns a fresh tree, not a mutable cached DTO.
+    const again=ok(decodeSelectedStatus(id,statusBody(id)));
+    independent(again,result);
+    equal(again,result);
+  }
+});
+scenario('C126', 'root requires exact three own fields and object type', () => {
+  for(const id of [603,604]) {
+    for(const key of ['seq','context','payload']) schemaBad(id,(v)=>{delete v[key];});
+    schemaBad(id,(v)=>{v.extra=0;});
+    for(const input of [null,undefined,[],true,1,'{}',{}])
+      reject(schemaFor(id)(input),'schemaMismatch');
+    schemaBad(id,(v)=>{v.payload=[];});
+    schemaBad(id,(v)=>{v.payload=null;});
+    schemaBad(id,(v)=>{v.payload.extra=true;});
+    schemaBad(id,(v)=>{delete v.payload.commandRef;});
+  }
+});
+scenario('C127', 'R context exact required fields with no context discriminator', () => {
+  for(const id of [603,604]) {
+    for(const key of ['sessionId','connectionGeneration','runId','authorityId'])
+      schemaBad(id,(v)=>{delete v.context[key];});
+    for(const key of ['extra','kind','context','role'])
+      schemaBad(id,(v)=>{v.context[key]='R';});
+    for(const value of [null,[],{},'R']) schemaBad(id,(v)=>{v.context=value;});
+  }
+});
+scenario('C128', 'Op reference requires exactly ordinal and request identity', () => {
+  for(const id of [603,604]) {
+    for(const key of ['operationOrdinal','requestId'])
+      schemaBad(id,(v)=>{delete v.payload.commandRef[key];});
+    for(const key of ['extra','commandId','id','globalId'])
+      schemaBad(id,(v)=>{v.payload.commandRef[key]=OTHER_ID;});
+    for(const value of [null,[],{},OTHER_ID])
+      schemaBad(id,(v)=>{v.payload.commandRef=value;});
+  }
+});
+scenario('C129', '603 request never accepts status evidence', () => {
+  for(const value of [undefined,null,{}, {kind:'authorityOutcomeUnknown'}])
+    schemaBad(603,(v)=>{v.payload.evidence=value;});
+  reject(decodeSelectedStatus(603,statusBody(604)),'schemaMismatch');
+});
+scenario('C130', '604 evidence exact own kind only', () => {
+  schemaBad(604,(v)=>{delete v.payload.evidence;});
+  schemaBad(604,(v)=>{delete v.payload.evidence.kind;});
+  for(const key of ['tick','result','reason','committed','target','detail'])
+    schemaBad(604,(v)=>{v.payload.evidence[key]=1;});
+  for(const value of [null,[],{},undefined,'authorityOutcomeUnknown'])
+    schemaBad(604,(v)=>{v.payload.evidence=value;});
+  reject(decodeSelectedStatus(604,statusBody(603)),'schemaMismatch');
+});
+scenario('C131', 'all nonselected status evidence discriminants reject', () => {
+  for(const value of ['notRecorded','retiredOutcomeUnavailable','gameAccepted','gameRejected',
+    'committed','rejected','externalQueued','authorityoutcomeunknown','unknown','',0,null])
+    schemaBad(604,(v)=>{v.payload.evidence.kind=value;});
+  for(const id of [601,602,605,903,0,'603',null])
+    reject(decodeSelectedStatus(id,statusBody(604)),'schemaMismatch');
+});
+function eachIdField(id,value) {
+  for(const key of ['sessionId','runId','authorityId'])
+    schemaBad(id,(v)=>{v.context[key]=value;});
+  schemaBad(id,(v)=>{v.payload.commandRef.requestId=value;});
+}
+scenario('C132', 'canonical ID alphabet and no base64 padding or coercion', () => {
+  const allowed='Az09_-'.repeat(3)+'Az0'+'Q';
+  equal(allowed.length,22);
+  equal(isCanonicalProtocolId(allowed),true);
+  for(const id of [603,604]) {
+    const input=statusBody(id);
+    input.context.sessionId=allowed;
+    input.context.runId=allowed;
+    input.context.authorityId=allowed;
+    input.payload.commandRef.requestId=allowed;
+    accepted(schemaFor(id)(input),input);
+    for(const value of ['+'+'A'.repeat(21),'/'+'A'.repeat(21),'A'.repeat(21)+'=',
+      'A'.repeat(20)+'==',' '+ 'A'.repeat(21),'é'+'A'.repeat(21),
+      '\n'+'A'.repeat(21),'A'.repeat(21)+'\n',22,null,undefined,{}]) {
+      equal(isCanonicalProtocolId(value),false);
+      eachIdField(id,value);
+    }
+  }
+});
+scenario('C133', 'ID exact length and canonical final sextet low bits', () => {
+  for(const last of ['A','Q','g','w'])
+    equal(isCanonicalProtocolId('A'.repeat(21)+last),true);
+  for(const last of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-') {
+    const value='A'.repeat(21)+last;
+    const valid='AQgw'.includes(last);
+    equal(isCanonicalProtocolId(value),valid);
+    if(!valid) for(const id of [603,604]) eachIdField(id,value);
+  }
+  for(const value of ['', 'A'.repeat(16),'A'.repeat(21),'A'.repeat(23),'A'.repeat(24)]) {
+    equal(isCanonicalProtocolId(value),false);
+    for(const id of [603,604]) eachIdField(id,value);
+  }
+});
+scenario('C134', 'every counter rejects nonpositive fractional unsafe or nonfinite values', () => {
+  for(const id of [603,604]) {
+    for(const value of [0,-0,-1,0.5,1.5,MAX+1,NaN,Infinity,-Infinity,'1',null,undefined]) {
+      equal(isPositiveSafeInteger(value),false);
+      schemaBad(id,(v)=>{v.seq=value;});
+      schemaBad(id,(v)=>{v.context.connectionGeneration=value;});
+      schemaBad(id,(v)=>{v.payload.commandRef.operationOrdinal=value;});
+    }
+    for(const n of [1,2,MAX-1,MAX]) {
+      equal(isPositiveSafeInteger(n),true);
+      accepted(schemaFor(id)(statusBody(id,n)),statusBody(id,n));
+    }
+  }
+});
+scenario('C135', 'own data records reject exotic prototype accessor symbol and hidden fields', () => {
+  for(const id of [603,604]) {
+    const sites=[(v)=>v,(v)=>v.context,(v)=>v.payload,(v)=>v.payload.commandRef];
+    if(id===604) sites.push((v)=>v.payload.evidence);
+    let getterCalls=0;
+    for(const site of sites) {
+      schemaBad(id,(v)=>{Object.setPrototypeOf(site(v),{inherited:true});});
+      schemaBad(id,(v)=>{site(v)[Symbol('extra')]=true;});
+      schemaBad(id,(v)=>{
+        const item=site(v);
+        const key=Object.keys(item)[0];
+        Object.defineProperty(item,key,{enumerable:false});
+      });
+      schemaBad(id,(v)=>{
+        const item=site(v);
+        const key=Object.keys(item)[0];
+        Object.defineProperty(item,key,{enumerable:true,get(){getterCalls++;return 1;}});
+      });
+    }
+    equal(getterCalls,0);
+    const nullProto=statusBody(id);
+    for(const site of sites) Object.setPrototypeOf(site(nullProto),null);
+    const prepared=accepted(schemaFor(id)(nullProto),statusBody(id));
+    independent(prepared,nullProto);
+    equal(Object.getPrototypeOf(prepared),Object.prototype);
+  }
+});
+scenario('C136', 'wire bodies exclude routing authority and global command claims', () => {
+  for(const id of [603,604]) {
+    for(const key of ['type','messageId','role','priority','recipient','binding','globalCommandId',
+      'authority','sender','variant','profileId']) {
+      schemaBad(id,(v)=>{v[key]=id;});
+      schemaBad(id,(v)=>{v.payload[key]=id;});
+    }
+    const selected=accepted(decodeSelectedStatus(id,statusBody(id)),{messageId:id,body:statusBody(id)});
+    equal(Object.keys(selected),['messageId','body']);
+    equal(Object.keys(selected.body),['seq','context','payload']);
+    equal(JSON.stringify(selected.body),literalBody(id));
+  }
+});
+
+// Remaining C137–C176 are appended before the hosted qualification packet.
 export function run() {
   const results = [];
   const failures = [];
