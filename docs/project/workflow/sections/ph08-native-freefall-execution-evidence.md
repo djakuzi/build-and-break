@@ -1,0 +1,5 @@
+# PH08.3E — Native freefall execution evidence
+
+**Status:** NOT_RUN native / hosted setup failure preserved. [Frozen fixture](ph08-native-freefall-plan.md), [execution lease](ph08-native-freefall-execution-plan.md). Candidate 948ef777eadf6fbec79377772ed6657f77bc23f1, execution plan 2e7b99c3545c1256cbf245bb7fce4d617d24bc97.
+
+First hosted attempt [48205463918](https://github.com/djakuzi/build-and-break/actions/runs/48205463918), job147968133993, workflow868813fe762db70de67d35921292e21d381a547b: checkout/setup-node success, pinned environment exit1 because sha256sum node_modules/@dimforge/rapier3d-compat/rapier_wasm3d_bg.wasm returned No such file or directory. PH08 native public gate skipped; no compiler or physics result. Correct path grounded in tests/architecture/private-rapier.mjs installed artifact inventory: dist/rapier_wasm3d_bg.wasm. Hosted-only corrective commit f856ecce3c31600461691bb7b5f2d1c6f0e89429 changes one line (1 addition/1 deletion) to the dist path, no source, dependency, compiler or tolerance change. New push triggers rerun. No claim of success until actual complete evidence. Q02/Q03/M02 OPEN.
