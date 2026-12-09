@@ -558,9 +558,61 @@ export async function run() {
     equal(f.phases(),[['drag','press'],['drag','cancel'],['drag','press']]); ok(f.sources.stop());
   });
   await test('I100', 'consumed lock activation gesture', () => {
-    const f=activeBrowser({wantsLock:()=>true}); f.listen('drag'); f.lock.hooks.request=()=>{f.lock.set('captured');return true;};
-    pointerDown(f); count(f,'sessions',0); equal(f.phases(),[]);
-    equal(f.lock.trace.filter(x=>x[0]==='request'),[['request','pointerdown']]); ok(f.sources.stop());
+    const policy = [];
+    const f = activeBrowser({ wantsLock: (event) => {
+      policy.push([event.type, event.pointerId, event.button, event.buttons]);
+      return true;
+    } });
+    f.listen('drag');
+    equal(f.snapshot().eligibility, 'eligible', 'activation initial eligibility');
+    equal(f.snapshot().route, 'unlocked', 'activation initial route');
+    f.lock.hooks.request = () => { f.lock.set('captured'); return true; };
+    pointerDown(f);
+    equal(policy, [['pointerdown', 1, 0, 1]], 'gesture policy called');
+    equal(f.lock.trace.filter((x) => x[0] === 'request'), [['request', 'pointerdown']],
+      'consumed down must reach technical port');
+    equal(f.sources.snapshot().status, 'running');
+    equal(f.snapshot().route, 'captured');
+    count(f, 'sessions', 0);
+    equal(f.phases(), []);
+    f.env.dispatch('document', 'mousemove', mouseFacts(-1, 1));
+    count(f, 'sessions', 0);
+    f.env.dispatch('document', 'mouseup', mouseFacts(0, 0));
+    f.env.dispatch('document', 'mousedown', mouseFacts(0, 1));
+    equal(f.phases(), [['drag', 'press']]);
+    f.env.dispatch('document', 'mouseup', mouseFacts(0, 0));
+    equal(f.phases(), [['drag', 'press'], ['drag', 'release']]);
+    ok(f.sources.stop());
+
+    // Denial consumes the down as well. A duplicate cannot retry while
+    // held; observed release is required before a second explicit request.
+    const denied = activeBrowser({ wantsLock: () => true });
+    denied.listen('drag');
+    pointerDown(denied);
+    count(denied, 'suppressed', 1);
+    equal(denied.lock.trace.filter((x) => x[0] === 'request').length, 1);
+    pointerDown(denied);
+    equal(denied.lock.trace.filter((x) => x[0] === 'request').length, 1);
+    pointerUp(denied);
+    pointerDown(denied);
+    equal(denied.lock.trace.filter((x) => x[0] === 'request').length, 2);
+    equal(denied.phases(), []);
+    pointerUp(denied);
+    ok(denied.sources.stop());
+
+    // A trusted owner policy may reenter configuration. Its stale
+    // selection must never request the native capability or activate input.
+    let changed;
+    changed = activeBrowser({ wantsLock: () => {
+      ok(changed.input.openLayer(changed.context, 'replacement', 10));
+      return true;
+    } });
+    changed.listen('drag');
+    pointerDown(changed);
+    equal(changed.lock.trace.filter((x) => x[0] === 'request'), []);
+    count(changed, 'sessions', 0);
+    equal(changed.phases(), []);
+    ok(changed.sources.stop());
   });
   await test('I101', 'unavailable capability', () => {
     const f=activeLock({supported:false}); check(!f.controller.request(f.gesture)); lockState(f,'unavailableOrFailed');
