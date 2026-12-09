@@ -1,4 +1,8 @@
-import type { iDefinitionRef, tDefinitionResult, tDefinitionRole } from '../identity/definitionRef.types';
+import type {
+  iDefinitionRef,
+  tDefinitionResult,
+  tDefinitionRole,
+} from '../identity/definitionRef.types';
 import type { iMaterialDefinition } from '../materials/material.types';
 import type { iPartDefinition } from '../parts/partDefinition.types';
 import type { iConnectionDefinition } from '../connections/connectionDefinition.types';
