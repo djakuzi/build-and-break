@@ -26,7 +26,9 @@ export function hasExactDefinitionKeys(
   record: Record<string, unknown>,
   keys: readonly string[],
 ): boolean {
-  return Object.keys(record).length === keys.length && keys.every((key) => Object.hasOwn(record, key));
+  return (
+    Object.keys(record).length === keys.length && keys.every((key) => Object.hasOwn(record, key))
+  );
 }
 
 export function readDefinitionArray(
@@ -38,8 +40,7 @@ export function readDefinitionArray(
     return rejectDefinition('invalidShape');
   if (value.length > max) return rejectDefinition('capacity');
   if (value.length < min) return rejectDefinition('invalidValue');
-  if (Reflect.ownKeys(value).length !== value.length + 1)
-    return rejectDefinition('invalidShape');
+  if (Reflect.ownKeys(value).length !== value.length + 1) return rejectDefinition('invalidShape');
   const copy: unknown[] = [];
   for (let i = 0; i < value.length; i++) {
     const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
@@ -72,23 +73,38 @@ function validateGeometry(value: unknown): tDefinitionResult<tGeometryDefinition
     if (!hasExactDefinitionKeys(record, ['kind', 'lengthMeters', 'widthMeters', 'heightMeters']))
       return rejectDefinition('invalidShape');
     const { lengthMeters, widthMeters, heightMeters } = record;
-    if (!bounded(lengthMeters, 0.1, 5) || !bounded(widthMeters, 0.1, 5) ||
-      !bounded(heightMeters, 0.1, 5))
+    if (
+      !bounded(lengthMeters, 0.1, 5) ||
+      !bounded(widthMeters, 0.1, 5) ||
+      !bounded(heightMeters, 0.1, 5)
+    )
       return rejectDefinition('invalidValue');
-    return acceptDefinition(Object.freeze({
-      kind: 'fixedCuboid',
-      lengthMeters,
-      widthMeters,
-      heightMeters,
-    }));
+    return acceptDefinition(
+      Object.freeze({
+        kind: 'fixedCuboid',
+        lengthMeters,
+        widthMeters,
+        heightMeters,
+      }),
+    );
   }
   if (record.kind !== 'enumeratedLengthCuboid') return rejectDefinition('unsupportedKind');
-  if (!hasExactDefinitionKeys(record, [
-    'kind', 'lengthChoicesMeters', 'defaultLengthMeters', 'widthMeters', 'heightMeters',
-  ])) return rejectDefinition('invalidShape');
+  if (
+    !hasExactDefinitionKeys(record, [
+      'kind',
+      'lengthChoicesMeters',
+      'defaultLengthMeters',
+      'widthMeters',
+      'heightMeters',
+    ])
+  )
+    return rejectDefinition('invalidShape');
   const { defaultLengthMeters, widthMeters, heightMeters } = record;
-  if (!bounded(defaultLengthMeters, 0.1, 5) || !bounded(widthMeters, 0.1, 5) ||
-    !bounded(heightMeters, 0.1, 5))
+  if (
+    !bounded(defaultLengthMeters, 0.1, 5) ||
+    !bounded(widthMeters, 0.1, 5) ||
+    !bounded(heightMeters, 0.1, 5)
+  )
     return rejectDefinition('invalidValue');
   const choices = readDefinitionArray(record.lengthChoicesMeters, 1, 8);
   if (choices.kind === 'rejected') return choices;
@@ -100,18 +116,23 @@ function validateGeometry(value: unknown): tDefinitionResult<tGeometryDefinition
     previous = length;
   }
   if (!lengths.includes(defaultLengthMeters)) return rejectDefinition('invalidValue');
-  return acceptDefinition(Object.freeze({
-    kind: 'enumeratedLengthCuboid',
-    lengthChoicesMeters: Object.freeze(lengths),
-    defaultLengthMeters,
-    widthMeters,
-    heightMeters,
-  }));
+  return acceptDefinition(
+    Object.freeze({
+      kind: 'enumeratedLengthCuboid',
+      lengthChoicesMeters: Object.freeze(lengths),
+      defaultLengthMeters,
+      widthMeters,
+      heightMeters,
+    }),
+  );
 }
 
 export function validatePartDefinition(value: unknown): tDefinitionResult<iPartDefinition> {
   const record = readDefinitionRecord(value);
-  if (!record || !hasExactDefinitionKeys(record, ['kind', 'ref', 'geometry', 'materialRef', 'mountProfile']))
+  if (
+    !record ||
+    !hasExactDefinitionKeys(record, ['kind', 'ref', 'geometry', 'materialRef', 'mountProfile'])
+  )
     return rejectDefinition('invalidShape');
   if (record.kind !== 'part' || record.mountProfile !== 'axialEnds')
     return rejectDefinition('unsupportedKind');
@@ -121,27 +142,37 @@ export function validatePartDefinition(value: unknown): tDefinitionResult<iPartD
   if (materialRef.kind === 'rejected') return materialRef;
   const geometry = validateGeometry(record.geometry);
   if (geometry.kind === 'rejected') return geometry;
-  return acceptDefinition(Object.freeze({
-    kind: 'part',
-    ref: ref.value,
-    geometry: geometry.value,
-    materialRef: materialRef.value,
-    mountProfile: 'axialEnds',
-  }));
+  return acceptDefinition(
+    Object.freeze({
+      kind: 'part',
+      ref: ref.value,
+      geometry: geometry.value,
+      materialRef: materialRef.value,
+      mountProfile: 'axialEnds',
+    }),
+  );
 }
 
-export function validateConnectionDefinition(value: unknown): tDefinitionResult<iConnectionDefinition> {
+export function validateConnectionDefinition(
+  value: unknown,
+): tDefinitionResult<iConnectionDefinition> {
   const record = readDefinitionRecord(value);
   if (!record || !hasExactDefinitionKeys(record, ['kind', 'ref', 'edgeKind', 'mountProfile']))
     return rejectDefinition('invalidShape');
-  if (record.kind !== 'connection' || record.edgeKind !== 'rigid' || record.mountProfile !== 'axialEnds')
+  if (
+    record.kind !== 'connection' ||
+    record.edgeKind !== 'rigid' ||
+    record.mountProfile !== 'axialEnds'
+  )
     return rejectDefinition('unsupportedKind');
   const ref = validateDefinitionRef(record.ref, 'connection');
   if (ref.kind === 'rejected') return ref;
-  return acceptDefinition(Object.freeze({
-    kind: 'connection',
-    ref: ref.value,
-    edgeKind: 'rigid',
-    mountProfile: 'axialEnds',
-  }));
+  return acceptDefinition(
+    Object.freeze({
+      kind: 'connection',
+      ref: ref.value,
+      edgeKind: 'rigid',
+      mountProfile: 'axialEnds',
+    }),
+  );
 }
