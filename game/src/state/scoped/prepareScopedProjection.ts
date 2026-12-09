@@ -107,7 +107,8 @@ export function prepareScopedProjection(
       !allowsPart(partId, 'identity') ||
       !allowsPart(partId, 'definitionConfig') ||
       !allowsPart(partId, 'pose')
-    ) continue;
+    )
+      continue;
     const fact = copyScopedSourcePartConfig(sources.readPartDefinitionConfig(partId));
     if (!fact) return scopedIntegrityFault();
     const mounts = resolveProjectedPartMounts(catalog, allowsDefinition, fact);
@@ -147,7 +148,8 @@ export function prepareScopedProjection(
         connection.definitionRef,
         'projection',
       )
-    ) continue;
+    )
+      continue;
     if (!closure.addConnection(connection)) return scopedIntegrityFault();
   }
 

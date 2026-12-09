@@ -2,7 +2,10 @@ import type {
   tConstructionConfiguration,
   tConstructionMountKey,
 } from '../../commands/intents/constructionCommand.types';
-import type { iDefinitionRef, tDefinitionResult } from '../../definitions/identity/definitionRef.types';
+import type {
+  iDefinitionRef,
+  tDefinitionResult,
+} from '../../definitions/identity/definitionRef.types';
 import { acceptDefinition, rejectDefinition } from '../../definitions/identity/definitionRef.types';
 import type { iPartDefinition } from '../../definitions/parts/partDefinition.types';
 import { resolvePartDefinition } from '../../definitions/parts/resolvePartDefinition';
@@ -14,11 +17,7 @@ import {
   validatePartDefinition,
 } from '../../definitions/validation/validateDefinition';
 import { copyScopedRef, sameScopedRef } from './scopedStateData';
-import type {
-  iScopedPart,
-  iScopedSourcePartConfig,
-  tScopedCatalog,
-} from './scopedState.types';
+import type { iScopedPart, iScopedSourcePartConfig, tScopedCatalog } from './scopedState.types';
 
 type tDefinitionPermission = (ref: iDefinitionRef) => boolean | undefined;
 type tClosureMode = 'projection' | 'inbound';
@@ -63,7 +62,8 @@ function readCompatible<T>(
     if (
       !hasExactDefinitionKeys(record, ['kind', 'reason']) ||
       (record.reason !== 'missingReference' && record.reason !== 'revisionMismatch')
-    ) return scopedIntegrityFault();
+    )
+      return scopedIntegrityFault();
     return incompatible(mode);
   }
   if (record.kind !== 'ok' || !hasExactDefinitionKeys(record, ['kind', 'value']))
@@ -79,7 +79,13 @@ function readPart(
   ref: iDefinitionRef,
   mode: tClosureMode,
 ): iPartDefinition | undefined {
-  return readCompatible(catalog.readPart(ref), ref, validatePartDefinition, (part) => part.ref, mode);
+  return readCompatible(
+    catalog.readPart(ref),
+    ref,
+    validatePartDefinition,
+    (part) => part.ref,
+    mode,
+  );
 }
 
 function resolveMounts(
@@ -91,8 +97,7 @@ function resolveMounts(
   // The actual resolver accepts a default length for command intent. A scoped
   // current-state fact must instead contain the explicit enumerated choice.
   const hasLength = Object.hasOwn(configuration, 'lengthMeters');
-  if (hasLength !== (part.geometry.kind === 'enumeratedLengthCuboid'))
-    return incompatible(mode);
+  if (hasLength !== (part.geometry.kind === 'enumeratedLengthCuboid')) return incompatible(mode);
 
   const resolved = resolvePartDefinition(
     part,
@@ -119,7 +124,8 @@ function resolveMounts(
     !mounts.includes('plusX') ||
     !sameScopedRef(resolved.value.definitionRef, part.ref) ||
     !sameScopedRef(resolved.value.materialRef, part.materialRef)
-  ) return scopedIntegrityFault();
+  )
+    return scopedIntegrityFault();
   return Object.freeze(mounts);
 }
 
@@ -132,8 +138,7 @@ export function resolveProjectedPartMounts(
 ): tScopedMounts | undefined {
   if (!allowed(permit, fact.definitionRef) || !allowed(permit, fact.materialRef)) return undefined;
   const part = readPart(catalog, fact.definitionRef, 'projection');
-  if (!part || !sameScopedRef(part.materialRef, fact.materialRef))
-    return scopedIntegrityFault();
+  if (!part || !sameScopedRef(part.materialRef, fact.materialRef)) return scopedIntegrityFault();
   return resolveMounts(catalog, part, fact.configuration, 'projection');
 }
 

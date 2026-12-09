@@ -3,7 +3,10 @@ import type {
   tConstructionConfiguration,
 } from '../../commands/intents/constructionCommand.types';
 import { validateConstructionPose } from '../../commands/validateConstructionPose';
-import type { iDefinitionRef, tDefinitionRole } from '../../definitions/identity/definitionRef.types';
+import type {
+  iDefinitionRef,
+  tDefinitionRole,
+} from '../../definitions/identity/definitionRef.types';
 import {
   isDefinitionRevision,
   validateDefinitionRef,
@@ -46,8 +49,9 @@ function finite(value: unknown): value is number {
 }
 
 function tick(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 &&
-    !Object.is(value, -0);
+  return (
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
+  );
 }
 
 function canonicalZero(value: number): number {
@@ -75,35 +79,52 @@ export function copyScopedCompatibility(input: unknown): iScopedCompatibility | 
     !isDefinitionRevision(catalogRevision) ||
     !isDefinitionRevision(ruleRevision) ||
     !isDefinitionRevision(worldConfigRevision)
-  ) return undefined;
+  )
+    return undefined;
   return Object.freeze({ catalogRevision, ruleRevision, worldConfigRevision });
 }
 
 export function sameScopedCompatibility(a: iScopedCompatibility, b: iScopedCompatibility): boolean {
-  return a.catalogRevision === b.catalogRevision &&
+  return (
+    a.catalogRevision === b.catalogRevision &&
     a.ruleRevision === b.ruleRevision &&
-    a.worldConfigRevision === b.worldConfigRevision;
+    a.worldConfigRevision === b.worldConfigRevision
+  );
 }
 
 export function copyScopedSourceHeader(input: unknown): iScopedSourceHeader | undefined {
   const record = exact(input, ['completedTick', 'compatibility']);
   if (!record || !tick(record.completedTick)) return undefined;
   const compatibility = copyScopedCompatibility(record.compatibility);
-  return compatibility ? Object.freeze({ completedTick: record.completedTick, compatibility }) : undefined;
+  return compatibility
+    ? Object.freeze({ completedTick: record.completedTick, compatibility })
+    : undefined;
 }
 
 // The enclosing document's exact six keys are checked here, before any array
 // traversal or definition access. Only the four header keys are returned.
-export function readScopedDocumentInput(input: unknown): {
-  readonly header: iScopedHeader;
-  readonly parts: readonly unknown[];
-  readonly connections: readonly unknown[];
-} | undefined {
+export function readScopedDocumentInput(input: unknown):
+  | {
+      readonly header: iScopedHeader;
+      readonly parts: readonly unknown[];
+      readonly connections: readonly unknown[];
+    }
+  | undefined {
   const record = exact(input, [
-    'schemaVersion', 'participantId', 'completedTick', 'compatibility', 'parts', 'connections',
+    'schemaVersion',
+    'participantId',
+    'completedTick',
+    'compatibility',
+    'parts',
+    'connections',
   ]);
-  if (!record || record.schemaVersion !== 1 ||
-      !isDefinitionRevision(record.participantId) || !tick(record.completedTick)) return undefined;
+  if (
+    !record ||
+    record.schemaVersion !== 1 ||
+    !isDefinitionRevision(record.participantId) ||
+    !tick(record.completedTick)
+  )
+    return undefined;
   const compatibility = copyScopedCompatibility(record.compatibility);
   if (!compatibility) return undefined;
   const parts = readDefinitionArray(record.parts, 0, SCOPED_MAX_PARTS);
@@ -151,7 +172,12 @@ export function copyScopedSourcePartConfig(input: unknown): iScopedSourcePartCon
   const materialRef = copyScopedRef(record.materialRef, 'material');
   const configuration = copyScopedConfiguration(record.configuration);
   if (!definitionRef || !materialRef || !configuration) return undefined;
-  return Object.freeze({ definitionRef, materialRef, configRevision: record.configRevision, configuration });
+  return Object.freeze({
+    definitionRef,
+    materialRef,
+    configRevision: record.configRevision,
+    configuration,
+  });
 }
 
 export function copyScopedPose(input: unknown, mode: tCopyMode): iConstructionPose | undefined {
@@ -160,8 +186,17 @@ export function copyScopedPose(input: unknown, mode: tCopyMode): iConstructionPo
     if (result.kind !== 'ok') return undefined;
     const { positionMeters: p, rotation: q } = result.value;
     return Object.freeze({
-      positionMeters: Object.freeze({ x: canonicalZero(p.x), y: canonicalZero(p.y), z: canonicalZero(p.z) }),
-      rotation: Object.freeze({ x: canonicalZero(q.x), y: canonicalZero(q.y), z: canonicalZero(q.z), w: canonicalZero(q.w) }),
+      positionMeters: Object.freeze({
+        x: canonicalZero(p.x),
+        y: canonicalZero(p.y),
+        z: canonicalZero(p.z),
+      }),
+      rotation: Object.freeze({
+        x: canonicalZero(q.x),
+        y: canonicalZero(q.y),
+        z: canonicalZero(q.z),
+        w: canonicalZero(q.w),
+      }),
     });
   }
 
@@ -174,8 +209,16 @@ export function copyScopedPose(input: unknown, mode: tCopyMode): iConstructionPo
   if (!p || !q) return undefined;
   const { x, y, z } = p;
   const { x: qx, y: qy, z: qz, w: qw } = q;
-  if (!finite(x) || !finite(y) || !finite(z) ||
-      !finite(qx) || !finite(qy) || !finite(qz) || !finite(qw)) return undefined;
+  if (
+    !finite(x) ||
+    !finite(y) ||
+    !finite(z) ||
+    !finite(qx) ||
+    !finite(qy) ||
+    !finite(qz) ||
+    !finite(qw)
+  )
+    return undefined;
   if ([x, y, z, qx, qy, qz, qw].some((value) => Object.is(value, -0))) return undefined;
   if (Math.abs(Math.hypot(qx, qy, qz, qw) - 1) > 1e-12) return undefined;
   const owned = Object.freeze({
@@ -190,13 +233,21 @@ export function copyScopedEnergy(input: unknown, mode: tCopyMode): tScopedEnergy
   if (!record) return undefined;
   if (record.kind === 'unavailable' && hasExactDefinitionKeys(record, ['kind']))
     return Object.freeze({ kind: 'unavailable' });
-  if (record.kind !== 'known' || !hasExactDefinitionKeys(record, ['kind', 'value'])) return undefined;
+  if (record.kind !== 'known' || !hasExactDefinitionKeys(record, ['kind', 'value']))
+    return undefined;
   const value = exact(record.value, ['chargeJ', 'capacityJ']);
   if (!value) return undefined;
   const { chargeJ, capacityJ } = value;
-  if (!finite(chargeJ) || !finite(capacityJ) || chargeJ < 0 ||
-      chargeJ > capacityJ || capacityJ > 1000000 ||
-      !validZero(chargeJ, mode) || !validZero(capacityJ, mode)) return undefined;
+  if (
+    !finite(chargeJ) ||
+    !finite(capacityJ) ||
+    chargeJ < 0 ||
+    chargeJ > capacityJ ||
+    capacityJ > 1000000 ||
+    !validZero(chargeJ, mode) ||
+    !validZero(capacityJ, mode)
+  )
+    return undefined;
   return Object.freeze({
     kind: 'known',
     value: Object.freeze({ chargeJ: canonicalZero(chargeJ), capacityJ: canonicalZero(capacityJ) }),
@@ -208,7 +259,8 @@ export function copyScopedLogic(input: unknown): tScopedLogic | undefined {
   if (!record) return undefined;
   if (record.kind === 'unavailable' && hasExactDefinitionKeys(record, ['kind']))
     return Object.freeze({ kind: 'unavailable' });
-  if (record.kind !== 'known' || !hasExactDefinitionKeys(record, ['kind', 'value'])) return undefined;
+  if (record.kind !== 'known' || !hasExactDefinitionKeys(record, ['kind', 'value']))
+    return undefined;
   const value = exact(record.value, ['enabled']);
   if (!value || typeof value.enabled !== 'boolean') return undefined;
   return Object.freeze({ kind: 'known', value: Object.freeze({ enabled: value.enabled }) });
@@ -217,13 +269,25 @@ export function copyScopedLogic(input: unknown): tScopedLogic | undefined {
 export function copyScopedPart(input: unknown): iScopedPart | undefined {
   const record = readDefinitionRecord(input);
   if (!record) return undefined;
-  const keys = ['kind', 'partId', 'definitionRef', 'configRevision', 'configuration', 'worldFromPart'];
+  const keys = [
+    'kind',
+    'partId',
+    'definitionRef',
+    'configRevision',
+    'configuration',
+    'worldFromPart',
+  ];
   const hasEnergy = Object.hasOwn(record, 'energy');
   const hasLogic = Object.hasOwn(record, 'logic');
   if (hasEnergy) keys.push('energy');
   if (hasLogic) keys.push('logic');
-  if (!hasExactDefinitionKeys(record, keys) || record.kind !== 'part' ||
-      !isDefinitionRevision(record.partId) || !isDefinitionRevision(record.configRevision)) return undefined;
+  if (
+    !hasExactDefinitionKeys(record, keys) ||
+    record.kind !== 'part' ||
+    !isDefinitionRevision(record.partId) ||
+    !isDefinitionRevision(record.configRevision)
+  )
+    return undefined;
   const definitionRef = copyScopedRef(record.definitionRef, 'part');
   const configuration = copyScopedConfiguration(record.configuration);
   const worldFromPart = copyScopedPose(record.worldFromPart, 'inbound');
@@ -246,8 +310,12 @@ export function copyScopedPart(input: unknown): iScopedPart | undefined {
 
 function copyEndpoint(input: unknown): iScopedEndpoint | undefined {
   const record = exact(input, ['partId', 'mountKey']);
-  if (!record || !isDefinitionRevision(record.partId) ||
-      (record.mountKey !== 'minusX' && record.mountKey !== 'plusX')) return undefined;
+  if (
+    !record ||
+    !isDefinitionRevision(record.partId) ||
+    (record.mountKey !== 'minusX' && record.mountKey !== 'plusX')
+  )
+    return undefined;
   return Object.freeze({ partId: record.partId, mountKey: record.mountKey });
 }
 
@@ -260,7 +328,14 @@ function copyConnectionRecord(
   const a = copyEndpoint(record.a);
   const b = copyEndpoint(record.b);
   if (!definitionRef || !a || !b || a.partId === b.partId) return undefined;
-  return Object.freeze({ kind: 'rigid', connectionId, definitionRef, revision: record.revision, a, b });
+  return Object.freeze({
+    kind: 'rigid',
+    connectionId,
+    definitionRef,
+    revision: record.revision,
+    a,
+    b,
+  });
 }
 
 export function copyScopedSourceConnection(

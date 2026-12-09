@@ -14,8 +14,7 @@ export function check(condition, label) {
 export function equal(actual, expected, label = 'exact value') {
   function compare(a, b) {
     if (Object.is(a, b)) return true;
-    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object')
-      return false;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
     if (Array.isArray(a) !== Array.isArray(b)) return false;
     const ak = Reflect.ownKeys(a);
     const bk = Reflect.ownKeys(b);
@@ -23,9 +22,14 @@ export function equal(actual, expected, label = 'exact value') {
     return bk.every((key) => {
       const ad = Object.getOwnPropertyDescriptor(a, key);
       const bd = Object.getOwnPropertyDescriptor(b, key);
-      return ad && bd && ad.enumerable === bd.enumerable &&
-        Object.hasOwn(ad, 'value') && Object.hasOwn(bd, 'value') &&
-        compare(ad.value, bd.value);
+      return (
+        ad &&
+        bd &&
+        ad.enumerable === bd.enumerable &&
+        Object.hasOwn(ad, 'value') &&
+        Object.hasOwn(bd, 'value') &&
+        compare(ad.value, bd.value)
+      );
     });
   }
   check(compare(actual, expected), label);
@@ -33,15 +37,23 @@ export function equal(actual, expected, label = 'exact value') {
 
 export function frozen(value) {
   if (value === null || typeof value !== 'object') return true;
-  return Object.isFrozen(value) && Reflect.ownKeys(value).every((key) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    return descriptor && Object.hasOwn(descriptor, 'value') && frozen(descriptor.value);
-  });
+  return (
+    Object.isFrozen(value) &&
+    Reflect.ownKeys(value).every((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return descriptor && Object.hasOwn(descriptor, 'value') && frozen(descriptor.value);
+    })
+  );
 }
 
 export function independent(actual, source, label = 'nested alias') {
-  if (actual === null || source === null ||
-      typeof actual !== 'object' || typeof source !== 'object') return;
+  if (
+    actual === null ||
+    source === null ||
+    typeof actual !== 'object' ||
+    typeof source !== 'object'
+  )
+    return;
   check(actual !== source, label);
   for (const key of Reflect.ownKeys(actual)) {
     const a = Object.getOwnPropertyDescriptor(actual, key);
@@ -74,7 +86,10 @@ export function throws(action, sentinel) {
   } catch (error) {
     caught = error;
   }
-  check(sentinel === undefined ? caught instanceof Error : caught === sentinel, 'expected integrity fault');
+  check(
+    sentinel === undefined ? caught instanceof Error : caught === sentinel,
+    'expected integrity fault',
+  );
 }
 
 export function reflectionTrap() {
@@ -84,7 +99,10 @@ export function reflectionTrap() {
     throw new Error('forbidden input reflection');
   };
   return {
-    input: new Proxy({}, { ownKeys: fail, getPrototypeOf: fail, get: fail, getOwnPropertyDescriptor: fail }),
+    input: new Proxy(
+      {},
+      { ownKeys: fail, getPrototypeOf: fail, get: fail, getOwnPropertyDescriptor: fail },
+    ),
     verify: () => check(reads === 0, 'input was inspected'),
   };
 }
@@ -110,13 +128,18 @@ export const materialRef = () => ref('material', 'test-solid');
 export const beamRef = () => ref('part', 'beam', 2);
 export const blockRef = () => ref('part', 'block');
 export const rigidRef = () => ref('connection', 'rigid');
-export const compatibility = () => ({ catalogRevision: 1, ruleRevision: 2, worldConfigRevision: 3 });
+export const compatibility = () => ({
+  catalogRevision: 1,
+  ruleRevision: 2,
+  worldConfigRevision: 3,
+});
 export const pose = (x = 0) => ({
   positionMeters: { x, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
 });
 export const knownEnergy = (chargeJ = 0, capacityJ = 100) => ({
-  kind: 'known', value: { chargeJ, capacityJ },
+  kind: 'known',
+  value: { chargeJ, capacityJ },
 });
 export const knownLogic = (enabled = false) => ({ kind: 'known', value: { enabled } });
 export const unavailable = () => ({ kind: 'unavailable' });
@@ -147,7 +170,9 @@ export function catalogInput() {
         mountProfile: 'axialEnds',
       },
     ],
-    connections: [{ kind: 'connection', ref: rigidRef(), edgeKind: 'rigid', mountProfile: 'axialEnds' }],
+    connections: [
+      { kind: 'connection', ref: rigidRef(), edgeKind: 'rigid', mountProfile: 'axialEnds' },
+    ],
     entries: [
       { ref: ref('entry', 'block'), definitionRef: blockRef() },
       { ref: ref('entry', 'beam'), definitionRef: beamRef() },
@@ -165,27 +190,40 @@ export function expectedA() {
     compatibility: { catalogRevision: 1, ruleRevision: 2, worldConfigRevision: 3 },
     parts: [
       {
-        kind: 'part', partId: 11,
+        kind: 'part',
+        partId: 11,
         definitionRef: { id: 'qualification:part/beam', revision: 2 },
-        configRevision: 2, configuration: { lengthMeters: 2 },
-        worldFromPart: { positionMeters: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        configRevision: 2,
+        configuration: { lengthMeters: 2 },
+        worldFromPart: {
+          positionMeters: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
         energy: { kind: 'known', value: { chargeJ: 0, capacityJ: 100 } },
         logic: { kind: 'known', value: { enabled: false } },
       },
       {
-        kind: 'part', partId: 12,
+        kind: 'part',
+        partId: 12,
         definitionRef: { id: 'qualification:part/beam', revision: 2 },
-        configRevision: 3, configuration: { lengthMeters: 3 },
-        worldFromPart: { positionMeters: { x: 2, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        configRevision: 3,
+        configuration: { lengthMeters: 3 },
+        worldFromPart: {
+          positionMeters: { x: 2, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
       },
     ],
-    connections: [{
-      kind: 'rigid', connectionId: 31,
-      definitionRef: { id: 'qualification:connection/rigid', revision: 1 },
-      revision: 1,
-      a: { partId: 11, mountKey: 'plusX' },
-      b: { partId: 12, mountKey: 'minusX' },
-    }],
+    connections: [
+      {
+        kind: 'rigid',
+        connectionId: 31,
+        definitionRef: { id: 'qualification:connection/rigid', revision: 1 },
+        revision: 1,
+        a: { partId: 11, mountKey: 'plusX' },
+        b: { partId: 12, mountKey: 'minusX' },
+      },
+    ],
   };
 }
 
@@ -197,17 +235,27 @@ export function expectedB() {
     compatibility: { catalogRevision: 1, ruleRevision: 2, worldConfigRevision: 3 },
     parts: [
       {
-        kind: 'part', partId: 11,
+        kind: 'part',
+        partId: 11,
         definitionRef: { id: 'qualification:part/beam', revision: 2 },
-        configRevision: 2, configuration: { lengthMeters: 2 },
-        worldFromPart: { positionMeters: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        configRevision: 2,
+        configuration: { lengthMeters: 2 },
+        worldFromPart: {
+          positionMeters: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
         logic: { kind: 'unavailable' },
       },
       {
-        kind: 'part', partId: 21,
+        kind: 'part',
+        partId: 21,
         definitionRef: { id: 'qualification:part/block', revision: 1 },
-        configRevision: 1, configuration: {},
-        worldFromPart: { positionMeters: { x: 4, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        configRevision: 1,
+        configuration: {},
+        worldFromPart: {
+          positionMeters: { x: 4, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
       },
     ],
     connections: [],
@@ -220,36 +268,60 @@ export function replacementA() {
     participantId: 1,
     completedTick: 6,
     compatibility: { catalogRevision: 1, ruleRevision: 2, worldConfigRevision: 3 },
-    parts: [{
-      kind: 'part', partId: 11,
-      definitionRef: { id: 'qualification:part/beam', revision: 2 },
-      configRevision: 2, configuration: { lengthMeters: 2 },
-      worldFromPart: { positionMeters: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
-    }],
+    parts: [
+      {
+        kind: 'part',
+        partId: 11,
+        definitionRef: { id: 'qualification:part/beam', revision: 2 },
+        configRevision: 2,
+        configuration: { lengthMeters: 2 },
+        worldFromPart: {
+          positionMeters: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      },
+    ],
     connections: [],
   };
 }
 
-export const privateConfig = (definitionRef = beamRef(), configRevision = 2, configuration = { lengthMeters: 2 }) => ({
-  definitionRef, materialRef: materialRef(), configRevision, configuration,
+export const privateConfig = (
+  definitionRef = beamRef(),
+  configRevision = 2,
+  configuration = { lengthMeters: 2 },
+) => ({
+  definitionRef,
+  materialRef: materialRef(),
+  configRevision,
+  configuration,
 });
 export const privateEdge = (a, b, revision = 1, aMount = 'plusX', bMount = 'minusX') => ({
-  kind: 'rigid', definitionRef: rigidRef(), revision,
-  a: { partId: a, mountKey: aMount }, b: { partId: b, mountKey: bMount },
+  kind: 'rigid',
+  definitionRef: rigidRef(),
+  revision,
+  a: { partId: a, mountKey: aMount },
+  b: { partId: b, mountKey: bMount },
 });
 
 // Trace keys deliberately encode only fixture facts; no production trace API.
 export const policyKey = (participantId, query) => {
   if (query.kind === 'document') return 'allow:' + participantId + ':document';
-  if (query.kind === 'part') return 'allow:' + participantId + ':part:' + query.partId + ':' + query.group;
-  if (query.kind === 'connection') return 'allow:' + participantId + ':connection:' + query.connectionId;
-  if (query.kind === 'definition') return 'allow:' + participantId + ':definition:' + query.ref.id + '@' + query.ref.revision;
+  if (query.kind === 'part')
+    return 'allow:' + participantId + ':part:' + query.partId + ':' + query.group;
+  if (query.kind === 'connection')
+    return 'allow:' + participantId + ':connection:' + query.connectionId;
+  if (query.kind === 'definition')
+    return 'allow:' + participantId + ':definition:' + query.ref.id + '@' + query.ref.revision;
   throw new Error('unexpected policy query');
 };
 export const inboundKey = (ref) => 'possess:' + ref.id + '@' + ref.revision;
 export const lookupKey = (role, ref) => 'lookup:' + role + ':' + ref.id + '@' + ref.revision;
 
-export function fixture({ rosterIds = [1, 2], definitions = catalogInput(), allAllowed = false } = {}) {
+export function fixture({
+  rosterIds = [1, 2],
+  definitions = catalogInput(),
+  allAllowed = false,
+} = {}) {
   const roster = ok(createParticipantRegistry(rosterIds));
   const actualCatalog = ok(createCatalog(definitions));
   const trace = [];
@@ -266,10 +338,17 @@ export function fixture({ rosterIds = [1, 2], definitions = catalogInput(), allA
       [12, privateConfig(beamRef(), 3, { lengthMeters: 3 })],
       [21, privateConfig(blockRef(), 1, {})],
     ]),
-    poses: new Map([[11, pose()], [12, pose(2)], [21, pose(4)]]),
+    poses: new Map([
+      [11, pose()],
+      [12, pose(2)],
+      [21, pose(4)],
+    ]),
     energy: new Map([[11, knownEnergy()]]),
     logic: new Map([[11, knownLogic()]]),
-    connections: new Map([[31, privateEdge(11, 12)], [32, privateEdge(12, 21, 2)]]),
+    connections: new Map([
+      [31, privateEdge(11, 12)],
+      [32, privateEdge(12, 21, 2)],
+    ]),
   };
   let forbiddenCalls = 0;
   const privateMemory = { value: MEMORY };
@@ -308,8 +387,12 @@ export function fixture({ rosterIds = [1, 2], definitions = catalogInput(), allA
     readConnection(value) {
       return invoke(lookupKey('connection', value), () => actualCatalog.readConnection(value));
     },
-    get manifest() { return forbiddenAccess('forbidden:manifest'); },
-    readEntry() { return forbiddenAccess('forbidden:readEntry'); },
+    get manifest() {
+      return forbiddenAccess('forbidden:manifest');
+    },
+    readEntry() {
+      return forbiddenAccess('forbidden:readEntry');
+    },
   };
   const sources = {
     expectedCompatibility: compatibility(),
@@ -317,17 +400,37 @@ export function fixture({ rosterIds = [1, 2], definitions = catalogInput(), allA
     allows(actor, query) {
       const key = policyKey(actor, query);
       check(frozen(query), 'query is not frozen');
-      return invoke(key, () => decisions.has(key) ? decisions.get(key) : defaultDecision(actor, query));
+      return invoke(key, () =>
+        decisions.has(key) ? decisions.get(key) : defaultDecision(actor, query),
+      );
     },
-    readHeader() { return invoke('read:header', () => facts.header); },
-    enumeratePartIds() { return invoke('read:partIds', () => facts.partIds); },
-    enumerateConnectionIds() { return invoke('read:connectionIds', () => facts.connectionIds); },
-    readPartDefinitionConfig(id) { return invoke('read:config:' + id, () => facts.configs.get(id)); },
-    readPartPose(id) { return invoke('read:pose:' + id, () => facts.poses.get(id)); },
-    readEnergy(id) { return invoke('read:energy:' + id, () => facts.energy.get(id)); },
-    readLogic(id) { return invoke('read:logic:' + id, () => facts.logic.get(id)); },
-    readConnection(id) { return invoke('read:connection:' + id, () => facts.connections.get(id)); },
-    get privateMemory() { return forbiddenAccess('forbidden:memory'); },
+    readHeader() {
+      return invoke('read:header', () => facts.header);
+    },
+    enumeratePartIds() {
+      return invoke('read:partIds', () => facts.partIds);
+    },
+    enumerateConnectionIds() {
+      return invoke('read:connectionIds', () => facts.connectionIds);
+    },
+    readPartDefinitionConfig(id) {
+      return invoke('read:config:' + id, () => facts.configs.get(id));
+    },
+    readPartPose(id) {
+      return invoke('read:pose:' + id, () => facts.poses.get(id));
+    },
+    readEnergy(id) {
+      return invoke('read:energy:' + id, () => facts.energy.get(id));
+    },
+    readLogic(id) {
+      return invoke('read:logic:' + id, () => facts.logic.get(id));
+    },
+    readConnection(id) {
+      return invoke('read:connection:' + id, () => facts.connections.get(id));
+    },
+    get privateMemory() {
+      return forbiddenAccess('forbidden:memory');
+    },
   };
   function compatibilitySources(participantId = 1) {
     return {
@@ -337,14 +440,26 @@ export function fixture({ rosterIds = [1, 2], definitions = catalogInput(), allA
       allowsDefinition(value) {
         const key = inboundKey(value);
         check(frozen(value), 'definition permission ref is not frozen');
-        return invoke(key, () => inboundDecisions.has(key) ? inboundDecisions.get(key) : true);
+        return invoke(key, () => (inboundDecisions.has(key) ? inboundDecisions.get(key) : true));
       },
     };
   }
   return {
-    roster, facts, sources, catalog, actualCatalog, compatibilitySources,
-    trace, decisions, inboundDecisions, hooks, forbidden, privateMemory,
-    clearTrace: () => { trace.length = 0; },
+    roster,
+    facts,
+    sources,
+    catalog,
+    actualCatalog,
+    compatibilitySources,
+    trace,
+    decisions,
+    inboundDecisions,
+    hooks,
+    forbidden,
+    privateMemory,
+    clearTrace: () => {
+      trace.length = 0;
+    },
     noForbidden: () => check(forbiddenCalls === 0, 'forbidden capability was accessed'),
     counts: () => ({
       policy: trace.filter((key) => key.startsWith('allow:')).length,
@@ -376,27 +491,55 @@ export function ringFixture() {
 
 // Fixed trace oracle for S011, not calculated from the source or projector.
 export const TRACE_A = Object.freeze([
-  'allow:1:document', 'read:header', 'read:partIds', 'read:connectionIds',
-  'allow:1:part:11:identity', 'allow:1:part:11:definitionConfig', 'allow:1:part:11:pose',
-  'read:config:11', 'allow:1:definition:qualification:part/beam@2',
+  'allow:1:document',
+  'read:header',
+  'read:partIds',
+  'read:connectionIds',
+  'allow:1:part:11:identity',
+  'allow:1:part:11:definitionConfig',
+  'allow:1:part:11:pose',
+  'read:config:11',
+  'allow:1:definition:qualification:part/beam@2',
   'allow:1:definition:qualification:material/test-solid@1',
-  'lookup:part:qualification:part/beam@2', 'lookup:material:qualification:material/test-solid@1',
-  'read:pose:11', 'allow:1:part:11:energyCategory', 'allow:1:part:11:energyValue',
-  'read:energy:11', 'allow:1:part:11:logicCategory', 'allow:1:part:11:logicValue', 'read:logic:11',
-  'allow:1:part:12:identity', 'allow:1:part:12:definitionConfig', 'allow:1:part:12:pose',
-  'read:config:12', 'allow:1:definition:qualification:part/beam@2',
+  'lookup:part:qualification:part/beam@2',
+  'lookup:material:qualification:material/test-solid@1',
+  'read:pose:11',
+  'allow:1:part:11:energyCategory',
+  'allow:1:part:11:energyValue',
+  'read:energy:11',
+  'allow:1:part:11:logicCategory',
+  'allow:1:part:11:logicValue',
+  'read:logic:11',
+  'allow:1:part:12:identity',
+  'allow:1:part:12:definitionConfig',
+  'allow:1:part:12:pose',
+  'read:config:12',
+  'allow:1:definition:qualification:part/beam@2',
   'allow:1:definition:qualification:material/test-solid@1',
-  'lookup:part:qualification:part/beam@2', 'lookup:material:qualification:material/test-solid@1',
-  'read:pose:12', 'allow:1:part:12:energyCategory', 'allow:1:part:12:logicCategory',
+  'lookup:part:qualification:part/beam@2',
+  'lookup:material:qualification:material/test-solid@1',
+  'read:pose:12',
+  'allow:1:part:12:energyCategory',
+  'allow:1:part:12:logicCategory',
   'allow:1:part:21:identity',
-  'allow:1:connection:31', 'read:connection:31',
+  'allow:1:connection:31',
+  'read:connection:31',
   'allow:1:definition:qualification:connection/rigid@1',
   'lookup:connection:qualification:connection/rigid@1',
-  'allow:1:connection:32', 'read:connection:32',
+  'allow:1:connection:32',
+  'read:connection:32',
 ]);
 
 export const RING_IDS = Object.freeze([11, 12, 13, 14, 15, 16, 17, 18]);
-export const RING_EDGES = Object.freeze([
-  [31, 11, 12], [32, 12, 13], [33, 13, 14], [34, 14, 15],
-  [35, 15, 16], [36, 16, 17], [37, 17, 18], [38, 18, 11],
-].map((edge) => Object.freeze(edge)));
+export const RING_EDGES = Object.freeze(
+  [
+    [31, 11, 12],
+    [32, 12, 13],
+    [33, 13, 14],
+    [34, 14, 15],
+    [35, 15, 16],
+    [36, 16, 17],
+    [37, 17, 18],
+    [38, 18, 11],
+  ].map((edge) => Object.freeze(edge)),
+);

@@ -1,7 +1,4 @@
-import {
-  pinScopedCompatibilitySources,
-  prepareLimitedDocument,
-} from './prepareLimitedDocument';
+import { pinScopedCompatibilitySources, prepareLimitedDocument } from './prepareLimitedDocument';
 import type {
   iLimitedCandidate,
   iScopedCompatibilitySources,

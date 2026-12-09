@@ -38,11 +38,16 @@ export interface iScopedDocumentClosure {
 // Logical retained charge, not measured heap or encoded network frame size.
 export function scopedDocumentCharge(parts: number, connections: number): number | undefined {
   if (
-    !Number.isSafeInteger(parts) || parts < 0 || parts > SCOPED_MAX_PARTS ||
-    !Number.isSafeInteger(connections) || connections < 0 || connections > SCOPED_MAX_CONNECTIONS
-  ) return undefined;
-  const charge = SCOPED_HEADER_CHARGE + parts * SCOPED_PART_CHARGE +
-    connections * SCOPED_CONNECTION_CHARGE;
+    !Number.isSafeInteger(parts) ||
+    parts < 0 ||
+    parts > SCOPED_MAX_PARTS ||
+    !Number.isSafeInteger(connections) ||
+    connections < 0 ||
+    connections > SCOPED_MAX_CONNECTIONS
+  )
+    return undefined;
+  const charge =
+    SCOPED_HEADER_CHARGE + parts * SCOPED_PART_CHARGE + connections * SCOPED_CONNECTION_CHARGE;
   return Number.isSafeInteger(charge) && charge <= SCOPED_MAX_CHARGE ? charge : undefined;
 }
 
@@ -68,8 +73,8 @@ export function createScopedDocumentClosure(): iScopedDocumentClosure {
     const part = copyScopedPart(input);
     if (!part || parts.has(part.partId)) return false;
     const keys = new Set(mounts);
-    if (mounts.length !== 2 || keys.size !== 2 ||
-        !keys.has('minusX') || !keys.has('plusX')) return false;
+    if (mounts.length !== 2 || keys.size !== 2 || !keys.has('minusX') || !keys.has('plusX'))
+      return false;
     parts.set(part.partId, { part, mounts: keys, occupied: new Set() });
     return true;
   }
@@ -80,15 +85,21 @@ export function createScopedDocumentClosure(): iScopedDocumentClosure {
 
   function freeEndpoint(endpoint: iScopedEndpoint): boolean {
     const part = parts.get(endpoint.partId);
-    return part !== undefined && part.mounts.has(endpoint.mountKey) &&
-      !part.occupied.has(endpoint.mountKey);
+    return (
+      part !== undefined &&
+      part.mounts.has(endpoint.mountKey) &&
+      !part.occupied.has(endpoint.mountKey)
+    );
   }
 
   function canIncludeConnection(connection: iScopedConnection): boolean {
-    return connections.size < SCOPED_MAX_CONNECTIONS &&
+    return (
+      connections.size < SCOPED_MAX_CONNECTIONS &&
       !connections.has(connection.connectionId) &&
       connection.a.partId !== connection.b.partId &&
-      freeEndpoint(connection.a) && freeEndpoint(connection.b);
+      freeEndpoint(connection.a) &&
+      freeEndpoint(connection.b)
+    );
   }
 
   function addConnection(input: iScopedConnection): boolean {
@@ -107,10 +118,12 @@ export function createScopedDocumentClosure(): iScopedDocumentClosure {
   function finish(header: iScopedHeader): iScopedDocument | undefined {
     const charge = scopedDocumentCharge(parts.size, connections.size);
     if (charge === undefined) return undefined;
-    const sortedParts = Object.freeze([...parts.values()].map((item) => item.part)
-      .sort((a, b) => a.partId - b.partId));
-    const sortedConnections = Object.freeze([...connections.values()]
-      .sort((a, b) => a.connectionId - b.connectionId));
+    const sortedParts = Object.freeze(
+      [...parts.values()].map((item) => item.part).sort((a, b) => a.partId - b.partId),
+    );
+    const sortedConnections = Object.freeze(
+      [...connections.values()].sort((a, b) => a.connectionId - b.connectionId),
+    );
 
     // Recheck local closure from the owned final set, without callbacks,
     // policy reads, catalog reads or a traversal of any hidden graph.
@@ -148,8 +161,10 @@ export function createScopedDocumentClosure(): iScopedDocumentClosure {
     // Reserve delimiters for up to seven commas in each bounded array.
     const delimiters = SCOPED_MAX_PARTS - 1 + SCOPED_MAX_CONNECTIONS - 1;
     if (!fits(empty, SCOPED_HEADER_CHARGE - delimiters)) return undefined;
-    if (sortedParts.some((part) => !fits(part, SCOPED_PART_CHARGE)) ||
-        sortedConnections.some((connection) => !fits(connection, SCOPED_CONNECTION_CHARGE)))
+    if (
+      sortedParts.some((part) => !fits(part, SCOPED_PART_CHARGE)) ||
+      sortedConnections.some((connection) => !fits(connection, SCOPED_CONNECTION_CHARGE))
+    )
       return undefined;
     const document: iScopedDocument = Object.freeze({
       ...checked.header,

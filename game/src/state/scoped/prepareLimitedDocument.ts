@@ -31,8 +31,7 @@ export function pinScopedCompatibilitySources(
 ): iScopedCompatibilitySources {
   const participantId = sources.participantId;
   const expectedCompatibility = copyScopedCompatibility(sources.expectedCompatibility);
-  if (!isDefinitionRevision(participantId) || !expectedCompatibility)
-    return scopedIntegrityFault();
+  if (!isDefinitionRevision(participantId) || !expectedCompatibility) return scopedIntegrityFault();
 
   const catalog = sources.catalog;
   const revision = catalog.revision;
@@ -122,7 +121,5 @@ export function prepareLimitedDocument(
   // Finish only with independently copied owned data. No second permission
   // or catalog read, no partial result, and no mutation of a previous root.
   const document = closure.finish(candidate.header);
-  return document
-    ? Object.freeze({ kind: 'ok', value: document })
-    : invalidState();
+  return document ? Object.freeze({ kind: 'ok', value: document }) : invalidState();
 }

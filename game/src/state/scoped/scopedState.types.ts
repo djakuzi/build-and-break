@@ -21,8 +21,7 @@ export interface iScopedHeader {
 }
 
 type tAvailableFact<T> =
-  | { readonly kind: 'known'; readonly value: T }
-  | { readonly kind: 'unavailable' };
+  { readonly kind: 'known'; readonly value: T } | { readonly kind: 'unavailable' };
 
 export type tScopedEnergy = tAvailableFact<{
   readonly chargeJ: number;
