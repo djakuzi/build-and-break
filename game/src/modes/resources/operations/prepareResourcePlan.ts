@@ -4,7 +4,11 @@ import {
   readDefinitionArray,
   readDefinitionRecord,
 } from '../../../definitions/validation/validateDefinition';
-import type { iResourceAccount, tResourcePolicy, tResourceResult } from '../account/resourceAccount.types';
+import type {
+  iResourceAccount,
+  tResourcePolicy,
+  tResourceResult,
+} from '../account/resourceAccount.types';
 import { acceptResource, isResourceUnits, rejectResource } from '../account/resourceAccount.types';
 import type { iResourcePlan } from './resourcePlan.types';
 
@@ -21,8 +25,13 @@ export function prepareResourcePlan(
   if (!isDefinitionRevision(scheduleRevision)) return rejectResource('invalidValue');
   const supplied = readDefinitionArray(prices, 1, 16);
   if (supplied.kind === 'rejected')
-    return rejectResource(supplied.reason === 'capacity' ? 'capacity' :
-      supplied.reason === 'invalidValue' ? 'invalidValue' : 'invalidShape');
+    return rejectResource(
+      supplied.reason === 'capacity'
+        ? 'capacity'
+        : supplied.reason === 'invalidValue'
+          ? 'invalidValue'
+          : 'invalidShape',
+    );
 
   let totalCostUnits = 0;
   for (const input of supplied.value) {
@@ -60,11 +69,13 @@ export function prepareResourcePlan(
     revision,
     policy,
   });
-  return acceptResource(Object.freeze({
-    participantId: account.participantId,
-    expectedRevision,
-    scheduleRevision,
-    totalCostUnits,
-    nextAccount,
-  }));
+  return acceptResource(
+    Object.freeze({
+      participantId: account.participantId,
+      expectedRevision,
+      scheduleRevision,
+      totalCostUnits,
+      nextAccount,
+    }),
+  );
 }
