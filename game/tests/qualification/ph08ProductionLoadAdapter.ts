@@ -40,10 +40,7 @@ function revision(value: unknown): value is number {
 }
 
 /** Graph admission is genuine PH05 production code, never a fabricated registry. */
-export function prepareProductionFixture(
-  partIds: readonly unknown[],
-  edges: readonly unknown[],
-) {
+export function prepareProductionFixture(partIds: readonly unknown[], edges: readonly unknown[]) {
   return prepareRigidGroupChange(
     createRigidGroupRegistry(),
     {
@@ -63,8 +60,11 @@ export { evaluateStructuralLoads };
 function compatible(result: tStructuralLoadResult): LegacyResult {
   if (result.kind === 'ok') return result;
   const reason =
-    result.reason === 'stale' ? 'revision' :
-    result.reason === 'unsupported' ? 'dof' : result.reason;
+    result.reason === 'stale'
+      ? 'revision'
+      : result.reason === 'unsupported'
+        ? 'dof'
+        : result.reason;
   return Object.freeze({
     kind: result.kind === 'rejected' ? 'invalid' : 'uncertain',
     stage: 'evaluation',
@@ -104,11 +104,7 @@ function solveFixture(input: unknown, provenance: tLoadProvenance): LegacyResult
   if (built.kind !== 'ok') return invalid('graph', built.reason);
 
   const group = built.state.groups[0];
-  if (
-    built.state.groups.length !== 1 ||
-    !group ||
-    group.memberIds.length !== partIds.length
-  )
+  if (built.state.groups.length !== 1 || !group || group.memberIds.length !== partIds.length)
     return invalid('group', 'single complete rigid group required');
 
   // Use the real registry revision. Preserve a deliberate mismatch, rather than
