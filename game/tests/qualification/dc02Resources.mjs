@@ -24,12 +24,25 @@ const fixture = () => ({
     {
       kind: 'part',
       ref: ref('part', 'beam', 2),
-      geometry: { kind: 'enumeratedLengthCuboid', lengthChoicesMeters: [1, 2, 3], defaultLengthMeters: 2, widthMeters: 0.5, heightMeters: 0.5 },
+      geometry: {
+        kind: 'enumeratedLengthCuboid',
+        lengthChoicesMeters: [1, 2, 3],
+        defaultLengthMeters: 2,
+        widthMeters: 0.5,
+        heightMeters: 0.5,
+      },
       materialRef: materialRef(),
       mountProfile: 'axialEnds',
     },
   ],
-  connections: [{ kind: 'connection', ref: ref('connection', 'rigid'), edgeKind: 'rigid', mountProfile: 'axialEnds' }],
+  connections: [
+    {
+      kind: 'connection',
+      ref: ref('connection', 'rigid'),
+      edgeKind: 'rigid',
+      mountProfile: 'axialEnds',
+    },
+  ],
   entries: [
     { ref: ref('entry', 'block'), definitionRef: ref('part', 'block') },
     { ref: ref('entry', 'beam'), definitionRef: ref('part', 'beam', 2) },
@@ -37,51 +50,76 @@ const fixture = () => ({
   ],
 });
 const finite = (participantId = 1, spentUnits = 0, revision = 1, limitUnits = 25) => ({
-  participantId, revision, policy: { kind: 'finiteConstructionBudget', limitUnits, spentUnits },
+  participantId,
+  revision,
+  policy: { kind: 'finiteConstructionBudget', limitUnits, spentUnits },
 });
 const unlimited = (participantId = 1, revision = 1) => ({
-  participantId, revision, policy: { kind: 'unlimitedConstruction' },
+  participantId,
+  revision,
+  policy: { kind: 'unlimitedConstruction' },
 });
-const scheduleInput = () => ({ revision: 1, blockUnits: 10, beamUnitsPerMeter: 4, rigidConnectionUnits: 3 });
+const scheduleInput = () => ({
+  revision: 1,
+  blockUnits: 10,
+  beamUnitsPerMeter: 4,
+  rigidConnectionUnits: 3,
+});
 const block = () => ({ kind: 'create', entryRef: ref('entry', 'block'), configuration: {} });
 const beam = (lengthMeters) => ({
-  kind: 'create', entryRef: ref('entry', 'beam'),
+  kind: 'create',
+  entryRef: ref('entry', 'beam'),
   configuration: lengthMeters === undefined ? {} : { lengthMeters },
 });
 const rigid = () => ({ kind: 'connect', entryRef: ref('entry', 'rigid') });
 const resize = (before, after) => ({
-  kind: 'reconfigure', entryRef: ref('entry', 'beam'),
-  previousConfiguration: { lengthMeters: before }, nextConfiguration: { lengthMeters: after },
+  kind: 'reconfigure',
+  entryRef: ref('entry', 'beam'),
+  previousConfiguration: { lengthMeters: before },
+  nextConfiguration: { lengthMeters: after },
 });
 const price = (costUnits, scheduleRevision = 1) => ({ scheduleRevision, costUnits });
-const require = (condition, label) => { if (!condition) throw Error(label); };
+const require = (condition, label) => {
+  if (!condition) throw Error(label);
+};
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
   if (value !== null && typeof value === 'object')
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, canonical(value[key])]),
+    );
   return value;
 }
 const equal = (actual, expected, label) =>
-  require(JSON.stringify(canonical(actual)) === JSON.stringify(canonical(expected)),
-    label + ': ' + JSON.stringify(actual));
+  require(JSON.stringify(canonical(actual)) === JSON.stringify(canonical(expected)), label +
+    ': ' +
+    JSON.stringify(actual));
 function frozen(value) {
-  return value === null || typeof value !== 'object' ||
-    (Object.isFrozen(value) && Object.values(value).every(frozen));
+  return (
+    value === null ||
+    typeof value !== 'object' ||
+    (Object.isFrozen(value) && Object.values(value).every(frozen))
+  );
 }
 function ok(result) {
-  require(result.kind === 'ok' && Object.hasOwn(result, 'value'), 'expected ok: ' + JSON.stringify(result));
+  require(result.kind === 'ok' && Object.hasOwn(result, 'value'), 'expected ok: ' +
+    JSON.stringify(result));
   require(Object.isFrozen(result), 'mutable result');
   return result.value;
 }
 function reject(result, reason) {
   equal(result, { kind: 'rejected', reason }, 'exact rejection');
-  require(!Object.hasOwn(result, 'value') && Object.isFrozen(result), 'rejection published value or mutable');
+  require(!Object.hasOwn(result, 'value') &&
+    Object.isFrozen(result), 'rejection published value or mutable');
 }
 const catalog = () => ok(createCatalog(fixture()));
 const schedule = (input = scheduleInput()) => ok(validateResourceCostSchedule(input));
 const registry = (members = [1, 2], accounts = [finite(1), finite(2)]) =>
   ok(createResourceAccountRegistry(members, accounts));
-const account = (input = finite()) => ok(registry([input.participantId], [input]).readAccount(input.participantId));
+const account = (input = finite()) =>
+  ok(registry([input.participantId], [input]).readAccount(input.participantId));
 
 function priced(intent, input = scheduleInput()) {
   const c = catalog();
@@ -89,7 +127,8 @@ function priced(intent, input = scheduleInput()) {
   const before = JSON.stringify(c.manifest);
   const scheduleBefore = JSON.stringify(s);
   const result = resolveOperationCost(c, s, intent);
-  require(JSON.stringify(c.manifest) === before && JSON.stringify(s) === scheduleBefore, 'pricing mutated owner facts');
+  require(JSON.stringify(c.manifest) === before &&
+    JSON.stringify(s) === scheduleBefore, 'pricing mutated owner facts');
   return result;
 }
 function expectPrice(intent, expected, input = scheduleInput()) {
@@ -106,14 +145,23 @@ function plan(current, prices, expectedRevision = current.revision, scheduleRevi
 }
 function expectPlan(current, prices, total, next, remaining) {
   const result = ok(plan(current, prices));
-  equal(result, {
-    participantId: current.participantId, expectedRevision: current.revision,
-    scheduleRevision: 1, totalCostUnits: total, nextAccount: next,
-  }, 'plan oracle');
-  require(frozen(result) && result.nextAccount !== current &&
+  equal(
+    result,
+    {
+      participantId: current.participantId,
+      expectedRevision: current.revision,
+      scheduleRevision: 1,
+      totalCostUnits: total,
+      nextAccount: next,
+    },
+    'plan oracle',
+  );
+  require(frozen(result) &&
+    result.nextAccount !== current &&
     result.nextAccount.policy !== current.policy, 'candidate ownership');
   if (remaining !== undefined)
-    require(result.nextAccount.policy.limitUnits - result.nextAccount.policy.spentUnits === remaining, 'remaining oracle');
+    require(result.nextAccount.policy.limitUnits - result.nextAccount.policy.spentUnits ===
+      remaining, 'remaining oracle');
   return result.nextAccount;
 }
 function sequence(start) {
@@ -128,8 +176,13 @@ export function run() {
   const cases = [];
   const failures = [];
   const test = (id, name, fn) => {
-    try { fn(); cases.push({ id, name, pass: true }); }
-    catch (error) { cases.push({ id, name, pass: false }); failures.push({ id, error: String(error) }); }
+    try {
+      fn();
+      cases.push({ id, name, pass: true });
+    } catch (error) {
+      cases.push({ id, name, pass: false });
+      failures.push({ id, error: String(error) });
+    }
   };
   const registryReject = (id, name, reason, roster, accounts) =>
     test(id, name, () => reject(createResourceAccountRegistry(roster, accounts), reason));
@@ -159,9 +212,12 @@ export function run() {
     reject(r.readAccount(2), 'missingAccount');
   });
   test('R04', 'input isolation and freeze', () => {
-    const ids = [1, 2], supplied = [finite(), finite(2)];
+    const ids = [1, 2],
+      supplied = [finite(), finite(2)];
     const r = registry(ids, supplied);
-    ids[0] = 3; supplied[0].policy.spentUnits = 10; supplied[1].revision = 7;
+    ids[0] = 3;
+    supplied[0].policy.spentUnits = 10;
+    supplied[1].revision = 7;
     equal(r.accounts, [finite(), finite(2)], 'retained snapshot');
     require(frozen(r) && frozen(ok(r.readAccount(1))), 'mutable registry');
   });
@@ -176,22 +232,40 @@ export function run() {
     reject(createResourceAccountRegistry([1], [finite(1, -1)]), 'invalidValue');
     reject(createResourceAccountRegistry([1], [finite(1, 0, 1, 25.5)]), 'invalidValue');
   });
-  registryReject('R13', 'unlimited extra spent', 'invalidShape', [1], [{
-    ...unlimited(), policy: { kind: 'unlimitedConstruction', spentUnits: 0 },
-  }]);
+  registryReject(
+    'R13',
+    'unlimited extra spent',
+    'invalidShape',
+    [1],
+    [
+      {
+        ...unlimited(),
+        policy: { kind: 'unlimitedConstruction', spentUnits: 0 },
+      },
+    ],
+  );
   registryReject('R14', 'zero account revision', 'invalidValue', [1], [finite(1, 0, 0)]);
   test('R15', 'sparse accounts', () => {
-    const a = [finite(), finite(2)]; delete a[0];
+    const a = [finite(), finite(2)];
+    delete a[0];
     reject(createResourceAccountRegistry([1, 2], a), 'invalidShape');
   });
   test('R16', 'account accessor not invoked', () => {
-    const a = finite(); let calls = 0;
-    Object.defineProperty(a, 'policy', { enumerable: true, get() { calls++; throw Error('getter'); } });
+    const a = finite();
+    let calls = 0;
+    Object.defineProperty(a, 'policy', {
+      enumerable: true,
+      get() {
+        calls++;
+        throw Error('getter');
+      },
+    });
     reject(createResourceAccountRegistry([1], [a]), 'invalidShape');
     require(calls === 0, 'getter called');
   });
   test('R17', 'schedule copy and freeze', () => {
-    const input = scheduleInput(); const s = schedule(input);
+    const input = scheduleInput();
+    const s = schedule(input);
     input.beamUnitsPerMeter = 999;
     equal(s, scheduleInput(), 'schedule alias');
     require(frozen(s), 'mutable schedule');
@@ -207,19 +281,30 @@ export function run() {
   priceCase('R26', 'positive resize difference', resize(2, 3), 4);
   priceCase('R27', 'no negative resize credit', resize(3, 1), 0);
   test('R28', 'remove and disconnect zero', () => {
-    expectPrice({ kind: 'remove' }, 0); expectPrice({ kind: 'disconnect' }, 0);
+    expectPrice({ kind: 'remove' }, 0);
+    expectPrice({ kind: 'disconnect' }, 0);
   });
   priceReject('R29', 'caller price field', 'invalidShape', { ...block(), costUnits: 0 });
-  priceReject('R30', 'stale beam entry', 'definitionRejected', { ...beam(2), entryRef: ref('entry', 'beam', 2) });
-  priceReject('R31', 'rigid entry in create', 'unsupportedKind', { ...block(), entryRef: ref('entry', 'rigid') });
+  priceReject('R30', 'stale beam entry', 'definitionRejected', {
+    ...beam(2),
+    entryRef: ref('entry', 'beam', 2),
+  });
+  priceReject('R31', 'rigid entry in create', 'unsupportedKind', {
+    ...block(),
+    entryRef: ref('entry', 'rigid'),
+  });
   priceReject('R32', 'unlisted beam length', 'definitionRejected', beam(1.5));
-  priceReject('R33', 'price product overflow', 'overflow', beam(3), { ...scheduleInput(), beamUnitsPerMeter: M });
+  priceReject('R33', 'price product overflow', 'overflow', beam(3), {
+    ...scheduleInput(),
+    beamUnitsPerMeter: M,
+  });
   priceCase('R34', 'maximum safe price', beam(1), M, { ...scheduleInput(), beamUnitsPerMeter: M });
   priceReject('R35', 'unsupported pricing kind', 'unsupportedKind', { kind: 'repair' });
   priceReject('R36', 'invalid previous config', 'definitionRejected', resize(1.5, 1));
 
   test('R37', 'finite expenditure sequence', () => {
-    const start = account(); equal(sequence(start), finite(1, 25, 5), 'end state');
+    const start = account();
+    equal(sequence(start), finite(1, 25, 5), 'end state');
     equal(start, finite(), 'initial account changed');
   });
   test('R38', 'insufficient funds after sequence', () => {
@@ -233,7 +318,8 @@ export function run() {
     expectPlan(current, [expectPrice({ kind: 'remove' }, 0)], 0, finite(1, 25, 5), 0);
   });
   test('R40', 'participant isolation', () => {
-    const r = registry(); sequence(ok(r.readAccount(1)));
+    const r = registry();
+    sequence(ok(r.readAccount(1)));
     equal(ok(r.readAccount(1)), finite(), 'registry was mutated');
     const other = ok(r.readAccount(2));
     equal(other, finite(2), 'other participant changed');
@@ -241,28 +327,54 @@ export function run() {
   });
   test('R41', 'batch insufficient', () => {
     const a = account();
-    reject(plan(a, [expectPrice(block(), 10), expectPrice(block(), 10), expectPrice(beam(2), 8)]), 'insufficientBudget');
+    reject(
+      plan(a, [expectPrice(block(), 10), expectPrice(block(), 10), expectPrice(beam(2), 8)]),
+      'insufficientBudget',
+    );
     equal(a, finite(), 'partial debit');
   });
   test('R42', 'batch aggregate success', () =>
-    expectPlan(account(), [expectPrice(block(), 10), expectPrice(block(), 10), expectPrice(rigid(), 3)], 23, finite(1, 23, 2), 2));
+    expectPlan(
+      account(),
+      [expectPrice(block(), 10), expectPrice(block(), 10), expectPrice(rigid(), 3)],
+      23,
+      finite(1, 23, 2),
+      2,
+    ),
+  );
   test('R43', 'stale account revision', () =>
-    reject(plan(account(finite(1, 10, 2)), [price(3)], 1), 'revisionMismatch'));
+    reject(plan(account(finite(1, 10, 2)), [price(3)], 1), 'revisionMismatch'),
+  );
   test('R44', 'mixed schedule revision', () =>
-    reject(plan(account(), [price(10), price(3, 2)]), 'revisionMismatch'));
+    reject(plan(account(), [price(10), price(3, 2)]), 'revisionMismatch'),
+  );
   test('R45', 'batch overflow even unlimited', () =>
-    reject(plan(account(unlimited()), [price(M), price(1)]), 'overflow'));
+    reject(plan(account(unlimited()), [price(M), price(1)]), 'overflow'),
+  );
   test('R46', 'exhausted account revision', () =>
-    reject(plan(account(finite(1, 0, M)), [price(10)]), 'overflow'));
+    reject(plan(account(finite(1, 0, M)), [price(10)]), 'overflow'),
+  );
   test('R47', 'unlimited aggregate', () =>
-    expectPlan(account(unlimited()), [price(10), price(10), price(3)], 23, unlimited()));
+    expectPlan(account(unlimited()), [price(10), price(10), price(3)], 23, unlimited()),
+  );
   test('R48', 'batch capacity and empty', () => {
-    const a = account(); const prices = Array.from({ length: 17 }, () => price(0));
+    const a = account();
+    const prices = Array.from({ length: 17 }, () => price(0));
     let calls = 0;
-    Object.defineProperty(prices, '0', { enumerable: true, get() { calls++; throw Error('getter'); } });
+    Object.defineProperty(prices, '0', {
+      enumerable: true,
+      get() {
+        calls++;
+        throw Error('getter');
+      },
+    });
     reject(plan(a, prices), 'capacity');
     require(calls === 0, 'oversize array traversed');
     reject(plan(a, []), 'invalidValue');
   });
-  return { status: cases.length === 48 && failures.length === 0 ? 'PASS' : 'FAIL', cases, failures };
+  return {
+    status: cases.length === 48 && failures.length === 0 ? 'PASS' : 'FAIL',
+    cases,
+    failures,
+  };
 }
