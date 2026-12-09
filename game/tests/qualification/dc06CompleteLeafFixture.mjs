@@ -105,13 +105,16 @@ export function reflectionTrap() {
     throw new Error('forbidden input reflection');
   };
   return {
-    value: new Proxy({}, {
-      get: fail,
-      getPrototypeOf: fail,
-      ownKeys: fail,
-      getOwnPropertyDescriptor: fail,
-      has: fail,
-    }),
+    value: new Proxy(
+      {},
+      {
+        get: fail,
+        getPrototypeOf: fail,
+        ownKeys: fail,
+        getOwnPropertyDescriptor: fail,
+        has: fail,
+      },
+    ),
     count: () => reads,
   };
 }
@@ -141,9 +144,15 @@ export const blockEntry = () => ref('qualification:entry/block');
 export const beamEntry = () => ref('qualification:entry/beam');
 export const rigidEntry = () => ref('qualification:entry/rigid');
 export const longPartRef = () =>
-  ref('qualification:part/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx', MAX);
+  ref(
+    'qualification:part/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx',
+    MAX,
+  );
 export const longMaterialRef = () =>
-  ref('qualification:material/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvw', MAX);
+  ref(
+    'qualification:material/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvw',
+    MAX,
+  );
 
 export function catalogInput(variant = 'base') {
   const beamRevision = variant === 'staleBeam' ? 3 : 2;
@@ -172,7 +181,9 @@ export function catalogInput(variant = 'base') {
         },
       },
     ],
-    connections: [{ kind: 'connection', ref: rigidRef(), edgeKind: 'rigid', mountProfile: 'axialEnds' }],
+    connections: [
+      { kind: 'connection', ref: rigidRef(), edgeKind: 'rigid', mountProfile: 'axialEnds' },
+    ],
     entries: [
       { ref: blockEntry(), definitionRef: blockRef() },
       { ref: beamEntry(), definitionRef: beamRef(beamRevision) },
@@ -268,7 +279,9 @@ export function catalogFixture(variant = 'base', scope = 'blueprint') {
   const overrides = new Map();
   const propertyOverrides = new Map();
   const permitted = new Set(
-    scope === 'blueprint' ? ['readPart', 'readMaterial', 'readConnection'] : ['revision', 'readEntry'],
+    scope === 'blueprint'
+      ? ['readPart', 'readMaterial', 'readConnection']
+      : ['revision', 'readEntry'],
   );
   const target = {};
   const catalog = new Proxy(target, {
@@ -287,9 +300,7 @@ export function catalogFixture(variant = 'base', scope = 'blueprint') {
         check(this === catalog, 'catalog receiver changed');
         const label = lookupKey(key, reference);
         trace.push(label);
-        return overrides.has(label)
-          ? overrides.get(label)(reference)
-          : actual[key](reference);
+        return overrides.has(label) ? overrides.get(label)(reference) : actual[key](reference);
       };
     },
   });
@@ -358,14 +369,20 @@ export function expectedA() {
         definitionRef: { id: 'qualification:part/beam', revision: 2 },
         materialRef: { id: 'qualification:material/test-solid', revision: 1 },
         configuration: { lengthMeters: 2 },
-        blueprintFromPart: { positionMeters: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        blueprintFromPart: {
+          positionMeters: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
       },
       {
         localPartId: 21,
         definitionRef: { id: 'qualification:part/block', revision: 1 },
         materialRef: { id: 'qualification:material/test-solid', revision: 1 },
         configuration: {},
-        blueprintFromPart: { positionMeters: { x: 4, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        blueprintFromPart: {
+          positionMeters: { x: 4, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
       },
     ],
     connections: [
@@ -382,9 +399,18 @@ export function expectedA() {
 
 export const RING_IDS = Object.freeze([11, 12, 13, 14, 15, 16, 17, 18]);
 export const RING_EDGE_IDS = Object.freeze([31, 32, 33, 34, 35, 36, 37, 38]);
-export const RING_ENDPOINTS = Object.freeze([
-  [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18], [18, 11],
-].map((pair) => Object.freeze(pair)));
+export const RING_ENDPOINTS = Object.freeze(
+  [
+    [11, 12],
+    [12, 13],
+    [13, 14],
+    [14, 15],
+    [15, 16],
+    [16, 17],
+    [17, 18],
+    [18, 11],
+  ].map((pair) => Object.freeze(pair)),
+);
 
 export function expectedRing() {
   return {
@@ -399,8 +425,14 @@ export function ringInput() {
     schemaVersion: 1,
     parts: [18, 17, 16, 15, 14, 13, 12, 11].map((id) => block(id, 0)),
     connections: [
-      edge(38, 18, 11), edge(37, 17, 18), edge(36, 16, 17), edge(35, 15, 16),
-      edge(34, 14, 15), edge(33, 13, 14), edge(32, 12, 13), edge(31, 11, 12),
+      edge(38, 18, 11),
+      edge(37, 17, 18),
+      edge(36, 16, 17),
+      edge(35, 15, 16),
+      edge(34, 14, 15),
+      edge(33, 13, 14),
+      edge(32, 12, 13),
+      edge(31, 11, 12),
     ],
   };
 }
@@ -460,29 +492,44 @@ export function arenaInput(limitUnits = 1000) {
 }
 
 export const TRACE_SANDBOX = Object.freeze([
-  'revision', 'readEntry:qualification:entry/beam@1', 'readEntry:qualification:entry/block@1',
+  'revision',
+  'readEntry:qualification:entry/beam@1',
+  'readEntry:qualification:entry/block@1',
 ]);
 export const TRACE_ARENA = Object.freeze([
-  'revision', 'readEntry:qualification:entry/beam@1', 'readEntry:qualification:entry/rigid@1',
+  'revision',
+  'readEntry:qualification:entry/beam@1',
+  'readEntry:qualification:entry/rigid@1',
 ]);
 
 export const none = () => ({ kind: 'none' });
 export const unknown = () => ({ kind: 'unknown' });
 export const noCommitted = () => ({ kind: 'noCommittedResult' });
 export const win = (winnerParticipantId = 1, resultTick = 7) => ({
-  kind: 'committed', resultTick, result: { kind: 'win', winnerParticipantId },
+  kind: 'committed',
+  resultTick,
+  result: { kind: 'win', winnerParticipantId },
 });
 export const draw = (resultTick = 8) => ({
-  kind: 'committed', resultTick, result: { kind: 'draw' },
+  kind: 'committed',
+  resultTick,
+  result: { kind: 'draw' },
 });
 export const completed = (resultTick = 0) => ({
-  kind: 'committed', resultTick, result: { kind: 'completedWithoutWinner' },
+  kind: 'committed',
+  resultTick,
+  result: { kind: 'completedWithoutWinner' },
 });
 export const coherent = (terminal = none(), completedTick = 9) => ({
-  kind: 'coherentEnd', completedTick, terminal,
+  kind: 'coherentEnd',
+  completedTick,
+  terminal,
 });
 export const modeTrace = (recipient = 1) => [
-  'allows:' + recipient, 'modeKind', 'prior:' + recipient, 'end:' + recipient,
+  'allows:' + recipient,
+  'modeKind',
+  'prior:' + recipient,
+  'end:' + recipient,
 ];
 
 export function modeFixture(members = [1, 2]) {
@@ -527,7 +574,13 @@ export function modeFixture(members = [1, 2]) {
     },
   };
   return {
-    roster, sources, data, perRecipient, overrides, trace, forbiddenCalls: calls,
+    roster,
+    sources,
+    data,
+    perRecipient,
+    overrides,
+    trace,
+    forbiddenCalls: calls,
     noForbidden() {
       equal(forbidden, [], 'forbidden mode source access');
     },
