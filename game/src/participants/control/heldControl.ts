@@ -42,7 +42,13 @@ function assertHeldCommand(command: tHeldCommand): void {
   const payload = readDefinitionRecord(envelope.payload);
   const keys =
     envelope.kind === 'setHeldLevel'
-      ? ['targetId', 'interfaceKey', 'expectedInterfaceRevision', 'expectedBindingRevision', 'level']
+      ? [
+          'targetId',
+          'interfaceKey',
+          'expectedInterfaceRevision',
+          'expectedBindingRevision',
+          'level',
+        ]
       : ['targetId', 'interfaceKey', 'expectedInterfaceRevision', 'expectedBindingRevision'];
 
   if (

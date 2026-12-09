@@ -21,7 +21,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-dc03-held-binding-')));
-const emit = (label, data) => console.log('DC03_HELD_BINDING_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('DC03_HELD_BINDING_' + label + ' ' + JSON.stringify(data));
 const suite = 'game/tests/qualification/dc03HeldBinding.mjs';
 const control = 'game/src/participants/control/';
 const definitions = 'game/src/definitions/';

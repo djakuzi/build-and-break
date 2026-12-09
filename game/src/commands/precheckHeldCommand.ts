@@ -44,7 +44,13 @@ export function precheckHeldCommand(
   const payload = readDefinitionRecord(envelope.payload);
   const keys =
     envelope.kind === 'setHeldLevel'
-      ? ['targetId', 'interfaceKey', 'expectedInterfaceRevision', 'expectedBindingRevision', 'level']
+      ? [
+          'targetId',
+          'interfaceKey',
+          'expectedInterfaceRevision',
+          'expectedBindingRevision',
+          'level',
+        ]
       : ['targetId', 'interfaceKey', 'expectedInterfaceRevision', 'expectedBindingRevision'];
   if (!payload || !hasExactDefinitionKeys(payload, keys)) return reject('invalidShape');
 

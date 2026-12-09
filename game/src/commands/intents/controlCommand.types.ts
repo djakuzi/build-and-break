@@ -21,11 +21,10 @@ export type tSetHeldPayload = Omit<tHeldBindingPayload, 'interfaceKey'> &
   );
 
 // Internal complete semantic intent; no context token, transport data or queue identity.
-export type tHeldCommand = { readonly participantId: number } &
-  (
-    | { readonly kind: 'setHeldLevel'; readonly payload: tSetHeldPayload }
-    | { readonly kind: 'neutralizeHeld'; readonly payload: tHeldBindingPayload }
-  );
+export type tHeldCommand = { readonly participantId: number } & (
+  | { readonly kind: 'setHeldLevel'; readonly payload: tSetHeldPayload }
+  | { readonly kind: 'neutralizeHeld'; readonly payload: tHeldBindingPayload }
+);
 
 export type tHeldPrecheckResult = tControlResult<tHeldCommand, tHeldPrecheckRejectionReason>;
 

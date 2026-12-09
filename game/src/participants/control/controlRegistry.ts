@@ -25,7 +25,10 @@ function invalidState(): never {
 }
 
 // A valid retained level is already canonical, not merely normalizable.
-function isCanonicalLevel(interfaceKey: tBoundControlSlot['interfaceKey'], input: unknown): boolean {
+function isCanonicalLevel(
+  interfaceKey: tBoundControlSlot['interfaceKey'],
+  input: unknown,
+): boolean {
   const original = readDefinitionRecord(input);
   if (!original || !Object.isFrozen(input)) return false;
   const parsed = validateHeldLevel(interfaceKey, input);
@@ -219,8 +222,13 @@ export function transitionControlBinding(
       ];
   if (!hasExactDefinitionKeys(request, keys)) return reject('invalidShape');
 
-  const { participantId, expectedBindingRevision, targetId, interfaceKey, expectedInterfaceRevision } =
-    request;
+  const {
+    participantId,
+    expectedBindingRevision,
+    targetId,
+    interfaceKey,
+    expectedInterfaceRevision,
+  } = request;
   if (!isDefinitionRevision(participantId) || !isDefinitionRevision(expectedBindingRevision))
     return reject('invalidValue');
 
@@ -232,7 +240,13 @@ export function transitionControlBinding(
       !isDefinitionRevision(expectedInterfaceRevision)
     )
       return reject('invalidValue');
-    ref = { participantId, expectedBindingRevision, targetId, interfaceKey, expectedInterfaceRevision };
+    ref = {
+      participantId,
+      expectedBindingRevision,
+      targetId,
+      interfaceKey,
+      expectedInterfaceRevision,
+    };
   }
 
   if (!roster.hasParticipant(participantId)) return reject('notPermitted');

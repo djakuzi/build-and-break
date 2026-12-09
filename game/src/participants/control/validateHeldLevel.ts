@@ -2,10 +2,7 @@ import {
   hasExactDefinitionKeys,
   readDefinitionRecord,
 } from '../../definitions/validation/validateDefinition';
-import type {
-  tControlInterfaceKey,
-  tHeldLevelRejectionReason,
-} from './controlBinding.types';
+import type { tControlInterfaceKey, tHeldLevelRejectionReason } from './controlBinding.types';
 import type {
   iLocomotionHeldLevel,
   tControlResult,
@@ -39,7 +36,10 @@ export function isControlInterfaceKey(value: unknown): value is tControlInterfac
   return value === 'locomotion' || value === 'driveA' || value === 'driveB';
 }
 
-export function validateHeldLevel(interfaceKey: tControlInterfaceKey, input: unknown): tLevelResult {
+export function validateHeldLevel(
+  interfaceKey: tControlInterfaceKey,
+  input: unknown,
+): tLevelResult {
   const record = readDefinitionRecord(input);
   if (!record || !Object.hasOwn(record, 'kind')) return reject('invalidShape');
   if (record.kind === 'locomotion') {
@@ -79,7 +79,8 @@ export function validateHeldLevel(interfaceKey: tControlInterfaceKey, input: unk
     });
   }
   if (record.mode === 'brake') {
-    if (!hasExactDefinitionKeys(record, ['kind', 'mode', 'strength'])) return reject('invalidShape');
+    if (!hasExactDefinitionKeys(record, ['kind', 'mode', 'strength']))
+      return reject('invalidShape');
     if (
       (interfaceKey !== 'driveA' && interfaceKey !== 'driveB') ||
       !isBrakeStrength(record.strength)

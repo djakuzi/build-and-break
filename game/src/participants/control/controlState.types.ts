@@ -1,7 +1,4 @@
-import type {
-  tControlRejectionReason,
-  tDriveInterfaceKey,
-} from './controlBinding.types';
+import type { tControlRejectionReason, tDriveInterfaceKey } from './controlBinding.types';
 
 export interface iLocomotionHeldLevel {
   readonly kind: 'locomotion';
@@ -47,8 +44,7 @@ export type tControlSlot = iUnboundControlSlot | tBoundControlSlot;
 export type tControlState = readonly tControlSlot[];
 
 export type tControlResult<T, R extends tControlRejectionReason = tControlRejectionReason> =
-  | { readonly kind: 'ok'; readonly value: T }
-  | { readonly kind: 'rejected'; readonly reason: R };
+  { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'rejected'; readonly reason: R };
 
 interface iSampledControl extends iControlSlotIdentity {
   readonly kind: 'sampled';
