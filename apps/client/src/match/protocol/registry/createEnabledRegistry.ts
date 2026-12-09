@@ -73,9 +73,7 @@ function key(input: tRecord): iDescriptorKey {
 
 function equalKey(a: iDescriptorKey, b: iDescriptorKey): boolean {
   return (
-    a.messageId === b.messageId &&
-    a.variant === b.variant &&
-    a.schemaRevision === b.schemaRevision
+    a.messageId === b.messageId && a.variant === b.variant && a.schemaRevision === b.schemaRevision
   );
 }
 
@@ -86,10 +84,13 @@ function dependencies(input: unknown): readonly iDescriptorKey[] {
 }
 
 function equalDependencies(a: readonly iDescriptorKey[], b: readonly iDescriptorKey[]): boolean {
-  return a.length === b.length && a.every((entry, index) => {
-    const other = b[index];
-    return other !== undefined && equalKey(entry, other);
-  });
+  return (
+    a.length === b.length &&
+    a.every((entry, index) => {
+      const other = b[index];
+      return other !== undefined && equalKey(entry, other);
+    })
+  );
 }
 
 // Private leaf helper for independent synthetic size-bound qualification.
@@ -133,14 +134,18 @@ function receipt(input: unknown, messageId: iDescriptorKey['messageId']): tRecei
 function equalReceipt(a: tReceiptBound, b: tReceiptBound): boolean {
   if (a.kind === 'none') return b.kind === 'none';
   return (
-    b.kind === 'statusDetail' &&
-    a.frameBytes === b.frameBytes &&
-    a.detailBytes === b.detailBytes
+    b.kind === 'statusDetail' && a.frameBytes === b.frameBytes && a.detailBytes === b.detailBytes
   );
 }
 
 function requirement(input: unknown): iDescriptorRequirement {
-  const item = record(input, [...keyFields, 'descriptorRevision', 'required', 'dependencies', 'receipt']);
+  const item = record(input, [
+    ...keyFields,
+    'descriptorRevision',
+    'required',
+    'dependencies',
+    'receipt',
+  ]);
   const identity = key(item);
   if (item.descriptorRevision !== revision || item.required !== (identity.messageId !== 601))
     invalid();
@@ -238,8 +243,7 @@ function evidenceRecord(input: unknown): tEvidenceRecord {
 
 function qualifiedEvidence(input: tEvidenceRecord): iQualificationEvidence {
   const { data } = input;
-  if (data.purpose !== purpose || data.positive !== 'PASS' || data.negative !== 'PASS')
-    invalid();
+  if (data.purpose !== purpose || data.positive !== 'PASS' || data.negative !== 'PASS') invalid();
   return {
     messageId: input.messageId,
     variant: input.variant,
@@ -342,11 +346,13 @@ function prepare(
     const item = descriptors.get(expected.messageId);
     if (!item) {
       if (expected.required) invalid();
-      disabled.push(Object.freeze({
-        messageId: expected.messageId,
-        variant: expected.variant,
-        schemaRevision: expected.schemaRevision,
-      }));
+      disabled.push(
+        Object.freeze({
+          messageId: expected.messageId,
+          variant: expected.variant,
+          schemaRevision: expected.schemaRevision,
+        }),
+      );
       continue;
     }
     const proofRecord = evidence.get(item.messageId);
@@ -359,11 +365,13 @@ function prepare(
       !equalReceipt(expected.receipt, proof.receipt)
     )
       invalid();
-    enabled.push(Object.freeze({
-      ...item,
-      messageId: item.messageId,
-      receipt: expected.receipt,
-    }));
+    enabled.push(
+      Object.freeze({
+        ...item,
+        messageId: item.messageId,
+        receipt: expected.receipt,
+      }),
+    );
   }
 
   // E-E: one complete owned candidate or no result at all.
