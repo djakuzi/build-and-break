@@ -44,10 +44,7 @@ export interface iCandidateOwnerPorts<S> {
     participantId: number,
     commandKind: tAdmissionCommandKind,
   ): boolean | undefined;
-  allowOwnHeld(
-    state: iCandidateOwnerState<S>,
-    event: tHeldEventCandidate,
-  ): boolean | undefined;
+  allowOwnHeld(state: iCandidateOwnerState<S>, event: tHeldEventCandidate): boolean | undefined;
 }
 
 export type tPreparedCandidateBatch<S> =

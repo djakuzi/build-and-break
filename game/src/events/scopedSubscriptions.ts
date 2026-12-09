@@ -31,9 +31,7 @@ export interface iScopedSubscriptions {
   clear(): void;
 }
 
-function reject(
-  reason: 'notPermitted' | 'invalidValue' | 'capacity',
-): tSubscriptionResult {
+function reject(reason: 'notPermitted' | 'invalidValue' | 'capacity'): tSubscriptionResult {
   return Object.freeze({ kind: 'rejected', reason });
 }
 
@@ -63,19 +61,12 @@ export function createScopedSubscriptions(
   }
 
   function add(participantId: number, listener: unknown): tSubscriptionResult {
-    if (
-      publishing ||
-      preparedSnapshot !== undefined ||
-      !roster.hasParticipant(participantId)
-    )
+    if (publishing || preparedSnapshot !== undefined || !roster.hasParticipant(participantId))
       return reject('notPermitted');
     if (typeof listener !== 'function') return reject('invalidValue');
 
     const ownCount = active.filter((entry) => entry.participantId === participantId).length;
-    if (
-      ownCount >= MAX_PER_PARTICIPANT ||
-      active.length >= size * MAX_PER_PARTICIPANT
-    )
+    if (ownCount >= MAX_PER_PARTICIPANT || active.length >= size * MAX_PER_PARTICIPANT)
       return reject('capacity');
 
     const handle: iSubscriptionHandle = Object.freeze({ kind: 'subscription' });
@@ -83,9 +74,7 @@ export function createScopedSubscriptions(
       kind: 'subscribed',
       unsubscribe: makeUnsubscribe(handle),
     });
-    active.push(
-      Object.freeze({ handle, participantId, listener: listener as tScopedListener }),
-    );
+    active.push(Object.freeze({ handle, participantId, listener: listener as tScopedListener }));
     return result;
   }
 

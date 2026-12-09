@@ -1,15 +1,9 @@
-import type {
-  iPendingRoot,
-  tScopedAdmissionResult,
-} from '../commands/admission/admission.types';
+import type { iPendingRoot, tScopedAdmissionResult } from '../commands/admission/admission.types';
 import { normalizeAdmission } from '../commands/admission/normalizeAdmission';
 import { appendPending, createPendingRoot } from '../commands/admission/pendingQueue';
 import type { tCommandContextToken } from '../commands/commandContext.types';
 import { createCommandContext } from '../commands/createCommandContext';
-import type {
-  iDeliveryDiagnostics,
-  tSubscriptionResult,
-} from '../events/candidateEvent.types';
+import type { iDeliveryDiagnostics, tSubscriptionResult } from '../events/candidateEvent.types';
 import { createScopedSubscriptions } from '../events/scopedSubscriptions';
 import { matchesCurrentBinding } from '../participants/control/controlRegistry';
 import { validateHeldLevel } from '../participants/control/validateHeldLevel';

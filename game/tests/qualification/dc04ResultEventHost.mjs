@@ -107,7 +107,9 @@ try {
     ['vite', '8.4.1'],
     ['@playwright/test', '1.65.2'],
   ]) {
-    const manifest = JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8'));
+    const manifest = JSON.parse(
+      readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8'),
+    );
     assert.equal(manifest.version, version);
   }
   for (const path of ['game', 'package.json', 'tsconfig.base.json'])

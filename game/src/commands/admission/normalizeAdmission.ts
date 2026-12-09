@@ -76,8 +76,7 @@ function assertConfiguration(value: unknown): void {
   if (hasExactDefinitionKeys(record, [])) return;
   if (!hasExactDefinitionKeys(record, ['lengthMeters'])) invalidNormalized();
   const length = record.lengthMeters;
-  if (typeof length !== 'number' || !Number.isFinite(length) || length <= 0)
-    invalidNormalized();
+  if (typeof length !== 'number' || !Number.isFinite(length) || length <= 0) invalidNormalized();
 }
 
 function assertPose(value: unknown): void {
@@ -150,10 +149,7 @@ function assertHeld(kind: tHeldCommand['kind'], input: unknown): void {
   if (kind === 'neutralizeHeld') return;
   const level = frozenRecord(payload.level);
   if (key === 'locomotion') {
-    if (
-      level.kind !== 'locomotion' ||
-      !hasExactDefinitionKeys(level, ['kind', 'forward', 'right'])
-    )
+    if (level.kind !== 'locomotion' || !hasExactDefinitionKeys(level, ['kind', 'forward', 'right']))
       invalidNormalized();
     axis(level.forward);
     axis(level.right);
@@ -184,7 +180,9 @@ function assertHeld(kind: tHeldCommand['kind'], input: unknown): void {
 
 // Integrity check for already owned normalized leaves, not a second owner precheck.
 // Closed keys and bounded depth prevent retaining arbitrary data or serialization hooks.
-export function assertNormalizedAdmissionCommand(value: unknown): asserts value is tAdmissionCommand {
+export function assertNormalizedAdmissionCommand(
+  value: unknown,
+): asserts value is tAdmissionCommand {
   const record = frozenRecord(value);
   const kind = record.kind;
   positive(record.participantId);

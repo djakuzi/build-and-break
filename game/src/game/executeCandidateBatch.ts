@@ -34,8 +34,7 @@ function invalid(): never {
 
 function frozenRecord(value: unknown, keys: readonly string[]): Record<string, unknown> {
   const data = readDefinitionRecord(value);
-  if (!data || !Object.isFrozen(value) || !hasExactDefinitionKeys(data, keys))
-    return invalid();
+  if (!data || !Object.isFrozen(value) || !hasExactDefinitionKeys(data, keys)) return invalid();
   return data;
 }
 
@@ -280,26 +279,20 @@ export function executeCandidateBatch<S>(
     nextTick,
     Object.freeze(outcomes),
     preparedEvents,
-    (outcome) =>
-      ports.allowOwnResult(finalOwner, outcome.participantId, outcome.commandKind),
+    (outcome) => ports.allowOwnResult(finalOwner, outcome.participantId, outcome.commandKind),
     (event) => {
       const original = preparedEvents.find(
         (candidate) => candidate.event.commandId === event.commandId,
       );
       if (!original) return invalid();
       if (
-        !matchesCurrentBinding(
-          roster,
-          finalOwner.control,
-          eligibilityFor(finalOwner, ports),
-          {
-            participantId: event.participantId,
-            targetId: event.targetId,
-            interfaceKey: event.interfaceKey,
-            expectedInterfaceRevision: event.interfaceRevision,
-            expectedBindingRevision: event.bindingRevision,
-          },
-        )
+        !matchesCurrentBinding(roster, finalOwner.control, eligibilityFor(finalOwner, ports), {
+          participantId: event.participantId,
+          targetId: event.targetId,
+          interfaceKey: event.interfaceKey,
+          expectedInterfaceRevision: event.interfaceRevision,
+          expectedBindingRevision: event.bindingRevision,
+        })
       )
         return false;
       return ports.allowOwnHeld(finalOwner, original.event);

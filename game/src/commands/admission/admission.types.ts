@@ -22,8 +22,7 @@ export interface iAcceptedAdmission {
 }
 
 export type tScopedAdmissionResult =
-  | iAcceptedAdmission
-  | { readonly kind: 'rejected'; readonly reason: tAdmissionReason };
+  iAcceptedAdmission | { readonly kind: 'rejected'; readonly reason: tAdmissionReason };
 
 export interface iPendingCharge {
   readonly retentionBytes: number;

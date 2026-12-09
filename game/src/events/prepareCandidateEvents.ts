@@ -98,8 +98,7 @@ function bytes(value: unknown, max: number): number {
 // Both operands have already passed bounded shape checks.
 function sameData(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
-  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null)
-    return false;
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false;
   const left = readDefinitionRecord(a);
   const right = readDefinitionRecord(b);
   return (
@@ -225,8 +224,7 @@ function maximumFits(results: number, events: number, scoped: boolean): boolean 
   return scoped
     ? results <= 4 &&
         events <= results &&
-        results * SCOPED_RESULT_BYTES + events * SCOPED_EVENT_BYTES + ENVELOPE_BYTES <=
-          SCOPED_BYTES
+        results * SCOPED_RESULT_BYTES + events * SCOPED_EVENT_BYTES + ENVELOPE_BYTES <= SCOPED_BYTES
     : results <= 7 &&
         events <= results &&
         results * RESULT_BYTES + events * EVENT_BYTES + ENVELOPE_BYTES <= PRIVATE_BYTES;
@@ -447,8 +445,7 @@ export function prepareCandidateEvents(
       checkEvent(prepared.event, false, false);
       if (prepared.event.commandId < entry.commandId) invalid();
       if (prepared.event.commandId === entry.commandId) {
-        if (outcome.kind !== 'appliedCandidate' || !matchesEvent(entry, prepared.event))
-          invalid();
+        if (outcome.kind !== 'appliedCandidate' || !matchesEvent(entry, prepared.event)) invalid();
         const event = eventFrom(prepared.event, nextTick, ++ordinal);
         events.push(event);
         if (prepared.eventTimeAllowed) eventTimeAllowed.add(event.commandId);

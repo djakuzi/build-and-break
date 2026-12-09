@@ -60,8 +60,7 @@ function assertRoster(roster: iParticipantRegistry): void {
   const ids = dense(roster.participantIds, 1, 2);
   let previous = 0;
   for (const id of ids) {
-    if (!isDefinitionRevision(id) || id <= previous || !roster.hasParticipant(id))
-      invalidRoot();
+    if (!isDefinitionRevision(id) || id <= previous || !roster.hasParticipant(id)) invalidRoot();
     previous = id;
   }
 }
@@ -312,7 +311,10 @@ export function appendPending(
     participants: Object.freeze(
       root.participants.map((current) =>
         current === participant
-          ? Object.freeze({ participantId: current.participantId, lastCorrelationId: correlationId })
+          ? Object.freeze({
+              participantId: current.participantId,
+              lastCorrelationId: correlationId,
+            })
           : current,
       ),
     ),
