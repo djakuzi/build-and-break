@@ -326,6 +326,7 @@ export function fixture({ rosterIds = [1, 2], definitions = catalogInput(), allA
     readPartPose(id) { return invoke('read:pose:' + id, () => facts.poses.get(id)); },
     readEnergy(id) { return invoke('read:energy:' + id, () => facts.energy.get(id)); },
     readLogic(id) { return invoke('read:logic:' + id, () => facts.logic.get(id)); },
+    readConnection(id) { return invoke('read:connection:' + id, () => facts.connections.get(id)); },
     get privateMemory() { return forbiddenAccess('forbidden:memory'); },
   };
   function compatibilitySources(participantId = 1) {
