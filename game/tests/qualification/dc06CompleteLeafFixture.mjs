@@ -143,7 +143,7 @@ export const rigidEntry = () => ref('qualification:entry/rigid');
 export const longPartRef = () =>
   ref('qualification:part/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx', MAX);
 export const longMaterialRef = () =>
-  ref('qualification:material/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx', MAX);
+  ref('qualification:material/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvwx/abcdefghijklmnopqrstuvw', MAX);
 
 export function catalogInput(variant = 'base') {
   const beamRevision = variant === 'staleBeam' ? 3 : 2;
