@@ -3,7 +3,10 @@ import type {
   tConstructionConfiguration,
 } from '../../commands/intents/constructionCommand.types';
 import { validateConstructionPose } from '../../commands/validateConstructionPose';
-import type { iDefinitionRef, tDefinitionRole } from '../../definitions/identity/definitionRef.types';
+import type {
+  iDefinitionRef,
+  tDefinitionRole,
+} from '../../definitions/identity/definitionRef.types';
 import {
   isDefinitionRevision,
   validateDefinitionRef,
@@ -82,9 +85,7 @@ function copyPose(input: unknown): iConstructionPose | undefined {
   if (checked.kind !== 'ok') return undefined;
   const p = checked.value.positionMeters;
   // Preserve already canonical components; normalize other accepted values once.
-  const q = Math.abs(Math.hypot(x, y, z, w) - 1) <= 1e-12
-    ? { x, y, z, w }
-    : checked.value.rotation;
+  const q = Math.abs(Math.hypot(x, y, z, w) - 1) <= 1e-12 ? { x, y, z, w } : checked.value.rotation;
   return Object.freeze({
     positionMeters: Object.freeze({
       x: canonicalZero(p.x),
