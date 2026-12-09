@@ -20,8 +20,7 @@ export interface iDefinitionRejection {
 }
 
 export type tDefinitionResult<T> =
-  | { readonly kind: 'ok'; readonly value: T }
-  | iDefinitionRejection;
+  { readonly kind: 'ok'; readonly value: T } | iDefinitionRejection;
 
 export function rejectDefinition(reason: tDefinitionRejectionReason): iDefinitionRejection {
   return Object.freeze({ kind: 'rejected', reason });
