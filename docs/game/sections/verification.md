@@ -15,7 +15,7 @@ M00 accepted scoped Foundation; at F08.3 revision 364fd3976c463f41f5ff72920c8ec3
 | Package / gate | Scope | Status |
 | --- | --- | --- |
 | F09/Q01 FT-A14–16 | Real public imports, two independent instances, init/step/dispose, no platform/native type leak, locale parity | PASS — bounded F09 profile only |
-| PH01–12/Q02–Q03 PHY-A01–22 | Native solver, actual structure, work, load, continuation and failure | NOT_RUN |
+| PH01–12/Q02–Q03 PHY-A01–22 | Native solver, actual structure, work, load, continuation and failure | PARTIAL — bounded PH01–03 and PH05 evidence; Q02/Q03 remain OPEN |
 | GP01–09/Q04 | Actual narrow normal-control build/test/use/break/improve prototype; no prebuilt substitute | NOT_RUN |
 | DC01–12/Q05–Q06 | Exact thin domain leaves, bounded invalid inputs, semantic neutral/revocation and actual fence | NOT_RUN |
 | Q09 | Actual scoped projection/replacement, identity/closure and sync feasibility | NOT_RUN |
@@ -36,6 +36,10 @@ Use source register exact package prerequisites/owner/assertions and not this su
 Every owner test uses independent expected oracle, exact fixture/seed/config, bounded negative/fault cases, actual native behavior when needed; no mock substitutes. Record candidate SHA/lock/native artifact/runtime/browser/OS, assertion/qualified risk key, expected tolerance, exact commands/exits/observed data, disposition and limitations. Preserve all original risk records and explicit supersession; no inferred risk closure from source linkage. Candidate numerical budgets are not measurements. Cross-owner tests via public API, local internals only owner tests. Preserve M00 evidence and code/lock.
 
 All 18 GD-MVP decisions, 22 included scope entries, 24 catalog candidates, 14 acceptance criteria, 15 deferred and 5 excluded requirements remain tracked via GDD and 6.42, later individual Roadmap assertions. No implementation completion percentage from documents.
+
+## PH05 scoped actual evidence
+
+[PH05 final acceptance](../../project/workflow/sections/ph05-final-acceptance.md) records 38/38 full regression gates on exact candidate, including 4404+354+4390+4513 named graph checks per Node/Chromium environment, strict compilation, independent BFS and BigInt allocation oracle, exact negative/capacity/exhaustion controls, unchanged baseline client bytes and zero reported architecture issues. No live owner/physics integration, general continuation or complete PHY-A12 runtime claim. Earlier failures and test-only upstream ID/functional controls remain explicit. Q02/PH04 and PH06 held; Q03/M02 OPEN.
 
 ## Source trace
 
