@@ -1,5 +1,6 @@
 // PH05.2 pure graph qualification only. No production imports or exports.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import {
   readFileSync,
   readdirSync,
@@ -210,10 +211,10 @@ try {
   assert.equal(node.observations.exhaustiveNoop,64);
   assert.equal(node.observations.seeded,256);
   assert.equal(node.observations.named,12);
-  assert.equal(node.observations.negative,34);
+  assert.equal(node.observations.negative,35);
   assert.equal(node.observations.boundary,5);
   emit('DISPOSITION',{
-    status:'PASS',scope:'PH05_2_PURE_GRAPH_FIXTURE_ONLY',casesPerEnvironment:node.cases.length,observations:node.observations
+    status:'PASS',scope:'PH05_2_PURE_GRAPH_FIXTURE_ONLY',casesPerEnvironment:node.cases.length,orderedNameSha256:createHash('sha256').update(JSON.stringify(node.cases.map(c=>c.name))).digest('hex'),observations:node.observations
   });
 } finally {
   if (browser) await browser.close();
