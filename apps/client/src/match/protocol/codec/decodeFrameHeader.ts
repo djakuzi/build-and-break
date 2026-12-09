@@ -10,8 +10,7 @@ function reject(reason: tHeaderFault): tFrameHeaderResult {
 }
 
 export function assertRouteCap(cap: unknown): asserts cap is tFrameCap {
-  if (cap !== 2048 && cap !== 4096 && cap !== 8192)
-    throw Error('Invalid trusted frame route cap');
+  if (cap !== 2048 && cap !== 4096 && cap !== 8192) throw Error('Invalid trusted frame route cap');
 }
 
 // Match-local guard because the approved Core public seam is not yet present.
@@ -33,10 +32,7 @@ export function readOwnedFrameSpan(input: unknown): Uint8Array<ArrayBuffer> | un
       return Reflect.apply(getter, input, []);
     };
     const buffer = slot('buffer');
-    if (
-      !(buffer instanceof ArrayBuffer) ||
-      Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype
-    )
+    if (!(buffer instanceof ArrayBuffer) || Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype)
       return undefined;
     const resizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
     if (resizable && Reflect.apply(resizable, buffer, []) !== false) return undefined;
@@ -63,8 +59,7 @@ export function decodeFrameHeader(input: unknown, routeCap: number): tFrameHeade
   // F-B: inspect fixed header only, using the actual view span.
   const header = new DataView(bytes.buffer, bytes.byteOffset, frameBytes);
   if (header.getUint16(0, false) !== 0x5250) return reject('badMagic');
-  if (header.getUint8(2) !== 1 || header.getUint8(3) !== 1)
-    return reject('unsupportedVersion');
+  if (header.getUint8(2) !== 1 || header.getUint8(3) !== 1) return reject('unsupportedVersion');
   if (header.getUint16(6, false) !== 0) return reject('invalidFlags');
   const bodyLength = header.getUint32(8, false);
   if (bodyLength === 0 || bodyLength !== frameBytes - FRAME_HEADER_BYTES)
