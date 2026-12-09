@@ -1,4 +1,4 @@
-name: PH05 graph partition qualification (temporary)
+name: PH05 typed topology qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: fbe2e872a09fc795eb22f54048268a74854e496e
+          ref: f23cb3f3f3c6e7d17c1ee4e21321de4d44ab4f98
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "fbe2e872a09fc795eb22f54048268a74854e496e"
+          test "$(git rev-parse HEAD)" = "f23cb3f3f3c6e7d17c1ee4e21321de4d44ab4f98"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,16 +54,16 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Graph partition and architecture baseline
+      - name: Typed topology and graph regression
         shell: bash
         run: |
           set -uo pipefail
-          node --check game/tests/qualification/ph05GraphPartitionSubject.mjs || exit 1
-          node --check game/tests/qualification/ph05GraphPartition.mjs || exit 1
-          node --input-type=module <<'JS'
+          node --check game/tests/qualification/ph05TypedTopology.mjs || exit 1
+          files=(game/src/construction/graph/structuralGraph.types.ts game/src/construction/graph/validateStructuralGraph.ts game/src/construction/graph/structuralGraph.ts game/src/construction/graph/findRigidComponents.ts game/tests/qualification/ph05TypedTopologyConsumer.ts game/tests/qualification/ph05TypedTopology.mjs)
+          node --input-type=module - "${files[@]}" <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
-          for(const path of ['game/tests/qualification/ph05GraphPartitionSubject.mjs','game/tests/qualification/ph05GraphPartition.mjs']){
+          for(const path of process.argv.slice(2)){
             const source=readFileSync(path,'utf8');
             const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
             if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
@@ -71,19 +71,23 @@ jobs:
           JS
           projection=$?
           test "$projection" -eq 0 || exit "$projection"
-          format=0
-          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph05GraphPartitionSubject.mjs game/tests/qualification/ph05GraphPartition.mjs || format=$?
-          printf 'F10_GATE graph-format %s\n' "$format"
-          private=0
-          node tests/architecture/private-rapier.mjs --check || private=$?
-          printf 'F10_GATE private %s\n' "$private"
-          architecture=0
-          npm run architecture:check:actual || architecture=$?
-          printf 'F10_GATE architecture-actual %s\n' "$architecture"
-          graph=0
-          node game/tests/qualification/ph05GraphPartition.mjs || graph=$?
-          printf 'F10_GATE graph-partition %s\n' "$graph"
+          failed=0
+          gate() {
+            local name="$1" code=0
+            shift
+            "$@" || code=$?
+            printf 'F10_GATE %s %s\n' "$name" "$code"
+            if test "$code" -ne 0; then failed=1; fi
+          }
+          gate typed-format node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+          gate typecheck-game npm run typecheck:game
+          gate typecheck-tests npm run typecheck:tests
+          gate typed-lint node node_modules/eslint/bin/eslint.js --max-warnings 0 "${files[@]}"
+          gate private node tests/architecture/private-rapier.mjs --check
+          gate architecture-actual npm run architecture:check:actual
+          gate graph-partition node game/tests/qualification/ph05GraphPartition.mjs
+          gate typed-topology node game/tests/qualification/ph05TypedTopology.mjs
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
-          test "$private" -eq 0 && test "$architecture" -eq 0 && test "$graph" -eq 0 && test "$format" -eq 0
+          test "$failed" -eq 0
