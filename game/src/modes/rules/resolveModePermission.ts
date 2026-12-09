@@ -23,8 +23,13 @@ function reject(reason: tModePermissionRejectionReason): tModePermissionResult<n
 }
 
 function isAction(value: unknown): value is tConstructionAction {
-  return value === 'create' || value === 'reconfigure' || value === 'connect' ||
-    value === 'disconnect' || value === 'remove';
+  return (
+    value === 'create' ||
+    value === 'reconfigure' ||
+    value === 'connect' ||
+    value === 'disconnect' ||
+    value === 'remove'
+  );
 }
 
 export function resolveModePermission(
@@ -32,13 +37,24 @@ export function resolveModePermission(
   input: unknown,
 ): tModePermissionResult<iModePermission> {
   const record = readDefinitionRecord(input);
-  if (!record || !hasExactDefinitionKeys(record, [
-    'revision', 'phase', 'allowedActions', 'allowedEntries', 'sharedEdit',
-  ])) return reject('invalidShape');
+  if (
+    !record ||
+    !hasExactDefinitionKeys(record, [
+      'revision',
+      'phase',
+      'allowedActions',
+      'allowedEntries',
+      'sharedEdit',
+    ])
+  )
+    return reject('invalidShape');
   const { revision, phase, sharedEdit } = record;
-  if (!isDefinitionRevision(revision) ||
+  if (
+    !isDefinitionRevision(revision) ||
     (phase !== 'active' && phase !== 'closed') ||
-    typeof sharedEdit !== 'boolean') return reject('invalidValue');
+    typeof sharedEdit !== 'boolean'
+  )
+    return reject('invalidValue');
 
   const actions = readDefinitionArray(record.allowedActions, 0, 5);
   if (actions.kind === 'rejected')
@@ -67,7 +83,9 @@ export function resolveModePermission(
     if (catalog.readEntry(ref).kind === 'rejected') return reject('definitionRejected');
 
   const rule: iModePermissionRule = Object.freeze({
-    revision, phase, sharedEdit,
+    revision,
+    phase,
+    sharedEdit,
     allowedActions: Object.freeze([...actionSet]),
     allowedEntries: Object.freeze(entryRefs),
   });
@@ -75,13 +93,23 @@ export function resolveModePermission(
   const value: iModePermission = Object.freeze({
     rule,
     allows(expectedRevision: unknown, action: unknown, entryRef?: unknown): boolean {
-      if (!isDefinitionRevision(expectedRevision) || expectedRevision !== rule.revision ||
-        rule.phase !== 'active' || !isAction(action) || !actionSet.has(action)) return false;
+      if (
+        !isDefinitionRevision(expectedRevision) ||
+        expectedRevision !== rule.revision ||
+        rule.phase !== 'active' ||
+        !isAction(action) ||
+        !actionSet.has(action)
+      )
+        return false;
       if (action !== 'create' && action !== 'connect') return entryRef === undefined;
       const ref = validateDefinitionRef(entryRef, 'entry');
       if (ref.kind === 'rejected') return false;
-      if (!rule.allowedEntries.some((allowed) =>
-        allowed.id === ref.value.id && allowed.revision === ref.value.revision)) return false;
+      if (
+        !rule.allowedEntries.some(
+          (allowed) => allowed.id === ref.value.id && allowed.revision === ref.value.revision,
+        )
+      )
+        return false;
       const entry = catalog.readEntry(ref.value);
       if (entry.kind === 'rejected') return false;
       const target = entry.value.definitionRef;
