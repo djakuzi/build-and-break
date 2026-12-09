@@ -29,9 +29,7 @@ export interface iResourceRejection {
   readonly reason: tResourceRejectionReason;
 }
 
-export type tResourceResult<T> =
-  | { readonly kind: 'ok'; readonly value: T }
-  | iResourceRejection;
+export type tResourceResult<T> = { readonly kind: 'ok'; readonly value: T } | iResourceRejection;
 
 export function rejectResource(reason: tResourceRejectionReason): iResourceRejection {
   return Object.freeze({ kind: 'rejected', reason });
