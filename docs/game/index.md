@@ -10,6 +10,7 @@
 - [Participants, commands and events](sections/participants-and-commands.md)
 - [Construction and structural graph](sections/construction.md)
 - [PH05 bounded structural graph qualification](../project/workflow/sections/ph05-final-acceptance.md)
+- [PH08 bounded structural load qualification](../project/workflow/sections/ph08-final-acceptance.md)
 - [Machines, actuation and energy](sections/machines-and-energy.md)
 - [Signals and automation](sections/signals-and-automation.md)
 - [Damage, combat and anomalies](sections/damage-and-anomalies.md)
@@ -19,7 +20,7 @@
 - [Participant state and projections](sections/participant-state.md)
 - [Verification and open gates](sections/verification.md)
 
-F09 now provides a narrow actual async factory, fixed-roster empty-world state, lifecycle, fixed tick and bounded immutable fixture history; see [F09 actual evidence](../project/workflow/sections/f09-headless-evidence.md). No full gameplay, live entity/ECS/Physics, Full/Limited maintenance or projection capability is claimed. The 13 topics consolidate 18 source sections 6.10–6.27. Retain exact historical decision IDs, owner risk rows, candidate API names, numerical parameters and unresolved choices. Explicit 6.42 corrections for health/condition owner, scoped read/apply and P5b are reflected; Stage7 Match transport policy stays external. No new normative IDs or unreviewed supersession. [Game AGENTS](../../game/AGENTS.md) is created in F08.6; [game-architecture](../../.ai-core/game/skills/game-architecture/SKILL.md) and [game-design](../../.ai-core/game/skills/game-design/SKILL.md) are created in F08.7. Project-wide authority: [Project architecture](../project/architecture/index.md); technical owner: [Engine](../engine/index.md).
+F09 now provides a narrow actual async factory, fixed-roster empty-world state, lifecycle, fixed tick and bounded immutable fixture history; see [F09 actual evidence](../project/workflow/sections/f09-headless-evidence.md). PH05 and PH08 additionally qualify owner-local projected graph/registry and bounded approximate structural load evaluation; no live World binding or general native load attribution is established. No full gameplay, live entity/ECS/Physics, Full/Limited maintenance or projection capability is claimed. The 13 topics consolidate 18 source sections 6.10–6.27. Retain exact historical decision IDs, owner risk rows, candidate API names, numerical parameters and unresolved choices. Explicit 6.42 corrections for health/condition owner, scoped read/apply and P5b are reflected; Stage7 Match transport policy stays external. No new normative IDs or unreviewed supersession. [Game AGENTS](../../game/AGENTS.md) is created in F08.6; [game-architecture](../../.ai-core/game/skills/game-architecture/SKILL.md) and [game-design](../../.ai-core/game/skills/game-design/SKILL.md) are created in F08.7. Project-wide authority: [Project architecture](../project/architecture/index.md); technical owner: [Engine](../engine/index.md).
 
 ## Source trace
 
