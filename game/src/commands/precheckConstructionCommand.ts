@@ -4,7 +4,11 @@ import {
   isDefinitionRevision,
   validateDefinitionRef,
 } from '../definitions/identity/validateDefinitionId';
-import type { iPartDefinition, iResolvedMount, iResolvedPart } from '../definitions/parts/partDefinition.types';
+import type {
+  iPartDefinition,
+  iResolvedMount,
+  iResolvedPart,
+} from '../definitions/parts/partDefinition.types';
 import { resolvePartDefinition } from '../definitions/parts/resolvePartDefinition';
 import {
   hasExactDefinitionKeys,
@@ -19,7 +23,10 @@ import type {
   tConstructionMountKey,
 } from './intents/constructionCommand.types';
 import { acceptConstruction } from './intents/constructionCommand.types';
-import type { iConstructionPrecheckSources, tConstructionPrecheckResult } from './constructionPrecheck.types';
+import type {
+  iConstructionPrecheckSources,
+  tConstructionPrecheckResult,
+} from './constructionPrecheck.types';
 import { validateCommand } from './validateCommand';
 
 interface iCurrentPart {
@@ -47,18 +54,23 @@ function permissionQuery(command: tConstructionCommand): tPermissionQuery {
     case 'reconfigure':
     case 'remove':
       return Object.freeze({
-        ...actor, kind: command.kind,
+        ...actor,
+        kind: command.kind,
         partId: command.payload.partId,
         expectedConfigRevision: command.payload.expectedConfigRevision,
       });
     case 'connect':
       return Object.freeze({
-        ...actor, kind: command.kind, entryRef: command.payload.entryRef,
-        a: permissionEndpoint(command.payload.a), b: permissionEndpoint(command.payload.b),
+        ...actor,
+        kind: command.kind,
+        entryRef: command.payload.entryRef,
+        a: permissionEndpoint(command.payload.a),
+        b: permissionEndpoint(command.payload.b),
       });
     case 'disconnect':
       return Object.freeze({
-        ...actor, kind: command.kind,
+        ...actor,
+        kind: command.kind,
         connectionId: command.payload.connectionId,
         expectedConnectionRevision: command.payload.expectedConnectionRevision,
       });
@@ -79,7 +91,8 @@ function canonicalConfiguration(
   resolved: iResolvedPart,
 ): tConstructionConfiguration {
   return definition.geometry.kind === 'fixedCuboid'
-    ? Object.freeze({}) : Object.freeze({ lengthMeters: resolved.lengthMeters });
+    ? Object.freeze({})
+    : Object.freeze({ lengthMeters: resolved.lengthMeters });
 }
 
 function readCurrentPart(
@@ -88,12 +101,24 @@ function readCurrentPart(
   expectedConfigRevision: number,
 ): iCurrentPart | undefined {
   const fact = readDefinitionRecord(sources.readConstructionPart(partId));
-  if (!fact || !hasExactDefinitionKeys(fact, [
-    'partId', 'definitionRef', 'configRevision', 'configuration',
-    'occupiedMountKeys', 'incidentConnectionCount',
-  ])) return undefined;
-  if (fact.partId !== partId || !isDefinitionRevision(fact.configRevision) ||
-    fact.configRevision !== expectedConfigRevision) return undefined;
+  if (
+    !fact ||
+    !hasExactDefinitionKeys(fact, [
+      'partId',
+      'definitionRef',
+      'configRevision',
+      'configuration',
+      'occupiedMountKeys',
+      'incidentConnectionCount',
+    ])
+  )
+    return undefined;
+  if (
+    fact.partId !== partId ||
+    !isDefinitionRevision(fact.configRevision) ||
+    fact.configRevision !== expectedConfigRevision
+  )
+    return undefined;
   const ref = validateDefinitionRef(fact.definitionRef, 'part');
   if (ref.kind === 'rejected') return undefined;
   const definition = sources.catalog.readPart(ref.value);
@@ -105,14 +130,21 @@ function readCurrentPart(
     return undefined;
   const occupied: tConstructionMountKey[] = [];
   for (const key of keys.value) {
-    if ((key !== 'minusX' && key !== 'plusX') || occupied.includes(key) ||
-      !resolved.mounts.some((mount) => mount.key === key)) return undefined;
+    if (
+      (key !== 'minusX' && key !== 'plusX') ||
+      occupied.includes(key) ||
+      !resolved.mounts.some((mount) => mount.key === key)
+    )
+      return undefined;
     occupied.push(key);
   }
   return { definition: definition.value, resolved, occupied };
 }
 
-function readEntryPart(catalog: iDefinitionCatalog, ref: iDefinitionRef): iPartDefinition | undefined {
+function readEntryPart(
+  catalog: iDefinitionCatalog,
+  ref: iDefinitionRef,
+): iPartDefinition | undefined {
   const entry = catalog.readEntry(ref);
   if (entry.kind === 'rejected') return undefined;
   const definition = catalog.readPart(entry.value.definitionRef);
@@ -127,18 +159,29 @@ function isRigidEntry(catalog: iDefinitionCatalog, ref: iDefinitionRef): boolean
 }
 
 function sameFrame(a: iResolvedMount | undefined, b: iResolvedMount | undefined): boolean {
-  return a !== undefined && b !== undefined &&
+  return (
+    a !== undefined &&
+    b !== undefined &&
     a.positionMeters.x === b.positionMeters.x &&
     a.positionMeters.y === b.positionMeters.y &&
     a.positionMeters.z === b.positionMeters.z &&
-    a.rotation.x === b.rotation.x && a.rotation.y === b.rotation.y &&
-    a.rotation.z === b.rotation.z && a.rotation.w === b.rotation.w;
+    a.rotation.x === b.rotation.x &&
+    a.rotation.y === b.rotation.y &&
+    a.rotation.z === b.rotation.z &&
+    a.rotation.w === b.rotation.w
+  );
 }
 
-function freeEndpoint(sources: iConstructionPrecheckSources, endpoint: iConstructionEndpoint): boolean {
+function freeEndpoint(
+  sources: iConstructionPrecheckSources,
+  endpoint: iConstructionEndpoint,
+): boolean {
   const part = readCurrentPart(sources, endpoint.partId, endpoint.expectedConfigRevision);
-  return part !== undefined && !part.occupied.includes(endpoint.mountKey) &&
-    part.resolved.mounts.some((mount) => mount.key === endpoint.mountKey);
+  return (
+    part !== undefined &&
+    !part.occupied.includes(endpoint.mountKey) &&
+    part.resolved.mounts.some((mount) => mount.key === endpoint.mountKey)
+  );
 }
 
 // A pure candidate only. No queue, debit, geometry clearance or native execution.
@@ -159,12 +202,15 @@ export function precheckConstructionCommand(
       if (!definition) return deny();
       const resolved = resolvePart(sources.catalog, definition, command.payload.configuration);
       if (!resolved) return deny();
-      return acceptConstruction(Object.freeze({
-        ...command,
-        payload: Object.freeze({
-          ...command.payload, configuration: canonicalConfiguration(definition, resolved),
+      return acceptConstruction(
+        Object.freeze({
+          ...command,
+          payload: Object.freeze({
+            ...command.payload,
+            configuration: canonicalConfiguration(definition, resolved),
+          }),
         }),
-      }));
+      );
     }
     case 'reconfigure': {
       const { partId, expectedConfigRevision, configuration } = command.payload;
@@ -173,25 +219,39 @@ export function precheckConstructionCommand(
       const next = resolvePart(sources.catalog, current.definition, configuration);
       if (!next) return deny();
       for (const key of current.occupied) {
-        if (!sameFrame(current.resolved.mounts.find((mount) => mount.key === key),
-          next.mounts.find((mount) => mount.key === key))) return deny();
+        if (
+          !sameFrame(
+            current.resolved.mounts.find((mount) => mount.key === key),
+            next.mounts.find((mount) => mount.key === key),
+          )
+        )
+          return deny();
       }
-      return acceptConstruction(Object.freeze({
-        ...command,
-        payload: Object.freeze({
-          ...command.payload, configuration: canonicalConfiguration(current.definition, next),
+      return acceptConstruction(
+        Object.freeze({
+          ...command,
+          payload: Object.freeze({
+            ...command.payload,
+            configuration: canonicalConfiguration(current.definition, next),
+          }),
         }),
-      }));
+      );
     }
     case 'connect':
       return isRigidEntry(sources.catalog, command.payload.entryRef) &&
-        freeEndpoint(sources, command.payload.a) && freeEndpoint(sources, command.payload.b)
-        ? validated : deny();
+        freeEndpoint(sources, command.payload.a) &&
+        freeEndpoint(sources, command.payload.b)
+        ? validated
+        : deny();
     case 'disconnect':
       // Current exact edge and both endpoint permissions were checked by the owner capability.
       return validated;
     case 'remove': {
-      const current = readCurrentPart(sources, command.payload.partId, command.payload.expectedConfigRevision);
+      const current = readCurrentPart(
+        sources,
+        command.payload.partId,
+        command.payload.expectedConfigRevision,
+      );
       return current && current.occupied.length === 0 ? validated : deny();
     }
   }
