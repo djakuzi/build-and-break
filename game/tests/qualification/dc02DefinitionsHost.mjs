@@ -39,7 +39,10 @@ const leaves = [
 const expectedIds = Array.from({ length: 60 }, (_, i) => 'D' + String(i + 1).padStart(2, '0'));
 const verify = (result) => {
   assert.equal(result.status, 'PASS');
-  assert.deepEqual(result.cases.map((c) => c.id), expectedIds);
+  assert.deepEqual(
+    result.cases.map((c) => c.id),
+    expectedIds,
+  );
   assert.ok(result.cases.every((c) => c.pass === true));
   assert.deepEqual(result.failures, []);
 };
@@ -56,7 +59,13 @@ try {
   const configPath = join(scratch, 'game/tsconfig.json');
   const config = ts.readConfigFile(configPath, ts.sys.readFile);
   assert.equal(config.error, undefined);
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, dirname(configPath), undefined, configPath);
+  const parsed = ts.parseJsonConfigFileContent(
+    config.config,
+    ts.sys,
+    dirname(configPath),
+    undefined,
+    configPath,
+  );
   assert.deepEqual(parsed.errors, []);
   assert.deepEqual(parsed.options.lib, ['lib.es2022.d.ts']);
   assert.deepEqual(parsed.options.types, []);
@@ -64,19 +73,28 @@ try {
   assert.equal(parsed.options.noUncheckedIndexedAccess, true);
   assert.equal(parsed.options.exactOptionalPropertyTypes, true);
   assert.equal(parsed.options.skipLibCheck, false);
-  const program = ts.createProgram(leaves.map((leaf) => join(scratch, definitions, leaf)), parsed.options);
+  const program = ts.createProgram(
+    leaves.map((leaf) => join(scratch, definitions, leaf)),
+    parsed.options,
+  );
   const diagnostics = ts.getPreEmitDiagnostics(program).map((d) => ({
     code: d.code,
     message: ts.flattenDiagnosticMessageText(d.messageText, ' '),
     file: d.file?.fileName.replace(scratch, ''),
-    line: d.file && d.start !== undefined
-      ? d.file.getLineAndCharacterOfPosition(d.start).line + 1
-      : undefined,
+    line:
+      d.file && d.start !== undefined
+        ? d.file.getLineAndCharacterOfPosition(d.start).line + 1
+        : undefined,
   }));
   const files = program.getSourceFiles();
-  const actual = files.filter((f) => !f.isDeclarationFile).map((f) => f.fileName.replace(scratch + '/', '')).sort();
+  const actual = files
+    .filter((f) => !f.isDeclarationFile)
+    .map((f) => f.fileName.replace(scratch + '/', ''))
+    .sort();
   const platform = files
-    .filter((f) => /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName))
+    .filter((f) =>
+      /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName),
+    )
     .map((f) => f.fileName);
   emit('TYPES', { diagnostics, platform, actual });
   assert.deepEqual(diagnostics, []);
@@ -96,11 +114,19 @@ try {
       rollupOptions: { output: { entryFileNames: 'consumer.mjs' } },
     },
   });
-  const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs')).href).then((m) => m.run());
+  const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs')).href).then((m) =>
+    m.run(),
+  );
   emit('NODE', node);
 
-  writeFileSync(join(scratch, 'index.html'), '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>');
-  writeFileSync(join(scratch, 'browser.mjs'), "import {run} from './" + suite + "';window.result=run();");
+  writeFileSync(
+    join(scratch, 'index.html'),
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
+  );
+  writeFileSync(
+    join(scratch, 'browser.mjs'),
+    "import {run} from './" + suite + "';window.result=run();",
+  );
   await build({
     root: scratch,
     configFile: false,
@@ -156,14 +182,26 @@ try {
   await page.goto(address + '/');
   await page.waitForFunction(() => window.result !== undefined, undefined, { timeout: 30000 });
   const web = await page.evaluate(() => window.result);
-  emit('BROWSER', { browser: browser.version(), result: web, errors, external, unexpected, requests });
+  emit('BROWSER', {
+    browser: browser.version(),
+    result: web,
+    errors,
+    external,
+    unexpected,
+    requests,
+  });
   verify(node);
   verify(web);
   assert.deepEqual(node, web);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual(unexpected, []);
-  disposition = { status: 'PASS', scope: 'DC02_OWNER_LOCAL_DEFINITIONS', casesPerEnvironment: 60, total: 120 };
+  disposition = {
+    status: 'PASS',
+    scope: 'DC02_OWNER_LOCAL_DEFINITIONS',
+    casesPerEnvironment: 60,
+    total: 120,
+  };
 } finally {
   try {
     try {
@@ -173,11 +211,16 @@ try {
     }
   } finally {
     try {
-      if (server?.listening) await new Promise((ok, reject) => server.close((error) => error ? reject(error) : ok()));
+      if (server?.listening)
+        await new Promise((ok, reject) => server.close((error) => (error ? reject(error) : ok())));
     } finally {
       rmSync(scratch, { recursive: true, force: true });
       assert.equal(existsSync(scratch), false);
-      emit('CLEANUP', { scratchRemoved: true, serverListening: server?.listening ?? false, browserConnected: browser?.isConnected() ?? false });
+      emit('CLEANUP', {
+        scratchRemoved: true,
+        serverListening: server?.listening ?? false,
+        browserConnected: browser?.isConnected() ?? false,
+      });
     }
   }
 }
