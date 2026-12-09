@@ -404,9 +404,8 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       const eligible = currentRoute.actionContextRef === entry.actionContextRef &&
         bool(port.eligible(state.scope.participantId, semantic));
       state.highWater = ordinal;
-      // The final representable ordinal may be consumed. No successor/wrap or
-      // new mutation is allowed after it; already staged work may dispatch.
-      if (ordinal === MAX) state.fenced = true;
+      // MAX exhausts new ordinal allocation independently of the integrity
+      // fence. A staged final ordinal may dispatch only if no fault occurred.
       if (!eligible || at >= deadline) {
         return terminalize(state, entry, Object.freeze({ kind: 'externalRejected',
           reason: eligible ? 'expired' : 'notEligible' }), at);
@@ -436,8 +435,7 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       if (!entry) return lookup(state, address.ref, at);
       if (!sameRef(entry.ref, address.ref)) return conflict(state);
       if (entry.custody !== 'staged') return evidence(known(entry));
-      if (state.fenced && (state.highWater !== MAX || state.unresolvedRef !== null))
-        return rejected('notEligible');
+      if (state.fenced) return rejected('notEligible');
       if (at >= addTime(entry.receiptAt, 250))
         return terminalize(state, entry, Object.freeze({ kind: 'externalRejected', reason: 'expired' }), at);
       if (entry.originGeneration !== currentRoute.generation ||
@@ -653,7 +651,7 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
 
   function snapshot(): iLedgerSnapshot {
     return Object.freeze({ status: lifecycle, lastClock, scopes: Object.freeze(states.map((state) =>
-      Object.freeze({ scope: state.scope, highWater: state.highWater, fenced: state.fenced,
+      Object.freeze({ scope: state.scope, highWater: state.highWater, fenced: state.fenced || state.highWater === MAX,
         unresolvedRef: state.unresolvedRef, pending: Object.freeze([...state.pending]),
         terminal: Object.freeze([...state.terminal]),
         payloadBytes: state.pending.reduce((sum, entry) => sum + payloadBytes(entry), 0),
