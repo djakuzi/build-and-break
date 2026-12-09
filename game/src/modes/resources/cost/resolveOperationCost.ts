@@ -10,16 +10,31 @@ import type { tResourceResult } from '../account/resourceAccount.types';
 import { acceptResource, isResourceUnits, rejectResource } from '../account/resourceAccount.types';
 import type { iResourceCostSchedule, iResourcePrice } from './resourceCost.types';
 
-export function validateResourceCostSchedule(input: unknown): tResourceResult<iResourceCostSchedule> {
+export function validateResourceCostSchedule(
+  input: unknown,
+): tResourceResult<iResourceCostSchedule> {
   const record = readDefinitionRecord(input);
-  if (!record || !hasExactDefinitionKeys(record, [
-    'revision', 'blockUnits', 'beamUnitsPerMeter', 'rigidConnectionUnits',
-  ])) return rejectResource('invalidShape');
+  if (
+    !record ||
+    !hasExactDefinitionKeys(record, [
+      'revision',
+      'blockUnits',
+      'beamUnitsPerMeter',
+      'rigidConnectionUnits',
+    ])
+  )
+    return rejectResource('invalidShape');
   const { revision, blockUnits, beamUnitsPerMeter, rigidConnectionUnits } = record;
-  if (!isDefinitionRevision(revision) || !isResourceUnits(blockUnits) ||
-    !isResourceUnits(beamUnitsPerMeter) || !isResourceUnits(rigidConnectionUnits))
+  if (
+    !isDefinitionRevision(revision) ||
+    !isResourceUnits(blockUnits) ||
+    !isResourceUnits(beamUnitsPerMeter) ||
+    !isResourceUnits(rigidConnectionUnits)
+  )
     return rejectResource('invalidValue');
-  return acceptResource(Object.freeze({ revision, blockUnits, beamUnitsPerMeter, rigidConnectionUnits }));
+  return acceptResource(
+    Object.freeze({ revision, blockUnits, beamUnitsPerMeter, rigidConnectionUnits }),
+  );
 }
 
 type tPricedDefinition = 'block' | 'beam' | 'rigid';
@@ -36,14 +51,20 @@ function resolvePricedDefinition(
   if (result.kind === 'rejected') return rejectResource('definitionRejected');
   const { ref, definitionRef } = result.value;
   // Exact qualification mapping only. This is not a general gameplay price table.
-  if (matches(ref, 'qualification:entry/block', 1) &&
-    matches(definitionRef, 'qualification:part/block', 1))
+  if (
+    matches(ref, 'qualification:entry/block', 1) &&
+    matches(definitionRef, 'qualification:part/block', 1)
+  )
     return acceptResource(Object.freeze({ kind: 'block', definitionRef }));
-  if (matches(ref, 'qualification:entry/beam', 1) &&
-    matches(definitionRef, 'qualification:part/beam', 2))
+  if (
+    matches(ref, 'qualification:entry/beam', 1) &&
+    matches(definitionRef, 'qualification:part/beam', 2)
+  )
     return acceptResource(Object.freeze({ kind: 'beam', definitionRef }));
-  if (matches(ref, 'qualification:entry/rigid', 1) &&
-    matches(definitionRef, 'qualification:connection/rigid', 1))
+  if (
+    matches(ref, 'qualification:entry/rigid', 1) &&
+    matches(definitionRef, 'qualification:connection/rigid', 1)
+  )
     return acceptResource(Object.freeze({ kind: 'rigid', definitionRef }));
   return rejectResource('unsupportedKind');
 }
@@ -63,14 +84,16 @@ function partPrice(
   if (resolved.kind === 'rejected') return rejectResource('definitionRejected');
   if (kind === 'block') return acceptResource(schedule.blockUnits);
   const length = resolved.value.lengthMeters;
-  if (length !== 1 && length !== 2 && length !== 3)
-    return rejectResource('unsupportedKind');
+  if (length !== 1 && length !== 2 && length !== 3) return rejectResource('unsupportedKind');
   if (schedule.beamUnitsPerMeter > Math.floor(Number.MAX_SAFE_INTEGER / length))
     return rejectResource('overflow');
   return acceptResource(length * schedule.beamUnitsPerMeter);
 }
 
-function price(schedule: iResourceCostSchedule, costUnits: number): tResourceResult<iResourcePrice> {
+function price(
+  schedule: iResourceCostSchedule,
+  costUnits: number,
+): tResourceResult<iResourcePrice> {
   return acceptResource(Object.freeze({ scheduleRevision: schedule.revision, costUnits }));
 }
 
@@ -95,9 +118,15 @@ export function resolveOperationCost(
     if (!hasExactDefinitionKeys(record, ['kind', 'entryRef']))
       return rejectResource('invalidShape');
   } else if (kind === 'reconfigure') {
-    if (!hasExactDefinitionKeys(record, [
-      'kind', 'entryRef', 'previousConfiguration', 'nextConfiguration',
-    ])) return rejectResource('invalidShape');
+    if (
+      !hasExactDefinitionKeys(record, [
+        'kind',
+        'entryRef',
+        'previousConfiguration',
+        'nextConfiguration',
+      ])
+    )
+      return rejectResource('invalidShape');
   } else {
     return rejectResource('unsupportedKind');
   }
@@ -115,13 +144,31 @@ export function resolveOperationCost(
   }
   if (definition.kind === 'rigid') return rejectResource('unsupportedKind');
   if (kind === 'create') {
-    const cost = partPrice(catalog, schedule, definition.kind, definition.definitionRef, record.configuration);
+    const cost = partPrice(
+      catalog,
+      schedule,
+      definition.kind,
+      definition.definitionRef,
+      record.configuration,
+    );
     return cost.kind === 'rejected' ? cost : price(schedule, cost.value);
   }
   if (definition.kind !== 'beam') return rejectResource('unsupportedKind');
-  const previous = partPrice(catalog, schedule, 'beam', definition.definitionRef, record.previousConfiguration);
+  const previous = partPrice(
+    catalog,
+    schedule,
+    'beam',
+    definition.definitionRef,
+    record.previousConfiguration,
+  );
   if (previous.kind === 'rejected') return previous;
-  const next = partPrice(catalog, schedule, 'beam', definition.definitionRef, record.nextConfiguration);
+  const next = partPrice(
+    catalog,
+    schedule,
+    'beam',
+    definition.definitionRef,
+    record.nextConfiguration,
+  );
   if (next.kind === 'rejected') return next;
   return price(schedule, Math.max(0, next.value - previous.value));
 }
