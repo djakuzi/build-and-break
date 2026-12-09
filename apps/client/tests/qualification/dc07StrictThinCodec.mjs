@@ -1,5 +1,5 @@
 // DC07.6 ordered C001–C176 qualification register, populated in scoped packets.
-// C001–C112: reservation, framing and bounded lexical parsing.
+// C001–C120: reservation, framing, lexical parsing and seeded properties.
 import { validateUtf8 } from '../../src/core/lib/json/validateUtf8.ts';
 import { preflightJson } from '../../src/core/lib/json/preflightJson.ts';
 import { parseBoundedJson } from '../../src/core/lib/json/parseBoundedJson.ts';
@@ -13,6 +13,7 @@ import {
   check, equal, frozen, independent, ok, reject, throws,
   structuralFrame, makeFrame, literalFrame, routeFor, statusBody,
   utf8, independentCounts, FORBIDDEN, NUMERIC_ACCEPTED, NUMERIC_REJECTED,
+  property, validArbitrary, numberArbitrary, mutationArbitrary, frameMutationArbitrary,
 } from './dc07StrictThinCodecFixture.mjs';
 
 const cases = [];
@@ -811,7 +812,162 @@ scenario('C112', 'native JSON parse never invoked on preflight failure', () => {
   }
 });
 
-// Remaining C113–C176 are appended before the hosted qualification packet.
+// C113–C120: bounded deterministic properties and native parse fault controls.
+scenario('C113', 'seed 73101 valid bounded JSON and independent structural counts', () => {
+  let trials=0;
+  property(validArbitrary,73101,(value)=>{
+    trials++;
+    const text=JSON.stringify(value);
+    const bytes=utf8(text);
+    const counts=independentCounts(value);
+    check(bytes.length<=512 && counts.maxDepth<=4,'generator exceeded frozen bounds');
+    equal(JSON.parse(text),value,'native reference differs from independent source');
+    jsonGood(text,value);
+    jsonGood(text,value,'restricted');
+  });
+  equal(trials,100);
+});
+scenario('C114', 'seed 73102 canonical finite numeric token equivalence', () => {
+  let trials=0;
+  property(numberArbitrary,73102,(value)=>{
+    trials++;
+    check(Number.isFinite(value) && !Object.is(value,-0),'invalid generator number');
+    const text=JSON.stringify(value);
+    check(text.length<=32);
+    equal(JSON.parse(text),value);
+    jsonGood(text,value,'restricted');
+  });
+  equal(trials,100);
+});
+scenario('C115', 'seed 73103 malformed JSON grammar mutations reject', () => {
+  let trials=0;
+  property(mutationArbitrary,73103,(n)=>{
+    trials++;
+    const valid='{"a":'+n+',"b":[true,null]}';
+    jsonGood(valid,{a:n,b:[true,null]},'restricted');
+    const invalid=[
+      valid.slice(0,-1),
+      valid.slice(0,-1)+',}',
+      valid.replace(':', ' '),
+      valid+' 0',
+      valid.replace('[true,null]','[true,,null]'),
+      valid.replace('"a"','a'),
+      valid.replace('true','tru'),
+      valid.replace('null','undefined'),
+    ][n%8];
+    jsonBad(invalid,'malformedJSON','restricted');
+  });
+  equal(trials,100);
+});
+scenario('C116', 'seed 73104 decoded duplicate and forbidden key mutations reject', () => {
+  let trials=0;
+  property(mutationArbitrary,73104,(n)=>{
+    trials++;
+    const key='k'+n;
+    const escapedKey='\\u006b'+n;
+    jsonGood('{"'+key+'":0}',{[key]:0},'restricted');
+    jsonBad('{"'+key+'":0,"'+escapedKey+'":1}','duplicateKey','restricted');
+    const forbidden=FORBIDDEN[n%FORBIDDEN.length];
+    const escaped='\\u'+forbidden.charCodeAt(0).toString(16).padStart(4,'0')+forbidden.slice(1);
+    jsonBad('{"safe":{"'+escaped+'":0}}','forbiddenKey','restricted');
+  });
+  equal(trials,100);
+});
+scenario('C117', 'seed 73105 malformed UTF8 mutations fail before lexical parse', () => {
+  let trials=0;
+  property(mutationArbitrary,73105,(n)=>{
+    trials++;
+    const invalid=[
+      [0x80+n],
+      [0xc0,0x80+n],
+      [0xed,0xa0,0x80+n],
+      [0xf4,0x90,0x80,0x80+n],
+      [0xe2,0x82],
+      [0xff],
+    ][n%6];
+    // Truncated vectors stay at end of the actual span; no replacement decode.
+    const bytes=Uint8Array.from([0x22,0x61,...invalid]);
+    utf8Bad(bytes);
+  });
+  equal(trials,100);
+});
+scenario('C118', 'seed 73106 frame length and type mutations reject before parse', () => {
+  let trials=0;
+  property(frameMutationArbitrary,73106,({size,choice})=>{
+    trials++;
+    const body=new Uint8Array(size).fill(0x20);
+    const valid=makeFrame(603,body);
+    headerGood(valid,603,size);
+    let bytes;
+    let reason;
+    if(choice===0){
+      bytes=makeFrame(603,body,size+1);
+      reason='invalidLength';
+    }else if(choice===1){
+      bytes=makeFrame(603,body,size-1);
+      reason='invalidLength';
+    }else if(choice===2){
+      bytes=makeFrame(600,body);
+      reason='unsupportedType';
+    }else{
+      bytes=makeFrame(602,body);
+      reason='reservedType';
+    }
+    check(bytes.length<=8192);
+    if(reason==='reservedType') headerGood(bytes,602,size);
+    else reject(decodeFrameHeader(bytes,8192),reason);
+    frameRejected(bytes,reason);
+  });
+  equal(trials,100);
+});
+scenario('C119', 'native parser failure after successful preflight is internal codec fault', () => {
+  const f=registryFixture();
+  const original=JSON.parse;
+  const bytes=utf8('{"a":1}');
+  const preflight=preflightJson(bytes,'ordinary',8180);
+  equal(preflight,{kind:'ok',text:'{"a":1}',nodes:3,maxDepth:1});
+  let calls=0;
+  try {
+    JSON.parse=function(){calls++;throw Error('fixture native failure private detail');};
+    reject(parseBoundedJson(bytes,'ordinary',8180),'internalCodecFault');
+    equal(calls,1);
+    reject(decodeFrame(literalFrame(603),routeFor(603),f.manifest,f.parse),'internalCodecFault');
+    equal(calls,2);
+    equal(f.trace,['phase:603','parse:ordinary:2036']);
+    equal(f.handled,[]);
+  } finally {
+    JSON.parse=original;
+  }
+  equal(ok(parseBoundedJson(bytes,'ordinary',8180)),{a:1});
+});
+scenario('C120', 'respective early guards prevent parser schema and handler access', () => {
+  const f=registryFixture();
+  const original=JSON.parse;
+  let nativeCalls=0;
+  try {
+    JSON.parse=function(...args){nativeCalls++;return Reflect.apply(original,JSON,args);};
+    const rejectAt=(bytes,route,reason,trace,count)=>{
+      f.trace.length=0;
+      reject(decodeFrame(bytes,route,f.manifest,f.parse),reason);
+      equal(f.trace,trace);
+      equal(f.handled,[]);
+      equal(nativeCalls,count);
+    };
+    rejectAt(makeFrame(603,'{}',99),routeFor(603),'invalidLength',[],0);
+    rejectAt(makeFrame(903,'{}'),routeFor(603),'reservedType',[],0);
+    rejectAt(literalFrame(603),routeFor(603,1,{phase:'recovering'}),'ineligibleRoute',[],0);
+    rejectAt(makeFrame(603,'{"a":1,"a":2}'),routeFor(603),'duplicateKey',
+      ['phase:603','parse:ordinary:2036'],0);
+    rejectAt(makeFrame(603,Uint8Array.of(0xff)),routeFor(603),'malformedUTF8',
+      ['phase:603','parse:ordinary:2036'],0);
+    rejectAt(makeFrame(603,'{}'),routeFor(603),'schemaMismatch',
+      ['phase:603','parse:ordinary:2036','decode:603'],1);
+  } finally {
+    JSON.parse=original;
+  }
+});
+
+// Remaining C121–C176 are appended before the hosted qualification packet.
 export function run() {
   const results = [];
   const failures = [];
