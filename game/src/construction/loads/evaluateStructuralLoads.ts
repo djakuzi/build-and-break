@@ -16,11 +16,7 @@ function zero(): tLoadVector {
 }
 
 function cross(a: tLoadVector, b: tLoadVector): tLoadVector {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 function accumulate(a: tLoadVector, b: tLoadVector, sign: number): tLoadVector {
@@ -35,9 +31,7 @@ function uncertain(reason: 'numerical' | 'residual'): tLoadFailure {
   return Object.freeze({ kind: 'uncertain', reason });
 }
 
-function isFailure(
-  value: readonly iStructuralEdgeLoad[] | tLoadFailure,
-): value is tLoadFailure {
+function isFailure(value: readonly iStructuralEdgeLoad[] | tLoadFailure): value is tLoadFailure {
   return 'kind' in value;
 }
 
@@ -57,7 +51,10 @@ function certify(
 
     const momentAtReference = accumulate(load.moment, cross(edge.r, load.force), 1);
     if (!finite(momentAtReference)) return uncertain('numerical');
-    for (const [part, sign] of [[edge.a, -1], [edge.b, 1]] as const) {
+    for (const [part, sign] of [
+      [edge.a, -1],
+      [edge.b, 1],
+    ] as const) {
       const current = balance[part];
       if (!current) return uncertain('residual');
       const force = accumulate(current.force, load.force, sign);
@@ -107,11 +104,15 @@ function certify(
     dtSeconds: data.dtSeconds,
     reference: Object.freeze([...data.reference] as const),
     provenance: data.provenance,
-    loads: Object.freeze(loads.map((load) => Object.freeze({
-      id: load.id,
-      force: Object.freeze([...load.force] as const),
-      moment: Object.freeze([...load.moment] as const),
-    }))),
+    loads: Object.freeze(
+      loads.map((load) =>
+        Object.freeze({
+          id: load.id,
+          force: Object.freeze([...load.force] as const),
+          moment: Object.freeze([...load.moment] as const),
+        }),
+      ),
+    ),
     objective,
     maxForceResidual,
     maxMomentResidual,
