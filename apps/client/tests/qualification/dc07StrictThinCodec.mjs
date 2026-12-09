@@ -1,5 +1,9 @@
 // DC07.6 ordered C001–C176 qualification register, populated in scoped packets.
-// C001–C064: reservation, composition and structural binary framing.
+// C001–C112: reservation, framing and bounded lexical parsing.
+import { validateUtf8 } from '../../src/core/lib/json/validateUtf8.ts';
+import { preflightJson } from '../../src/core/lib/json/preflightJson.ts';
+import { parseBoundedJson } from '../../src/core/lib/json/parseBoundedJson.ts';
+import { isPositiveSafeInteger, decodeCommandStatusRequest } from '../../src/match/protocol/schemas/commandResult.schema.ts';
 import { decodeFrameHeader } from '../../src/match/protocol/codec/decodeFrameHeader.ts';
 import { decodeFrame } from '../../src/match/protocol/codec/decodeFrame.ts';
 import { reservedMessages, readReservedMessage } from '../../src/match/protocol/registry/messageIds.const.ts';
@@ -8,6 +12,7 @@ import {
   RESERVED_ORACLE, HISTORICAL_IDS, PROFILE, PURPOSE, registryFixture,
   check, equal, frozen, independent, ok, reject, throws,
   structuralFrame, makeFrame, literalFrame, routeFor, statusBody,
+  utf8, independentCounts, FORBIDDEN, NUMERIC_ACCEPTED, NUMERIC_REJECTED,
 } from './dc07StrictThinCodecFixture.mjs';
 
 const cases = [];
@@ -501,7 +506,312 @@ scenario('C064', 'route direction phase and selection reject before parse', () =
   equal(f.handled,[]);
 });
 
-// Remaining C065–C176 are appended before the hosted qualification packet.
+// C065–C112: actual neutral UTF-8/lexical preflight and native parse boundary.
+const jsonCap = (profile) => profile === 'restricted' ? 2036 : 8180;
+function jsonGood(text, expected, profile = 'ordinary', cap = jsonCap(profile)) {
+  const bytes = utf8(text);
+  const counts = independentCounts(expected);
+  const preflight = preflightJson(bytes, profile, cap);
+  equal(preflight, { kind: 'ok', text, ...counts });
+  check(frozen(preflight), 'mutable preflight');
+  equal(ok(parseBoundedJson(bytes, profile, cap)), expected);
+}
+function jsonBad(input, reason = 'malformedJSON', profile = 'ordinary', cap = jsonCap(profile)) {
+  const bytes = typeof input === 'string' ? utf8(input) : input;
+  reject(preflightJson(bytes, profile, cap), reason);
+  reject(parseBoundedJson(bytes, profile, cap), reason);
+}
+function utf8Bad(bytes) {
+  reject(validateUtf8(bytes, 8180), 'malformedUTF8');
+  jsonBad(bytes, 'malformedUTF8');
+}
+
+scenario('C065', 'fatal UTF8 accepts exact ASCII view and rejects unsupported bytes', () => {
+  const backing = new Uint8Array([0xff,0x7b,0x7d,0xff]);
+  const span = backing.subarray(1,3);
+  const result = validateUtf8(span,2);
+  equal(result,{kind:'ok',text:'{}'});
+  check(frozen(result));
+  equal(Array.from(backing),[255,123,125,255]);
+  equal(ok(parseBoundedJson(span,'restricted',2)),{});
+  for (const input of [null,undefined,[],{},backing.buffer,new DataView(backing.buffer)])
+    jsonBad(input,'invalidBytes');
+  jsonBad(new Uint8Array(0));
+  jsonBad(new Uint8Array([0x30,0x20]),'oversize','restricted',1);
+});
+scenario('C066', 'valid multibyte UTF8 supplementary scalar', () => {
+  const bytes = new Uint8Array([0x22,0xf0,0x9f,0x98,0x80,0x22]);
+  equal(validateUtf8(bytes,6),{kind:'ok',text:'"😀"'});
+  equal(ok(parseBoundedJson(bytes,'restricted',6)),'😀');
+  jsonGood('"é€😀"','é€😀');
+});
+scenario('C067', 'initial byte order mark explicitly rejected', () => {
+  utf8Bad(new Uint8Array([0xef,0xbb,0xbf,0x7b,0x7d]));
+  utf8Bad(new Uint8Array([0xef,0xbb,0xbf]));
+  jsonBad(' \uFEFF{}');
+});
+scenario('C068', 'overlong UTF8 encodings rejected', () => {
+  for (const bytes of [[0xc0,0xaf],[0xe0,0x80,0xaf],[0xf0,0x80,0x80,0xaf]])
+    utf8Bad(Uint8Array.from([0x22,...bytes,0x22]));
+});
+scenario('C069', 'isolated UTF8 continuation bytes rejected', () => {
+  for (const b of [0x80,0x9f,0xbf]) utf8Bad(Uint8Array.of(b));
+  utf8Bad(Uint8Array.of(0x22,0x80,0x22));
+});
+scenario('C070', 'truncated multibyte UTF8 sequence rejected', () => {
+  for (const bytes of [[0xc2],[0xe2,0x82],[0xf0,0x9f,0x98]])
+    utf8Bad(Uint8Array.from(bytes));
+});
+scenario('C071', 'UTF8 encoded surrogate code points rejected', () => {
+  for (const bytes of [[0xed,0xa0,0x80],[0xed,0xbf,0xbf]])
+    utf8Bad(Uint8Array.from([0x22,...bytes,0x22]));
+});
+scenario('C072', 'out of range UTF8 scalar and invalid leading bytes rejected', () => {
+  for (const bytes of [[0xf4,0x90,0x80,0x80],[0xf5,0x80,0x80,0x80],[0xff],[0xfe]])
+    utf8Bad(Uint8Array.from(bytes));
+});
+scenario('C073', 'exact allowed JSON whitespace and object key ordering', () => {
+  jsonGood(' \t\r\n{ "b" : 2,\r\n"a": 1 }\t ',{b:2,a:1});
+  jsonGood('{"a":1,"b":2}',{a:1,b:2});
+});
+scenario('C074', 'neutral parser accepts one primitive root at depth zero', () => {
+  for (const [text,expected] of [['null',null],['true',true],['false',false],['42',42],['"x"','x'],['""','']])
+    jsonGood(text,expected,'restricted');
+});
+scenario('C075', 'empty object array and nested empty containers', () => {
+  jsonGood('{}',{});
+  jsonGood('[]',[]);
+  jsonGood('[{},[]]',[{},[]]);
+});
+scenario('C076', 'nested object and array counts exact', () => {
+  const text='{"a":[1,{"b":false}],"c":null}';
+  const expected={a:[1,{b:false}],c:null};
+  equal(independentCounts(expected),{nodes:9,maxDepth:3});
+  jsonGood(text,expected,'restricted');
+});
+scenario('C077', 'trailing commas never allowed', () => {
+  for (const text of ['[1,]','{"a":1,}','[{},]','{"a":[1,]}','[,]','{,}'])
+    jsonBad(text);
+});
+scenario('C078', 'missing colon separators or mismatched closing delimiters', () => {
+  for (const text of ['{"a" 1}','{"a":1 "b":2}','[1 2]','{"a":}','[1,,2]','[}','{]','{"a":1]','[1}'])
+    jsonBad(text);
+});
+scenario('C079', 'one root and only legal trailing whitespace', () => {
+  for (const text of ['{}{}','true false','1 2','"x"0','[]x','nullx',' \r\t\n'])
+    jsonBad(text);
+});
+scenario('C080', 'comments single quotes and illegal whitespace rejected', () => {
+  for (const text of ["{'a':1}",'//comment\n{}','/*comment*/{}','[1/*x*/,2]','\u00a0{}','{}\u2028','\u000b{}','\u000c{}','{a:1}'])
+    jsonBad(text);
+});
+scenario('C081', 'escaped quote slash and backslash preserve decoded value', () => {
+  jsonGood('"a\\"b\\/c\\\\d"','a"b/c\\d');
+  jsonGood('{"a\\"b":1,"a\\/b":2,"a\\\\b":3}',{'a"b':1,'a/b':2,'a\\b':3});
+});
+scenario('C082', 'escaped controls valid but raw controls forbidden in strings', () => {
+  jsonGood('"\\b\\f\\n\\r\\t\\u0000\\u001f"','\b\f\n\r\t\u0000\u001f');
+  for (let code=0;code<32;code++) jsonBad('"'+String.fromCharCode(code)+'"');
+});
+scenario('C083', 'raw and escaped supplementary scalars decode identically', () => {
+  jsonGood('"😀"','😀');
+  jsonGood('"\\uD83D\\uDE00"','😀');
+  jsonGood('"\\ud83d\\ude00"','😀');
+  jsonGood('{"\\uD83D\\uDE00":1}',{'😀':1});
+});
+scenario('C084', 'unpaired reversed and interrupted surrogate escapes rejected', () => {
+  for (const text of ['"\\uD800"','"\\uDC00"','"\\uDE00\\uD83D"','"\\uD83Dx\\uDE00"','"\\uD800\\uD800"','{"\\uD800":1}'])
+    jsonBad(text);
+});
+scenario('C085', 'invalid hex unknown escape and truncated string rejected', () => {
+  for (const text of ['"\\uZZZZ"','"\\u12"','"\\x41"','"\\v"','"unfinished','"unfinished\\','"\\u123','{"a"','['])
+    jsonBad(text);
+});
+scenario('C086', 'all Unicode noncharacter ranges rejected raw and escaped', () => {
+  for (const scalar of [0xfdd0,0xfdef,0xfffe,0xffff,0x1fffe,0x10ffff]) {
+    const value=String.fromCodePoint(scalar);
+    jsonBad('"'+value+'"');
+    const escaped=Array.from({length:value.length},(_,i)=>'\\u'+value.charCodeAt(i).toString(16).padStart(4,'0')).join('');
+    jsonBad('"'+escaped+'"');
+    jsonBad('{"'+escaped+'":1}');
+  }
+  jsonGood('"'+String.fromCodePoint(0x10fffd)+'"',String.fromCodePoint(0x10fffd));
+});
+scenario('C087', 'BOM inside quoted string is lexical data not initial byte BOM', () => {
+  jsonGood('"\uFEFF"','\uFEFF');
+  jsonGood('"\\uFEFF"','\uFEFF');
+});
+scenario('C088', 'decoded duplicate keys detected across escape spellings', () => {
+  for (const text of ['{"a":1,"a":2}','{"a":1,"\\u0061":2}','{"😀":1,"\\uD83D\\uDE00":2}','{"a/b":1,"a\\/b":2}','{"":1,"":2}'])
+    jsonBad(text,'duplicateKey');
+});
+scenario('C089', 'nested duplicate keys rejected locally', () => {
+  jsonBad('{"outer":{"x":1,"x":2}}','duplicateKey');
+  jsonBad('[{"a":0,"\\u0061":1}]','duplicateKey');
+});
+scenario('C090', 'same key in distinct sibling and nested objects is valid', () => {
+  jsonGood('[{"x":1},{"x":2}]',[{x:1},{x:2}]);
+  jsonGood('{"x":{"x":1}}',{x:{x:1}});
+  jsonGood('{"a":1,"A":2,"é":3,"e\\u0301":4}',{a:1,A:2,'é':3,'e\u0301':4});
+});
+scenario('C091', 'all thirteen forbidden names rejected literal and escaped', () => {
+  equal(FORBIDDEN.length,13);
+  for (const name of FORBIDDEN) {
+    jsonBad('{"'+name+'":1}','forbiddenKey');
+    const escaped='\\u'+name.charCodeAt(0).toString(16).padStart(4,'0')+name.slice(1);
+    jsonBad('{"safe":{"'+escaped+'":1}}','forbiddenKey');
+    jsonGood(JSON.stringify(name),name);
+  }
+});
+scenario('C092', 'ASCII key 64 decoded bytes inclusive and 65 rejected', () => {
+  const exact='a'.repeat(64);
+  jsonGood(JSON.stringify({[exact]:1}),{[exact]:1},'restricted');
+  jsonGood('{"'+'\\u0061'.repeat(64)+'":1}',{[exact]:1},'restricted');
+  jsonBad(JSON.stringify({['a'.repeat(65)]:1}),'complexityLimit','restricted');
+});
+scenario('C093', 'emoji key sixteen versus seventeen scalars', () => {
+  const exact='😀'.repeat(16);
+  jsonGood(JSON.stringify({[exact]:1}),{[exact]:1});
+  jsonBad(JSON.stringify({['😀'.repeat(17)]:1}),'complexityLimit');
+});
+scenario('C094', 'restricted ASCII string 512 versus 513 bytes', () => {
+  jsonGood(JSON.stringify('a'.repeat(512)),'a'.repeat(512),'restricted');
+  jsonBad(JSON.stringify('a'.repeat(513)),'complexityLimit','restricted');
+});
+scenario('C095', 'ordinary ASCII string 2048 versus 2049 bytes', () => {
+  jsonGood(JSON.stringify('a'.repeat(2048)),'a'.repeat(2048));
+  jsonBad(JSON.stringify('a'.repeat(2049)),'complexityLimit');
+});
+scenario('C096', 'decoded multibyte string byte limits not code unit limits', () => {
+  for (const [profile,count] of [['restricted',128],['ordinary',512]]) {
+    const value='😀'.repeat(count);
+    jsonGood(JSON.stringify(value),value,profile);
+    jsonBad(JSON.stringify(value+'😀'),'complexityLimit',profile);
+  }
+  jsonGood('"'+ 'é'.repeat(256)+'"','é'.repeat(256),'restricted');
+  jsonBad('"'+ 'é'.repeat(256)+'a"','complexityLimit','restricted');
+});
+function nestedArray(depth) {
+  return '['.repeat(depth)+'0'+']'.repeat(depth);
+}
+function nestedValue(depth) {
+  let value=0;
+  for (let i=0;i<depth;i++) value=[value];
+  return value;
+}
+function memberObject(count) {
+  return Object.fromEntries(Array.from({length:count},(_,i)=>['k'+i,0]));
+}
+scenario('C097', 'restricted container depth twelve inclusive', () => {
+  jsonGood(nestedArray(12),nestedValue(12),'restricted');
+  jsonBad(nestedArray(13),'complexityLimit','restricted');
+});
+scenario('C098', 'ordinary container depth twenty-four inclusive', () => {
+  jsonGood(nestedArray(24),nestedValue(24));
+  jsonBad(nestedArray(25),'complexityLimit');
+});
+scenario('C099', 'restricted array length 64 inclusive', () => {
+  jsonGood(JSON.stringify(Array(64).fill(0)),Array(64).fill(0),'restricted');
+  jsonBad(JSON.stringify(Array(65).fill(0)),'complexityLimit','restricted');
+});
+scenario('C100', 'ordinary array length 1024 inclusive', () => {
+  jsonGood(JSON.stringify(Array(1024).fill(0)),Array(1024).fill(0));
+  jsonBad(JSON.stringify(Array(1025).fill(0)),'complexityLimit');
+});
+scenario('C101', 'restricted object member count 64 inclusive', () => {
+  const exact=memberObject(64);
+  jsonGood(JSON.stringify(exact),exact,'restricted');
+  jsonBad(JSON.stringify(memberObject(65)),'complexityLimit','restricted');
+});
+scenario('C102', 'ordinary object member count 128 inclusive', () => {
+  const exact=memberObject(128);
+  jsonGood(JSON.stringify(exact),exact);
+  jsonBad(JSON.stringify(memberObject(129)),'complexityLimit');
+});
+scenario('C103', 'restricted exact independent 512 and 513 node boundaries', () => {
+  const vector=(last)=>Array.from({length:8},(_,i)=>Array(i===7?last:64).fill(0));
+  const exact=vector(55);
+  const over=vector(56);
+  equal(independentCounts(exact),{nodes:512,maxDepth:2});
+  equal(independentCounts(over),{nodes:513,maxDepth:2});
+  equal(utf8(JSON.stringify(exact)).length,1023);
+  equal(utf8(JSON.stringify(over)).length,1025);
+  jsonGood(JSON.stringify(exact),exact,'restricted');
+  jsonBad(JSON.stringify(over),'complexityLimit','restricted');
+});
+scenario('C104', 'exact raw cap lower cap and feasible ordinary node boundary', () => {
+  for (const [profile,cap] of [['restricted',2036],['ordinary',8180],['ordinary',2036],['ordinary',32]]) {
+    const text='0'+' '.repeat(cap-1);
+    jsonGood(text,0,profile,cap);
+    jsonBad(text+' ','oversize',profile,cap);
+  }
+  const near=Array.from({length:4},()=>Array(1020).fill(0));
+  equal(independentCounts(near),{nodes:4085,maxDepth:2});
+  equal(utf8(JSON.stringify(near)).length,8169);
+  jsonGood(JSON.stringify(near),near);
+  for (const [profile,cap] of [['restricted',2037],['ordinary',8181],['ordinary',0],['ordinary',1.5],['ordinary',NaN],['ordinary','2036']])
+    throws(()=>preflightJson(utf8('0'),profile,cap),'Invalid trusted JSON byte cap');
+  throws(()=>parseBoundedJson(utf8('0'),'remote',32),'Invalid trusted JSON profile');
+});
+scenario('C105', 'nine independently accepted canonical numeric lexemes', () => {
+  equal(NUMERIC_ACCEPTED, ['0','1','-1','0.5','1e-7','1e+21','5e-324','9007199254740991','9007199254740992']);
+  const expected=[0,1,-1,0.5,0.0000001,1e21,Number.MIN_VALUE,9007199254740991,9007199254740992];
+  NUMERIC_ACCEPTED.forEach((text,index)=>jsonGood(text,expected[index]));
+});
+scenario('C106', 'nine independently rejected noncanonical numeric lexemes', () => {
+  equal(NUMERIC_REJECTED.length,9);
+  for (const text of NUMERIC_REJECTED) jsonBad(text);
+});
+scenario('C107', 'canonical unsafe number is neutral JSON but not safe positive schema integer', () => {
+  jsonGood('9007199254740992',9007199254740992);
+  equal(isPositiveSafeInteger(9007199254740992),false);
+  equal(isPositiveSafeInteger(9007199254740991),true);
+  const body=statusBody(603);
+  body.seq=9007199254740992;
+  reject(decodeCommandStatusRequest(body),'schemaMismatch');
+});
+scenario('C108', 'leading zeros and leading plus reject numeric grammar', () => {
+  for (const text of ['01','-01','00','+1','+0','[01]']) jsonBad(text);
+});
+scenario('C109', 'missing numeric digits and double signs reject', () => {
+  for (const text of ['-','.5','1.','1e','1e+','1e-','--1','1e++1','1e+-1','-.1','1..2']) jsonBad(text);
+});
+scenario('C110', 'number token 32 limit before canonicality and 33 over limit', () => {
+  const exact='1'+'0'.repeat(31);
+  const over=exact+'0';
+  equal(exact.length,32);
+  equal(over.length,33);
+  jsonBad(exact,'malformedJSON');
+  jsonBad(over,'complexityLimit');
+});
+scenario('C111', 'malformed literals NaN Infinity undefined and case variants', () => {
+  for (const text of ['NaN','Infinity','-Infinity','undefined','True','FALSE','Null','tru','nul','false0','truex']) jsonBad(text);
+});
+scenario('C112', 'native JSON parse never invoked on preflight failure', () => {
+  const original=JSON.parse;
+  let calls=0;
+  const inputs=[
+    [utf8('{"a":1,"a":2}'),'duplicateKey'],
+    [utf8('{"constructor":1}'),'forbiddenKey'],
+    [utf8('1.0'),'malformedJSON'],
+    [utf8('[1,]'),'malformedJSON'],
+    [utf8(nestedArray(25)),'complexityLimit'],
+    [Uint8Array.of(0xff),'malformedUTF8'],
+    [new Uint8Array(8181),'oversize'],
+  ];
+  try {
+    JSON.parse=function(...args){calls++;return Reflect.apply(original,JSON,args);};
+    for (const [bytes,reason] of inputs) reject(parseBoundedJson(bytes,'ordinary',8180),reason);
+    equal(calls,0);
+    const result=parseBoundedJson(utf8('{"a":1}'),'ordinary',8180);
+    equal(ok(result),{a:1});
+    equal(calls,1);
+  } finally {
+    JSON.parse=original;
+  }
+});
+
+// Remaining C113–C176 are appended before the hosted qualification packet.
 export function run() {
   const results = [];
   const failures = [];
