@@ -2,7 +2,7 @@
 
 Rivet Paradox is a planned browser game centered on Build–Test–Use–Break–Improve. The repository currently contains a qualified static Vue bootstrap, Foundation tooling and bounded Engine Time / Game headless and native Physics qualification seams, not playable gameplay.
 
-**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents accepted in documentary scope; see the linked M01 decision and evidence limitations. Stage11 / F09 and Q01 accepted for the bounded empty-world headless qualification profile; see the linked evidence. PH01 native-world engineering acceptance PASS for the bounded x-axis profile; see the linked decision for integration conditions. M02 remains open. PH02 bounded geometry/frame/mass/direct-query qualification PASS. PH03 bounded simulation/forces/contact/filter/gravity qualification PASS (32/32 gates); see the linked decisions. PH05 bounded structural graph and immutable candidate registry engineering acceptance PASS (38/38 gates, 27322 named checks across Node/Chromium); see linked scope and integration conditions. Q02 requires PH04; PH06 remains held. General 3D Physics, ECS, live entities, gameplay, Full/Limited continuation, transport and release remain unimplemented/unqualified.
+**Current scope:** M00 Project Foundation accepted at d0a061bde58cff11200f7a82df1d343c83295efd. Stage10 / F08 / M01 Documentation & AI Agents accepted in documentary scope; see the linked M01 decision and evidence limitations. Stage11 / F09 and Q01 accepted for the bounded empty-world headless qualification profile; see the linked evidence. PH01 native-world engineering acceptance PASS for the bounded x-axis profile; see the linked decision for integration conditions. M02 remains open. PH02 bounded geometry/frame/mass/direct-query qualification PASS. PH03 bounded simulation/forces/contact/filter/gravity qualification PASS (32/32 gates); see the linked decisions. PH05 bounded structural graph and immutable candidate registry engineering acceptance PASS (38/38 gates, 27322 named checks across Node/Chromium); see linked scope and integration conditions. PH08 bounded owner-local structural loads engineering acceptance PASS (41/41 full regression gates, 240 fresh PH08 checks across Node/Chromium); native attribution is limited to nonrotating freefall, supported reactions and motor loads remain blocked. Q02 requires PH04; PH06 remains held; Q03/M02 remain open. General 3D Physics, ECS, live entities, gameplay, Full/Limited continuation, transport and release remain unimplemented/unqualified.
 
 ## Setup
 
@@ -30,6 +30,7 @@ Local quality check: `npm run check`. Browser verification, build and artifact c
 - [PH02 final acceptance](docs/project/workflow/sections/ph02-final-acceptance.md)
 - [PH03 final acceptance](docs/project/workflow/sections/ph03-final-acceptance.md)
 - [PH05 final acceptance](docs/project/workflow/sections/ph05-final-acceptance.md)
+- [PH08 final acceptance](docs/project/workflow/sections/ph08-final-acceptance.md)
 - [M01 final acceptance](docs/project/workflow/sections/m01-final-acceptance.md)
 - [F08 integrated verification](docs/project/workflow/sections/f08-integrated-verification.md)
 - [Foundation qualification report](docs/project/foundation/11-foundation-verification.md)
