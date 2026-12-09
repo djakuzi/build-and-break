@@ -346,6 +346,7 @@ export async function runNativeLockProbe(driver) {
   let controller, subscribed=false, everOwned=false, unsafe=false, disposed=false;
   let status='FAIL', reason='probeIncomplete';
   let requestSettlement='notIssued';
+  let finalElement='unknown', cleanupPending=true;
   const supported=adapter.read().supported;
   function identity() { return adapter.read().element; }
   function inspectRoute() {
@@ -354,8 +355,16 @@ export async function runNativeLockProbe(driver) {
     if(route==='captured'&&element!=='target') unsafe=true;
     return {element,route};
   }
-  function change() { changes.push(inspectRoute()); }
-  function error() { errors.push('pointerlockerror'); }
+  function change(event) {
+    // The trace must come from the browser, never a manually dispatched
+    // notification or the probe's own polling of pointerLockElement.
+    if (!event.isTrusted) { unsafe=true; return; }
+    changes.push(inspectRoute());
+  }
+  function error(event) {
+    if (!event.isTrusted) { unsafe=true; return; }
+    errors.push('pointerlockerror');
+  }
   function gesture(event) {
     gestures.push({trusted:event.isTrusted,type:event.type});
     if(!event.isTrusted){unsafe=true;return;}
@@ -396,9 +405,16 @@ export async function runNativeLockProbe(driver) {
       subscribed=true;
       target.addEventListener('click',gesture,{once:true});
       await driver({kind:'click',target:'nativeLock'});
-      await until(()=>{
+      // Native property updates and queued pointerlockchange notifications
+      // need not occur in the same task. Do not exit on the first property
+      // observation: require the actual acquisition event as well.
+      const acquisitionObserved=()=>changes.some(
+        x=>x.element==='target'&&x.route==='captured',
+      );
+      const acquisitionResolved=await until(()=>{
         const observed=inspectRoute(), snapshot=controller.snapshot();
-        return observed.element==='target'||observed.element==='foreign'||
+        return unsafe||observed.element==='foreign'||
+          (observed.element==='target'&&observed.route==='captured'&&acquisitionObserved())||
           errors.length>0||['rejected','threw'].includes(requestSettlement)||
           (requests.length>0&&!requests[0].accepted)||
           snapshot.state==='unavailableOrFailed';
@@ -406,10 +422,20 @@ export async function runNativeLockProbe(driver) {
       const observed=inspectRoute();
       const trusted=gestures.length===1&&gestures[0].trusted===true;
       if(!trusted||unsafe||observed.element==='foreign') reason='invalidGestureOrOwnership';
-      else if(observed.element==='target'&&observed.route==='captured') {
+      else if(acquisitionResolved&&observed.element==='target'&&
+        observed.route==='captured'&&acquisitionObserved()) {
+        // Only a subsequent trusted change may prove the release event.
+        // Keep both listeners and the target alive until the evidence arrives.
+        const releaseStart=changes.length;
         controller.release();
-        const released=await until(()=>identity()==='none'&&!controller.observe().cleanupPending);
-        if(released&&changes.some(x=>x.element==='target')&&changes.some(x=>x.element==='none')) {
+        const released=await until(()=>{
+          const current=inspectRoute();
+          return current.element==='none'&&current.route!=='captured'&&
+            !controller.observe().cleanupPending&&changes.slice(releaseStart).some(
+              x=>x.element==='none'&&x.route!=='captured',
+            );
+        });
+        if(released&&!unsafe&&errors.length===0) {
           status='PASS';reason='observedOwnedAcquisitionAndRelease';
         } else reason='releaseOrChangeNotConfirmed';
       } else if(everOwned) reason='ownedAcquisitionNotConfirmed';
@@ -433,7 +459,12 @@ export async function runNativeLockProbe(driver) {
         }
         disposed=controller.dispose();
       }
-      if(unsafe||identity()==='target'||identity()==='foreign'||!disposed||
+      // Record in-page evidence BEFORE removing the DOM target. Detaching
+      // the target or closing a page must never manufacture release proof.
+      finalElement=identity();
+      cleanupPending=controller?.observe().cleanupPending??true;
+      if(unsafe||finalElement==='target'||finalElement==='foreign'||!disposed||
+        cleanupPending||(status==='PASS'&&finalElement!=='none')||
         (everOwned&&status==='BLOCKED')) {
         status='FAIL';reason='unsafeOrUnresolvedCleanup';
       }
@@ -450,7 +481,7 @@ export async function runNativeLockProbe(driver) {
   }
   return {
     status,reason,supported,gestures,requests,requestSettlement,changes,errors,
-    observedOwned:everOwned,finalElement:identity(),cleanupPending:controller?.observe().cleanupPending??true,
+    observedOwned:everOwned,finalElement,cleanupPending,
     controllerDisposed:disposed,unsafe,
   };
 }
