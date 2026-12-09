@@ -35,8 +35,7 @@ function readQuery(input: unknown): tPermissionQuery | undefined {
   const record = readDefinitionRecord(input);
   if (!record) return undefined;
   const { kind, participantId, ruleRevision } = record;
-  if (!isDefinitionRevision(participantId) || !isDefinitionRevision(ruleRevision))
-    return undefined;
+  if (!isDefinitionRevision(participantId) || !isDefinitionRevision(ruleRevision)) return undefined;
   const common = ['kind', 'participantId', 'ruleRevision'];
   const actor = { participantId, ruleRevision };
   if (kind === 'create' || kind === 'connect') {
@@ -76,17 +75,22 @@ function permitsPart(
   expectedConfigRevision?: number,
 ): boolean {
   const fact = readDefinitionRecord(sources.readPart(partId));
-  if (!fact || !hasExactDefinitionKeys(fact, [
-    'partId', 'ownerId', 'definitionRef', 'configRevision',
-  ])) return false;
+  if (
+    !fact ||
+    !hasExactDefinitionKeys(fact, ['partId', 'ownerId', 'definitionRef', 'configRevision'])
+  )
+    return false;
   const { ownerId, configRevision } = fact;
-  if (fact.partId !== partId || !isDefinitionRevision(ownerId) ||
-    !sources.roster.hasParticipant(ownerId) || !isDefinitionRevision(configRevision) ||
-    (expectedConfigRevision !== undefined && configRevision !== expectedConfigRevision))
+  if (
+    fact.partId !== partId ||
+    !isDefinitionRevision(ownerId) ||
+    !sources.roster.hasParticipant(ownerId) ||
+    !isDefinitionRevision(configRevision) ||
+    (expectedConfigRevision !== undefined && configRevision !== expectedConfigRevision)
+  )
     return false;
   const ref = validateDefinitionRef(fact.definitionRef, 'part');
-  if (ref.kind === 'rejected' || sources.catalog.readPart(ref.value).kind !== 'ok')
-    return false;
+  if (ref.kind === 'rejected' || sources.catalog.readPart(ref.value).kind !== 'ok') return false;
   return ownerId === participantId || sources.mode.rule.sharedEdit === true;
 }
 
@@ -97,20 +101,36 @@ function permitsDisconnect(
   expectedConnectionRevision: number,
 ): boolean {
   const fact = readDefinitionRecord(sources.readConnection(connectionId));
-  if (!fact || !hasExactDefinitionKeys(fact, [
-    'connectionId', 'revision', 'edgeKind', 'definitionRef', 'aPartId', 'bPartId',
-  ])) return false;
+  if (
+    !fact ||
+    !hasExactDefinitionKeys(fact, [
+      'connectionId',
+      'revision',
+      'edgeKind',
+      'definitionRef',
+      'aPartId',
+      'bPartId',
+    ])
+  )
+    return false;
   const { aPartId, bPartId, revision, edgeKind } = fact;
-  if (fact.connectionId !== connectionId || !isDefinitionRevision(revision) ||
-    revision !== expectedConnectionRevision || edgeKind !== 'rigid' ||
-    !isDefinitionRevision(aPartId) || !isDefinitionRevision(bPartId) || aPartId === bPartId)
+  if (
+    fact.connectionId !== connectionId ||
+    !isDefinitionRevision(revision) ||
+    revision !== expectedConnectionRevision ||
+    edgeKind !== 'rigid' ||
+    !isDefinitionRevision(aPartId) ||
+    !isDefinitionRevision(bPartId) ||
+    aPartId === bPartId
+  )
     return false;
   const ref = validateDefinitionRef(fact.definitionRef, 'connection');
   if (ref.kind === 'rejected') return false;
   const definition = sources.catalog.readConnection(ref.value);
   if (definition.kind !== 'ok' || definition.value.edgeKind !== 'rigid') return false;
-  return permitsPart(sources, participantId, aPartId) &&
-    permitsPart(sources, participantId, bPartId);
+  return (
+    permitsPart(sources, participantId, aPartId) && permitsPart(sources, participantId, bPartId)
+  );
 }
 
 // Pure candidate evaluation, with no queue, mutation, debit or native operation.
@@ -131,13 +151,21 @@ export function evaluatePermission(
     case 'reconfigure':
     case 'remove':
       return permitsPart(sources, participantId, query.partId, query.expectedConfigRevision)
-        ? allow() : deny();
+        ? allow()
+        : deny();
     case 'connect':
       return permitsPart(sources, participantId, query.a.partId, query.a.expectedConfigRevision) &&
         permitsPart(sources, participantId, query.b.partId, query.b.expectedConfigRevision)
-        ? allow() : deny();
+        ? allow()
+        : deny();
     case 'disconnect':
-      return permitsDisconnect(sources, participantId, query.connectionId, query.expectedConnectionRevision)
-        ? allow() : deny();
+      return permitsDisconnect(
+        sources,
+        participantId,
+        query.connectionId,
+        query.expectedConnectionRevision,
+      )
+        ? allow()
+        : deny();
   }
 }
