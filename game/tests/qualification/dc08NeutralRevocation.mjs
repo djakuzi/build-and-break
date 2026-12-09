@@ -1,16 +1,49 @@
 // DC08.7 G001–G048: owner-local proof only, no physical effect or safe tick claim.
 import { assertControlState } from '../../src/participants/control/controlRegistry.ts';
 import {
-  validateHeldLevel, neutralHeldLevel, isNeutralHeldLevel, sampleHeldLevel,
+  validateHeldLevel,
+  neutralHeldLevel,
+  isNeutralHeldLevel,
+  sampleHeldLevel,
 } from '../../src/participants/control/validateHeldLevel.ts';
 import {
-  MAX, check, equal, freeze, frozen, ok, reject, throws,
-  locomotion, coast, drive, brake, neutralVectors,
-  binding, grant, rebind, revoke, heldCommand, neutralCommand,
-  unbound, bound, sampled, unavailable, controlFixture, candidateFixture,
-  pendingRoot, ownerState, ownerLevel, initialRoot, outcome,
-  scopedOutcome, scopedBatch, pendingIdentity, assertPreservedSlot,
-  held, neutral, remove,
+  MAX,
+  check,
+  equal,
+  freeze,
+  frozen,
+  ok,
+  reject,
+  throws,
+  locomotion,
+  coast,
+  drive,
+  brake,
+  neutralVectors,
+  binding,
+  grant,
+  rebind,
+  revoke,
+  heldCommand,
+  neutralCommand,
+  unbound,
+  bound,
+  sampled,
+  unavailable,
+  controlFixture,
+  candidateFixture,
+  pendingRoot,
+  ownerState,
+  ownerLevel,
+  initialRoot,
+  outcome,
+  scopedOutcome,
+  scopedBatch,
+  pendingIdentity,
+  assertPreservedSlot,
+  held,
+  neutral,
+  remove,
 } from './dc08NeutralRevocationFixture.mjs';
 
 const a = () => binding(1, 'driveA');
@@ -23,8 +56,8 @@ const replacementRequest = () => rebind(binding(1, 'driveA', 2, 22, 1));
 function setup(ref, initialLevel, ids = [ref.participantId]) {
   const f = controlFixture(ids);
   const granted = ok(f.transition(f.initial, grant(grantRef(ref))));
-  const state = initialLevel === undefined ? granted :
-    ok(f.apply(granted, heldCommand(ref, initialLevel)));
+  const state =
+    initialLevel === undefined ? granted : ok(f.apply(granted, heldCommand(ref, initialLevel)));
   f.clearTrace();
   return { f, state, granted };
 }
@@ -71,9 +104,7 @@ function preparedPair(first, second, finalLevel, kinds) {
   f.accept(first, 1);
   f.accept(second, 2);
   const result = f.prepare();
-  equal(result.artifacts.results, [
-    outcome(1, 1, 1, kinds[0]), outcome(2, 1, 2, kinds[1]),
-  ]);
+  equal(result.artifacts.results, [outcome(1, 1, 1, kinds[0]), outcome(2, 1, 2, kinds[1])]);
   equal(result.owner.control, [bound(a(), finalLevel), bound(b(), coast())]);
   assertPreservedSlot(f.initial.control, result.owner.control, 2);
   equal(result.root.completedTick, 1);
@@ -123,14 +154,24 @@ export function run() {
   test('G006', 'initial unbound one and two', () => {
     for (const ids of [[1], [2], [1, 2]]) {
       const f = controlFixture(ids);
-      equal(f.initial, ids.map((id) => unbound(id, 1)));
-      equal(f.sample(f.initial), ids.map((id) => unbound(id, 1)));
+      equal(
+        f.initial,
+        ids.map((id) => unbound(id, 1)),
+      );
+      equal(
+        f.sample(f.initial),
+        ids.map((id) => unbound(id, 1)),
+      );
       equal(f.trace, []);
       check(frozen(f.initial), 'mutable initial state');
     }
   });
   test('G007', 'grant exact new neutral', () => {
-    for (const [ref, level] of [[a(), coast()], [b(), coast()], [l(), locomotion()]]) {
+    for (const [ref, level] of [
+      [a(), coast()],
+      [b(), coast()],
+      [l(), locomotion()],
+    ]) {
       const { f, state } = setup(ref);
       equal(state, [bound(ref, level)]);
       equal(f.sample(state), [sampled(ref, level, true)]);
@@ -169,8 +210,10 @@ export function run() {
     const { f, state } = setup(a(), drive());
     const ref = a();
     for (const stale of [
-      { ...ref, participantId: 2 }, { ...ref, targetId: 22 },
-      { ...ref, interfaceKey: 'driveB' }, { ...ref, expectedInterfaceRevision: 1 },
+      { ...ref, participantId: 2 },
+      { ...ref, targetId: 22 },
+      { ...ref, interfaceKey: 'driveB' },
+      { ...ref, expectedInterfaceRevision: 1 },
       { ...ref, expectedBindingRevision: 1 },
     ]) {
       reject(f.apply(state, neutralCommand(stale)), 'notPermitted');
@@ -209,7 +252,9 @@ export function run() {
   test('G019', 'revoke driveB', () => checkRevoke(b(), brake()));
   test('G020', 'revoke no eligibility query', () => {
     const { f, state } = setup(a(), drive());
-    f.hooks.eligibility = () => { throw Error('revoke queried eligibility'); };
+    f.hooks.eligibility = () => {
+      throw Error('revoke queried eligibility');
+    };
     equal(ok(f.transition(state, revoke())), [unbound(1, 3)]);
     equal(f.trace, []);
   });
@@ -317,8 +362,10 @@ export function run() {
     f.observeWithoutAdvance();
     f.unchanged(before);
     equal(f.trace, [
-      ['eligibility', 1, 21, 'driveA'], ['eligibility', 2, 21, 'driveB'],
-      ['eligibility', 1, 21, 'driveA'], ['eligibility', 2, 21, 'driveB'],
+      ['eligibility', 1, 21, 'driveA'],
+      ['eligibility', 2, 21, 'driveB'],
+      ['eligibility', 1, 21, 'driveA'],
+      ['eligibility', 2, 21, 'driveB'],
     ]);
     equal(sub.batches, []);
   });
@@ -333,11 +380,20 @@ export function run() {
   });
   test('G033', 'actual FIFO active then release', () => {
     const { result } = preparedPair(held(), neutral(), coast(), ['setHeldLevel', 'neutralizeHeld']);
-    equal(result.artifacts.events.map((event) => [event.commandId, event.level]), [[1, drive()], [2, coast()]]);
+    equal(
+      result.artifacts.events.map((event) => [event.commandId, event.level]),
+      [
+        [1, drive()],
+        [2, coast()],
+      ],
+    );
   });
   test('G034', 'actual FIFO release then active', () => {
     const { result } = preparedPair(neutral(), held(), drive(), ['neutralizeHeld', 'setHeldLevel']);
-    equal(result.artifacts.events.map((event) => [event.commandId, event.level]), [[2, drive()]]);
+    equal(
+      result.artifacts.events.map((event) => [event.commandId, event.level]),
+      [[2, drive()]],
+    );
   });
   test('G035', 'interleaved two actors order', () => {
     const f = candidateFixture();
@@ -345,11 +401,15 @@ export function run() {
     f.accept(held(2, brake()), 1);
     f.accept(neutral(), 2);
     equal(pendingIdentity(pendingRoot(f)), [
-      [1, 1, 1, 1, 'setHeldLevel'], [2, 2, 1, 1, 'setHeldLevel'], [3, 1, 2, 1, 'neutralizeHeld'],
+      [1, 1, 1, 1, 'setHeldLevel'],
+      [2, 2, 1, 1, 'setHeldLevel'],
+      [3, 1, 2, 1, 'neutralizeHeld'],
     ]);
     const result = f.prepare();
     equal(result.artifacts.results, [
-      outcome(1, 1, 1, 'setHeldLevel'), outcome(2, 2, 1, 'setHeldLevel'), outcome(3, 1, 2, 'neutralizeHeld'),
+      outcome(1, 1, 1, 'setHeldLevel'),
+      outcome(2, 2, 1, 'setHeldLevel'),
+      outcome(3, 1, 2, 'neutralizeHeld'),
     ]);
     equal(result.owner.control, [bound(a(), coast()), bound(b(), brake())]);
   });
@@ -360,24 +420,34 @@ export function run() {
     f.accept(held(1, drive(1)), 1);
     f.accept(held(1, drive(-1)), 2);
     f.accept(remove(), 3);
-    equal(pendingRoot(f).pending.map((entry) => entry.charge), [
-      { retentionBytes: 768, workUnits: 1 },
-      { retentionBytes: 768, workUnits: 1 },
-      { retentionBytes: 512, workUnits: 2 },
-    ]);
+    equal(
+      pendingRoot(f).pending.map((entry) => entry.charge),
+      [
+        { retentionBytes: 768, workUnits: 1 },
+        { retentionBytes: 768, workUnits: 1 },
+        { retentionBytes: 512, workUnits: 2 },
+      ],
+    );
     f.deny(held(), 'capacity');
     f.accept(neutral(), 4);
     equal(pendingIdentity(pendingRoot(f)), [
-      [1, 1, 1, 1, 'setHeldLevel'], [2, 1, 2, 1, 'setHeldLevel'],
-      [3, 1, 3, 1, 'remove'], [4, 1, 4, 1, 'neutralizeHeld'],
+      [1, 1, 1, 1, 'setHeldLevel'],
+      [2, 1, 2, 1, 'setHeldLevel'],
+      [3, 1, 3, 1, 'remove'],
+      [4, 1, 4, 1, 'neutralizeHeld'],
     ]);
     const result = f.prepare();
     equal(result.artifacts.results, [
-      outcome(1, 1, 1, 'setHeldLevel'), outcome(2, 1, 2, 'setHeldLevel'),
-      outcome(3, 1, 3, 'remove'), outcome(4, 1, 4, 'neutralizeHeld'),
+      outcome(1, 1, 1, 'setHeldLevel'),
+      outcome(2, 1, 2, 'setHeldLevel'),
+      outcome(3, 1, 3, 'remove'),
+      outcome(4, 1, 4, 'neutralizeHeld'),
     ]);
     equal(result.owner.control, [bound(a(), coast())]);
-    check(!result.owner.construction.parts.some((part) => part.partId === 11), 'remove not applied');
+    check(
+      !result.owner.construction.parts.some((part) => part.partId === 11),
+      'remove not applied',
+    );
   });
   test('G037', 'reserve capacity exhausted unchanged', () => {
     const f = candidateFixture({ ids: [1] });
@@ -418,7 +488,8 @@ export function run() {
     const result = f.prepare();
     equal(result.owner.control, [bound(replacement(), coast()), bound(b(), coast())]);
     equal(result.artifacts.results, [
-      outcome(1, 1, 1, 'setHeldLevel', false), outcome(2, 1, 2, 'neutralizeHeld', false),
+      outcome(1, 1, 1, 'setHeldLevel', false),
+      outcome(2, 1, 2, 'neutralizeHeld', false),
     ]);
     equal(result.artifacts.events, []);
   });
@@ -440,11 +511,15 @@ export function run() {
     f.hooks.before = (state) => f.revoke(state);
     const result = f.prepare();
     equal(result.artifacts.results, [
-      outcome(1, 1, 1, 'setHeldLevel', false), outcome(2, 2, 1, 'setHeldLevel'),
+      outcome(1, 1, 1, 'setHeldLevel', false),
+      outcome(2, 2, 1, 'setHeldLevel'),
       outcome(3, 1, 2, 'neutralizeHeld', false),
     ]);
     equal(result.owner.control, [unbound(1, 3), bound(b(), brake())]);
-    equal(result.artifacts.events.map((event) => event.commandId), [2]);
+    equal(
+      result.artifacts.events.map((event) => event.commandId),
+      [2],
+    );
   });
   test('G043', 'final scope event suppression after revoke', () => {
     const f = candidateFixture();
@@ -467,8 +542,13 @@ export function run() {
     const before = f.game.inspect();
     const result = f.prepare();
     equal(result.root, {
-      completedTick: 1, continuationRevision: 3, lastCommandId: 2,
-      participants: [{ participantId: 1, lastCorrelationId: 2 }, { participantId: 2, lastCorrelationId: 0 }],
+      completedTick: 1,
+      continuationRevision: 3,
+      lastCommandId: 2,
+      participants: [
+        { participantId: 1, lastCorrelationId: 2 },
+        { participantId: 2, lastCorrelationId: 0 },
+      ],
       pending: [],
     });
     check(result.root !== before.root, 'prepared root alias');
@@ -479,7 +559,9 @@ export function run() {
   test('G045', 'trusted owner throw retains coherent coordinator root', () => {
     const f = candidateFixture();
     f.accept(held(), 1);
-    f.hooks.before = () => { throw Error('injected owner fault'); };
+    f.hooks.before = () => {
+      throw Error('injected owner fault');
+    };
     f.assertFaultPreservesRoot();
   });
   test('G046', 'malformed trusted transition fault', () => {

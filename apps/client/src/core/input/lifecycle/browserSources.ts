@@ -1,17 +1,28 @@
 import type {
-  iInput, iInputDelivery, iInputLockPort, iInputScopeStamp, tInputResult,
-  tObservedLockRoute, tRouteEligibility,
+  iInput,
+  iInputDelivery,
+  iInputLockPort,
+  iInputScopeStamp,
+  tInputResult,
+  tObservedLockRoute,
+  tRouteEligibility,
 } from '../type';
 import { equalInputScope, isPositiveInputCounter } from '../contexts/bindings';
 import {
-  readDomAvailability, preventHandledDefault, type iDomAvailabilityOptions,
+  readDomAvailability,
+  preventHandledDefault,
+  type iDomAvailabilityOptions,
 } from '../dom/availability';
 import {
-  keyboardEligibility, normalizeKeyboardPress, normalizeKeyboardRelease,
+  keyboardEligibility,
+  normalizeKeyboardPress,
+  normalizeKeyboardRelease,
   readKeyboardModifiers,
 } from '../sources/keyboard/keyboard';
 import {
-  createMouseRouteCustody, normalizeMouseOperation, type iMouseSourceBatch,
+  createMouseRouteCustody,
+  normalizeMouseOperation,
+  type iMouseSourceBatch,
 } from '../sources/mouse/lockedMouse';
 import type { tMouseTransition } from '../sources/pointer/pointer';
 
@@ -24,18 +35,23 @@ export interface iBrowserSourcesOptions extends iDomAvailabilityOptions {
 }
 
 type tSourceStatus = 'stopped' | 'running' | 'faulted' | 'disposed';
-type tSourceFailure = 'busy' | 'disposed' | 'environment' | 'input' | 'acquisition' | 'cleanup' | 'capacity';
-type tSourceResult = { readonly kind: 'ok' } |
-  { readonly kind: 'rejected'; readonly reason: tSourceFailure };
+type tSourceFailure =
+  'busy' | 'disposed' | 'environment' | 'input' | 'acquisition' | 'cleanup' | 'capacity';
+type tSourceResult =
+  { readonly kind: 'ok' } | { readonly kind: 'rejected'; readonly reason: tSourceFailure };
 
 const ok: tSourceResult = Object.freeze({ kind: 'ok' });
 function rejected(reason: tSourceFailure): tSourceResult {
   return Object.freeze({ kind: 'rejected', reason });
 }
 
-function sameScope(left: iInputScopeStamp | undefined, right: iInputScopeStamp | undefined): boolean {
-  return left === undefined ? right === undefined :
-    right !== undefined && equalInputScope(left, right);
+function sameScope(
+  left: iInputScopeStamp | undefined,
+  right: iInputScopeStamp | undefined,
+): boolean {
+  return left === undefined
+    ? right === undefined
+    : right !== undefined && equalInputScope(left, right);
 }
 
 // All native resources are instance-owned. Import and construction acquire
@@ -58,17 +74,27 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
 
   function active(expected: number): boolean {
     const current = input.snapshot();
-    return status === 'running' && generation === expected &&
-      current.lifecycle === 'running' && current.sourceGeneration === expected;
+    return (
+      status === 'running' &&
+      generation === expected &&
+      current.lifecycle === 'running' &&
+      current.sourceGeneration === expected
+    );
   }
 
   function observedLock(): { route: tObservedLockRoute; cleanupPending: boolean } {
     try {
       const current = lock.observe();
-      if ((current.route === 'unlocked' || current.route === 'captured' || current.route === 'blocked') &&
-          typeof current.cleanupPending === 'boolean')
+      if (
+        (current.route === 'unlocked' ||
+          current.route === 'captured' ||
+          current.route === 'blocked') &&
+        typeof current.cleanupPending === 'boolean'
+      )
         return { route: current.route, cleanupPending: current.cleanupPending };
-    } catch { /* Missing technical evidence must not authorize capture. */ }
+    } catch {
+      /* Missing technical evidence must not authorize capture. */
+    }
     return { route: 'blocked', cleanupPending: true };
   }
 
@@ -134,11 +160,7 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     }
   }
 
-  function deliver(
-    batch: iMouseSourceBatch,
-    expected: number,
-    event?: Event,
-  ): boolean {
+  function deliver(batch: iMouseSourceBatch, expected: number, event?: Event): boolean {
     if (batch.status === 'ignored') return false;
     const modifiers = batch.modifiers ?? lastModifiers;
     const origin = input.snapshot().scope;
@@ -166,8 +188,12 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
         result = input.move(normalized);
       } else {
         const current = input.snapshot();
-        const repeat = operation.kind === 'suppress' || !sameScope(origin, current.scope) ||
-          pendingLockObservation || nestedEvent || batch.status !== 'accepted';
+        const repeat =
+          operation.kind === 'suppress' ||
+          !sameScope(origin, current.scope) ||
+          pendingLockObservation ||
+          nestedEvent ||
+          batch.status !== 'accepted';
         result = input.press(Object.freeze({ ...normalized, repeat }));
       }
       if (result?.kind === 'rejected') {
@@ -183,17 +209,14 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     }
     if (event && handled && active(expected) && !pendingLockObservation && !nestedEvent) {
       preventHandledDefault(event, input.snapshot().eligibility, {
-        kind: 'ok', value: { handled: true },
+        kind: 'ok',
+        value: { handled: true },
       });
     }
     return handled;
   }
 
-  function observe(
-    expected: number,
-    event?: Event,
-    keyboard?: KeyboardEvent,
-  ): boolean {
+  function observe(expected: number, event?: Event, keyboard?: KeyboardEvent): boolean {
     if (!active(expected)) return false;
     // After a window blur, a fresh actual focus observation may restore the
     // route; a focusout still requires a subsequent focusin.
@@ -203,7 +226,9 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     }
     const route = observedLock().route;
     let eligibility: tRouteEligibility = readDomAvailability(options, {
-      composing, focusBlocked, ...(event ? { event } : {}),
+      composing,
+      focusBlocked,
+      ...(event ? { event } : {}),
     });
     if (keyboard) eligibility = keyboardEligibility(keyboard, eligibility);
     if (route === 'blocked' && eligibility === 'eligible') eligibility = 'lockBlocked';
@@ -223,7 +248,9 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     blurred = true;
     clearPhysical();
     const blocked = input.observeEligibility({
-      sourceGeneration: expected, route: 'blocked', eligibility: 'focusBlocked',
+      sourceGeneration: expected,
+      route: 'blocked',
+      eligibility: 'focusBlocked',
     });
     if (blocked.kind !== 'ok' || !active(expected)) return;
     if (input.resetPhysical().kind !== 'ok') {
@@ -245,7 +272,11 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
       handler();
       // No new activation from an obsolete route, and no silently lost nested
       // physical release. Bound reentrant reconciliation, fail closed on churn.
-      for (let attempt = 0; active(expected) && (nestedEvent || pendingLockObservation); attempt++) {
+      for (
+        let attempt = 0;
+        active(expected) && (nestedEvent || pendingLockObservation);
+        attempt++
+      ) {
         if (attempt === 2) {
           fail('input');
           break;
@@ -275,7 +306,10 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     lastModifiers = normalized.modifiers;
     // Reentrant lock invalidation must never cause a fresh keyboard activation.
     const result = down
-      ? input.press({ ...normalized, repeat: event.repeat || pendingLockObservation || nestedEvent })
+      ? input.press({
+          ...normalized,
+          repeat: event.repeat || pendingLockObservation || nestedEvent,
+        })
       : input.release(normalized);
     if (result.kind === 'rejected') {
       if (active(expected)) fail(result.reason === 'capacity' ? 'capacity' : 'input');
@@ -294,23 +328,46 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     if (modifiers !== undefined) lastModifiers = modifiers;
     const before = input.snapshot();
     const consume =
-      transition === 'down' && event.button === 0 && before.eligibility === 'eligible' &&
+      transition === 'down' &&
+      event.button === 0 &&
+      before.eligibility === 'eligible' &&
       options.wantsLock?.(event) === true;
-    const result = mouse.pointer(transition, event, consume || pendingLockObservation || nestedEvent);
+    const result = mouse.pointer(
+      transition,
+      event,
+      consume || pendingLockObservation || nestedEvent,
+    );
     deliver(result, expected, consume ? undefined : event);
 
     // Suppression is a successful physical transition, not a handled action.
     // Do not infer request eligibility from the semantic delivery result.
-    if (!consume || result.status !== 'accepted' || !active(expected) ||
-        pendingLockObservation || nestedEvent) return;
-    const suppressed = result.operations.some((operation) =>
-      operation.kind === 'suppress' && operation.physical.kind === 'pointer' &&
-      operation.physical.pointerId === event.pointerId && operation.physical.button === 0);
+    if (
+      !consume ||
+      result.status !== 'accepted' ||
+      !active(expected) ||
+      pendingLockObservation ||
+      nestedEvent
+    )
+      return;
+    const suppressed = result.operations.some(
+      (operation) =>
+        operation.kind === 'suppress' &&
+        operation.physical.kind === 'pointer' &&
+        operation.physical.pointerId === event.pointerId &&
+        operation.physical.button === 0,
+    );
     if (!suppressed) return;
     const current = input.snapshot();
-    if (!sameScope(before.scope, current.scope) || current.eligibility !== 'eligible' ||
-        current.route !== 'unlocked' || observedLock().route !== 'unlocked' ||
-        pendingLockObservation || nestedEvent || !active(expected)) return;
+    if (
+      !sameScope(before.scope, current.scope) ||
+      current.eligibility !== 'eligible' ||
+      current.route !== 'unlocked' ||
+      observedLock().route !== 'unlocked' ||
+      pendingLockObservation ||
+      nestedEvent ||
+      !active(expected)
+    )
+      return;
     // The exact fresh down has been consumed; the native owner alone
     // validates trusted gesture and exclusive custody at invocation.
     lock.request(event);
@@ -339,49 +396,141 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
   }
 
   function install(expected: number): void {
-    acquire(window, 'keydown', expected, (e) => keyboardEvent(expected, e as KeyboardEvent, true), false);
-    acquire(window, 'keyup', expected, (e) => keyboardEvent(expected, e as KeyboardEvent, false), false);
+    acquire(
+      window,
+      'keydown',
+      expected,
+      (e) => keyboardEvent(expected, e as KeyboardEvent, true),
+      false,
+    );
+    acquire(
+      window,
+      'keyup',
+      expected,
+      (e) => keyboardEvent(expected, e as KeyboardEvent, false),
+      false,
+    );
     // Element blur is non-bubbling but reaches a capturing Window listener.
     // Only Window blur may clear physical custody; element focusout must
     // retain suppressed down identities until release or real physical reset.
     acquire(window, 'blur', expected, () => physicalReset(expected), true, false);
-    acquire(document, 'focusin', expected, () => {
-      focusBlocked = false;
-      blurred = false;
-      observe(expected);
-    }, true);
-    acquire(document, 'focusout', expected, () => {
-      focusBlocked = true;
-      blurred = false;
-      observe(expected);
-      if (!requestRelease()) fail('cleanup');
-    }, true);
-    acquire(document, 'compositionstart', expected, () => {
-      composing = true;
-      observe(expected);
-      if (!requestRelease()) fail('cleanup');
-    }, true);
-    acquire(document, 'compositionend', expected, () => {
-      composing = false;
-      observe(expected);
-    }, true);
-    acquire(document, 'visibilitychange', expected, () => {
-      if (document.visibilityState !== 'visible') physicalReset(expected);
-      else observe(expected);
-    }, true);
-    acquire(document, 'pointerdown', expected, (e) => pointerEvent(expected, e as PointerEvent, 'down'), false);
-    acquire(document, 'pointerup', expected, (e) => pointerEvent(expected, e as PointerEvent, 'up'), false);
-    acquire(document, 'pointermove', expected, (e) => pointerEvent(expected, e as PointerEvent, 'move'), false);
+    acquire(
+      document,
+      'focusin',
+      expected,
+      () => {
+        focusBlocked = false;
+        blurred = false;
+        observe(expected);
+      },
+      true,
+    );
+    acquire(
+      document,
+      'focusout',
+      expected,
+      () => {
+        focusBlocked = true;
+        blurred = false;
+        observe(expected);
+        if (!requestRelease()) fail('cleanup');
+      },
+      true,
+    );
+    acquire(
+      document,
+      'compositionstart',
+      expected,
+      () => {
+        composing = true;
+        observe(expected);
+        if (!requestRelease()) fail('cleanup');
+      },
+      true,
+    );
+    acquire(
+      document,
+      'compositionend',
+      expected,
+      () => {
+        composing = false;
+        observe(expected);
+      },
+      true,
+    );
+    acquire(
+      document,
+      'visibilitychange',
+      expected,
+      () => {
+        if (document.visibilityState !== 'visible') physicalReset(expected);
+        else observe(expected);
+      },
+      true,
+    );
+    acquire(
+      document,
+      'pointerdown',
+      expected,
+      (e) => pointerEvent(expected, e as PointerEvent, 'down'),
+      false,
+    );
+    acquire(
+      document,
+      'pointerup',
+      expected,
+      (e) => pointerEvent(expected, e as PointerEvent, 'up'),
+      false,
+    );
+    acquire(
+      document,
+      'pointermove',
+      expected,
+      (e) => pointerEvent(expected, e as PointerEvent, 'move'),
+      false,
+    );
     for (const name of ['pointercancel', 'lostpointercapture']) {
-      acquire(document, name, expected, (e) => {
-        if (mouse.readRoute() !== 'unlocked') return;
-        deliver(mouse.cancelPointer((e as PointerEvent).pointerId), expected);
-      }, true);
+      acquire(
+        document,
+        name,
+        expected,
+        (e) => {
+          if (mouse.readRoute() !== 'unlocked') return;
+          deliver(mouse.cancelPointer((e as PointerEvent).pointerId), expected);
+        },
+        true,
+      );
     }
-    acquire(document, 'mousedown', expected, (e) => mouseEvent(expected, e as MouseEvent, 'down'), false);
-    acquire(document, 'mouseup', expected, (e) => mouseEvent(expected, e as MouseEvent, 'up'), false);
-    acquire(document, 'mousemove', expected, (e) => mouseEvent(expected, e as MouseEvent, 'move'), false);
-    const unsubscribe = lock.subscribe(() => run(expected, () => { observe(expected); }, true));
+    acquire(
+      document,
+      'mousedown',
+      expected,
+      (e) => mouseEvent(expected, e as MouseEvent, 'down'),
+      false,
+    );
+    acquire(
+      document,
+      'mouseup',
+      expected,
+      (e) => mouseEvent(expected, e as MouseEvent, 'up'),
+      false,
+    );
+    acquire(
+      document,
+      'mousemove',
+      expected,
+      (e) => mouseEvent(expected, e as MouseEvent, 'move'),
+      false,
+    );
+    const unsubscribe = lock.subscribe(() =>
+      run(
+        expected,
+        () => {
+          observe(expected);
+        },
+        true,
+      ),
+    );
     removals.push(unsubscribe);
   }
 
@@ -395,9 +544,13 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     if (status === 'faulted') return rejected(sourceFailure ?? 'input');
     changing = true;
     try {
-      if (window.document !== document || document.defaultView !== window ||
-          options.root.ownerDocument !== document || !options.root.isConnected ||
-          input.snapshot().lifecycle !== 'stopped')
+      if (
+        window.document !== document ||
+        document.defaultView !== window ||
+        options.root.ownerDocument !== document ||
+        !options.root.isConnected ||
+        input.snapshot().lifecycle !== 'stopped'
+      )
         return rejected('environment');
       const started = input.start();
       if (started.kind !== 'ok' || !isPositiveInputCounter(started.value)) return rejected('input');
@@ -452,12 +605,13 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
     start,
     stop,
     dispose,
-    snapshot: () => Object.freeze({
-      status,
-      sourceGeneration: generation,
-      outstandingSubscriptions: removals.length,
-      lockCleanupPending: observedLock().cleanupPending,
-      failure: sourceFailure,
-    }),
+    snapshot: () =>
+      Object.freeze({
+        status,
+        sourceGeneration: generation,
+        outstandingSubscriptions: removals.length,
+        lockCleanupPending: observedLock().cleanupPending,
+        failure: sourceFailure,
+      }),
   });
 }
