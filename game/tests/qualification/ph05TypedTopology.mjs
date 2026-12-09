@@ -30,7 +30,12 @@ try {
   const source = 'game/tests/qualification/ph05TypedTopologyConsumer.ts';
   const leaves = [
     source,
-    ...['structuralGraph.types.ts','validateStructuralGraph.ts','structuralGraph.ts','findRigidComponents.ts'].map(name=>'game/src/construction/graph/'+name),
+    ...[
+      'structuralGraph.types.ts',
+      'validateStructuralGraph.ts',
+      'structuralGraph.ts',
+      'findRigidComponents.ts',
+    ].map((name) => 'game/src/construction/graph/' + name),
   ].sort();
   const options = {
     target: ts.ScriptTarget.ES2022,
@@ -48,22 +53,43 @@ try {
     skipLibCheck: false,
     noEmitOnError: true,
     rootDir: root,
-    outDir: join(scratch,'compiled'),
+    outDir: join(scratch, 'compiled'),
   };
-  assert.equal(ts.version,'6.0.3');
-  const program=ts.createProgram([join(root,source)],options);
-  const diagnostics=ts.getPreEmitDiagnostics(program);
-  const actual=program.getSourceFiles().filter(f=>!program.isSourceFileDefaultLibrary(f)).map(f=>f.fileName.slice(root.length+1)).sort();
-  emit('COMPILE',{version:ts.version,files:actual,diagnostics:diagnostics.map(d=>({code:d.code,message:ts.flattenDiagnosticMessageText(d.messageText,' ')}))});
-  assert.deepEqual(actual,leaves);
-  assert.equal(diagnostics.length,0);
-  const emitted=program.emit();
-  assert.equal(emitted.emitSkipped,false);
-  assert.equal(emitted.diagnostics.length,0);
+  assert.equal(ts.version, '6.0.3');
+  const program = ts.createProgram([join(root, source)], options);
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  const actual = program
+    .getSourceFiles()
+    .filter((f) => !program.isSourceFileDefaultLibrary(f))
+    .map((f) => f.fileName.slice(root.length + 1))
+    .sort();
+  emit('COMPILE', {
+    version: ts.version,
+    files: actual,
+    diagnostics: diagnostics.map((d) => ({
+      code: d.code,
+      message: ts.flattenDiagnosticMessageText(d.messageText, ' '),
+    })),
+  });
+  assert.deepEqual(actual, leaves);
+  assert.equal(diagnostics.length, 0);
+  const emitted = program.emit();
+  assert.equal(emitted.emitSkipped, false);
+  assert.equal(emitted.diagnostics.length, 0);
   // Bundle only the independently compiled ES-only modules; no TS transpile-only test.
-  const entry=join(scratch,'compiled',source.replace(/\.ts$/,'.js'));
-  await build({root:scratch,configFile:false,logLevel:'error',build:{target:'esnext',outDir:'node',lib:{entry,formats:['es'],fileName:()=> 'runtime.mjs'},minify:false}});
-  const node=await import(pathToFileURL(join(scratch,'node/runtime.mjs'))).then(m=>m.run());
+  const entry = join(scratch, 'compiled', source.replace(/\.ts$/, '.js'));
+  await build({
+    root: scratch,
+    configFile: false,
+    logLevel: 'error',
+    build: {
+      target: 'esnext',
+      outDir: 'node',
+      lib: { entry, formats: ['es'], fileName: () => 'runtime.mjs' },
+      minify: false,
+    },
+  });
+  const node = await import(pathToFileURL(join(scratch, 'node/runtime.mjs'))).then((m) => m.run());
   emit('NODE', {
     status: node.status,
     cases: node.cases.length,
@@ -75,7 +101,10 @@ try {
     'index.html',
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
   );
-  put('browser.mjs', "import {run} from './compiled/game/tests/qualification/ph05TypedTopologyConsumer.js';window.result=await run();");
+  put(
+    'browser.mjs',
+    "import {run} from './compiled/game/tests/qualification/ph05TypedTopologyConsumer.js';window.result=await run();",
+  );
   await build({
     root: scratch,
     configFile: false,
@@ -144,12 +173,12 @@ try {
   assert.deepEqual(node.failures, []);
   assert.deepEqual(web.failures, []);
   assert.deepEqual(web.cases, node.cases);
-  assert.equal(node.observations.exhaustive,64);
-  assert.equal(node.observations.seeded,256);
-  assert.equal(node.observations.named,8);
-  assert.equal(node.observations.negative,24);
-  assert.equal(node.observations.boundary,2);
-  assert.equal(node.cases.length,354);
+  assert.equal(node.observations.exhaustive, 64);
+  assert.equal(node.observations.seeded, 256);
+  assert.equal(node.observations.named, 8);
+  assert.equal(node.observations.negative, 24);
+  assert.equal(node.observations.boundary, 2);
+  assert.equal(node.cases.length, 354);
   emit('DISPOSITION', {
     status: 'PASS',
     scope: 'PH05_3A_TYPED_INTERNAL_TOPOLOGY_ONLY',
