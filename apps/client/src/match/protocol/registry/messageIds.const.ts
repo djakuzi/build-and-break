@@ -1,8 +1,23 @@
 // DC07.7C — canonical reservation metadata from 7.49, not executable authorization.
 // All live entries remain disabled. NET-REV06 phase gating belongs to policy.
-export type tReservedDirection = "G→S" | "S→G" | "S→P" | "P→S" | "A→P" | "P→A" | "X→Y" | "Y→X" | "X↔Y" | "G→A" | "A→G" | "S/A→P" | "P→S/A" | "S/A/P→eligible counterpart";
-export type tReservedContext = "B0" | "B1" | "B0/B1" | "L" | "T" | "R" | "T/R" | "X" | "Q0" | "Q1" | "Q0/Q1" | "L/T/R";
-export type tTrafficClass = "control" | "state" | "critical" | "continuous" | "bulk";
+export type tReservedDirection =
+  | 'G→S'
+  | 'S→G'
+  | 'S→P'
+  | 'P→S'
+  | 'A→P'
+  | 'P→A'
+  | 'X→Y'
+  | 'Y→X'
+  | 'X↔Y'
+  | 'G→A'
+  | 'A→G'
+  | 'S/A→P'
+  | 'P→S/A'
+  | 'S/A/P→eligible counterpart';
+export type tReservedContext =
+  'B0' | 'B1' | 'B0/B1' | 'L' | 'T' | 'R' | 'T/R' | 'X' | 'Q0' | 'Q1' | 'Q0/Q1' | 'L/T/R';
+export type tTrafficClass = 'control' | 'state' | 'critical' | 'continuous' | 'bulk';
 export type tFrameCap = 2048 | 4096 | 8192;
 export type tSourceTag = 'outer' | 'conditional';
 export type tBodyKind = 'json' | 'rawChunk';
@@ -112,7 +127,16 @@ export const reservedMessages: readonly iReservedMessage[] = Object.freeze([
   reserve(1102, 'LeaveRequest', 'P→S/A', 'L/T/R', 'control', 2048, 'outer', 'json'),
   reserve(1103, 'RunInterrupted', 'A→P', 'R', 'control', 2048, 'outer', 'json'),
   reserve(1104, 'RunEnded', 'A→P', 'R', 'critical', 8192, 'conditional', 'json'),
-  reserve(1105, 'ProtocolRejected', 'S/A/P→eligible counterpart', 'L/T/R', 'control', 2048, 'conditional', 'json'),
+  reserve(
+    1105,
+    'ProtocolRejected',
+    'S/A/P→eligible counterpart',
+    'L/T/R',
+    'control',
+    2048,
+    'conditional',
+    'json',
+  ),
 ]);
 
 export function readReservedMessage(messageId: unknown): iReservedMessage | undefined {
