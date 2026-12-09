@@ -26,10 +26,7 @@ function unknownOutcome(): tModeOutcomeCandidate {
 
 function isTick(value: unknown): value is number {
   return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0 &&
-    !Object.is(value, -0)
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
   );
 }
 
@@ -48,10 +45,7 @@ function copyResult(
   const record = readDefinitionRecord(input);
   if (!record) return integrityFault();
   if (mode === 'sandbox') {
-    if (
-      record.kind !== 'completedWithoutWinner' ||
-      !hasExactDefinitionKeys(record, ['kind'])
-    )
+    if (record.kind !== 'completedWithoutWinner' || !hasExactDefinitionKeys(record, ['kind']))
       return integrityFault();
     return Object.freeze({ kind: 'completedWithoutWinner' });
   }
@@ -161,8 +155,7 @@ export function prepareScopedModeOutcome(
   const mode = sources.modeKind;
   if (mode !== 'sandbox' && mode !== 'battleArena') return integrityFault();
   const count = roster.participantIds.length;
-  if (count < 1 || count > 2 || (mode === 'battleArena' && count !== 2))
-    return integrityFault();
+  if (count < 1 || count > 2 || (mode === 'battleArena' && count !== 2)) return integrityFault();
   if (typeof sources.readPriorCommitted !== 'function') return integrityFault();
   const prior = copyPrior(roster, mode, sources.readPriorCommitted(participantId));
 
