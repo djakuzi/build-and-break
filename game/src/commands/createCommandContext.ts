@@ -21,8 +21,12 @@ export function createCommandContext(roster: iParticipantRegistry): iCommandCont
   const current = new Map<number, iCurrentToken>();
 
   function issue(participantId: unknown): tCommandContextToken | undefined {
-    if (phase !== 'ready' || !isDefinitionRevision(participantId) ||
-      !roster.hasParticipant(participantId)) return undefined;
+    if (
+      phase !== 'ready' ||
+      !isDefinitionRevision(participantId) ||
+      !roster.hasParticipant(participantId)
+    )
+      return undefined;
     const existing = current.get(participantId);
     if (existing) return existing.token;
     // The brand is erased; only this exact allocation is accepted at runtime.
@@ -34,16 +38,20 @@ export function createCommandContext(roster: iParticipantRegistry): iCommandCont
   function currentParticipant(token: unknown): number | undefined {
     if (phase !== 'ready') return undefined;
     for (const record of current.values()) {
-      if (record.token === token && record.incarnation === incarnation &&
-        record.view === view && roster.hasParticipant(record.participantId))
+      if (
+        record.token === token &&
+        record.incarnation === incarnation &&
+        record.view === view &&
+        roster.hasParticipant(record.participantId)
+      )
         return record.participantId;
     }
     return undefined;
   }
 
   function setPhase(next: unknown): boolean {
-    if (phase === 'retired' ||
-      (next !== 'ready' && next !== 'paused' && next !== 'protected')) return false;
+    if (phase === 'retired' || (next !== 'ready' && next !== 'paused' && next !== 'protected'))
+      return false;
     phase = next;
     return true;
   }
@@ -70,5 +78,12 @@ export function createCommandContext(roster: iParticipantRegistry): iCommandCont
     return true;
   }
 
-  return Object.freeze({ issue, currentParticipant, setPhase, advanceView, replaceIncarnation, retire });
+  return Object.freeze({
+    issue,
+    currentParticipant,
+    setPhase,
+    advanceView,
+    replaceIncarnation,
+    retire,
+  });
 }
