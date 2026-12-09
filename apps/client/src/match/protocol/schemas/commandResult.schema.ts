@@ -22,8 +22,7 @@ function readRecord(input: unknown, fields: readonly string[]): tRecord | undefi
   const copy: tRecord = {};
   for (const field of fields) {
     const property = Object.getOwnPropertyDescriptor(input, field);
-    if (!property || !property.enumerable || !Object.hasOwn(property, 'value'))
-      return undefined;
+    if (!property || !property.enumerable || !Object.hasOwn(property, 'value')) return undefined;
     const value: unknown = property.value;
     copy[field] = value;
   }
@@ -39,19 +38,12 @@ export function isPositiveSafeInteger(value: unknown): value is number {
 // character therefore must be A, Q, g or w. No normalization or repair.
 export function isCanonicalProtocolId(value: unknown): value is string {
   return (
-    typeof value === 'string' &&
-    value.length === 22 &&
-    /^[A-Za-z0-9_-]{21}[AQgw]$/.test(value)
+    typeof value === 'string' && value.length === 22 && /^[A-Za-z0-9_-]{21}[AQgw]$/.test(value)
   );
 }
 
 export function readRunContext(input: unknown): iRunContext | undefined {
-  const item = readRecord(input, [
-    'sessionId',
-    'connectionGeneration',
-    'runId',
-    'authorityId',
-  ]);
+  const item = readRecord(input, ['sessionId', 'connectionGeneration', 'runId', 'authorityId']);
   if (!item) return undefined;
   const { sessionId, connectionGeneration, runId, authorityId } = item;
   if (
