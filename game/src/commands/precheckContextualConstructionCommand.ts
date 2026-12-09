@@ -26,7 +26,10 @@ export function precheckContextualConstructionCommand(
   const participantId = context.currentParticipant(token);
   if (participantId === undefined) return deny();
   const envelope = readDefinitionRecord(input);
-  if (!envelope || !hasExactDefinitionKeys(envelope, ['kind', 'participantId', 'ruleRevision', 'payload']))
+  if (
+    !envelope ||
+    !hasExactDefinitionKeys(envelope, ['kind', 'participantId', 'ruleRevision', 'payload'])
+  )
     return rejectConstruction('invalidShape');
   if (!isDefinitionRevision(envelope.participantId)) return rejectConstruction('invalidValue');
   if (envelope.participantId !== participantId) return deny();
