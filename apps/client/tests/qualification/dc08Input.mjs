@@ -1122,6 +1122,28 @@ export async function run() {
     m.switchRoute('captured');
     equal(operations(m.mouse('move', mouseFacts(-1, 1))), [['suppress', 0]]);
     equal(operations(m.mouse('move', mouseFacts(-1, 1))), []);
+
+    // Exercise the normalized boundary, not just the source-mask oracle.
+    const f = activeBrowser();
+    f.listen('drag');
+    for (const [routeName, eventName, facts] of [
+      ['unlocked', 'pointermove', pointerFacts(-1, 1)],
+      ['captured', 'mousemove', mouseFacts(-1, 1)],
+    ]) {
+      f.lock.set(routeName);
+      f.env.dispatch('document', eventName, facts);
+      equal(f.sources.snapshot().status, 'running');
+      count(f, 'down', 1);
+      count(f, 'suppressed', 1);
+      count(f, 'sessions', 0);
+      equal(f.phases(), []);
+      if (routeName === 'unlocked') pointerUp(f);
+      else f.env.dispatch('document', 'mouseup', mouseFacts(0, 0));
+      count(f, 'down', 0);
+      count(f, 'sessions', 0);
+      equal(f.phases(), []);
+    }
+    ok(f.sources.stop());
   });
   await test('I095', 'inconsistent unsupported mask', () => {
     const m = createMouseRouteCustody();
