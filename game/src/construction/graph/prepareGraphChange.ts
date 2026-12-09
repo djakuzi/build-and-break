@@ -1,5 +1,9 @@
 import type { iGraphEdgeUpdate, tGraphChangeResult, tRigidComponents } from './graphChange.types';
-import type { iStructuralEdge, iStructuralGraph, tStructuralEdgeKind } from './structuralGraph.types';
+import type {
+  iStructuralEdge,
+  iStructuralGraph,
+  tStructuralEdgeKind,
+} from './structuralGraph.types';
 import { createStructuralGraph } from './structuralGraph';
 import { findAffectedParts, indexRigidComponents } from './findAffectedParts';
 import { buildArticulatedGraph } from './buildArticulatedGraph';
@@ -23,7 +27,12 @@ function id(value: unknown): value is number {
 }
 
 function kind(value: unknown): value is tStructuralEdgeKind {
-  return value === 'rigid' || value === 'articulated' || value === 'separate-fixed' || value === 'inactive';
+  return (
+    value === 'rigid' ||
+    value === 'articulated' ||
+    value === 'separate-fixed' ||
+    value === 'inactive'
+  );
 }
 
 function dense(value: unknown[]): boolean {
@@ -106,17 +115,39 @@ export function prepareGraphChange(
   bounds: unknown,
 ): tGraphChangeResult {
   const oldByPart = indexRigidComponents(oldGraph, previous);
-  if (!record(bounds, ['maxParts', 'maxEdges', 'maxEdits']) ||
-      !record(delta, ['addedPartIds', 'removedPartIds', 'addedEdges', 'removedEdgeIds', 'updatedEdges']))
+  if (
+    !record(bounds, ['maxParts', 'maxEdges', 'maxEdits']) ||
+    !record(delta, [
+      'addedPartIds',
+      'removedPartIds',
+      'addedEdges',
+      'removedEdgeIds',
+      'updatedEdges',
+    ])
+  )
     return rejected('invalid');
   const { maxParts, maxEdges, maxEdits } = bounds;
   const { addedPartIds, removedPartIds, addedEdges, removedEdgeIds, updatedEdges } = delta;
-  if (!bound(maxParts) || !bound(maxEdges) || !bound(maxEdits) ||
-      !Array.isArray(addedPartIds) || !Array.isArray(removedPartIds) ||
-      !Array.isArray(addedEdges) || !Array.isArray(removedEdgeIds) || !Array.isArray(updatedEdges))
+  if (
+    !bound(maxParts) ||
+    !bound(maxEdges) ||
+    !bound(maxEdits) ||
+    !Array.isArray(addedPartIds) ||
+    !Array.isArray(removedPartIds) ||
+    !Array.isArray(addedEdges) ||
+    !Array.isArray(removedEdgeIds) ||
+    !Array.isArray(updatedEdges)
+  )
     return rejected('invalid');
-  const arrays: unknown[][] = [addedPartIds, removedPartIds, addedEdges, removedEdgeIds, updatedEdges];
-  if (arrays.reduce((total, items) => total + items.length, 0) > maxEdits) return rejected('capacity');
+  const arrays: unknown[][] = [
+    addedPartIds,
+    removedPartIds,
+    addedEdges,
+    removedEdgeIds,
+    updatedEdges,
+  ];
+  if (arrays.reduce((total, items) => total + items.length, 0) > maxEdits)
+    return rejected('capacity');
   if (!arrays.every(dense)) return rejected('invalid');
 
   const ap = ids(addedPartIds);
@@ -125,16 +156,28 @@ export function prepareGraphChange(
   if (!ap || !rp || !re) return rejected('invalid');
   const parts = new Set(oldGraph.topology.partIds);
   const physical = new Map(oldGraph.topology.edges.map((edge) => [edge.id, edge]));
-  if (ap.some((part) => parts.has(part)) || rp.some((part) => !parts.has(part)) ||
-      re.some((edge) => !physical.has(edge))) return rejected('invalid');
+  if (
+    ap.some((part) => parts.has(part)) ||
+    rp.some((part) => !parts.has(part)) ||
+    re.some((edge) => !physical.has(edge))
+  )
+    return rejected('invalid');
 
   const additions: iStructuralEdge[] = [];
   const addedIds = new Set<number>();
   for (const input of addedEdges as unknown[]) {
     if (!record(input, ['id', 'a', 'b', 'kind'])) return rejected('invalid');
     const { id: edgeId, a, b, kind: edgeKind } = input;
-    if (!id(edgeId) || !id(a) || !id(b) || a === b || !kind(edgeKind) ||
-        physical.has(edgeId) || addedIds.has(edgeId)) return rejected('invalid');
+    if (
+      !id(edgeId) ||
+      !id(a) ||
+      !id(b) ||
+      a === b ||
+      !kind(edgeKind) ||
+      physical.has(edgeId) ||
+      addedIds.has(edgeId)
+    )
+      return rejected('invalid');
     addedIds.add(edgeId);
     additions.push({ id: edgeId, a, b, kind: edgeKind });
   }
@@ -144,8 +187,14 @@ export function prepareGraphChange(
   for (const input of updatedEdges as unknown[]) {
     if (!record(input, ['id', 'kind'])) return rejected('invalid');
     const { id: edgeId, kind: edgeKind } = input;
-    if (!id(edgeId) || !kind(edgeKind) || !physical.has(edgeId) ||
-        removedIds.has(edgeId) || updateIds.has(edgeId)) return rejected('invalid');
+    if (
+      !id(edgeId) ||
+      !kind(edgeKind) ||
+      !physical.has(edgeId) ||
+      removedIds.has(edgeId) ||
+      updateIds.has(edgeId)
+    )
+      return rejected('invalid');
     updateIds.add(edgeId);
     updates.push({ id: edgeId, kind: edgeKind });
   }
@@ -188,8 +237,21 @@ export function prepareGraphChange(
 
   const graph = candidate.graph;
   const affected = findAffectedParts(oldGraph, graph, oldByPart, seeds);
-  const local = localComponents(graph, previous, oldByPart, affected.affectedOldPartIds, affected.affectedFinalPartIds);
+  const local = localComponents(
+    graph,
+    previous,
+    oldByPart,
+    affected.affectedOldPartIds,
+    affected.affectedFinalPartIds,
+  );
   const quotient = buildArticulatedGraph(graph, local.components);
   if (quotient.kind === 'rejected') return quotient;
-  return Object.freeze({ kind: 'ok', graph, ...affected, ...local, changed, articulatedGraph: quotient.articulatedGraph });
+  return Object.freeze({
+    kind: 'ok',
+    graph,
+    ...affected,
+    ...local,
+    changed,
+    articulatedGraph: quotient.articulatedGraph,
+  });
 }
