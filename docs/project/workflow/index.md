@@ -15,10 +15,11 @@
 - [PH01 public evidence](sections/ph01-public-physics-evidence.md)
 - [PH02 final acceptance](sections/ph02-final-acceptance.md)
 - [PH03 final acceptance](sections/ph03-final-acceptance.md)
+- [PH05 final acceptance](sections/ph05-final-acceptance.md)
 - [AI agent navigation](../agents/index.md)
 - [Actual verification commands](../code/rules/codeVerification.md)
 
-M00 accepted. Stage10 / IT01 / F08 / M01 accepted in documentary scope per the linked decision; its fresh runtime regression was NOT_RUN at acceptance. Stage11 F09 now has fresh actual root/build/artifact and bounded headless evidence; Q01 scoped PASS. PH01 bounded native-world engineering acceptance PASS; integration conditions in the linked decision. PH02 bounded geometry engineering acceptance PASS. PH03 bounded simulation engineering acceptance PASS, 32/32 gates; integration conditions in the linked decision. PH04 is the next Q02 packet. Q02/Q03, M02 and dependent domain/transport gates remain open. Permanent CI and release remain separate authorized stages.
+M00 accepted. Stage10 / IT01 / F08 / M01 accepted in documentary scope per the linked decision; its fresh runtime regression was NOT_RUN at acceptance. Stage11 F09 now has fresh actual root/build/artifact and bounded headless evidence; Q01 scoped PASS. PH01 bounded native-world engineering acceptance PASS; integration conditions in the linked decision. PH02 bounded geometry engineering acceptance PASS. PH03 bounded simulation engineering acceptance PASS, 32/32 gates; integration conditions in the linked decision. PH04 remains blocked in its separate Q02 packet. PH05 scoped structural graph engineering acceptance PASS, 38/38 gates; see exact evidence and guarded integration conditions. PH06 held by Q02 evidence; PH08 independent readiness may follow PH05 handoff. Q02/Q03, M02 and dependent domain/transport gates remain open. Permanent CI and release remain separate authorized stages.
 
 ## Source trace
 
