@@ -1,4 +1,4 @@
-name: PH05 typed graph change qualification (temporary)
+name: PH05 rigid group registry qualification (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 4e9d59463fe5c5a8d582f95b08aedb489a7f5591
+          ref: c58f930bd81b93982afb332fa7e846b4cf0a1079
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "4e9d59463fe5c5a8d582f95b08aedb489a7f5591"
+          test "$(git rev-parse HEAD)" = "c58f930bd81b93982afb332fa7e846b4cf0a1079"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -54,12 +54,12 @@ jobs:
           console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
           JS
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Typed graph change and prior regressions
+      - name: Rigid group registry and prior regressions
         shell: bash
         run: |
           set -uo pipefail
-          node --check game/tests/qualification/ph05TypedGraphChange.mjs || exit 1
-          files=(game/src/construction/graph/graphChange.types.ts game/src/construction/graph/prepareGraphChange.ts game/src/construction/graph/findAffectedParts.ts game/src/construction/graph/buildArticulatedGraph.ts game/tests/qualification/ph05TypedGraphChangeConsumer.ts game/tests/qualification/ph05TypedGraphChange.mjs)
+          node --check game/tests/qualification/ph05TypedRigidGroups.mjs || exit 1
+          files=(game/src/construction/assemblies/rigidGroupId.ts game/src/construction/assemblies/rigidGroupRegistry.ts game/tests/qualification/ph05TypedRigidGroupsConsumer.ts game/tests/qualification/ph05TypedRigidGroups.mjs)
           node --input-type=module - "${files[@]}" <<'JS'
           import {readFileSync} from 'node:fs';
           import prettier from 'prettier';
@@ -88,6 +88,7 @@ jobs:
           gate graph-partition node game/tests/qualification/ph05GraphPartition.mjs
           gate typed-topology node game/tests/qualification/ph05TypedTopology.mjs
           gate typed-graph-change node game/tests/qualification/ph05TypedGraphChange.mjs
+          gate typed-rigid-groups node game/tests/qualification/ph05TypedRigidGroups.mjs
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
           git diff --exit-code || exit 1
           test -z "$(git status --porcelain=v1)" || exit 1
