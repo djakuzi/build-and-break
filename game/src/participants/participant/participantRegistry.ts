@@ -13,8 +13,13 @@ function reject(reason: tParticipantRegistryRejectionReason): tParticipantRegist
 export function createParticipantRegistry(input: unknown): tParticipantRegistryResult {
   const array = readDefinitionArray(input, 1, 2);
   if (array.kind === 'rejected')
-    return reject(array.reason === 'capacity' ? 'capacity' :
-      array.reason === 'invalidValue' ? 'invalidValue' : 'invalidShape');
+    return reject(
+      array.reason === 'capacity'
+        ? 'capacity'
+        : array.reason === 'invalidValue'
+          ? 'invalidValue'
+          : 'invalidShape',
+    );
 
   const members = new Set<number>();
   for (const id of array.value) {
