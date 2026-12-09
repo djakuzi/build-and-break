@@ -9,6 +9,7 @@
 - [World, definitions and catalog](sections/world-and-definitions.md)
 - [Participants, commands and events](sections/participants-and-commands.md)
 - [Construction and structural graph](sections/construction.md)
+- [PH05 bounded structural graph qualification](../project/workflow/sections/ph05-final-acceptance.md)
 - [Machines, actuation and energy](sections/machines-and-energy.md)
 - [Signals and automation](sections/signals-and-automation.md)
 - [Damage, combat and anomalies](sections/damage-and-anomalies.md)
