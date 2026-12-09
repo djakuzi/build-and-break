@@ -9,11 +9,7 @@ export interface iJsonLexicalBudget {
   readonly numberChars: number;
 }
 
-export type tJsonScanFault =
-  | 'malformedJSON'
-  | 'forbiddenKey'
-  | 'duplicateKey'
-  | 'complexityLimit';
+export type tJsonScanFault = 'malformedJSON' | 'forbiddenKey' | 'duplicateKey' | 'complexityLimit';
 
 export type tJsonScanResult =
   | { readonly kind: 'ok'; readonly nodes: number; readonly maxDepth: number }
