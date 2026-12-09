@@ -74,13 +74,7 @@ export type tLoadRejection = {
 export type tLoadUncertainty = {
   readonly kind: 'uncertain';
   readonly reason:
-    | 'stale'
-    | 'coverage'
-    | 'unsupported'
-    | 'balance'
-    | 'conditioning'
-    | 'numerical'
-    | 'residual';
+    'stale' | 'coverage' | 'unsupported' | 'balance' | 'conditioning' | 'numerical' | 'residual';
 };
 
 export type tLoadFailure = tLoadRejection | tLoadUncertainty;
