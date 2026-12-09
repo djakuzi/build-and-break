@@ -18,3 +18,30 @@
 Exact candidate 514e5fe4b17df9aad88b72d742e4db9b391bdeac, disposable workflow daa3377daa32b9ba3e1afef27c5f4d32a3b0531d, [CI 48192349557](https://github.com/djakuzi/build-and-break/actions/runs/48192349557), job147923172653 FAILURE. Exact dependency regeneration/install and pinned Rapier0.21.0 Apache-2.0 artifacts PASS; lock SHA256 efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d, WASM SHA256 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b. Prior frames353/353 and lifetime349/349 checks per environment PASS,10920 native steps/environment; no failures or cleanup errors, actual Chromium159.0.8154.6 errors/external=[]. Gates joint-frames0, passive-joint-lifetime0, passive-initial-rate1. Actual rigid_body.d.ts descriptor signatures setLinvel(x: number, y: number, z: number): RigidBodyDesc and setAngvel(vel: Vector): RigidBodyDesc. Guard incorrectly required parameter identifier angvel instead of vel; assertion failed before new runtime initialization. No new physical results, no claim of native failure or PASS. Preserve this failed run.
 
 Correction 7d3dc4c1e8fc554819fad92e0cef98fd024c3e3a: match actual setAngvel(vel: Vector): RigidBodyDesc, retaining strict return and parameter type checks. Apply hosted formatting projection after verifying byte-identical embedded runtime and whitespace/trailing comma/single-parameter arrow parentheses only outside the runtime. No altered fixture, physical criterion, tolerance or runtime. Retry exact corrected descendant with same two prior regression gates. Status NOT_RUN for corrected candidate until actual logs.
+
+
+## Actual corrected initial-rate qualification — scoped PASS
+
+Exact source 0e3acb26882c71b298eabb76fef6a80138fc5518, disposable workflow 6d62393c215f2b518f864dec44677ddc522851bb, [CI 48192616995](https://github.com/djakuzi/build-and-break/actions/runs/48192616995), job147924077561 SUCCESS. Exact regeneration/install and pinned Rapier0.21.0 Apache-2.0 artifacts verified, lock SHA256 efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d, WASM SHA256 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b. Node24.23.0/npm11.21.3 and Chromium159.0.8154.6. Gate exits joint-frames0, passive-joint-lifetime0, passive-initial-rate0. Frames353/353 and lifetime349/349 checks per environment PASS. New initial-rate434/434 named checks/environment,48 worlds and observations,96 body/60 collider/48 joint creations,10080 explicit native steps. Ordered names and flags match in both environments for all three runners; failures=[], ownedRemaining=0, cleanup errors=[], browser errors/external=[]. Total1136 checks and21000 native steps/environment; no full32 gate claim. No new formatting projection emitted. Corrected formatted candidate directly executed. First failed declaration guard retained above.
+
+| Maximum actual discrepancy across both environments | Actual |
+| --- | ---: |
+| Anchor/transverse residual (m) | 2.4425704823930934e-7 |
+| Axis mismatch (rad, sampled oracle) | 0 |
+| Prismatic full-frame rotation error (rad, sampled oracle) | 0 |
+| Revolute early coordinate error (rad) | 1.0117861713593301e-6 |
+| Prismatic early coordinate error (m) | 1.0681152344191314e-5 |
+| Revolute nearest signed limit error (rad) | 2.2577163305559367e-8 |
+| Prismatic nearest signed limit error (m) | 1.9073486373644144e-7 |
+| Revolute peak signed limit violation (rad) | 3.4600848373256277e-5 |
+| Prismatic peak signed limit violation (m) | 6.408691406295519e-5 |
+| Max mixed-component motion observation discrepancy (respective units) | 6.662262848821809e-16 |
+| Absolute elapsed dt error over2s (s) | 1.043081283569336e-7 |
+| Off-center projected point-rate error (m/s) | 4.8867497548510386e-9 |
+| Off-center mixed-component observation discrepancy (respective units) | 1.9614452892397145e-8 |
+
+All72 motion worlds across environments pass topology/settings, descriptor initial velocity, q/-q frame checks, signed early motion and both limit reach/excursion oracles; fixed A unchanged, persistent force/torque zero. Observed last30 tick coordinate ranges exactly zero within each world, final abs rates at most1.117590819887937e-8rad/s and1.4901161193847656e-8m/s; report as observation, not new acceptance criterion or universal damping/work guarantee. Actual positive off-center projected anchor rate convention gives -0.2227386409605122m/s for direction+ versus independent -0.22273863607376246m/s; COM-only projection -0.028284271247461898m/s would fail. All24 zero-step worlds across environments pass no-mutation and point-rate controls. Pure kinematic transport control .020000000000000004m/s vs central difference .01999999999998667m/s. Off-center native transport near zero (max3.532708056746218e-17m/s) because the authored anchors coincide; no native moving-axis derivative qualification from that control. Mixed-component maxima are diagnostic numeric differences of respective components, not dimensionless physical norms. Sampled zero angle errors do not establish mathematical exact alignment. No native step with the intentionally incompatible off-center rates.
+
+## Disposition
+
+PH04.7P.5 native readiness PASS; all planned native readiness leaves for the proposed bounded passive profile now have scoped evidence. Do not equate this with public admission, actual initial-rate dynamic-dynamic chain qualification, capacity, fault handling, production Game coordinate consumption or powered work/CCD acceptance. C2 CHG-PH04-PASSIVE-PUBLIC-V1 remains PROPOSED, no explicit reviewed owner decision recorded. PH04.7P public implementation BLOCKED / NOT_RUN. Next: consolidate PH04 evidence and exact outstanding decision packet (including the C3 alternate solver and residual-integrity/CCD scope decisions); do not invent repeated passive experiments or self-approve public contract. Independently eligible work requires its own actual hard predecessor/owner/leaf DoR. PHY-A09 bounded native only, PHY-A10/11 PARTIAL/BLOCKED, Q02/Q03/M02 OPEN. No production, dependency or main change, no integration or release.
