@@ -1,0 +1,71 @@
+name: DC05 Scoped State focused qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/dc05-scoped-state-hosted-verification-v2
+    paths:
+      - .github/workflows/dc05-scoped-state-focused.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: f20477822f53218d73a4fb4016a8111a7f3da72d
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Pinned checkout and environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f20477822f53218d73a4fb4016a8111a7f3da72d"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/dc05-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+      - name: Focused gates and nonmutating format projections
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'DC05_GATE %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          run scoped-state node game/tests/qualification/dc05ScopedStateHost.mjs
+          run typecheck-game npm run typecheck:game
+          run typecheck-tests npm run typecheck:tests
+          run architecture-foundation npm run architecture:check
+          run architecture-actual npm run architecture:check:actual
+          run lint npm run lint
+          run format npm run format:check
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          const paths = ["game/src/state/scoped/createLimitedCandidate.ts","game/src/state/scoped/prepareLimitedDocument.ts","game/src/state/scoped/prepareScopedProjection.ts","game/src/state/scoped/scopedDefinitionClosure.ts","game/src/state/scoped/scopedDocumentClosure.ts","game/src/state/scoped/scopedState.types.ts","game/src/state/scoped/scopedStateData.ts","game/tests/qualification/dc05ScopedState.mjs","game/tests/qualification/dc05ScopedStateFixture.mjs","game/tests/qualification/dc05ScopedStateHost.mjs"];
+          for (const path of paths) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('DC05_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          projection_code=$?
+          printf 'DC05_GATE format-projections %s\n' "$projection_code"
+          if [ "$projection_code" -ne 0 ]; then fail=1; fi
+          sha256sum -c "$RUNNER_TEMP/dc05-before.sha" || exit 1
+          git diff --exit-code || exit 1
+          test -z "$(git status --porcelain=v1)" || exit 1
+          exit "$fail"
