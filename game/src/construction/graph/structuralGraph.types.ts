@@ -28,9 +28,7 @@ export interface iStructuralGraphRejection {
 }
 
 export type tStructuralTopologyResult =
-  | { readonly kind: 'ok'; readonly topology: iStructuralTopology }
-  | iStructuralGraphRejection;
+  { readonly kind: 'ok'; readonly topology: iStructuralTopology } | iStructuralGraphRejection;
 
 export type tStructuralGraphResult =
-  | { readonly kind: 'ok'; readonly graph: iStructuralGraph }
-  | iStructuralGraphRejection;
+  { readonly kind: 'ok'; readonly graph: iStructuralGraph } | iStructuralGraphRejection;
