@@ -15,11 +15,7 @@ function subtract(a: tLoadVector, b: tLoadVector): tLoadVector {
 }
 
 function cross(a: tLoadVector, b: tLoadVector): tLoadVector {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 function orient(value: tLoadVector, sign: number): tLoadVector {
@@ -74,8 +70,10 @@ export function resolveTreeLoads(
       !edge ||
       !parent ||
       loads.has(link.edge) ||
-      !((edge.a === child && edge.b === link.parent) ||
-        (edge.b === child && edge.a === link.parent))
+      !(
+        (edge.a === child && edge.b === link.parent) ||
+        (edge.b === child && edge.a === link.parent)
+      )
     )
       return Object.freeze({ kind: 'rejected', reason: 'invalid' });
 
