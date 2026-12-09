@@ -13,21 +13,22 @@ export interface iPermissionEndpoint {
 }
 
 // Permission-only query. Geometry, configuration and mount intent belong to actual commands.
-export type tPermissionQuery = iPermissionActor & (
-  | { readonly kind: 'create'; readonly entryRef: iDefinitionRef }
-  | ({ readonly kind: 'reconfigure' | 'remove' } & iPermissionEndpoint)
-  | {
-      readonly kind: 'connect';
-      readonly entryRef: iDefinitionRef;
-      readonly a: iPermissionEndpoint;
-      readonly b: iPermissionEndpoint;
-    }
-  | {
-      readonly kind: 'disconnect';
-      readonly connectionId: number;
-      readonly expectedConnectionRevision: number;
-    }
-);
+export type tPermissionQuery = iPermissionActor &
+  (
+    | { readonly kind: 'create'; readonly entryRef: iDefinitionRef }
+    | ({ readonly kind: 'reconfigure' | 'remove' } & iPermissionEndpoint)
+    | {
+        readonly kind: 'connect';
+        readonly entryRef: iDefinitionRef;
+        readonly a: iPermissionEndpoint;
+        readonly b: iPermissionEndpoint;
+      }
+    | {
+        readonly kind: 'disconnect';
+        readonly connectionId: number;
+        readonly expectedConnectionRevision: number;
+      }
+  );
 
 export interface iPermissionPartFact {
   readonly partId: number;
