@@ -153,16 +153,45 @@ let server;
 try {
   const dist = join(root, 'node_modules/@dimforge/rapier3d-compat/dist');
   for (const [path, names] of Object.entries({
-    'dynamics/rigid_body.d.ts': ['setLinvel','setAngvel','setRotation','numColliders','localCom','worldCom','userForce','userTorque'],
-    'dynamics/impulse_joint.d.ts': ['setLocalFrame1','setLocalFrame2','setLimits','frameX1','frameX2','body1','body2','isValid'],
+    'dynamics/rigid_body.d.ts': [
+      'setLinvel',
+      'setAngvel',
+      'setRotation',
+      'numColliders',
+      'localCom',
+      'worldCom',
+      'userForce',
+      'userTorque',
+    ],
+    'dynamics/impulse_joint.d.ts': [
+      'setLocalFrame1',
+      'setLocalFrame2',
+      'setLimits',
+      'frameX1',
+      'frameX2',
+      'body1',
+      'body2',
+      'isValid',
+    ],
   })) {
-    const declaration=readFileSync(join(dist,path),'utf8');
-    emit('DECLARATIONS',{path,signatures:declaration.split('\n').filter(line=>names.some(name=>line.includes(name+'(')))});
-    for(const name of names)assert.ok(declaration.includes(name+'('),name+' missing');
-    if(path.includes('rigid_body')){
-      const descriptor=declaration.slice(declaration.indexOf('class RigidBodyDesc'));
-      assert.ok(/setAngvel\(angvel:\s*Vector\)/.test(descriptor),'descriptor setAngvel(Vector) missing');
-      assert.ok(/setLinvel\(x:\s*number,\s*y:\s*number,\s*z:\s*number\)/.test(descriptor),'descriptor setLinvel(x,y,z) missing');
+    const declaration = readFileSync(join(dist, path), 'utf8');
+    emit('DECLARATIONS', {
+      path,
+      signatures: declaration
+        .split('\n')
+        .filter((line) => names.some((name) => line.includes(name + '('))),
+    });
+    for (const name of names) assert.ok(declaration.includes(name + '('), name + ' missing');
+    if (path.includes('rigid_body')) {
+      const descriptor = declaration.slice(declaration.indexOf('class RigidBodyDesc'));
+      assert.ok(
+        /setAngvel\(vel:\s*Vector\):\s*RigidBodyDesc/.test(descriptor),
+        'descriptor setAngvel(Vector) missing',
+      );
+      assert.ok(
+        /setLinvel\(x:\s*number,\s*y:\s*number,\s*z:\s*number\)/.test(descriptor),
+        'descriptor setLinvel(x,y,z) missing',
+      );
     }
   }
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
@@ -225,23 +254,28 @@ try {
     web.cases.map((c) => c.name),
     node.cases.map((c) => c.name),
   );
-  for (const result of [node,web]) {
-    assert.equal(result.steps,10080);
-    assert.equal(result.worlds,48);
-    assert.equal(result.bodyCreates,96);
-    assert.equal(result.colliderCreates,60);
-    assert.equal(result.jointCreates,48);
-    assert.equal(result.observations.length,48);
-    assert.deepEqual(result.cleanup,{ownedRemaining:0,errors:[]});
+  for (const result of [node, web]) {
+    assert.equal(result.steps, 10080);
+    assert.equal(result.worlds, 48);
+    assert.equal(result.bodyCreates, 96);
+    assert.equal(result.colliderCreates, 60);
+    assert.equal(result.jointCreates, 48);
+    assert.equal(result.observations.length, 48);
+    assert.deepEqual(result.cleanup, { ownedRemaining: 0, errors: [] });
   }
-  assert.deepEqual(web.cases.map(c=>c.pass),node.cases.map(c=>c.pass));
-  emit('DISPOSITION',{
-    status:node.status==='PASS'&&web.status==='PASS'?'PASS':'FAIL',
-    scope:'PH04_7P5_NATIVE_INITIAL_RATE_AND_OBSERVATION_ONLY',
-    casesPerEnvironment:node.cases.length,steps:node.steps,worlds:node.worlds,
+  assert.deepEqual(
+    web.cases.map((c) => c.pass),
+    node.cases.map((c) => c.pass),
+  );
+  emit('DISPOSITION', {
+    status: node.status === 'PASS' && web.status === 'PASS' ? 'PASS' : 'FAIL',
+    scope: 'PH04_7P5_NATIVE_INITIAL_RATE_AND_OBSERVATION_ONLY',
+    casesPerEnvironment: node.cases.length,
+    steps: node.steps,
+    worlds: node.worlds,
   });
-  assert.equal(node.status,'PASS');
-  assert.equal(web.status,'PASS');
+  assert.equal(node.status, 'PASS');
+  assert.equal(web.status, 'PASS');
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise((ok) => server.close(ok));
