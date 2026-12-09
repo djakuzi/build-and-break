@@ -124,7 +124,9 @@ export function collectLoadEvidence(
     dtSeconds <= 0 ||
     dtSeconds > 1 ||
     !reference ||
-    (provenance !== 'synthetic' && provenance !== 'bounded-freefall' && provenance !== 'attributed') ||
+    (provenance !== 'synthetic' &&
+      provenance !== 'bounded-freefall' &&
+      provenance !== 'attributed') ||
     (coverage !== 'complete' && coverage !== 'missing' && coverage !== 'unsupported') ||
     !Array.isArray(inputParts) ||
     !Array.isArray(inputEdges)
@@ -136,8 +138,7 @@ export function collectLoadEvidence(
     return uncertain('stale');
 
   const group = registry.groups.find((candidate) => candidate.id === groupId);
-  if (!group || representationRevision !== group.representationRevision)
-    return uncertain('stale');
+  if (!group || representationRevision !== group.representationRevision) return uncertain('stale');
   if (group.memberIds.length > 16) return rejected('capacity');
   if (group.memberIds.length === 0 || !group.memberIds.includes(group.referenceMemberId))
     return rejected('invalid');
@@ -183,8 +184,12 @@ export function collectLoadEvidence(
   const partIds = new Set<number>();
   for (let index = 0; index < inputParts.length; index++) {
     const part = slot(inputParts, index);
-    if (!record(part, ['id', 'required', 'external']) || !id(part.id) ||
-        !indices.has(part.id) || partIds.has(part.id))
+    if (
+      !record(part, ['id', 'required', 'external']) ||
+      !id(part.id) ||
+      !indices.has(part.id) ||
+      partIds.has(part.id)
+    )
       return rejected('invalid');
     const required = wrench(part.required);
     const external = wrench(part.external);
@@ -220,13 +225,24 @@ export function collectLoadEvidence(
     if (!bounded(r, 10)) return rejected('invalid');
     unsupportedDof ||= edge.dof !== 'full6';
     edgeIds.add(edge.id);
-    edges.push(Object.freeze({
-      id: edge.id, a, b, r, forceScale: edge.forceScale, momentScale: edge.momentScale,
-    }));
+    edges.push(
+      Object.freeze({
+        id: edge.id,
+        a,
+        b,
+        r,
+        forceScale: edge.forceScale,
+        momentScale: edge.momentScale,
+      }),
+    );
   }
 
   if (coverage === 'unsupported' || unsupportedDof) return uncertain('unsupported');
-  if (coverage === 'missing' || parts.length !== members.length || edges.length !== expectedEdges.size)
+  if (
+    coverage === 'missing' ||
+    parts.length !== members.length ||
+    edges.length !== expectedEdges.size
+  )
     return uncertain('coverage');
 
   parts.sort((a, b) => a.id - b.id);
@@ -256,13 +272,21 @@ export function collectLoadEvidence(
   }
   if (order.length !== members.length) return rejected('invalid');
 
-  let fx = 0, fy = 0, fz = 0, mx = 0, my = 0, mz = 0;
+  let fx = 0,
+    fy = 0,
+    fz = 0,
+    mx = 0,
+    my = 0,
+    mz = 0;
   for (const part of parts) {
-    fx += part.force[0]; fy += part.force[1]; fz += part.force[2];
-    mx += part.moment[0]; my += part.moment[1]; mz += part.moment[2];
+    fx += part.force[0];
+    fy += part.force[1];
+    fz += part.force[2];
+    mx += part.moment[0];
+    my += part.moment[1];
+    mz += part.moment[2];
   }
-  if (Math.hypot(fx, fy, fz) > 0.001 || Math.hypot(mx, my, mz) > 0.001)
-    return uncertain('balance');
+  if (Math.hypot(fx, fy, fz) > 0.001 || Math.hypot(mx, my, mz) > 0.001) return uncertain('balance');
 
   return Object.freeze({
     kind: 'prepared',
