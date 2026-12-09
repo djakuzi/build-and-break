@@ -1,0 +1,83 @@
+name: PH08 focused load qualification
+on:
+  push:
+    branches: [stage11/ph08-hosted-verification]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - name: Pinned environment
+        run: |
+          git rev-parse HEAD
+          node --version
+          npm --version
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          sha256sum package-lock.json
+          npm ci
+          npx --no-install playwright install --with-deps chromium
+      - name: Dual runtime evidence
+        shell: bash
+        run: |
+          set +e
+          node game/tests/qualification/ph08LoadModel.mjs
+          node_exit=$?
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createServer } from 'node:http';
+          import { readFileSync } from 'node:fs';
+          import { chromium } from '@playwright/test';
+          import { run } from './game/tests/qualification/ph08LoadModel.mjs';
+          const prefix = './game/tests/qualification/';
+          const routes = new Map([
+            ['/', ['text/html', '<!doctype html><meta charset="utf-8"><script type="module">import {run} from "/ph08LoadModel.mjs";window.result=run();</script>']],
+            ...['ph08LoadModel.mjs', 'ph08LoadModelSubject.mjs'].map(name =>
+              ['/' + name, ['text/javascript', readFileSync(prefix + name)]])
+          ]);
+          const server = createServer((req, res) => {
+            const route = routes.get(req.url);
+            if (!route) { res.writeHead(404); res.end(); return; }
+            res.writeHead(200, {'content-type': route[0]}); res.end(route[1]);
+          });
+          let browser;
+          const errors = [], external = [];
+          try {
+            await new Promise((ok, reject) => {
+              server.once('error', reject); server.listen(0, '127.0.0.1', ok);
+            });
+            const origin = 'http://127.0.0.1:' + server.address().port;
+            browser = await chromium.launch({headless:true});
+            const page = await browser.newPage();
+            await page.route('**/*', route => {
+              if (route.request().url().startsWith(origin + '/')) return route.continue();
+              external.push(route.request().url()); return route.abort();
+            });
+            page.on('pageerror', err => errors.push(String(err)));
+            await page.goto(origin + '/');
+            await page.waitForFunction(() => window.result !== undefined, undefined, {timeout:30000});
+            const web = await page.evaluate(() => window.result);
+            const node = run();
+            console.log('PH08_LOAD_MODEL_BROWSER ' + JSON.stringify({browser:browser.version(),result:web,errors,external}));
+            assert.equal(node.status, 'PASS');
+            assert.equal(web.status, 'PASS');
+            assert.equal(node.cases.length, 30);
+            assert.equal(web.cases.length, 30);
+            assert.deepEqual(web.cases, node.cases);
+            assert.deepEqual(web.failures, []);
+            assert.deepEqual(errors, []);
+            assert.deepEqual(external, []);
+          } finally {
+            try { if (browser) await browser.close(); }
+            finally { if (server.listening) await new Promise(ok => server.close(ok)); }
+          }
+          JS
+          browser_exit=$?
+          echo "PH08_GATE_EXITS node=$node_exit browser=$browser_exit"
+          test "$node_exit" = 0 && test "$browser_exit" = 0
