@@ -49,8 +49,7 @@ export function selectQualifiedDescriptor(
   // Manifest originates from createEnabledRegistry. Recheck its selected
   // identity at this boundary, without treating it as live authorization.
   if (
-    descriptor.variant !==
-      (messageId === 603 ? 'status-request' : 'authority-outcome-unknown') ||
+    descriptor.variant !== (messageId === 603 ? 'status-request' : 'authority-outcome-unknown') ||
     descriptor.profileId !== manifest.profileId ||
     descriptor.profileRevision !== manifest.profileRevision ||
     descriptor.schemaRevision !== 1 ||
