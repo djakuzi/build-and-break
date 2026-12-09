@@ -12,10 +12,7 @@ function reject(reason: tUtf8Fault): tUtf8Result {
 // Read native slots rather than potentially shadowed instance properties.
 // Accept only the ordinary same-realm Uint8Array/ArrayBuffer contract.
 function ownedSpan(input: unknown): Uint8Array | undefined {
-  if (
-    !(input instanceof Uint8Array) ||
-    Object.getPrototypeOf(input) !== Uint8Array.prototype
-  )
+  if (!(input instanceof Uint8Array) || Object.getPrototypeOf(input) !== Uint8Array.prototype)
     return undefined;
   try {
     const prototype: object = Object.getPrototypeOf(Uint8Array.prototype) as object;
@@ -25,10 +22,7 @@ function ownedSpan(input: unknown): Uint8Array | undefined {
       return Reflect.apply(getter, input, []);
     };
     const buffer = slot('buffer');
-    if (
-      !(buffer instanceof ArrayBuffer) ||
-      Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype
-    )
+    if (!(buffer instanceof ArrayBuffer) || Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype)
       return undefined;
     const resizable = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get;
     if (resizable && Reflect.apply(resizable, buffer, []) !== false) return undefined;
@@ -49,8 +43,7 @@ export function validateUtf8(input: unknown, rawCap: number): tUtf8Result {
   if (!bytes) return reject('invalidBytes');
   if (bytes.byteLength > rawCap) return reject('oversize');
   if (bytes.byteLength === 0) return reject('malformedJSON');
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
-    return reject('malformedUTF8');
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return reject('malformedUTF8');
   try {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     return Object.freeze({ kind: 'ok', text });
