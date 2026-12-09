@@ -70,8 +70,7 @@ function preparedResult(entry, applied=true) {
   return freeze(applied ? {kind:'appliedCandidate',...identity} : {kind:'rejectedCandidate',...identity,reason:'notPermitted'});
 }
 function heldCandidate(entry) {
-  const { completedTick: _completedTick, ...event } = scopedHeld(entry.correlationId, drive(), entry.command.participantId);
-  return freeze({event:{...event,commandId:entry.commandId,participantId:entry.command.participantId},eventTimeAllowed:true});
+  return freeze({event:{kind:'heldLevelChanged',commandId:entry.commandId,participantId:entry.command.participantId,correlationId:entry.correlationId,targetId:21,interfaceKey:entry.command.participantId===1?'driveA':'driveB',interfaceRevision:2,bindingRevision:2,level:drive()},eventTimeAllowed:true});
 }
 function precommitFault(f) {
   const sub = f.listen();
@@ -96,7 +95,7 @@ export function run() {
     catch(error) { cases.push({id,name,pass:false}); failures.push({id,message:error instanceof Error?error.message:String(error)}); }
   }
   test('R001','initial frozen two-member root',()=>{
-    const f=fixture(); equal(pending(f),initialRoot()); check(frozen(pending(f))&&frozen(owner(f)),'initial freeze');
+    const f=fixture(); equal(pending(f),initialRoot()); equal(createPendingRoot(f.r),initialRoot()); check(frozen(pending(f))&&frozen(owner(f)),'initial freeze');
   });
   test('R002','single member two',()=>{
     const f=fixture({ids:[2]}); equal(pending(f),initialRoot([2])); equal(owner(f).control.map(s=>s.participantId),[2]);
@@ -436,7 +435,7 @@ export function run() {
     const f=fixture(),a=f.listen(1),b=f.listen(2);f.step();equal(a.batches,[]);equal(b.batches,[]);equal(f.game.inspect().delivery,{attempted:0,delivered:0,failed:0,skipped:2});
   });
   test('R109','dispose pending without fabricated result',()=>{
-    const f=fixture(),sub=f.listen(),t=f.token();f.accept(held(),1);check(f.game.dispose()&&!f.game.dispose(),'dispose idempotence');equal(sub.batches,[]);check(!sub.unsubscribe(),'retained listener');equal(f.game.inspect(),{status:'disposed',root:undefined,owner:undefined,delivery:undefined});reject(f.game.admitCommand(t,held()),'notPermitted');equal(f.game.step(),denied);
+    const f=fixture(),sub=f.listen(),t=f.token();f.accept(held(),1);check(f.game.dispose()&&!f.game.dispose(),'dispose idempotence');equal(sub.batches,[]);check(!sub.unsubscribe(),'retained listener');const disposed=f.game.inspect();equal(Object.keys(disposed).sort(),['delivery','owner','root','status']);equal(disposed,{status:'disposed',root:undefined,owner:undefined,delivery:undefined});reject(f.game.admitCommand(t,held()),'notPermitted');equal(f.game.step(),denied);
   });
   test('R110','fault clears subscription',()=>{
     const f=fixture();f.accept(held(),1);f.hooks.before=()=>{throw new Error('fault');};precommitFault(f);
