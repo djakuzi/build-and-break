@@ -340,7 +340,9 @@ export function readNormalizedPress(input: unknown): iNormalizedPress | undefine
   )
     return undefined;
   const event = normalizedFields(fields);
-  if (!event || (event.physical.kind !== 'keyboard' && fields.repeat)) return undefined;
+  // At this private normalized boundary repeat also denotes source suppression:
+  // a mouse mask observation or consumed gesture can track down, never activate.
+  if (!event) return undefined;
   return Object.freeze({ ...event, repeat: fields.repeat });
 }
 
