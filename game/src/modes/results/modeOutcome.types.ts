@@ -11,9 +11,7 @@ export interface iCommittedModeEvidence {
 }
 
 export type tModeOutcomeCandidate =
-  | iCommittedModeEvidence
-  | { readonly kind: 'noCommittedResult' }
-  | { readonly kind: 'unknown' };
+  iCommittedModeEvidence | { readonly kind: 'noCommittedResult' } | { readonly kind: 'unknown' };
 
 export type tPriorModeEvidence = { readonly kind: 'none' } | iCommittedModeEvidence;
 
