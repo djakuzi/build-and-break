@@ -47,8 +47,14 @@ const resourceLeaves = [
 ];
 // The suite creates a real catalog, so createCatalog is included along with all nine
 // lower Definitions leaves reached by resource production imports.
-const roots = [...resourceLeaves.map((leaf) => resources + leaf), definitions + 'catalog/createCatalog.ts'];
-const expectedClosure = [...resourceLeaves.map((leaf) => resources + leaf), ...leaves.map((leaf) => definitions + leaf)].sort();
+const roots = [
+  ...resourceLeaves.map((leaf) => resources + leaf),
+  definitions + 'catalog/createCatalog.ts',
+];
+const expectedClosure = [
+  ...resourceLeaves.map((leaf) => resources + leaf),
+  ...leaves.map((leaf) => definitions + leaf),
+].sort();
 const expectedIds = Array.from({ length: 48 }, (_, i) => 'R' + String(i + 1).padStart(2, '0'));
 const verify = (result) => {
   assert.equal(result.status, 'PASS');
