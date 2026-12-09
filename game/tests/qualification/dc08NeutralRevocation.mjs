@@ -355,19 +355,29 @@ export function run() {
   });
   test('G036', 'neutral reserve no leapfrog', () => {
     const f = candidateFixture({ ids: [1] });
-    for (let id = 1; id <= 3; id++) f.accept(held(1, drive(id === 2 ? -1 : 1)), id);
+    // 768 + 768 + 512 = 2048 normal bytes; the fourth command uses
+    // the reserved 512 bytes within the nine-work-unit ceiling, not a bypass.
+    f.accept(held(1, drive(1)), 1);
+    f.accept(held(1, drive(-1)), 2);
+    f.accept(remove(), 3);
+    equal(pendingRoot(f).pending.map((entry) => entry.charge), [
+      { retentionBytes: 768, workUnits: 1 },
+      { retentionBytes: 768, workUnits: 1 },
+      { retentionBytes: 512, workUnits: 2 },
+    ]);
     f.deny(held(), 'capacity');
     f.accept(neutral(), 4);
     equal(pendingIdentity(pendingRoot(f)), [
       [1, 1, 1, 1, 'setHeldLevel'], [2, 1, 2, 1, 'setHeldLevel'],
-      [3, 1, 3, 1, 'setHeldLevel'], [4, 1, 4, 1, 'neutralizeHeld'],
+      [3, 1, 3, 1, 'remove'], [4, 1, 4, 1, 'neutralizeHeld'],
     ]);
     const result = f.prepare();
     equal(result.artifacts.results, [
       outcome(1, 1, 1, 'setHeldLevel'), outcome(2, 1, 2, 'setHeldLevel'),
-      outcome(3, 1, 3, 'setHeldLevel'), outcome(4, 1, 4, 'neutralizeHeld'),
+      outcome(3, 1, 3, 'remove'), outcome(4, 1, 4, 'neutralizeHeld'),
     ]);
     equal(result.owner.control, [bound(a(), coast())]);
+    check(!result.owner.construction.parts.some((part) => part.partId === 11), 'remove not applied');
   });
   test('G037', 'reserve capacity exhausted unchanged', () => {
     const f = candidateFixture({ ids: [1] });
