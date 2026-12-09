@@ -286,27 +286,35 @@ export function createBrowserSources(options: iBrowserSourcesOptions) {
   }
 
   function pointerEvent(expected: number, event: PointerEvent, transition: tMouseTransition): void {
-    if (mouse.readRoute() !== 'unlocked') {
-      // Read technical route without using nonselected compatibility events
-      // as focus/eligibility or button facts.
-      if (observedLock().route !== 'unlocked') return;
-    }
+    // Reject nonselected source and non-mouse pointers before touching
+    // eligibility or the physical ledger.
+    if (observedLock().route !== 'unlocked' || event.pointerType !== 'mouse') return;
     if (!observe(expected, event) || mouse.readRoute() !== 'unlocked') return;
-    if (event.pointerType !== 'mouse') return;
     const modifiers = readKeyboardModifiers(event);
     if (modifiers !== undefined) lastModifiers = modifiers;
-    const eligible = input.snapshot().eligibility === 'eligible';
-    const consume = transition === 'down' && event.button === 0 && eligible &&
+    const before = input.snapshot();
+    const consume =
+      transition === 'down' && event.button === 0 && before.eligibility === 'eligible' &&
       options.wantsLock?.(event) === true;
     const result = mouse.pointer(transition, event, consume || pendingLockObservation || nestedEvent);
     deliver(result, expected, consume ? undefined : event);
-    if (consume && result.status === 'accepted' && active(expected) &&
-        !pendingLockObservation && !nestedEvent && input.snapshot().eligibility === 'eligible') {
-      // Never create a gameplay action from the activation down, including a
-      // denied request. The technical owner alone validates trusted gesture.
-      lock.request(event);
-      observe(expected);
-    }
+
+    // Suppression is a successful physical transition, not a handled action.
+    // Do not infer request eligibility from the semantic delivery result.
+    if (!consume || result.status !== 'accepted' || !active(expected) ||
+        pendingLockObservation || nestedEvent) return;
+    const suppressed = result.operations.some((operation) =>
+      operation.kind === 'suppress' && operation.physical.kind === 'pointer' &&
+      operation.physical.pointerId === event.pointerId && operation.physical.button === 0);
+    if (!suppressed) return;
+    const current = input.snapshot();
+    if (!sameScope(before.scope, current.scope) || current.eligibility !== 'eligible' ||
+        current.route !== 'unlocked' || observedLock().route !== 'unlocked' ||
+        pendingLockObservation || nestedEvent || !active(expected)) return;
+    // The exact fresh down has been consumed; the native owner alone
+    // validates trusted gesture and exclusive custody at invocation.
+    lock.request(event);
+    observe(expected);
   }
 
   function mouseEvent(expected: number, event: MouseEvent, transition: tMouseTransition): void {
