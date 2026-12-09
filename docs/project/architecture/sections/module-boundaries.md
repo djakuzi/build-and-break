@@ -52,3 +52,7 @@ The existing exact private compiler/projection exception is retained. The public
 ## PH03 additive public simulation mapping
 
 The exact existing private compiler/projection exception is retained. The public composition leaf adds createPhysicsSimulationWorld and 12 neutral type names. Generated declaration policy admits exactly the authored iSimulationBodyState discriminated union AST alongside existing interfaces/functions; no arbitrary alias, native SDK or platform exemption. Game-owned consumer uses only @engine; 32/32 actual gates including public compile/runtime and controlled faults. See [PH03 acceptance](../../workflow/sections/ph03-final-acceptance.md). No new owner/dependency edge.
+
+## PH05 owner-local structural graph mapping
+
+Ten internal Game Construction leaves under graph/ and assemblies/ qualify projected topology and immutable candidate state without changing the @game/@engine entrypoints or adding a cross-owner edge. Assemblies consumes graph, never the reverse. Exact actual architecture and strict ES-only compiler pass; full 38-gate regression confirms unchanged baseline artifact bytes. See [PH05 acceptance](../../workflow/sections/ph05-final-acceptance.md). No new policy exception, live identity capability or native representation contract.
