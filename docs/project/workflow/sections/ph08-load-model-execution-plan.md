@@ -1,0 +1,9 @@
+# PH08.2D — Focused synthetic qualification execution
+
+**Status:** PREPARED / NOT_RUN. Exact subject and runner candidate e8b4f07ef3b095f8666647059cb8ac676c81f0e5, branch stage11/ph08-load-model-work verified identical before writing. [Frozen 30-case specification](ph08-load-model-qualification-plan.md). No source amendment or tolerance change for first run. Current write leaf this document only. Proposed temporary execution branch stage11/ph08-hosted-verification, one workflow .github/workflows/ph08-load-model.yml; never integrate workflow into main/work branch. No permanent CI or dependency change.
+
+## Execution
+
+Use existing repository pinned Node24.23.0/npm11.21.3/Playwright1.65.2 and npm ci on hosted Linux, install Chromium via existing Playwright tooling. Checkout exact candidate descendant with only this document and temporary workflow added. Record HEAD, node/npm versions and lock digest. Run node game/tests/qualification/ph08LoadModel.mjs; retain exit and full named results. Browser: serve only the two exact test modules and an authored in-memory HTML module entry from loopback HTTP using Node built-ins, no Vite transform needed for pure ES modules. Use actual Playwright Chromium, intercept external requests, collect page errors, invoke same exported run() in page. Compare ordered name/pass arrays to independently invoked Node run(), require both PASS and 30/30, no external traffic or page errors, retain numeric observations separately. Close browser and server in finally. No scratch files needed. Direct Node and browser commands both executed even if first fails, with final nonzero if either fails. No native solver or production qualification implied. Record exact hosted run/job and logs, preserve first failure and correct only evidenced defect under separate review. If unavailable, NOT_RUN.
+
+Q02/Q03/M02 OPEN. PH08.3 native attribution remains separate. No claim of full regression, integration or release.
