@@ -1,9 +1,10 @@
 // DC07.6 ordered C001–C176 qualification register, populated in scoped packets.
-// C001–C136: reservation, framing, lexical properties and selected schemas.
+// C001–C176: complete frozen private strict thin codec qualification register.
 import { validateUtf8 } from '../../src/core/lib/json/validateUtf8.ts';
 import { preflightJson } from '../../src/core/lib/json/preflightJson.ts';
 import { parseBoundedJson } from '../../src/core/lib/json/parseBoundedJson.ts';
 import { isPositiveSafeInteger, isCanonicalProtocolId, decodeCommandStatusRequest, decodeCommandStatus, decodeSelectedStatus } from '../../src/match/protocol/schemas/commandResult.schema.ts';
+import { validateProtocolMessage, invokeQualifiedStatus } from '../../src/match/protocol/validation/validateProtocolMessage.ts';
 import { encodeFrame, measureStatusDetail } from '../../src/match/protocol/codec/encodeFrame.ts';
 import { decodeFrameHeader } from '../../src/match/protocol/codec/decodeFrameHeader.ts';
 import { decodeFrame } from '../../src/match/protocol/codec/decodeFrame.ts';
@@ -1214,7 +1215,478 @@ scenario('C136', 'wire bodies exclude routing authority and global command claim
   }
 });
 
-// Remaining C137–C176 are appended before the hosted qualification packet.
+// C137–C176: end-to-end private codec, current policy and bounded receipt.
+const parseTrace = (id,cap=id===603?2036:8180) => ['phase:'+id,'parse:ordinary:'+cap,'decode:'+id];
+const allowedTrace = (id) => [...parseTrace(id),'scope:'+id,'owner:'+id];
+const consumeTrace = (id) => ['phase:'+id,'decode:'+id,'scope:'+id,'owner:'+id];
+function decodeStatus(f,id=603,route=routeFor(id),bytes=literalFrame(id)) {
+  return decodeFrame(bytes,route,f.manifest,f.parse);
+}
+function encodeStatus(f,id=603,route=routeFor(id),body=statusBody(id)) {
+  return encodeFrame(id,body,route,f.manifest,f.parse);
+}
+function clearTrace(f) { f.trace.length=0; }
+function deniedPolicy(field,value,reason,trace) {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    f.decisions[field]=value;
+    reject(decodeStatus(f,id),reason);
+    equal(f.trace,trace(id));
+    equal(f.handled,[]);
+    clearTrace(f);
+    reject(encodeStatus(f,id),reason);
+    equal(f.trace,trace(id).filter((x)=>!x.startsWith('parse:')));
+    equal(f.handled,[]);
+  }
+}
+function candidateFor(f,id=603) {
+  const value=accepted(decodeStatus(f,id),{messageId:id,body:statusBody(id)});
+  clearTrace(f);
+  return value;
+}
+scenario('C137', 'valid decode yields exact immutable selected body without handler', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const candidate=accepted(decodeStatus(f,id),{messageId:id,body:statusBody(id)});
+    equal(f.trace,allowedTrace(id));
+    equal(f.handled,[]);
+    equal(JSON.stringify(candidate.body),literalBody(id));
+  }
+});
+scenario('C138', 'valid encode returns fresh exact frame without handler', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const input=statusBody(id);
+    const a=ok(encodeStatus(f,id,routeFor(id),input));
+    const b=ok(encodeStatus(f,id,routeFor(id),input));
+    equal(Array.from(a),Array.from(literalFrame(id)));
+    equal(Array.from(b),Array.from(a));
+    check(a!==b && a.buffer!==b.buffer);
+    a.fill(0);
+    equal(Array.from(b),Array.from(literalFrame(id)));
+    equal(input,statusBody(id));
+    const trace=[...consumeTrace(id),'parse:ordinary:'+(id===603?2036:8180)];
+    equal(f.trace,[...trace,...trace]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C139', 'lexical rejection never reaches selected schema', () => {
+  for(const id of [603,604]) for(const [text,reason] of [
+    ['{"x":1,"x":2}','duplicateKey'],['{"constructor":1}','forbiddenKey'],['1.0','malformedJSON']]) {
+    const f=registryFixture();
+    reject(decodeStatus(f,id,routeFor(id),makeFrame(id,text)),reason);
+    equal(f.trace,parseTrace(id).slice(0,2));
+    equal(f.handled,[]);
+  }
+});
+scenario('C140', 'invalid selected schema never reaches scope owner or handler', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    reject(decodeStatus(f,id,routeFor(id),makeFrame(id,'{}')),'schemaMismatch');
+    equal(f.trace,parseTrace(id));
+    clearTrace(f);
+    reject(encodeStatus(f,id,routeFor(id),{}),'schemaMismatch');
+    equal(f.trace,['phase:'+id,'decode:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C141', 'wrong observed direction rejects both codec paths early', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const route=routeFor(id,1,{direction:id===603?'A→P':'P→A'});
+    reject(decodeStatus(f,id,route),'ineligibleRoute');
+    reject(encodeStatus(f,id,route),'ineligibleRoute');
+    equal(f.trace,[]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C142', 'recovering inactive and unverified active routes reject', () => {
+  for(const id of [603,604]) for(const change of [
+    {phase:'recovering'},{phase:'inactive'},{activeVerified:false},{activeVerified:1}]) {
+    const f=registryFixture();
+    const route=routeFor(id,1,change);
+    reject(decodeStatus(f,id,route),'ineligibleRoute');
+    reject(encodeStatus(f,id,route),'ineligibleRoute');
+    equal(f.trace,[]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C143', 'each current context field must match independently', () => {
+  for(const id of [603,604]) for(const key of ['sessionId','connectionGeneration','runId','authorityId']) {
+    const f=registryFixture();
+    const route=routeFor(id);
+    route.context[key]=key==='connectionGeneration'?2:OTHER_ID;
+    reject(decodeStatus(f,id,route),'ineligibleRoute');
+    equal(f.trace,parseTrace(id));
+    clearTrace(f);
+    reject(encodeStatus(f,id,route),'ineligibleRoute');
+    equal(f.trace,['phase:'+id,'decode:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C144', 'own reference requires both ordinal and request identity', () => {
+  for(const id of [603,604]) for(const key of ['operationOrdinal','requestId']) {
+    const f=registryFixture();
+    const route=routeFor(id);
+    route.commandRef[key]=key==='operationOrdinal'?2:OTHER_ID;
+    reject(decodeStatus(f,id,route),'ineligibleRoute');
+    equal(f.trace,parseTrace(id));
+    clearTrace(f);
+    reject(encodeStatus(f,id,route),'ineligibleRoute');
+    equal(f.trace,['phase:'+id,'decode:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C145', 'explicit false scope denies without owner or handler', () => {
+  deniedPolicy('scope',false,'ownerDenied',(id)=>[...parseTrace(id),'scope:'+id]);
+});
+scenario('C146', 'undefined scope is denial not implicit permission', () => {
+  deniedPolicy('scope',undefined,'ownerDenied',(id)=>[...parseTrace(id),'scope:'+id]);
+});
+scenario('C147', 'malformed scope decision is a fixed integrity fault', () => {
+  for(const id of [603,604]) for(const value of [null,1,'true',{},Promise.resolve(true)]) {
+    const f=registryFixture();
+    f.decisions.scope=value;
+    throws(()=>decodeStatus(f,id),'Invalid trusted qualification predicate result');
+    equal(f.trace,[...parseTrace(id),'scope:'+id]);
+    clearTrace(f);
+    throws(()=>encodeStatus(f,id),'Invalid trusted qualification predicate result');
+    equal(f.trace,['phase:'+id,'decode:'+id,'scope:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C148', 'explicit false owner denies after scope success', () => {
+  deniedPolicy('owner',false,'ownerDenied',allowedTrace);
+});
+scenario('C149', 'undefined owner denies without handler', () => {
+  deniedPolicy('owner',undefined,'ownerDenied',allowedTrace);
+});
+scenario('C150', 'malformed owner decision is a fixed integrity fault', () => {
+  for(const id of [603,604]) for(const value of [null,1,'true',{},Promise.resolve(true)]) {
+    const f=registryFixture();
+    f.decisions.owner=value;
+    throws(()=>decodeStatus(f,id),'Invalid trusted qualification predicate result');
+    equal(f.trace,allowedTrace(id));
+    clearTrace(f);
+    throws(()=>encodeStatus(f,id),'Invalid trusted qualification predicate result');
+    equal(f.trace,consumeTrace(id));
+    equal(f.handled,[]);
+  }
+});
+scenario('C151', 'trusted capability exception identity preserved', () => {
+  for(const id of [603,604]) for(const field of ['phase','scope','owner']) {
+    const f=registryFixture();
+    f.decisions[field]=f.sentinel;
+    const trace=field==='phase'?['phase:'+id]:field==='scope'?[...parseTrace(id),'scope:'+id]:allowedTrace(id);
+    throws(()=>decodeStatus(f,id),f.sentinel);
+    equal(f.trace,trace);
+    clearTrace(f);
+    throws(()=>encodeStatus(f,id),f.sentinel);
+    equal(f.trace,trace.filter((x)=>!x.startsWith('parse:')));
+    equal(f.handled,[]);
+  }
+});
+scenario('C152', 'hidden and absent fixture denials expose same category and no response', () => {
+  const outputs=[];
+  // Labels distinguish isolated test conditions only, not a live target query.
+  for(const condition of ['hidden','absent']) {
+    const f=registryFixture();
+    f.decisions.owner=condition==='hidden'?false:undefined;
+    const decoded=decodeStatus(f,604);
+    reject(decoded,'ownerDenied');
+    equal(f.trace,allowedTrace(604));
+    clearTrace(f);
+    const encoded=encodeStatus(f,604);
+    reject(encoded,'ownerDenied');
+    equal(f.trace,consumeTrace(604));
+    equal(f.handled,[]);
+    outputs.push([decoded,encoded]);
+  }
+  equal(outputs[0],outputs[1]);
+});
+scenario('C153', 'explicit authorized consumer invokes exactly one selected handler', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const candidate=candidateFor(f,id);
+    const route=routeFor(id);
+    const consumed=accepted(invokeQualifiedStatus(candidate,route,f.manifest),candidate);
+    equal(f.trace,[...consumeTrace(id),'handle:'+id]);
+    equal(f.handled.length,1);
+    equal(f.handled[0].value,candidate.body);
+    equal(f.handled[0].route,route);
+    independent(consumed,candidate);
+  }
+});
+scenario('C154', 'consumer rechecks phase and activation after decoding', () => {
+  for(const id of [603,604]) for(const change of [{phase:'recovering'},{phase:'inactive'},{activeVerified:false}]) {
+    const f=registryFixture();
+    const candidate=candidateFor(f,id);
+    reject(invokeQualifiedStatus(candidate,routeFor(id,1,change),f.manifest),'ineligibleRoute');
+    equal(f.trace,[]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C155', 'consumer rechecks current context and reference', () => {
+  for(const id of [603,604]) for(const field of ['context','commandRef']) {
+    const f=registryFixture();
+    const candidate=candidateFor(f,id);
+    const route=routeFor(id);
+    if(field==='context') route.context.connectionGeneration=2;
+    else route.commandRef.requestId=OTHER_ID;
+    reject(invokeQualifiedStatus(candidate,route,f.manifest),'ineligibleRoute');
+    equal(f.trace,['phase:'+id,'decode:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C156', 'consumer rechecks scope and owner after prior success', () => {
+  for(const id of [603,604]) for(const field of ['scope','owner']) {
+    const f=registryFixture();
+    const candidate=candidateFor(f,id);
+    f.decisions[field]=false;
+    reject(invokeQualifiedStatus(candidate,routeFor(id),f.manifest),'ownerDenied');
+    equal(f.trace,field==='scope'?consumeTrace(id).slice(0,3):consumeTrace(id));
+    equal(f.handled,[]);
+  }
+});
+scenario('C157', 'failed subsequent validation leaves prior candidate unchanged', () => {
+  const f=registryFixture();
+  const prior=candidateFor(f,604);
+  const snapshot=JSON.stringify(prior);
+  f.decisions.owner=false;
+  reject(invokeQualifiedStatus(prior,routeFor(604),f.manifest),'ownerDenied');
+  reject(encodeStatus(f,604),'ownerDenied');
+  equal(JSON.stringify(prior),snapshot);
+  check(frozen(prior));
+  equal(f.handled,[]);
+});
+scenario('C158', 'unknown observation has no committed rejection tick or result claim', () => {
+  const f=registryFixture();
+  const candidate=candidateFor(f,604);
+  equal(candidate.body.payload.evidence,{kind:'authorityOutcomeUnknown'});
+  equal(Object.keys(candidate.body.payload.evidence),['kind']);
+  equal(Object.keys(candidate.body.payload),['commandRef','evidence']);
+  for(const key of ['tick','result','reason','committed','rejected'])
+    check(!Object.hasOwn(candidate.body.payload.evidence,key));
+  equal(f.handled,[]);
+});
+scenario('C159', 'unselected admission result and input status never reach decoder', () => {
+  for(const id of [601,602,605]) {
+    const f=registryFixture();
+    reject(decodeStatus(f,id,routeFor(id),makeFrame(id,'{}')),'reservedType');
+    reject(encodeStatus(f,id),'reservedType');
+    reject(validateProtocolMessage(id,statusBody(604),routeFor(id),f.manifest),'reservedType');
+    equal(f.trace,[]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C160', 'selected schema rejection has no generic fallback', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const other=id===603?604:603;
+    reject(decodeStatus(f,id,routeFor(id),makeFrame(id,literalBody(other))),'schemaMismatch');
+    equal(f.trace,parseTrace(id));
+    clearTrace(f);
+    reject(encodeStatus(f,id,routeFor(id),statusBody(other)),'schemaMismatch');
+    equal(f.trace,['phase:'+id,'decode:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C161', 'encoder counts actual UTF8 bytes and honors lowered route cap', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const route=routeFor(id,MAX,{routeCap:2048});
+    const bytes=ok(encodeStatus(f,id,route,statusBody(id,MAX)));
+    equal(Array.from(bytes),Array.from(literalFrame(id,MAX)));
+    equal(bytes.byteLength,id===603?297:343);
+    equal(f.trace,[...consumeTrace(id),'parse:ordinary:2036']);
+    equal(f.handled,[]);
+    // Selected IDs are ASCII only; non-ASCII byte counts belong neutral parser.
+    jsonGood('"😀"','😀','ordinary',6);
+    jsonBad('"😀"','oversize','ordinary',5);
+  }
+});
+scenario('C162', 'invalid source schema rejected before any stringify', () => {
+  const f=registryFixture();
+  const original=JSON.stringify;
+  let calls=0;
+  let getters=0;
+  const input=statusBody(604);
+  Object.defineProperty(input,'toJSON',{enumerable:true,get(){getters++;return ()=>({});}});
+  try {
+    JSON.stringify=function(...args){calls++;return Reflect.apply(original,JSON,args);};
+    reject(encodeStatus(f,604,routeFor(604),input),'schemaMismatch');
+    equal(calls,0);
+    equal(getters,0);
+    equal(f.trace,['phase:604','decode:604']);
+    equal(f.handled,[]);
+  } finally { JSON.stringify=original; }
+});
+scenario('C163', 'denied encode returns no frame or parser invocation', () => {
+  const f=registryFixture();
+  f.decisions.scope=false;
+  reject(encodeStatus(f,604),'ownerDenied');
+  equal(f.trace,['phase:604','decode:604','scope:604']);
+  equal(f.handled,[]);
+});
+scenario('C164', 'selected maximum status detail exactly 135 UTF8 bytes', () => {
+  const body=accepted(decodeCommandStatus(statusBody(604,MAX)),statusBody(604,MAX));
+  equal(measureStatusDetail(body.payload),135);
+  equal(utf8(JSON.stringify(body.payload)).length,135);
+  equal(utf8(JSON.stringify(body)).length+12,343);
+  equal(fitsStatusDetail(343,135,8192),true);
+  equal(fitsStatusDetail(343,2049,8192),false);
+});
+scenario('C165', 'legal whitespace and escaped ID spelling normalize to compact body', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    const text=' \n'+literalBody(id).replace('AAAAAAAAAAAAAAAAAAAAAA','\\u0041'+'A'.repeat(21))+'\t ';
+    check(utf8(text).length>utf8(literalBody(id)).length);
+    const result=accepted(decodeStatus(f,id,routeFor(id),makeFrame(id,text)),{messageId:id,body:statusBody(id)});
+    equal(JSON.stringify(result.body),literalBody(id));
+    equal(f.trace,allowedTrace(id));
+    clearTrace(f);
+    equal(Array.from(ok(encodeStatus(f,id,routeFor(id),result.body))),Array.from(literalFrame(id)));
+    equal(f.handled,[]);
+  }
+});
+scenario('C166', 'legal padding exact receive cap and one byte over', () => {
+  for(const [id,cap] of [[603,2048],[604,4096],[604,8192]]) {
+    const f=registryFixture();
+    const route=routeFor(id,1,{routeCap:cap});
+    const compact=literalBody(id);
+    const text=compact+' '.repeat(cap-12-utf8(compact).length);
+    const bytes=makeFrame(id,text);
+    equal(bytes.length,cap);
+    accepted(decodeStatus(f,id,route,bytes),{messageId:id,body:statusBody(id)});
+    clearTrace(f);
+    reject(decodeStatus(f,id,route,makeFrame(id,text+' ')),'oversize');
+    equal(f.trace,[]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C167', 'ordinary lexical depth independent from lower 603 raw cap', () => {
+  const text=nestedArray(13);
+  jsonGood(text,nestedValue(13),'ordinary',2036);
+  jsonBad(text,'complexityLimit','restricted',2036);
+  const f=registryFixture();
+  reject(decodeStatus(f,603,routeFor(603),makeFrame(603,text)),'schemaMismatch');
+  equal(f.trace,parseTrace(603));
+  equal(f.handled,[]);
+});
+scenario('C168', 'decoded source tree mutation does not alter selected candidate', () => {
+  const f=registryFixture();
+  let parsedSource;
+  const parse=(bytes,profile,cap)=>{
+    const result=f.parse(bytes,profile,cap);
+    parsedSource=ok(result);
+    return result;
+  };
+  const candidate=accepted(decodeFrame(literalFrame(604),routeFor(604),f.manifest,parse),
+    {messageId:604,body:statusBody(604)});
+  independent(candidate.body,parsedSource);
+  parsedSource.context.runId=OTHER_ID;
+  parsedSource.payload.evidence.kind='changed';
+  equal(candidate,{messageId:604,body:statusBody(604)});
+  check(frozen(candidate));
+});
+scenario('C169', 'registry exact measured 343 frame and 135 status detail required', () => {
+  const f=registryFixture();
+  equal(f.evidence[1].receipt,{kind:'statusDetail',frameBytes:343,detailBytes:135});
+  equal(f.manifest.enabled[1].receipt,f.evidence[1].receipt);
+  independent(f.manifest.enabled[1].receipt,f.evidence[1].receipt);
+  equal(ok(encodeStatus(f,604,routeFor(604,MAX),statusBody(604,MAX))).length,343);
+  for(const [key,value] of [['frameBytes',344],['detailBytes',136]]) {
+    bad((fixture)=>{fixture.evidence[1].receipt[key]=value;});
+  }
+});
+scenario('C170', 'closed local rejection never echoes payload or diagnostic data', () => {
+  const f=registryFixture();
+  const text='{"privateFixtureMarker":"not a status"}';
+  const results=[
+    [decodeStatus(f,603,routeFor(603),makeFrame(603,text)),'schemaMismatch'],
+    [decodeStatus(f,603,routeFor(603),makeFrame(603,'{"privateFixtureMarker":1,"privateFixtureMarker":2}')),'duplicateKey'],
+    [decodeStatus(f,603,routeFor(603),makeFrame(600,text)),'unsupportedType'],
+  ];
+  for(const [result,reason] of results) {
+    reject(result,reason);
+    equal(Object.keys(result),['kind','reason']);
+    check(!JSON.stringify(result).includes('privateFixtureMarker'));
+  }
+  equal(f.handled,[]);
+});
+scenario('C171', 'exact schema context scope and owner invocation order', () => {
+  for(const id of [603,604]) {
+    const f=registryFixture();
+    accepted(validateProtocolMessage(id,statusBody(id),routeFor(id),f.manifest),{messageId:id,body:statusBody(id)});
+    equal(f.trace,consumeTrace(id));
+    clearTrace(f);
+    const route=routeFor(id);
+    route.context.authorityId=OTHER_ID;
+    reject(validateProtocolMessage(id,statusBody(id),route,f.manifest),'ineligibleRoute');
+    equal(f.trace,consumeTrace(id).slice(0,2));
+    equal(f.handled,[]);
+  }
+});
+scenario('C172', 'predecode phase capability refusal never invokes body parser', () => {
+  for(const id of [603,604]) for(const value of [false,undefined]) {
+    const f=registryFixture();
+    f.decisions.phase=value;
+    reject(decodeFrame(literalFrame(id),routeFor(id),f.manifest,()=>{throw f.sentinel;}),'ineligibleRoute');
+    equal(f.trace,['phase:'+id]);
+    equal(f.handled,[]);
+  }
+});
+scenario('C173', 'selected qualification profile never becomes live enablement', () => {
+  const f=registryFixture();
+  equal(f.manifest.purpose,'qualification-only');
+  equal(f.manifest.enabled.map((x)=>x.messageId),[603,604]);
+  equal(f.manifest.disabled.map((x)=>x.messageId),[601]);
+  for(const change of [{purpose:'live'},{profileId:'other'},{profileRevision:2}]) {
+    const manifest={...f.manifest,...change};
+    reject(decodeFrame(literalFrame(603),routeFor(603),manifest,f.parse),'reservedType');
+    reject(encodeFrame(603,statusBody(603),routeFor(603),manifest,f.parse),'reservedType');
+  }
+  equal(f.trace,[]);
+  equal(f.handled,[]);
+});
+scenario('C174', 'deterministic bounded property seed replay', () => {
+  // Separate short reproducibility probe, not part of C113–C118's 600 trials.
+  const collect=()=>{
+    const observations=[];
+    property(validArbitrary,73101,(value)=>{
+      const text=JSON.stringify(value);
+      check(utf8(text).length<=512);
+      jsonGood(text,value);
+      observations.push(text);
+    },10);
+    equal(observations.length,10);
+    return observations;
+  };
+  equal(collect(),collect());
+});
+scenario('C175', 'selected metadata scope agrees with independent owner boundary inventory', () => {
+  // Actual nondeclaration import closure is independently checked by the host.
+  const f=registryFixture();
+  equal(f.manifest.enabled.map((d)=>[d.messageId,d.direction,d.context,d.trafficClass,d.maxEncodedBytes]),[
+    [603,'P→A','R','control',2048],[604,'A→P','R','critical',8192],
+  ]);
+  equal(reservedMessages.map(row),RESERVED_ORACLE);
+  equal(f.trace,[]);
+  equal(f.handled,[]);
+});
+scenario('C176', 'immutable metadata and selected data retain no frame alias', () => {
+  const f=registryFixture();
+  const bytes=literalFrame(604);
+  const header=headerGood(bytes,604,286);
+  const candidate=accepted(decodeStatus(f,604,routeFor(604),bytes),{messageId:604,body:statusBody(604)});
+  bytes.fill(0);
+  equal(header,{messageId:604,bodyLength:286,frameBytes:298,bodyKind:'json'});
+  equal(candidate,{messageId:604,body:statusBody(604)});
+  check(frozen(header) && frozen(candidate) && frozen(f.manifest) && frozen(reservedMessages));
+  equal(f.handled,[]);
+});
+
+// The hosted runner verifies the exact ordered denominator in both environments.
 export function run() {
   const results = [];
   const failures = [];
