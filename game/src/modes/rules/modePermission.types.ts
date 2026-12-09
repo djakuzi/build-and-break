@@ -11,11 +11,7 @@ export interface iModePermissionRule {
 }
 
 export type tModePermissionRejectionReason =
-  | 'invalidShape'
-  | 'invalidValue'
-  | 'capacity'
-  | 'duplicateId'
-  | 'definitionRejected';
+  'invalidShape' | 'invalidValue' | 'capacity' | 'duplicateId' | 'definitionRejected';
 
 export type tModePermissionResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
