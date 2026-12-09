@@ -1,5 +1,10 @@
 // DC07.7C — private qualification-only composition capabilities, never live enablement.
-import type { tFrameCap, tReservedContext, tReservedDirection, tTrafficClass } from './messageIds.const';
+import type {
+  tFrameCap,
+  tReservedContext,
+  tReservedDirection,
+  tTrafficClass,
+} from './messageIds.const';
 
 export type tQualificationPurpose = 'qualification-only';
 export type tSelectedMessageId = 603 | 604;
