@@ -1,0 +1,89 @@
+name: PH05 graph partition qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/ph05-hosted-verification
+    paths:
+      - .github/workflows/ph05-graph-partition.yml
+permissions:
+  contents: read
+concurrency:
+  group: ph05-graph-partition
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 3ee3ee29bf384366a01daa75e7c1feea1edbb916
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact candidate and npm regeneration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "3ee3ee29bf384366a01daa75e7c1feea1edbb916"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          export npm_config_cache="$RUNNER_TEMP/ph01-root-cache"
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$RUNNER_TEMP/ph01-before.sha"
+          scratch="$(mktemp -d)"
+          cp package.json package-lock.json .npmrc "$scratch/"
+          (cd "$scratch" && npm install --package-lock-only --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000)
+          cmp package-lock.json "$scratch/package-lock.json"
+          rm -rf "$scratch"
+          echo 'F10_LOCK_REGENERATION_PASS'
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFileSync} from 'node:fs';
+          const p='node_modules/@dimforge/rapier3d-compat/';
+          const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+          const pkg=JSON.parse(readFileSync(p+'package.json','utf8'));
+          assert.equal(pkg.version,'0.21.0');
+          assert.equal(pkg.license,'Apache-2.0');
+          const expected={'LICENSE':'4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519','dist/rapier.mjs':'02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0','dist/rapier_wasm3d_bg.wasm':'17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b'};
+          for(const [f,h] of Object.entries(expected))assert.equal(sha(p+f),h);
+          console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
+          JS
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+      - name: Graph partition and architecture baseline
+        shell: bash
+        run: |
+          set -uo pipefail
+          node --check game/tests/qualification/ph05GraphPartitionSubject.mjs || exit 1
+          node --check game/tests/qualification/ph05GraphPartition.mjs || exit 1
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          for(const path of ['game/tests/qualification/ph05GraphPartitionSubject.mjs','game/tests/qualification/ph05GraphPartition.mjs']){
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('F10_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          projection=$?
+          test "$projection" -eq 0 || exit "$projection"
+          format=0
+          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph05GraphPartitionSubject.mjs game/tests/qualification/ph05GraphPartition.mjs || format=$?
+          printf 'F10_GATE graph-format %s\n' "$format"
+          private=0
+          node tests/architecture/private-rapier.mjs --check || private=$?
+          printf 'F10_GATE private %s\n' "$private"
+          architecture=0
+          npm run architecture:check:actual || architecture=$?
+          printf 'F10_GATE architecture-actual %s\n' "$architecture"
+          graph=0
+          node game/tests/qualification/ph05GraphPartition.mjs || graph=$?
+          printf 'F10_GATE graph-partition %s\n' "$graph"
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || exit 1
+          git diff --exit-code || exit 1
+          test -z "$(git status --porcelain=v1)" || exit 1
+          test "$private" -eq 0 && test "$architecture" -eq 0 && test "$graph" -eq 0 && test "$format" -eq 0
