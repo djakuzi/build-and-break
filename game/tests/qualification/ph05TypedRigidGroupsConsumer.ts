@@ -191,7 +191,10 @@ export function run() {
     };
     ensure(eq(actual, reference(s, d)), 'independent registry mismatch ' + JSON.stringify(d));
     ensure(
-      eq(state.groups.map((group) => group.memberIds), findRigidComponents(state.graph)),
+      eq(
+        state.groups.map((group) => group.memberIds),
+        findRigidComponents(state.graph),
+      ),
       'full partition cross-check',
     );
     for (const g of state.groups) {
