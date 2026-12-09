@@ -1,8 +1,5 @@
 export type tParticipantRegistryRejectionReason =
-  | 'invalidShape'
-  | 'invalidValue'
-  | 'capacity'
-  | 'duplicateId';
+  'invalidShape' | 'invalidValue' | 'capacity' | 'duplicateId';
 
 export type tParticipantRegistryResult =
   | { readonly kind: 'ok'; readonly value: iParticipantRegistry }
