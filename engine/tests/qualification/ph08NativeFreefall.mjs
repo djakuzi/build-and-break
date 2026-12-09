@@ -1,6 +1,15 @@
 // PH08 native public-only qualification host.
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -25,7 +34,13 @@ try {
   const cfgPath = join(scratch, 'game/tsconfig.json');
   const cfg = ts.readConfigFile(cfgPath, ts.sys.readFile);
   assert.equal(cfg.error, undefined);
-  const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(cfgPath), undefined, cfgPath);
+  const parsed = ts.parseJsonConfigFileContent(
+    cfg.config,
+    ts.sys,
+    dirname(cfgPath),
+    undefined,
+    cfgPath,
+  );
   assert.deepEqual(parsed.errors, []);
   assert.deepEqual(parsed.options.lib, ['lib.es2022.d.ts']);
   assert.deepEqual(parsed.options.types, []);
@@ -33,51 +48,106 @@ try {
   assert.equal(parsed.options.strict, true);
   assert.equal(parsed.options.noUncheckedIndexedAccess, true);
   const program = ts.createProgram([join(scratch, fixture)], parsed.options);
-  const diagnostics = ts.getPreEmitDiagnostics(program).map(d => ({
-    code: d.code, message: ts.flattenDiagnosticMessageText(d.messageText, ' '),
-    file: d.file?.fileName.replace(scratch, ''), line: d.file && d.start !== undefined
-      ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : undefined,
+  const diagnostics = ts.getPreEmitDiagnostics(program).map((d) => ({
+    code: d.code,
+    message: ts.flattenDiagnosticMessageText(d.messageText, ' '),
+    file: d.file?.fileName.replace(scratch, ''),
+    line:
+      d.file && d.start !== undefined
+        ? d.file.getLineAndCharacterOfPosition(d.start).line + 1
+        : undefined,
   }));
-  const platform = program.getSourceFiles().filter(f =>
-    /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName)).map(f => f.fileName);
+  const platform = program
+    .getSourceFiles()
+    .filter((f) =>
+      /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName),
+    )
+    .map((f) => f.fileName);
   emit('TYPES', { diagnostics, platform });
   assert.deepEqual(diagnostics, []);
   assert.deepEqual(platform, []);
   const alias = { '@engine': join(scratch, 'engine/src/index.ts') };
-  const entry = "import {runNativeFreefall} from './" + fixture + "';import {solveLoadModel} from './" + subject + "';";
-  writeFileSync(join(scratch, 'node-entry.mjs'), entry + 'export const run=()=>runNativeFreefall(solveLoadModel);');
-  await build({ root: scratch, configFile: false, logLevel: 'error', resolve: { alias },
-    build: { ssr: join(scratch, 'node-entry.mjs'), outDir: 'node', emptyOutDir: false,
-      target: 'node24', rollupOptions: { output: { entryFileNames: 'consumer.mjs' } } } });
-  const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs'))).then(m => m.run());
+  const entry =
+    "import {runNativeFreefall} from './" +
+    fixture +
+    "';import {solveLoadModel} from './" +
+    subject +
+    "';";
+  writeFileSync(
+    join(scratch, 'node-entry.mjs'),
+    entry + 'export const run=()=>runNativeFreefall(solveLoadModel);',
+  );
+  await build({
+    root: scratch,
+    configFile: false,
+    logLevel: 'error',
+    resolve: { alias },
+    build: {
+      ssr: join(scratch, 'node-entry.mjs'),
+      outDir: 'node',
+      emptyOutDir: false,
+      target: 'node24',
+      rollupOptions: { output: { entryFileNames: 'consumer.mjs' } },
+    },
+  });
+  const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs'))).then((m) => m.run());
   emit('NODE', node);
-  writeFileSync(join(scratch, 'index.html'), '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>');
-  writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runNativeFreefall(solveLoadModel);');
-  await build({ root: scratch, configFile: false, logLevel: 'error', resolve: { alias },
-    build: { target: 'esnext', outDir: 'web', emptyOutDir: false } });
+  writeFileSync(
+    join(scratch, 'index.html'),
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
+  );
+  writeFileSync(
+    join(scratch, 'browser.mjs'),
+    entry + 'window.result=await runNativeFreefall(solveLoadModel);',
+  );
+  await build({
+    root: scratch,
+    configFile: false,
+    logLevel: 'error',
+    resolve: { alias },
+    build: { target: 'esnext', outDir: 'web', emptyOutDir: false },
+  });
   const dir = join(scratch, 'web');
   const routes = new Map([['/', join(dir, 'index.html')]]);
   for (const name of readdirSync(join(dir, 'assets')))
     routes.set('/assets/' + name, join(dir, 'assets', name));
   server = createServer((req, res) => {
     const path = routes.get(req.url);
-    if (!path) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { 'content-type': path.endsWith('.html') ? 'text/html' :
-      path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript' });
+    if (!path) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': path.endsWith('.html')
+        ? 'text/html'
+        : path.endsWith('.wasm')
+          ? 'application/wasm'
+          : 'text/javascript',
+    });
     res.end(readFileSync(path));
   });
   await new Promise((ok, reject) => {
-    server.once('error', reject); server.listen(0, '127.0.0.1', ok);
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', ok);
   });
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const address = 'http://127.0.0.1:' + server.address().port;
-  const errors = [], external = [];
-  await page.route('**/*', route => {
-    if (route.request().url().startsWith(address + '/')) return route.continue();
-    external.push(route.request().url()); return route.abort();
+  const errors = [],
+    external = [];
+  await page.route('**/*', (route) => {
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
+    external.push(route.request().url());
+    return route.abort();
   });
-  page.on('pageerror', error => errors.push(String(error)));
+  page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto(address + '/');
   await page.waitForFunction(() => window.result !== undefined, undefined, { timeout: 30000 });
   const web = await page.evaluate(() => window.result);
@@ -85,7 +155,7 @@ try {
   for (const result of [node, web]) {
     assert.equal(result.status, 'PASS');
     assert.equal(result.cases.length, 18);
-    assert.ok(result.cases.every(c => c.pass));
+    assert.ok(result.cases.every((c) => c.pass));
     assert.deepEqual(result.failures, []);
     assert.deepEqual(result.cleanupErrors, []);
     assert.equal(result.steps, 7);
@@ -95,11 +165,19 @@ try {
   assert.deepEqual(web.cases, node.cases);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  emit('DISPOSITION', { status: 'PASS', scope: 'PH08_BOUNDED_PUBLIC_FREEFALL', casesPerEnvironment: 18 });
+  emit('DISPOSITION', {
+    status: 'PASS',
+    scope: 'PH08_BOUNDED_PUBLIC_FREEFALL',
+    casesPerEnvironment: 18,
+  });
 } finally {
-  try { if (browser) await browser.close(); }
-  finally {
-    try { if (server?.listening) await new Promise(ok => server.close(ok)); }
-    finally { rmSync(scratch, { recursive: true, force: true }); }
+  try {
+    if (browser) await browser.close();
+  } finally {
+    try {
+      if (server?.listening) await new Promise((ok) => server.close(ok));
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   }
 }
