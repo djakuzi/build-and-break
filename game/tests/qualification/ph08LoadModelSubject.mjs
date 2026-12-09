@@ -9,8 +9,8 @@ const cross = (a, b) => [
   a[0] * b[1] - a[1] * b[0],
 ];
 const norm = (v) => Math.hypot(...v);
-const vector = (v) => Array.isArray(v) && v.length === 3 &&
-  [0, 1, 2].every((i) => Number.isFinite(v[i]));
+const vector = (v) =>
+  Array.isArray(v) && v.length === 3 && [0, 1, 2].every((i) => Number.isFinite(v[i]));
 const bounded = (v, max) => vector(v) && v.every((x) => Math.abs(x) <= max);
 const id = (v) => Number.isSafeInteger(v) && v > 0;
 const revision = (v) => Number.isSafeInteger(v) && v >= 0;
@@ -20,17 +20,28 @@ const byId = (a, b) => a.id - b.id;
 const matrix = (rows, cols) => Array.from({ length: rows }, () => new Float64Array(cols));
 
 function prepare(input) {
-  if (!input || !Array.isArray(input.parts) || !Array.isArray(input.edges) ||
-      input.parts.length < 1 || input.parts.length > 16 || input.edges.length > 32 ||
-      !vector(input.reference) || !Number.isFinite(input.dt) || input.dt <= 0 ||
-      input.dt > 1 || !revision(input.graphRevision) || !revision(input.evidenceRevision) ||
-      typeof input.complete !== 'boolean' || typeof input.dof !== 'string')
+  if (
+    !input ||
+    !Array.isArray(input.parts) ||
+    !Array.isArray(input.edges) ||
+    input.parts.length < 1 ||
+    input.parts.length > 16 ||
+    input.edges.length > 32 ||
+    !vector(input.reference) ||
+    !Number.isFinite(input.dt) ||
+    input.dt <= 0 ||
+    input.dt > 1 ||
+    !revision(input.graphRevision) ||
+    !revision(input.evidenceRevision) ||
+    typeof input.complete !== 'boolean' ||
+    typeof input.dof !== 'string'
+  )
     return failure('invalid', 'shape');
   const parts = [];
   const indices = new Map();
   for (const p of input.parts) {
-    if (!p || !id(p.id) || indices.has(p.id) || !bounded(p.force, 1e4) ||
-        !bounded(p.moment, 1e4)) return failure('invalid', 'part');
+    if (!p || !id(p.id) || indices.has(p.id) || !bounded(p.force, 1e4) || !bounded(p.moment, 1e4))
+      return failure('invalid', 'part');
     indices.set(p.id, -1);
     parts.push({ id: p.id, force: [...p.force], moment: [...p.moment] });
   }
@@ -39,15 +50,30 @@ function prepare(input) {
   const edges = [];
   const seen = new Set();
   for (const e of input.edges) {
-    if (!e || !id(e.id) || seen.has(e.id) || !indices.has(e.a) || !indices.has(e.b) ||
-        e.a === e.b || e.kind !== 'rigid' || !vector(e.anchor) ||
-        !scale(e.forceScale) || !scale(e.momentScale))
+    if (
+      !e ||
+      !id(e.id) ||
+      seen.has(e.id) ||
+      !indices.has(e.a) ||
+      !indices.has(e.b) ||
+      e.a === e.b ||
+      e.kind !== 'rigid' ||
+      !vector(e.anchor) ||
+      !scale(e.forceScale) ||
+      !scale(e.momentScale)
+    )
       return failure('invalid', 'edge');
     const r = sub(e.anchor, input.reference);
     if (!bounded(r, 10)) return failure('invalid', 'anchor');
     seen.add(e.id);
-    edges.push({ id: e.id, a: indices.get(e.a), b: indices.get(e.b), r,
-      forceScale: e.forceScale, momentScale: e.momentScale });
+    edges.push({
+      id: e.id,
+      a: indices.get(e.a),
+      b: indices.get(e.b),
+      r,
+      forceScale: e.forceScale,
+      momentScale: e.momentScale,
+    });
   }
   edges.sort(byId);
   const adj = parts.map(() => []);
@@ -73,8 +99,7 @@ function prepare(input) {
   if (input.dof !== 'full6') return failure('uncertain', 'dof');
   const totalF = parts.reduce((s, p) => add(s, p.force), zero());
   const totalM = parts.reduce((s, p) => add(s, p.moment), zero());
-  if (norm(totalF) > 0.001 || norm(totalM) > 0.001)
-    return failure('uncertain', 'balance');
+  if (norm(totalF) > 0.001 || norm(totalM) > 0.001) return failure('uncertain', 'balance');
   return { kind: 'prepared', parts, edges, order, parents };
 }
 
@@ -87,8 +112,11 @@ function tree({ parts, edges, order, parents }) {
     const e = edges[edge];
     const s = sums[child];
     const sign = e.b === child ? 1 : -1;
-    loads[edge] = { id: e.id, force: mul(s.force, sign),
-      moment: mul(sub(s.moment, cross(e.r, s.force)), sign) };
+    loads[edge] = {
+      id: e.id,
+      force: mul(s.force, sign),
+      moment: mul(sub(s.moment, cross(e.r, s.force)), sign),
+    };
     sums[parent].force = add(sums[parent].force, s.force);
     sums[parent].moment = add(sums[parent].moment, s.moment);
   }
@@ -111,7 +139,10 @@ function cycle({ parts, edges }) {
         m[k - 3] = e.momentScale;
       }
       const wrench = [...f, ...m];
-      for (const [part, sign] of [[e.a, -1], [e.b, 1]]) {
+      for (const [part, sign] of [
+        [e.a, -1],
+        [e.b, 1],
+      ]) {
         if (part === 0) continue;
         for (let l = 0; l < 6; l++) a[(part - 1) * 6 + l][j * 6 + k] = sign * wrench[l];
       }
@@ -172,7 +203,10 @@ function certify({ parts, edges }, loads, method) {
     const load = loads[i];
     if (!vector(load.force) || !vector(load.moment)) return failure('uncertain', 'numerical');
     const m = add(load.moment, cross(e.r, load.force));
-    for (const [part, sign] of [[e.a, -1], [e.b, 1]]) {
+    for (const [part, sign] of [
+      [e.a, -1],
+      [e.b, 1],
+    ]) {
       balance[part].force = add(balance[part].force, mul(load.force, sign));
       balance[part].moment = add(balance[part].moment, mul(m, sign));
     }
@@ -185,17 +219,32 @@ function certify({ parts, edges }, loads, method) {
   for (let i = 0; i < parts.length; i++) {
     const f = norm(sub(balance[i].force, parts[i].force));
     const m = norm(sub(balance[i].moment, parts[i].moment));
-    if (!Number.isFinite(f) || !Number.isFinite(m) ||
-        f > 0.001 + 0.01 * norm(parts[i].force) ||
-        m > 0.001 + 0.01 * norm(parts[i].moment))
+    if (
+      !Number.isFinite(f) ||
+      !Number.isFinite(m) ||
+      f > 0.001 + 0.01 * norm(parts[i].force) ||
+      m > 0.001 + 0.01 * norm(parts[i].moment)
+    )
       return failure('uncertain', 'residual');
     maxForceResidual = Math.max(maxForceResidual, f);
     maxMomentResidual = Math.max(maxMomentResidual, m);
   }
-  return Object.freeze({ kind: 'ok', method,
-    loads: Object.freeze(loads.map((load) => Object.freeze({
-      id: load.id, force: Object.freeze(load.force), moment: Object.freeze(load.moment),
-    }))), objective, maxForceResidual, maxMomentResidual });
+  return Object.freeze({
+    kind: 'ok',
+    method,
+    loads: Object.freeze(
+      loads.map((load) =>
+        Object.freeze({
+          id: load.id,
+          force: Object.freeze(load.force),
+          moment: Object.freeze(load.moment),
+        }),
+      ),
+    ),
+    objective,
+    maxForceResidual,
+    maxMomentResidual,
+  });
 }
 
 export function solveLoadModel(input) {
