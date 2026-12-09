@@ -142,9 +142,18 @@ let server;
 try {
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
   put('runtime.mjs', runtime);
-  put('subject.mjs', readFileSync(new URL('./ph05GraphPartitionSubject.mjs', import.meta.url), 'utf8'));
+  put(
+    'subject.mjs',
+    readFileSync(new URL('./ph05GraphPartitionSubject.mjs', import.meta.url), 'utf8'),
+  );
   const node = await import(pathToFileURL(join(scratch, 'runtime.mjs'))).then((m) => m.run());
-  emit('NODE', {status:node.status,cases:node.cases.length,passed:node.cases.filter(c=>c.pass).length,failures:node.failures,observations:node.observations});
+  emit('NODE', {
+    status: node.status,
+    cases: node.cases.length,
+    passed: node.cases.filter((c) => c.pass).length,
+    failures: node.failures,
+    observations: node.observations,
+  });
   put(
     'index.html',
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
@@ -194,7 +203,18 @@ try {
   await page.goto(address + '/');
   await page.waitForFunction(() => window.result !== undefined, undefined, { timeout: 30000 });
   const web = await page.evaluate(() => window.result);
-  emit('BROWSER', { browser: browser.version(), result: {status:web.status,cases:web.cases.length,passed:web.cases.filter(c=>c.pass).length,failures:web.failures,observations:web.observations}, errors, external });
+  emit('BROWSER', {
+    browser: browser.version(),
+    result: {
+      status: web.status,
+      cases: web.cases.length,
+      passed: web.cases.filter((c) => c.pass).length,
+      failures: web.failures,
+      observations: web.observations,
+    },
+    errors,
+    external,
+  });
   assert.equal(node.status, 'PASS');
   assert.equal(web.status, 'PASS');
   assert.deepEqual(
@@ -206,15 +226,21 @@ try {
   assert.deepEqual(web.observations, node.observations);
   assert.deepEqual(node.failures, []);
   assert.deepEqual(web.failures, []);
-  assert.deepEqual(web.cases,node.cases);
-  assert.equal(node.observations.exhaustive,4096);
-  assert.equal(node.observations.exhaustiveNoop,64);
-  assert.equal(node.observations.seeded,256);
-  assert.equal(node.observations.named,12);
-  assert.equal(node.observations.negative,35);
-  assert.equal(node.observations.boundary,5);
-  emit('DISPOSITION',{
-    status:'PASS',scope:'PH05_2_PURE_GRAPH_FIXTURE_ONLY',casesPerEnvironment:node.cases.length,orderedNameSha256:createHash('sha256').update(JSON.stringify(node.cases.map(c=>c.name))).digest('hex'),observations:node.observations
+  assert.deepEqual(web.cases, node.cases);
+  assert.equal(node.observations.exhaustive, 4096);
+  assert.equal(node.observations.exhaustiveNoop, 64);
+  assert.equal(node.observations.seeded, 256);
+  assert.equal(node.observations.named, 12);
+  assert.equal(node.observations.negative, 35);
+  assert.equal(node.observations.boundary, 5);
+  emit('DISPOSITION', {
+    status: 'PASS',
+    scope: 'PH05_2_PURE_GRAPH_FIXTURE_ONLY',
+    casesPerEnvironment: node.cases.length,
+    orderedNameSha256: createHash('sha256')
+      .update(JSON.stringify(node.cases.map((c) => c.name)))
+      .digest('hex'),
+    observations: node.observations,
   });
 } finally {
   if (browser) await browser.close();
