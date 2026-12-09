@@ -28,3 +28,7 @@ Frozen initial fixture matrix to detail in PH05.2 plan:
 ## Exit and next step
 
 PH05.1 architecture/preparation complete only. Read back this document and confirm exact main baseline and branch diff. PH05.2 independent executable graph partition qualification next, after exact fixture/leaf readiness. PHY-A12 NOT_RUN; Q03 and M02 OPEN, Q02 unchanged. PH04 remains blocked in separate branch, not abandoned or waived. PH06 native merge/split cannot proceed on pure graph PASS without Q02 evidence. PH08 load preparation may be considered after PH05 with own actual DoR; no assumption native reaction/force available. No integration/release.
+
+## Actual bounded engineering acceptance
+
+Historical preparation above retained. [PH05.2](ph05-graph-partition-qualification-plan.md), [PH05.3A](ph05-typed-topology-plan.md), [PH05.3B](ph05-typed-graph-change-plan.md), [PH05.3C](ph05-rigid-group-registry-plan.md), [PH05.4](ph05-full-regression-plan.md), [PH05.5](ph05-final-acceptance.md) establish scoped graph-oracle deliverable PASS, 38/38 full gates,27322 named graph cases across Node/Chromium. Exact qualified source41eeb30b563e831aeaae66276cf9bb1fc70cba9a. Guarded integration conditions in final report. No live World/functional owner publication, actual physical rebuild, stale native binding or full PHY-A12 runtime acceptance. Q02/Q03/M02 OPEN; PH04 separately blocked, PH06 held, PH08 independent readiness after PH05 handoff. No release.
