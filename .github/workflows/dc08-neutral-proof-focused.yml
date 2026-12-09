@@ -1,0 +1,73 @@
+name: DC08 Neutral Proof focused qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/dc08-neutral-proof-hosted-verification-v1
+    paths:
+      - .github/workflows/dc08-neutral-proof-focused.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: fa979c479084d57fbbffceb0e13a3e519c2ead55
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Pinned checkout and environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "fa979c479084d57fbbffceb0e13a3e519c2ead55"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/dc08-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+      - name: Focused gates and nonmutating format projections
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'DC08_GATE %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          run dc08-game-neutral node game/tests/qualification/dc08NeutralRevocationHost.mjs
+          run dc08-client-input node apps/client/tests/qualification/dc08InputHost.mjs
+          run typecheck-game npm run typecheck:game
+          run typecheck-client npm run typecheck:client
+          run typecheck-tests npm run typecheck:tests
+          run architecture-foundation npm run architecture:check
+          run architecture-actual npm run architecture:check:actual
+          run lint npm run lint
+          run format npm run format:check
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          const paths = ["apps/client/src/core/input/actions/aggregateBindings.ts","apps/client/src/core/input/contexts/bindings.ts","apps/client/src/core/input/contexts/contexts.ts","apps/client/src/core/input/contexts/sessions.ts","apps/client/src/core/input/dom/availability.ts","apps/client/src/core/input/input.ts","apps/client/src/core/input/layers/layers.ts","apps/client/src/core/input/lifecycle/browserSources.ts","apps/client/src/core/input/sources/keyboard/keyboard.ts","apps/client/src/core/input/sources/mouse/lockedMouse.ts","apps/client/src/core/input/sources/pointer/pointer.ts","apps/client/src/core/input/type.ts","apps/client/src/core/platform/tool/input/adapters/browser.adapter.ts","apps/client/src/core/platform/tool/input/helpers/pointerLock.helper.ts","apps/client/src/core/platform/tool/input/type.ts","apps/client/tests/qualification/dc08Input.mjs","apps/client/tests/qualification/dc08InputBrowser.mjs","apps/client/tests/qualification/dc08InputFixture.mjs","apps/client/tests/qualification/dc08InputHost.mjs","game/tests/qualification/dc08NeutralRevocation.mjs","game/tests/qualification/dc08NeutralRevocationFixture.mjs","game/tests/qualification/dc08NeutralRevocationHost.mjs"];
+          for (const path of paths) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('DC08_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          projection_code=$?
+          printf 'DC08_GATE format-projections %s\n' "$projection_code"
+          if [ "$projection_code" -ne 0 ]; then fail=1; fi
+          sha256sum -c "$RUNNER_TEMP/dc08-before.sha" || exit 1
+          git diff --exit-code || exit 1
+          test -z "$(git status --porcelain=v1)" || exit 1
+          exit "$fail"
