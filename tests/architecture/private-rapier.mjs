@@ -489,8 +489,8 @@ function inspect(root, required, compare) {
     ts.ScriptTarget.ES2022,
     true,
   );
-  // Only the approved PH03 discriminated union may be emitted. Compare the
-  // AST structure, not printer punctuation (e.g. the optional leading pipe).
+  // The PH03 discriminated union retains its exact original AST policy.
+  // Compare structure, not printer punctuation (e.g. the optional leading pipe).
   const neutral = ts.createSourceFile(
     publicPhysicsTypes,
     readFileSync(join(root, publicPhysicsTypes), 'utf8'),
@@ -564,6 +564,97 @@ function inspect(root, required, compare) {
       stateShape(s) === expectedStateShape
     );
   }
+
+  // PH04 permits exactly one additional neutral alias. Validate the literal
+  // intersection/union and readonly members in both authored and emitted ASTs.
+  const passiveAliases = neutral.statements.filter(
+    (s) => ts.isTypeAliasDeclaration(s) && s.name.text === 'iPassiveJointDescriptor',
+  );
+  const expectedPassiveShape = [
+    'intersection',
+    [
+      'object',
+      ['bodyA', ['ref', 'iPassiveBodyRef']],
+      ['bodyB', ['ref', 'iPassiveBodyRef']],
+      ['bodyFromJointA', ['ref', 'iGeometryPose']],
+      ['bodyFromJointB', ['ref', 'iGeometryPose']],
+      ['contactsEnabled', ['boolean', false]],
+    ],
+    [
+      'union',
+      ['object',
+        ['kind', ['string', 'revolute']],
+        ['limits', ['object', ['minRadians', ['number', -0.2]], ['maxRadians', ['number', 0.3]]]],
+      ],
+      ['object',
+        ['kind', ['string', 'prismatic']],
+        ['limits', ['object', ['minMeters', ['number', -0.2]], ['maxMeters', ['number', 0.3]]]],
+      ],
+    ],
+  ];
+  function passiveTypeShape(t) {
+    if (ts.isParenthesizedTypeNode(t)) return passiveTypeShape(t.type);
+    if (ts.isIntersectionTypeNode(t) || ts.isUnionTypeNode(t)) {
+      const members = t.types.map(passiveTypeShape);
+      return members.every((x) => x !== null)
+        ? [ts.isIntersectionTypeNode(t) ? 'intersection' : 'union', ...members]
+        : null;
+    }
+    if (ts.isTypeLiteralNode(t)) {
+      const fields = [];
+      for (const field of t.members) {
+        if (
+          !ts.isPropertySignature(field) ||
+          !ts.isIdentifier(field.name) ||
+          field.questionToken ||
+          !field.type ||
+          field.modifiers?.length !== 1 ||
+          field.modifiers[0].kind !== ts.SyntaxKind.ReadonlyKeyword
+        )
+          return null;
+        const shape = passiveTypeShape(field.type);
+        if (shape === null) return null;
+        fields.push([field.name.text, shape]);
+      }
+      return ['object', ...fields];
+    }
+    if (ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && !t.typeArguments)
+      return ['ref', t.typeName.text];
+    if (!ts.isLiteralTypeNode(t)) return null;
+    const value = t.literal;
+    if (ts.isStringLiteral(value)) return ['string', value.text];
+    if (value.kind === ts.SyntaxKind.FalseKeyword) return ['boolean', false];
+    if (ts.isNumericLiteral(value)) return ['number', Number(value.text)];
+    if (
+      ts.isPrefixUnaryExpression(value) &&
+      value.operator === ts.SyntaxKind.MinusToken &&
+      ts.isNumericLiteral(value.operand)
+    )
+      return ['number', -Number(value.operand.text)];
+    return null;
+  }
+  function passiveAliasShape(s) {
+    if (
+      !ts.isTypeAliasDeclaration(s) ||
+      s.name.text !== 'iPassiveJointDescriptor' ||
+      s.typeParameters ||
+      !s.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ||
+      s.modifiers.some(
+        (m) => m.kind !== ts.SyntaxKind.ExportKeyword && m.kind !== ts.SyntaxKind.DeclareKeyword,
+      )
+    )
+      return null;
+    return passiveTypeShape(s.type);
+  }
+  function allowedPassiveAlias(s) {
+    const expected = JSON.stringify(expectedPassiveShape);
+    return (
+      passiveAliases.length === 1 &&
+      JSON.stringify(passiveAliasShape(passiveAliases[0])) === expected &&
+      JSON.stringify(passiveAliasShape(s)) === expected
+    );
+  }
+
   // Only neutral types in this bounded contract. No imports, augmentations,
   // export-from, references, or SDK name in the generated declaration.
   const declEdges = extractTsEdges(privateDeclaration, declaration);
@@ -571,9 +662,15 @@ function inspect(root, required, compare) {
     declEdges.edges.length ||
     declEdges.issues.length ||
     /RAPIER|WebAssembly|RequestInfo/.test(declaration) ||
-    generated.statements.filter(ts.isTypeAliasDeclaration).length !== 1 ||
+    generated.statements.filter(ts.isTypeAliasDeclaration).length !== 2 ||
+    generated.statements.filter(allowedStateAlias).length !== 1 ||
+    generated.statements.filter(allowedPassiveAlias).length !== 1 ||
     generated.statements.some(
-      (s) => !ts.isInterfaceDeclaration(s) && !ts.isFunctionDeclaration(s) && !allowedStateAlias(s),
+      (s) =>
+        !ts.isInterfaceDeclaration(s) &&
+        !ts.isFunctionDeclaration(s) &&
+        !allowedStateAlias(s) &&
+        !allowedPassiveAlias(s),
     )
   ) {
     issue('PRIVATE_DECLARATION_LEAK', privateDeclaration);
