@@ -1,0 +1,154 @@
+name: TR02 owned kernel metadata diagnostic (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-kernel-metadata-inventory-v1
+    paths:
+      - .github/workflows/tr02-kernel-metadata-inventory.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: c5f4c1877770e49c283a08802cc504cdb1e5ed06
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Owned descriptor type-format diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "c5f4c1877770e49c283a08802cc504cdb1e5ed06"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          python3 - "$scratch" <<'PY'
+          import contextlib,errno,json,os,re,select,socket,stat,sys
+          from pathlib import Path
+          scratch=Path(sys.argv[1])
+          owned=[]
+          def remember(fd):
+              assert fd not in owned and 3<=fd<=1023
+              owned.append(fd)
+              return fd
+          def read_info(fd):
+              with open(f"/proc/self/fdinfo/{fd}","rb") as f:
+                  raw=f.read(16385)
+              assert len(raw)<=16384
+              return raw.decode("ascii")
+          def identity(st,info):
+              mounts=re.findall(r"^mnt_id:\s*([1-9][0-9]*)$",info,re.M)
+              inodes=re.findall(r"^ino:\s*([1-9][0-9]*)$",info,re.M)
+              assert len(mounts)==len(inodes)==1
+              assert inodes[0]==str(st.st_ino)
+              return {"device":str(st.st_dev),"inode":str(st.st_ino),"mount":mounts[0]}
+          def record(case,fd,kind=None,mode=None,error=None):
+              st=os.fstat(fd)
+              info=read_info(fd)
+              target=os.readlink(f"/proc/self/fd/{fd}")
+              assert len(target)<=4096
+              expected={"fd":fd,"kind":kind,"mode":mode,**identity(st,info)} if error is None else None
+              return {"id":case,"fd":fd,"stat":{k:str(getattr(st,"st_"+k)) for k in ("dev","ino","mode","rdev")},
+                      "observation":{"target":target,"info":info},"expected":expected,"error":error}
+          with contextlib.ExitStack() as stack:
+              def take(fd):
+                  stack.callback(os.close,fd)
+                  return remember(fd)
+              a,b=os.pipe()
+              a,b=take(a),take(b)
+              event=take(os.eventfd(0,os.EFD_CLOEXEC))
+              ep=stack.enter_context(select.epoll())
+              watched=remember(ep.fileno())
+              ep.register(a,select.EPOLLIN)
+              null=take(os.open("/dev/null",os.O_RDWR|os.O_CLOEXEC))
+              ref=take(os.open("/dev/null",os.O_RDONLY|os.O_CLOEXEC))
+              st=os.fstat(ref)
+              pathst=os.stat("/dev/null")
+              assert stat.S_ISCHR(st.st_mode) and os.major(st.st_rdev)==1 and os.minor(st.st_rdev)==3
+              assert (st.st_dev,st.st_ino,st.st_rdev)==(pathst.st_dev,pathst.st_ino,pathst.st_rdev)
+              null_id=identity(st,read_info(ref))
+              directory=take(os.open(scratch,os.O_RDONLY|os.O_DIRECTORY|os.O_CLOEXEC))
+              file=take(os.open(scratch/"owned-file",os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_CLOEXEC,0o600))
+              os.mkfifo(scratch/"owned-fifo",0o600)
+              named=take(os.open(scratch/"owned-fifo",os.O_RDWR|os.O_NONBLOCK|os.O_CLOEXEC))
+              left,right=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)
+              stack.enter_context(left)
+              stack.enter_context(right)
+              unix=remember(left.fileno())
+              remember(right.fileno())
+              empty=stack.enter_context(select.epoll())
+              emptyfd=remember(empty.fileno())
+              rows=[
+                  record("K01",a,"pipe","r"),
+                  record("K02",b,"pipe","w"),
+                  record("K03",event,"eventfd","rw"),
+                  record("K04",watched,"eventpoll","rw"),
+                  record("K05",null,"devnull","rw"),
+                  record("K06",directory,error="KIND"),
+                  record("K07",file,error="KIND"),
+                  record("K08",named,error="KIND"),
+                  record("K09",unix,error="KIND"),
+                  record("K10",emptyfd,error="ANON_METADATA"),
+              ]
+              assert rows[4]["expected"]["device"]==null_id["device"]
+              assert rows[4]["expected"]["inode"]==null_id["inode"]
+              assert rows[4]["expected"]["mount"]==null_id["mount"]
+          assert len(owned)==12
+          closed=0
+          for fd in owned:
+              try: os.fstat(fd)
+              except OSError as e:
+                  assert e.errno==errno.EBADF
+                  closed+=1
+              else: raise AssertionError("OWNED_HANDLE_NOT_CLOSED")
+          assert closed==12
+          with open(scratch/"observations.json","x",encoding="ascii") as f:
+              json.dump({"rows":rows,"localNull":null_id},f,ensure_ascii=True)
+          print("TR02_KERNEL_FIXTURES "+json.dumps({"cases":len(rows),"owned":len(owned),"closed":closed,"browser":False,"sdk":False,"networkProbe":False}),flush=True)
+          PY
+          node --input-type=module - "$scratch/observations.json" <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { normalizeDescriptor } from './apps/client/tests/qualification/tr02LabDescriptorCollector.mjs';
+          const { rows, localNull } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          const ids = Array.from({ length: 10 }, (_, i) => 'K' + String(i + 1).padStart(2, '0'));
+          assert.deepEqual(rows.map((row) => row.id), ids);
+          let passed = 0;
+          for (const row of rows) {
+            const st = Object.fromEntries(Object.entries(row.stat).map(([k, v]) => [k, BigInt(v)]));
+            let actual, error;
+            try {
+              actual = normalizeDescriptor(row.fd, st, row.observation, localNull);
+            } catch (e) {
+              error = /^TR02_COLLECTOR_[A-Z_]+$/.test(e?.message) ? e.message : 'UNEXPECTED_ERROR';
+            }
+            const ok = row.error
+              ? error === 'TR02_COLLECTOR_' + row.error
+              : !error && Object.keys(row.expected).every((key) => actual?.[key] === row.expected[key])
+                && Object.keys(actual).length === Object.keys(row.expected).length;
+            console.log('TR02_KERNEL_CASE ' + JSON.stringify({
+              id: row.id, expected: row.error ?? row.expected.kind,
+              actual: error ?? actual?.kind ?? 'MISSING', pass: Boolean(ok),
+            }));
+            if (ok) passed++;
+          }
+          console.log('TR02_KERNEL_RESULT ' + JSON.stringify({
+            cases: rows.length, passed, kernelMetadata: true, runtimeAdmission: false,
+            preExecClosure: false, browser: false, sdk: false,
+          }));
+          if (passed !== 10) process.exitCode = 1;
+          JS
+          rm -f -- "$scratch/observations.json" "$scratch/owned-file" "$scratch/owned-fifo"
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_KERNEL_METADATA_CLEAN_PASS
