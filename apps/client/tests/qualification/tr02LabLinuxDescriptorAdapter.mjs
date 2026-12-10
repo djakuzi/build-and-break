@@ -126,8 +126,7 @@ function confirmClosed(fd) {
 
 function reference(path, procPath) {
   const directory = procPath !== undefined;
-  const flags =
-    constants.O_RDONLY | constants.O_NOFOLLOW | (directory ? constants.O_DIRECTORY : 0);
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | (directory ? constants.O_DIRECTORY : 0);
   const fd = openSync(path, flags);
   try {
     const value = fstatSync(fd, { bigint: true });

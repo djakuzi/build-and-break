@@ -157,14 +157,18 @@ test('L08 unchanged B1 denies owned regular file', () => {
   const localNull = reference('/dev/null', false);
   const directory = mkdtempSync(join(tmpdir(), 'tr02-linux-adapter-'));
   try {
-    withFd(join(directory, 'owned'), constants.O_CREAT | constants.O_EXCL | constants.O_RDWR, (fd) => {
-      assert(fstatSync(fd).isFile());
-      const st = adapter.stat(fd);
-      const meta = adapter.metadata(fd);
-      assert.throws(() => normalizeDescriptor(fd, st, meta, localNull), {
-        message: 'TR02_COLLECTOR_KIND',
-      });
-    });
+    withFd(
+      join(directory, 'owned'),
+      constants.O_CREAT | constants.O_EXCL | constants.O_RDWR,
+      (fd) => {
+        assert(fstatSync(fd).isFile());
+        const st = adapter.stat(fd);
+        const meta = adapter.metadata(fd);
+        assert.throws(() => normalizeDescriptor(fd, st, meta, localNull), {
+          message: 'TR02_COLLECTOR_KIND',
+        });
+      },
+    );
   } finally {
     rmSync(directory, { recursive: true, force: false });
   }
