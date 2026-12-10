@@ -93,7 +93,11 @@ test('R03 replacement is atomic and CLOSE removes exact subscription', () => {
   a.send(['EVENT', beta]);
   b.send(['CLOSE', 'b']);
   a.send(['EVENT', beta]);
-  assert.deepEqual(b.sent, [['EOSE', 'b'], ['EOSE', 'b'], ['EVENT', 'b', beta]]);
+  assert.deepEqual(b.sent, [
+    ['EOSE', 'b'],
+    ['EOSE', 'b'],
+    ['EVENT', 'b', beta],
+  ]);
   assert.equal(relay.snapshot().subscriptions, 0);
 });
 
@@ -115,11 +119,26 @@ const malformed = [
   ['R08 invalid since', ['REQ', 'a', filter('alpha', -1)]],
   ['R09 invalid kind', ['REQ', 'a', filter('alpha', 100, 1)]],
   ['R10 duplicate topics', ['REQ', 'a', { ...filter(), '#x': ['alpha', 'alpha'] }]],
-  ['R11 too many topics', ['REQ', 'a', { ...filter(), '#x': Array.from({ length: 251 }, (_, i) => String(i)) }]],
+  [
+    'R11 too many topics',
+    ['REQ', 'a', { ...filter(), '#x': Array.from({ length: 251 }, (_, i) => String(i)) }],
+  ],
   ['R12 invalid subscription ID', ['REQ', 'a'.repeat(65), filter()]],
   ['R13 changed event content', ['EVENT', { ...event(), content: 'changed' }]],
   ['R14 invalid signature shape', ['EVENT', { ...event(), sig: 'x' }]],
-  ['R15 extra event tag', ['EVENT', { ...event(), tags: [['x', 'alpha'], ['p', 'x']] }]],
+  [
+    'R15 extra event tag',
+    [
+      'EVENT',
+      {
+        ...event(),
+        tags: [
+          ['x', 'alpha'],
+          ['p', 'x'],
+        ],
+      },
+    ],
+  ],
 ];
 for (const [name, value] of malformed) {
   test(name, () => {

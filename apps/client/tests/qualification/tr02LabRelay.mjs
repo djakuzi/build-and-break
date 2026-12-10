@@ -180,7 +180,16 @@ export function createLabRelay() {
         subscriptions += filters.size;
         for (const filter of filters.values()) topics += filter.topics.size;
       }
-      return { peers: peers.size, subscriptions, topics, commands, events, rejected, deliveries, sendFailures };
+      return {
+        peers: peers.size,
+        subscriptions,
+        topics,
+        commands,
+        events,
+        rejected,
+        deliveries,
+        sendFailures,
+      };
     },
     stop() {
       stopped = true;
