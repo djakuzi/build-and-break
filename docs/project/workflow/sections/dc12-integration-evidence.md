@@ -1,0 +1,20 @@
+# DC12.7 — Observed guarded integration and IT04 handoff
+
+**Disposition: DC12 documentary dossier and bounded DC01–DC12 sequence integrated; Q05/G3-thin and Q06/G4-thin BLOCKED, M02 OPEN.** No new runtime execution. [Final review](dc12-final-dossier-review.md), [evidence register](dc12-integrated-evidence-register.md), [thin leaves](dc12-thin-leaf-and-enablement-dossier.md), [input assertions](dc12-input-safety-assertion-dossier.md), [residual gates](dc12-residual-gate-and-owner-handoff.md), [8.13](../../../stages/08-roadmap/13-domain-contract-and-input-safety-plan.md).
+
+## Observed integration
+
+- Prior main 9e0a8a9991f3473541efaf25b205ab044ef9cef0, tree 216c7264ae9fee625525b6306b83acaa545ea4ab, 769 non-tree entries.
+- Reviewed work stage11/dc12-thin-gate-dossier-work, [9fae8c4de548660b3f332eb4601ea88976b8ce4c](https://github.com/djakuzi/build-and-break/commit/9fae8c4de548660b3f332eb4601ea88976b8ce4c), tree 994e3d2fc6f78f9f57d27fbc4dd6b69ed87cd94b, 775 entries. Compare exact baseline ancestor, six ahead, zero behind. Complete nontruncated tree inventories; all 769 baseline path/type/mode/blob identities unchanged; exactly six approved DC12 Markdown additions, zero conflicts, no workflow or other delta.
+- Exact qualified DC11 source 18cd4fd276408a8b39a09c0b7f6b0f59a881272e, tree 3cbcbb2b7bbb53cb28c980157e808b0ebd5ac896, 765 entries. Qualified-to-reviewed delta exactly ten added Markdown records (four DC11 and six DC12); all qualified entries retained.
+- Both heads independently re-read before updating main. Nonforced fast-forward with expected_sha=9e0a8a9991f3473541efaf25b205ab044ef9cef0 returned success. Independent post-update ref, tree and count readback confirmed main=9fae8c4de548660b3f332eb4601ea88976b8ce4c, exact reviewed tree and 775 entries. No merge commit or history rewrite required. This record follows the observed update; its own final readback is a separate verification, not preclaimed here.
+
+## Accepted scope and remaining holds
+
+Six reviewed documents contain 384 lines and 116 relative link occurrences, zero missing path targets; anchor semantics and external availability not tested. Source audit: 11 historical package records, 18 decisions, 24 open risks (21 Critical/3 High), 20 assertions and 73 exact unique source IDs, 10 leaf groups, 72 exact registry metadata identities, 17 checkpoint prerequisite sets. No normative source changes or live enablement.
+
+Historical exact DC11 [full regression](dc11-full-regression-evidence.md): 60/60 gates, 3104/3104 named executions (1544 common per runtime plus16 DOM-only), 18 suites, 91 markers. Documentary-only integration retains this evidence; no claim that CI ran at the new SHA. Q01 bounded headless PASS retained. Q05 actual enabled thin owner contracts and Q06 actual safety remain BLOCKED; all 72 live reservations disabled. Q02/Q03/PH04/M02/Q09/Q15/Q16/Q17 and downstream requirements remain open/blocked as applicable. No risk closed, no actual public semantic submit, production Solo/shared route, physical neutral before effect, real native queue, Limited apply or successful live recovery proven by this dossier. No aggregate G3/G4 pass, release or scope reduction.
+
+## Next independent work
+
+[8.14](../../../stages/08-roadmap/14-transport-and-infrastructure-feasibility-plan.md), [8.24](../../../stages/08-roadmap/24-production-dependency-graph-and-critical-path.md): Stage11 IT05 TR01 WP-TRANSPORT-SDK-AUDIT, TR-A01 (NET-TRYR01/NET-TRYR02/TS-NTR10). Q01 entry evidence retained; Q05/Q06 are not prerequisites for TR01. Audit exact published candidate trystero@0.27.0, root ESM/Nostr, integrity, public exports/types/license/transitive dependencies and private Core boundary. Existing manifest and lock contain no Trystero entry. Establish a separate task packet and dependency/change-control disposition; no installation or provider activation authorized by this record. TR02–TR06 and TR10-LAB controlled actual evidence precede physical route qualification; TR07–TR08 explicit profile approval precedes external routes. Q07/Q08 are not passed. Independent work may proceed without treating DC12 documentary completion as actual M02 exit. 
