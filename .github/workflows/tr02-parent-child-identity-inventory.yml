@@ -1,0 +1,241 @@
+name: TR02 independent parent child identity diagnostic (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-parent-child-identity-inventory-v1
+    paths:
+      - .github/workflows/tr02-parent-child-identity-inventory.yml
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 224e23fb21276a376b1186307601a463248494b6
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Owned root cwd and standard-stream fingerprints
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "224e23fb21276a376b1186307601a463248494b6"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          cat > "$scratch/diagnostic.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import {openSync,closeSync,readSync,fstatSync,statSync,readlinkSync,constants} from 'node:fs';
+          function bounded(path){
+            const fd=openSync(path,'r');
+            try{
+              const buf=Buffer.alloc(16385);
+              let n=0;
+              while(n<buf.length){
+                const got=readSync(fd,buf,n,buf.length-n,null);
+                if(!got)break;
+                n+=got;
+              }
+              assert(n<=16384);
+              assert(buf.subarray(0,n).every(x=>x===9||x===10||(x>=32&&x<=126)));
+              return buf.subarray(0,n).toString('ascii');
+            }finally{closeSync(fd);}
+          }
+          function identity(fd){
+            const st=fstatSync(fd,{bigint:true});
+            const info=bounded('/proc/self/fdinfo/'+fd);
+            const fields={};
+            for(const line of info.split('\n')){
+              if(!line)continue;
+              const m=/^(pos|flags|mnt_id|ino):[ \t]*([0-9]+)$/.exec(line);
+              assert(m&&!Object.hasOwn(fields,m[1]));
+              fields[m[1]]=m[2];
+            }
+            assert.equal(Object.keys(fields).length,4);
+            assert.equal(fields.ino,String(st.ino));
+            assert(/^[1-9][0-9]*$/.test(fields.mnt_id));
+            assert(/^0[0-7]+$/.test(fields.flags));
+            const flags=BigInt('0o'+fields.flags);
+            assert((flags&0o10000000n)===0n);
+            return {st,id:{device:String(st.dev),inode:String(st.ino),mount:fields.mnt_id},access:Number(flags&3n)};
+          }
+          function sameStat(a,b){
+            return a.dev===b.dev&&a.ino===b.ino&&a.mode===b.mode&&a.rdev===b.rdev;
+          }
+          function reference(path,kind,procPath){
+            const fd=openSync(path,constants.O_RDONLY|constants.O_CLOEXEC|(kind==='directory'?constants.O_DIRECTORY:0));
+            let x;
+            try{
+              x=identity(fd);
+              assert.equal(x.access,0);
+              assert(sameStat(x.st,statSync(path,{bigint:true})));
+              if(kind==='directory'){
+                assert(x.st.isDirectory());
+                assert(sameStat(x.st,statSync(procPath,{bigint:true})));
+              }else{
+                assert(x.st.isCharacterDevice()&&x.st.rdev===259n);
+                assert.equal(readlinkSync('/proc/self/fd/'+fd),'/dev/null');
+              }
+            }finally{closeSync(fd);}
+            assert.throws(()=>fstatSync(fd),{code:'EBADF'});
+            return x.id;
+          }
+          const equal=(a,b)=>a.device===b.device&&a.inode===b.inode&&a.mount===b.mount;
+          try{
+            assert.equal(process.version,'v24.23.0');
+            assert.equal(process.platform,'linux');
+            assert.match(bounded('/proc/self/limits'),/^Max open files\s+1024\s+1024\s+files\s*$/m);
+            const expected=JSON.parse(process.argv[1]);
+            const actual={
+              root:reference('/','directory','/proc/self/root'),
+              cwd:reference('.','directory','/proc/self/cwd'),
+              devnull:reference('/dev/null','devnull'),
+              stdio:[]
+            };
+            for(let fd=0;fd<3;fd++){
+              const x=identity(fd);
+              const target=readlinkSync('/proc/self/fd/'+fd);
+              if(fd===0){
+                assert(x.st.isCharacterDevice()&&x.st.rdev===259n&&target==='/dev/null'&&x.access===0);
+                assert(equal(x.id,actual.devnull));
+              }else{
+                assert(x.st.isFIFO()&&target==='pipe:['+x.id.inode+']'&&x.access===1);
+              }
+              actual.stdio.push(x.id);
+            }
+            const mismatches=[];
+            for(const key of ['root','cwd','devnull'])if(!equal(actual[key],expected[key]))mismatches.push(key.toUpperCase());
+            for(let i=0;i<3;i++)if(!equal(actual.stdio[i],expected.stdio[i]))mismatches.push(['STDIN','STDOUT','STDERR'][i]);
+            console.log(JSON.stringify({mismatches,limits1024:true,stdioModes:true,referenceHandlesClosed:true}));
+          }catch{
+            console.log('TR02_IDENTITY_CAPTURE_FAILED');
+            process.exitCode=1;
+          }
+          JS
+          python3 - "$scratch" <<'PY'
+          import errno,fcntl,json,os,re,resource,shutil,stat,subprocess,sys
+          from pathlib import Path
+          scratch=Path(sys.argv[1])
+          code=(scratch/"diagnostic.mjs").read_text()
+          a=scratch/"cwd-a"
+          b=scratch/"cwd-b"
+          a.mkdir()
+          b.mkdir()
+          node=shutil.which("node")
+          assert node
+          def closed(fd):
+              try: os.fstat(fd)
+              except OSError as e: assert e.errno==errno.EBADF
+              else: raise AssertionError("OWNED_SLOT_NOT_CLOSED")
+          def identity(fd):
+              st=os.fstat(fd)
+              with open(f"/proc/self/fdinfo/{fd}","rb") as stream:
+                  raw=stream.read(16385)
+              assert len(raw)<=16384
+              text=raw.decode("ascii")
+              fields={}
+              for line in text.splitlines():
+                  m=re.fullmatch(r"(pos|flags|mnt_id|ino):[ \t]*([0-9]+)",line)
+                  assert m and m[1] not in fields
+                  fields[m[1]]=m[2]
+              assert set(fields)=={"pos","flags","mnt_id","ino"}
+              assert fields["ino"]==str(st.st_ino)
+              assert re.fullmatch(r"[1-9][0-9]*",fields["mnt_id"])
+              return {"device":str(st.st_dev),"inode":str(st.st_ino),"mount":fields["mnt_id"]}
+          def reference(path,directory):
+              fd=os.open(path,os.O_RDONLY|os.O_CLOEXEC|(os.O_DIRECTORY if directory else 0))
+              try:
+                  st=os.fstat(fd)
+                  pathst=os.stat(path)
+                  assert (st.st_dev,st.st_ino,st.st_mode,st.st_rdev)==(pathst.st_dev,pathst.st_ino,pathst.st_mode,pathst.st_rdev)
+                  if directory: assert stat.S_ISDIR(st.st_mode)
+                  else: assert stat.S_ISCHR(st.st_mode) and os.major(st.st_rdev)==1 and os.minor(st.st_rdev)==3
+                  return identity(fd)
+              finally:
+                  os.close(fd)
+                  closed(fd)
+          root=reference("/",True)
+          cwd=reference(a,True)
+          other=reference(b,True)
+          devnull=reference("/dev/null",False)
+          assert cwd!=other and root!=cwd
+          def limit_child():
+              resource.setrlimit(resource.RLIMIT_NOFILE,(1024,1024))
+          def capture(fd):
+              data=os.read(fd,513)
+              assert len(data)<=512 and not os.read(fd,1)
+              return data
+          results=[]
+          for case,actual_cwd,wrong_root,swap,wanted in (
+              ("P01",a,False,False,[]),
+              ("P02",b,False,False,["CWD"]),
+              ("P03",a,True,False,["ROOT"]),
+              ("P04",a,False,True,["STDOUT","STDERR"]),
+          ):
+              owned=set()
+              all_fds=[]
+              def take(fd):
+                  assert fd not in owned
+                  owned.add(fd)
+                  all_fds.append(fd)
+                  return fd
+              def release(fd):
+                  os.close(fd)
+                  owned.remove(fd)
+                  closed(fd)
+              try:
+                  stdin=take(os.open("/dev/null",os.O_RDONLY|os.O_CLOEXEC))
+                  r1,w1=os.pipe()
+                  take(r1);take(w1)
+                  r2,w2=os.pipe()
+                  take(r2);take(w2)
+                  assert fcntl.fcntl(stdin,fcntl.F_GETFL)&os.O_ACCMODE==os.O_RDONLY
+                  assert identity(stdin)==devnull
+                  assert identity(w1)!=identity(w2)
+                  manifest={"root":cwd if wrong_root else root,"cwd":cwd,"devnull":devnull,
+                            "stdio":[identity(stdin),identity(w1),identity(w2)]}
+                  assert len(json.dumps(manifest))<=2048
+                  p=subprocess.Popen([node,"--input-type=module","-e",code,json.dumps(manifest)],
+                      cwd=actual_cwd,stdin=stdin,stdout=w2 if swap else w1,stderr=w1 if swap else w2,
+                      close_fds=True,preexec_fn=limit_child,env={"PATH":os.environ["PATH"],"LANG":"C"})
+                  try:
+                      for fd in (stdin,w1,w2): release(fd)
+                      try: rc=p.wait(timeout=10)
+                      except subprocess.TimeoutExpired:
+                          p.kill()
+                          p.wait()
+                          raise AssertionError("CHILD_TIMEOUT") from None
+                      out=capture(r2 if swap else r1)
+                      err=capture(r1 if swap else r2)
+                      if rc or err:
+                          print("TR02_IDENTITY_CAPTURE_FAILED "+case,flush=True)
+                          raise SystemExit(1)
+                      data=json.loads(out)
+                      assert data=={"mismatches":wanted,"limits1024":True,"stdioModes":True,"referenceHandlesClosed":True}
+                  finally:
+                      if p.poll() is None: p.kill();p.wait()
+              finally:
+                  for fd in sorted(owned): os.close(fd)
+              assert len(all_fds)==5
+              for fd in all_fds: closed(fd)
+              results.append(case)
+              print("TR02_IDENTITY_CASE "+json.dumps({"id":case,"mismatches":wanted,"closed":5,"pass":True}),flush=True)
+          assert results==["P01","P02","P03","P04"]
+          print("TR02_IDENTITY_RESULT "+json.dumps({
+              "cases":4,"passed":4,"ownedCaseHandles":20,"closedCaseHandles":20,
+              "parentReferenceIdentity":True,"childIndependentIdentity":True,
+              "actualPivotProof":False,"trustedManifestProven":False,"ofdOwnershipProven":False,
+              "runtimeAdmission":False,"policyChanged":False,"browser":False,"sdk":False}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_IDENTITY_CLEAN_PASS
