@@ -1,10 +1,10 @@
-// DC09.7H2 — A001–A080 of the frozen Match oracle register.
+// DC09.7H3 — A001–A096 of the frozen Match oracle register.
 // This partial register is intentionally NOT the final 128-case suite.
 import { createInputLeaseController } from '../../src/match/authority/input/createInputLeaseController.ts';
 import {
   MAX, check, equal, frozen, throws, ok, denied, held, ref, scope, clock,
   sample, release, semanticBinding, leaseFixture, heldIntent, releaseIntent,
-  schedulerFixture, ledgerFixture, ledgerScope, ledgerAddress, ledgerOffer,
+  schedulerFixture, discreteIntent, ledgerFixture, ledgerScope, ledgerAddress, ledgerOffer,
   evidence, queuedFact, acceptedFact, terminalFact, unknownFact, retiredFact,
   notRecordedFact, externalDenied, reservedTerminalBytes,
 } from './dc09AuthorityFixture.mjs';
@@ -983,6 +983,348 @@ export function run() {
     equal(f.calls.length, 1);
   });
 
-  check(cases.length === 80 && new Set(cases.map((item) => item.id)).size === 80, 'partial register');
+
+  test('A081', 'Odd creator first', () => {
+    const f = schedulerFixture([1, 2]);
+    f.stage(discreteIntent(1, 2), 1);
+    f.stage(discreteIntent(1, 1), 2);
+    f.begin();
+    const result = f.batch(1);
+    equal([result.kind, result.nextTick, result.examinations], ['completed', 1, 2]);
+    equal(f.dispatches, [[2, 1, 'discrete', 1000], [1, 2, 'discrete', 1000]]);
+    equal(result.attempts.map((entry) => entry.order), [2, 1]);
+    equal(f.queued(0), []);
+    equal(f.queued(1), []);
+    f.end();
+  });
+  test('A082', 'Even guest first', () => {
+    const f = schedulerFixture([1, 2]);
+    f.begin();
+    equal(f.batch(1).attempts, []);
+    f.end();
+    f.stage(discreteIntent(1, 1), 1);
+    f.stage(discreteIntent(1, 2), 2);
+    f.begin(2);
+    const result = f.batch(2, 2);
+    equal([result.kind, result.nextTick, result.examinations], ['completed', 2, 2]);
+    equal(f.dispatches, [[2, 2, 'discrete', 1000], [1, 1, 'discrete', 1000]]);
+    f.end(2);
+  });
+  test('A083', 'Alternate causal heads', () => {
+    const f = schedulerFixture();
+    f.stage(discreteIntent(1, 1), 1);
+    f.stage(heldIntent(1, scope(1)), 2);
+    f.stage(discreteIntent(1, 2), 3);
+    f.stage(releaseIntent(2, scope(1)), 4);
+    f.stage(heldIntent(1, scope(2)), 5);
+    f.stage(discreteIntent(2, 2), 6);
+    f.begin();
+    const result = f.batch();
+    equal(result.kind, 'completed');
+    equal(result.attempts.map((entry) => [entry.order, entry.participantId, entry.kind]), [
+      [1, 1, 'discrete'], [3, 2, 'discrete'], [2, 1, 'held'],
+      [5, 2, 'held'], [4, 1, 'release'], [6, 2, 'discrete'],
+    ]);
+    equal(result.budgets, [
+      { participantId: 1, ordinaryAttempts: 2, ordinaryUnits: 2, releaseAttempts: 1, releaseUnits: 1 },
+      { participantId: 2, ordinaryAttempts: 3, ordinaryUnits: 3, releaseAttempts: 0, releaseUnits: 0 },
+    ]);
+    equal(f.accepted.map((entry) => entry.order), [1, 3, 2, 5, 4, 6]);
+  });
+  test('A084', 'Blocked head no successor bypass', () => {
+    const f = schedulerFixture();
+    f.stage(discreteIntent(1, 1), 1);
+    f.stage(releaseIntent(1, scope(1)), 2);
+    f.stage(discreteIntent(1, 2), 3);
+    f.stage(discreteIntent(2, 2), 4);
+    f.env.dispatchHook = (entry) => ({ kind: entry.order === 1 ? 'deferred' : 'accepted' });
+    f.begin();
+    const result = f.batch();
+    equal([result.kind, result.examinations], ['completed', 3]);
+    equal(result.attempts.map((entry) => [entry.order, entry.disposition]),
+      [[1, 'deferred'], [3, 'accepted'], [4, 'accepted']]);
+    equal(f.queued(0).map((entry) => entry.order), [1, 2]);
+    equal(f.queued(1), []);
+    equal(result.budgets[0], {
+      participantId: 1, ordinaryAttempts: 1, ordinaryUnits: 1, releaseAttempts: 0, releaseUnits: 0,
+    });
+    f.end();
+    f.env.dispatchHook = null;
+    f.begin(2);
+    equal(f.batch(2, 2).attempts.map((entry) => entry.order), [1, 2]);
+    equal(f.accepted.map((entry) => entry.order), [3, 4, 1, 2]);
+  });
+  test('A085', 'Cutoff late arrival excluded', () => {
+    const f = schedulerFixture();
+    f.stage(discreteIntent(1), 1);
+    f.begin();
+    f.stage(discreteIntent(2), 2);
+    f.stage(discreteIntent(1, 2), 3);
+    equal(f.scheduler.snapshot().cutoffOrders, [1]);
+    equal(f.batch(1).attempts.map((entry) => entry.order), [1]);
+    equal(f.batch(2).attempts, []);
+    equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
+    f.end();
+    f.begin(2);
+    equal(f.scheduler.snapshot().cutoffOrders, [2, 3]);
+    equal(f.batch(3, 2).attempts.map((entry) => entry.order), [2, 3]);
+
+    // The global ingress window is a prefix, not a cheap-item bypass.
+    const g = schedulerFixture();
+    for (let i = 1; i <= 20; i++) g.stage(discreteIntent(i, 1), i);
+    for (let i = 1; i <= 20; i++) g.stage(discreteIntent(i, 2), 20 + i);
+    g.begin();
+    equal(g.scheduler.snapshot().cutoffOrders, Array.from({ length: 32 }, (_, i) => i + 1));
+    const h = schedulerFixture();
+    h.env.payloadBytes = 32768;
+    h.stage(discreteIntent(1), 1);
+    h.stage(discreteIntent(1, 2), 2);
+    h.env.payloadBytes = 1;
+    h.stage(discreteIntent(2, 2), 3);
+    h.begin();
+    equal(h.scheduler.snapshot().cutoffOrders, [1]);
+    equal(h.batch().attempts.map((entry) => entry.order), [1]);
+    equal(h.queued(1).map((entry) => entry.order), [2, 3]);
+  });
+  test('A086', 'Ordinary count cap', () => {
+    const f = schedulerFixture([1]);
+    for (let i = 1; i <= 6; i++) f.stage(discreteIntent(i), i);
+    f.begin();
+    const first = f.batch(1);
+    equal([first.kind, first.examinations], ['completed', 5]);
+    equal(first.attempts.map((entry) => entry.order), [1, 2, 3, 4]);
+    equal(first.budgets, [
+      { participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 4, releaseAttempts: 0, releaseUnits: 0 },
+    ]);
+    equal(f.queued().map((entry) => entry.order), [5, 6]);
+    equal(f.batch(1), denied('stale'));
+    equal(f.batch(3), denied('stale'));
+    equal(f.batch(2).attempts.map((entry) => entry.order), [5, 6]);
+    equal(f.dispatches.length, 6);
+  });
+  test('A087', 'Weighted work cap', () => {
+    const f = schedulerFixture([1]);
+    f.stage(discreteIntent(1, 1, 'structural'), 1);
+    f.stage(discreteIntent(2, 1, 'structural'), 2);
+    f.stage(discreteIntent(3, 1, 'interaction'), 3);
+    f.stage(discreteIntent(4, 1, 'simple'), 4);
+    f.begin();
+    const first = f.batch();
+    equal([first.kind, first.examinations], ['completed', 3]);
+    equal(first.attempts.map((entry) => [entry.order, entry.units]), [[1, 4], [2, 4]]);
+    equal(first.budgets[0], {
+      participantId: 1, ordinaryAttempts: 2, ordinaryUnits: 8, releaseAttempts: 0, releaseUnits: 0,
+    });
+    equal(f.queued().map((entry) => entry.order), [3, 4]);
+    equal(f.batch(2).attempts.map((entry) => [entry.order, entry.units]), [[3, 2], [4, 1]]);
+  });
+  test('A088', 'Release separate cap', () => {
+    const f = schedulerFixture([1]);
+    for (let i = 1; i <= 4; i++) f.stage(discreteIntent(i, 1, 'interaction'), i);
+    for (let i = 1; i <= 3; i++) f.stage(releaseIntent(i), 4 + i);
+    f.stage(discreteIntent(5), 8);
+    f.begin();
+    const first = f.batch();
+    equal([first.kind, first.examinations], ['completed', 7]);
+    equal(first.attempts.map((entry) => entry.order), [1, 2, 3, 4, 5, 6]);
+    equal(first.budgets[0], {
+      participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 2, releaseUnits: 2,
+    });
+    equal(f.queued().map((entry) => entry.order), [7, 8]);
+    equal(f.batch(2).attempts.map((entry) => entry.order), [7, 8]);
+  });
+  test('A089', 'Aggregate caps no borrowing', () => {
+    const f = schedulerFixture();
+    for (const actor of [1, 2]) {
+      const offset = (actor - 1) * 7;
+      for (let i = 1; i <= 4; i++) f.stage(discreteIntent(i, actor, 'interaction'), offset + i);
+      for (let i = 1; i <= 2; i++) f.stage(releaseIntent(i, scope(actor)), offset + 4 + i);
+      f.stage(discreteIntent(5, actor), offset + 7);
+    }
+    f.begin();
+    const result = f.batch();
+    equal(result.kind, 'completed');
+    equal(result.budgets, [
+      { participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 2, releaseUnits: 2 },
+      { participantId: 2, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 2, releaseUnits: 2 },
+    ]);
+    equal(result.attempts.map((entry) => entry.order), [1, 8, 2, 9, 3, 10, 4, 11, 5, 12, 6, 13]);
+    equal(f.queued(0).map((entry) => entry.order), [7]);
+    equal(f.queued(1).map((entry) => entry.order), [14]);
+    const g = schedulerFixture();
+    for (let i = 1; i <= 5; i++) g.stage(discreteIntent(i), i);
+    for (let i = 1; i <= 3; i++) g.stage(releaseIntent(i), 5 + i);
+    g.begin();
+    const alone = g.batch();
+    equal(alone.attempts.length, 4);
+    equal(alone.budgets[1], {
+      participantId: 2, ordinaryAttempts: 0, ordinaryUnits: 0, releaseAttempts: 0, releaseUnits: 0,
+    });
+    equal(g.queued().map((entry) => entry.order), [5, 6, 7, 8]);
+    const h = schedulerFixture();
+    for (let i = 1; i <= 3; i++) h.stage(releaseIntent(i), i);
+    h.begin();
+    equal(h.batch().attempts.map((entry) => entry.order), [1, 2]);
+    equal(h.queued().map((entry) => entry.order), [3]);
+  });
+  test('A090', 'Denial counts attempt', () => {
+    const f = schedulerFixture([1]);
+    for (let i = 1; i <= 5; i++) f.stage(discreteIntent(i, 1, 'interaction'), i);
+    f.env.dispatchHook = () => ({ kind: 'denied' });
+    f.begin();
+    const result = f.batch();
+    equal(result.kind, 'completed');
+    equal(result.attempts.map((entry) => [entry.order, entry.disposition, entry.units]),
+      [[1, 'denied', 2], [2, 'denied', 2], [3, 'denied', 2], [4, 'denied', 2]]);
+    equal(result.budgets[0], {
+      participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 0, releaseUnits: 0,
+    });
+    equal(f.dispatches.length, 4);
+    equal(f.accepted, []);
+    equal(f.queued().map((entry) => entry.order), [5]);
+  });
+  test('A091', 'Failed call counts attempt', () => {
+    const f = schedulerFixture();
+    f.stage(discreteIntent(1, 1, 'structural'), 1);
+    f.stage(discreteIntent(1, 2), 2);
+    const original = f.queued()[0];
+    f.env.dispatchHook = () => { throw new Error('injected submission fault'); };
+    f.begin();
+    const result = f.batch();
+    equal([result.kind, result.reason, result.examinations], ['held', 'unknownAdmission', 1]);
+    equal(result.attempts, [{
+      order: 1, participantId: 1, kind: 'discrete', units: 4, disposition: 'unknown', expired: false,
+    }]);
+    equal(result.budgets[0], {
+      participantId: 1, ordinaryAttempts: 1, ordinaryUnits: 4, releaseAttempts: 0, releaseUnits: 0,
+    });
+    check(f.scheduler.snapshot().uncertain === original, 'lost unknown custody');
+    equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
+    equal(f.queued(1).map((entry) => entry.order), [2]);
+  });
+  test('A092', 'Head examination16 limit', () => {
+    const f = schedulerFixture();
+    for (const actor of [1, 2]) {
+      const offset = (actor - 1) * 7;
+      for (let i = 1; i <= 4; i++) f.stage(discreteIntent(i, actor, 'interaction'), offset + i);
+      for (let i = 1; i <= 3; i++) f.stage(releaseIntent(i, scope(actor)), offset + 4 + i);
+    }
+    f.begin();
+    const result = f.batch();
+    equal(result.kind, 'completed');
+    // 12 charged attempts plus one blocked head examination per seat.
+    // The stricter budgets make 16 actual examinations unreachable here.
+    equal(result.examinations, 14);
+    check(result.examinations <= 16, 'head examination bound');
+    equal(result.attempts.length, 12);
+    equal(f.queued(0).map((entry) => entry.order), [7]);
+    equal(f.queued(1).map((entry) => entry.order), [14]);
+    equal(f.dispatches.length, 12);
+  });
+  test('A093', 'Required release blocked HOLD', () => {
+    const f = schedulerFixture();
+    for (let i = 1; i <= 5; i++) f.stage(discreteIntent(i), i);
+    f.stage(releaseIntent(1, scope(), true), 6);
+    f.stage(discreteIntent(1, 2), 7);
+    f.begin();
+    const result = f.batch();
+    equal([result.kind, result.reason], ['held', 'requiredRelease']);
+    equal(result.attempts.map((entry) => entry.order), [1, 7, 2, 3, 4]);
+    equal(f.queued().map((entry) => entry.order), [5, 6]);
+    equal(f.batch(2), held('requiredRelease'));
+    equal(f.dispatches.length, 5);
+
+    const g = schedulerFixture([1]);
+    g.begin();
+    g.stage(discreteIntent(1), 1);
+    g.stage({ ...releaseIntent(1, scope(), true), authorityGenerated: true }, 2);
+    equal(g.scheduler.snapshot().cutoffOrders, [2]);
+    equal([g.batch().kind, g.scheduler.snapshot().status], ['held', 'held']);
+    equal(g.dispatches, []);
+    const h = schedulerFixture([1]);
+    h.stage(releaseIntent(1, scope(), true), 1);
+    h.env.dispatchHook = () => ({ kind: 'denied' });
+    h.begin();
+    const deniedRelease = h.batch();
+    equal([deniedRelease.kind, deniedRelease.reason], ['held', 'requiredRelease']);
+    equal(deniedRelease.budgets[0].releaseAttempts, 1);
+    equal(h.accepted, []);
+  });
+  test('A094', 'Accepted order unchanged', () => {
+    const f = schedulerFixture();
+    f.stage(heldIntent(1), 1);
+    f.stage(heldIntent(1, scope(2)), 2);
+    f.stage(releaseIntent(2), 3);
+    f.stage(heldIntent(3), 4);
+    f.env.dispatchHook = (entry) => ({ kind: entry.order === 4 ? 'deferred' : 'accepted' });
+    f.begin();
+    const result = f.batch();
+    equal(result.kind, 'completed');
+    equal(f.accepted.map((entry) => entry.order), [1, 2, 3]);
+    const accepted = [...f.accepted];
+    check(accepted.every(frozen), 'mutable accepted owner evidence');
+    equal(f.scheduler.fenceHeld(scope(), ref(100)), ok('retired'));
+    equal(f.retired, [[4, 'fenced']]);
+    equal(f.accepted.map((entry) => entry.order), [1, 2, 3]);
+    check(f.accepted.every((entry, i) => entry === accepted[i]), 'accepted identity changed');
+    equal(f.queued(), []);
+    f.end();
+    equal(f.scheduler.dispose(), ok('ended'));
+    check(f.accepted.every((entry, i) => entry === accepted[i]), 'dispose altered owner custody');
+  });
+  test('A095', 'Unsubmitted expiry explicit', () => {
+    const f = schedulerFixture();
+    f.stage(heldIntent(1, scope(), 1000), 1);
+    f.stage(discreteIntent(1, 1, 'interaction', 850), 2);
+    f.stage(heldIntent(1, scope(2), 1000.5), 3);
+    f.stage(discreteIntent(1, 2, 'simple', 850.5), 4);
+    f.stage(releaseIntent(2, scope(), false, 800), 5);
+    f.env.now = 1100;
+    f.begin();
+    const result = f.batch();
+    equal(result.kind, 'completed');
+    equal(result.attempts.map((entry) => [entry.order, entry.expired, entry.disposition]),
+      [[1, true, 'denied'], [3, false, 'accepted'], [2, true, 'denied'],
+       [4, false, 'accepted'], [5, false, 'accepted']]);
+    equal(f.retired, [[1, 'expired'], [2, 'expired']]);
+    equal(f.dispatches, [[3, 2, 'held', 1100], [4, 2, 'discrete', 1100], [5, 1, 'release', 1100]]);
+    equal(result.budgets[0], {
+      participantId: 1, ordinaryAttempts: 2, ordinaryUnits: 3, releaseAttempts: 1, releaseUnits: 1,
+    });
+    equal(f.queued(0), []);
+    equal(f.queued(1), []);
+  });
+  test('A096', 'Unknown submit stops scheduling', () => {
+    for (const supplied of [{ kind: 'unknown' }, { kind: 'accepted', extra: true }, undefined]) {
+      const f = schedulerFixture();
+      f.stage(discreteIntent(1), 1);
+      f.stage(heldIntent(1, scope(2)), 2);
+      f.stage(releaseIntent(1), 3);
+      const original = f.queued()[0];
+      let reentrant;
+      f.env.dispatchHook = () => {
+        reentrant = [f.scheduler.stage(discreteIntent(2)), f.scheduler.beginPump(clock(1000)),
+          f.scheduler.scheduleCommandBatch(1, 1, clock(1000)), f.scheduler.dispose()];
+        return supplied;
+      };
+      f.begin();
+      const result = f.batch();
+      equal([result.kind, result.reason], ['held', 'unknownAdmission']);
+      equal(reentrant, Array(4).fill(denied('busy')));
+      equal(result.attempts.map((entry) => [entry.order, entry.disposition]), [[1, 'unknown']]);
+      check(f.scheduler.snapshot().uncertain === original, 'missing uncertainty');
+      check(f.queued()[0] === original, 'uncertain head retired');
+      equal(f.scheduler.stage(discreteIntent(2)), held('unknownAdmission'));
+      equal(f.batch(2), held('unknownAdmission'));
+      equal(f.scheduler.fenceHeld(scope(), ref(100)), held('unknownAdmission'));
+      equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
+      equal(f.retired, []);
+      f.end();
+      equal(f.scheduler.dispose(), ok('ended'));
+      check(f.scheduler.snapshot().uncertain === original, 'dispose cleared uncertainty');
+    }
+  });
+
+  check(cases.length === 96 && new Set(cases.map((item) => item.id)).size === 96, 'partial register');
   return { cases, failures };
 }
