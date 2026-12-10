@@ -241,6 +241,183 @@ export async function runPublicPassiveJoints() {
         diagnosticTarget: sign * 0.1, diagnosticTolerance: kind === 'revolute' ? 0.02 : 0.01 });
     } finally { release(world); }
   }
+
+  // Supplemental worlds have separate counters: the 24/1680 motion matrix
+  // denominator must not include admission or capacity checks.
+  let admissionWorlds = 0;
+  let admissionSteps = 0;
+  let denials = 0;
+  function admission(): void {
+    const own = (): iPhysicsPassiveJointWorld => {
+      const w = engine.createPhysicsPassiveJointWorld('ph04-passive-joint-v1', { substeps: 1 });
+      owned.add(w);
+      admissionWorlds++;
+      return w;
+    };
+    const deny = (name: string, expected: string, op: () => unknown): void => {
+      reject('admission/' + name, expected, op);
+      denials++;
+    };
+    deny('profile', 'Unsupported passive physics profile', () =>
+      engine.createPhysicsPassiveJointWorld('ph03-simulation-v1' as 'ph04-passive-joint-v1', { substeps: 1 }));
+    deny('substeps', 'Invalid passive config', () =>
+      engine.createPhysicsPassiveJointWorld('ph04-passive-joint-v1', { substeps: 3 as 1 }));
+    deny('extra config field', 'Invalid passive config', () =>
+      engine.createPhysicsPassiveJointWorld('ph04-passive-joint-v1',
+        { substeps: 1, gravity: v() } as { substeps: 1 }));
+    const world = own();
+    const other = own();
+    const poseA = { position: v(), rotation: q() };
+    const poseB = { position: v(2), rotation: q() };
+    const poseC = { position: v(4), rotation: q() };
+    const dynamic = bodyDescriptor('dynamic', poseB, 'prismatic');
+    const fixed = world.createBody(bodyDescriptor('fixed', poseA, 'prismatic')).body;
+    const secondFixed = world.createBody(bodyDescriptor('fixed', poseC, 'prismatic')).body;
+    const body = world.createBody(dynamic).body;
+    const foreign = other.createBody(dynamic).body;
+    const foreignFixed = other.createBody(bodyDescriptor('fixed', poseA, 'prismatic')).body;
+    const foreignJoint = other.createJoint(jointDescriptor('prismatic', foreignFixed, foreign, poseA, poseB, v(1)));
+    const desc = jointDescriptor('prismatic', fixed, body, poseA, poseB, v(1));
+    const joint = world.createJoint(desc);
+    const refs = [fixed, secondFixed, body];
+    const snapshot = () => ({
+      status: world.status(),
+      config: world.config(),
+      counts: world.counts(),
+      bodies: refs.map(ref => world.readBodyState(ref)),
+      joint: world.readJointState(joint),
+      otherCounts: other.counts(),
+      otherBody: other.readBodyState(foreign),
+      otherJoint: other.readJointState(foreignJoint),
+    });
+    function unchanged(name: string, expected: string, op: () => unknown): void {
+      const before = snapshot();
+      deny(name, expected, op);
+      check('admission/' + name + '/unchanged', equal(snapshot(), before));
+    }
+    const invalidBody = (name: string, input: unknown) =>
+      unchanged(name, 'Invalid passive body descriptor', () => world.createBody(input as iPassiveBodyDescriptor));
+    invalidBody('null body', null);
+    invalidBody('body kind', { ...dynamic, kind: 'kinematic' });
+    invalidBody('position nonfinite', { ...dynamic, pose: { ...poseB, position: v(Infinity) } });
+    invalidBody('position range', { ...dynamic, pose: { ...poseB, position: v(10.01) } });
+    invalidBody('position string', { ...dynamic, pose: { ...poseB, position: { x: '2', y: 0, z: 0 } } });
+    invalidBody('rotation norm', { ...dynamic, pose: { ...poseB, rotation: q(0,0,0,0.99) } });
+    invalidBody('rotation nonfinite', { ...dynamic, pose: { ...poseB, rotation: q(NaN) } });
+    invalidBody('linear component', { ...dynamic, linearVelocityMetersPerSecond: v(0.201) });
+    invalidBody('linear norm', { ...dynamic, linearVelocityMetersPerSecond: v(0.15,0.15) });
+    invalidBody('angular norm', { ...dynamic, angularVelocityRadiansPerSecond: v(0.15,0.15) });
+    invalidBody('fixed rate', { ...dynamic, kind: 'fixed', linearVelocityMetersPerSecond: v(0.01) });
+    invalidBody('unsupported material', { ...dynamic, friction: 0.1 });
+    const invalidJoint = (name: string, input: unknown, expected = 'Invalid passive joint descriptor') =>
+      unchanged(name, expected, () => world.createJoint(input as iPassiveJointDescriptor));
+    invalidJoint('null joint', null);
+    invalidJoint('joint kind', { ...desc, kind: 'fixed' });
+    invalidJoint('contacts', { ...desc, contactsEnabled: true });
+    invalidJoint('limits', { ...desc, limits: { minMeters: -0.3, maxMeters: 0.3 } });
+    invalidJoint('wrong limit units', { ...desc, limits: { minRadians: -0.2, maxRadians: 0.3 } });
+    invalidJoint('motor', { ...desc, motor: true });
+    invalidJoint('anchor norm', { ...desc, bodyFromJointA: { position: v(4,4), rotation: q() } });
+    invalidJoint('frame gap', { ...desc, bodyB: secondFixed, bodyA: body,
+      bodyFromJointA: { position: v(0), rotation: q() }, bodyFromJointB: { position: v(0), rotation: q() } });
+    invalidJoint('same body', { ...desc, bodyB: fixed });
+    invalidJoint('fixed fixed', { ...desc, bodyB: secondFixed });
+    invalidJoint('duplicate pair', desc);
+    invalidJoint('reverse duplicate', jointDescriptor('revolute', body, fixed, poseB, poseA, v(1)));
+    invalidJoint('foreign endpoint', { ...desc, bodyB: foreign }, 'Invalid passive body reference');
+    invalidJoint('forged endpoint', { ...desc, bodyB: { kind: 'passive-body' } }, 'Invalid passive body reference');
+    unchanged('foreign body', 'Invalid passive body reference', () => world.readBodyState(foreign));
+    unchanged('forged body', 'Invalid passive body reference', () => world.removeBody({ kind: 'passive-body' }));
+    unchanged('foreign joint', 'Invalid passive joint reference', () => world.removeJoint(foreignJoint));
+    unchanged('forged joint', 'Invalid passive joint reference', () => world.readJointState({ kind: 'passive-joint' }));
+    const old = engine.createPhysicsWorld('ph01-x-axis-v1');
+    try {
+      const token = old.createBody('dynamic', 0, 0);
+      unchanged('actual PH01 body', 'Invalid passive body reference',
+        () => world.readBodyState(token as unknown as iPassiveBodyRef));
+    } finally { old.dispose(); }
+    const retired = world.createBody(bodyDescriptor('fixed', poseC, 'prismatic')).body;
+    world.removeBody(retired);
+    unchanged('retired body', 'Invalid passive body reference', () => world.readBodyState(retired));
+    // Sign-equivalent local frames must be accepted in a new, nonduplicate pair.
+    const extra = jointDescriptor('revolute', body, secondFixed, poseB, poseC, v(3));
+    const signed = { ...extra, bodyFromJointA: { ...extra.bodyFromJointA, rotation: q(0,0,0,-1) } };
+    const temporary = world.createJoint(signed);
+    check('admission/quaternion sign', world.readJointState(temporary).descriptor.bodyA === body);
+    world.removeJoint(temporary);
+    unchanged('retired joint', 'Invalid passive joint reference', () => world.readJointState(temporary));
+    // Caller-side mutation cannot affect the copied values.
+    const position = { x: 0, y: 6, z: 0 };
+    const copied = world.createBody(bodyDescriptor('dynamic', { position, rotation: q() }, 'prismatic')).body;
+    position.y = 7;
+    check('admission/copied pose', world.readBodyState(copied).pose.position.y === 6);
+    world.removeBody(copied);
+    const first = world.step();
+    admissionSteps++;
+    check('admission/first ordinal', first.stepIndex === 1);
+    unchanged('sealed create body', 'Passive topology closed', () => world.createBody(dynamic));
+    unchanged('sealed create joint', 'Passive topology closed', () => world.createJoint(desc));
+    unchanged('sealed remove body', 'Passive topology closed', () => world.removeBody(body));
+    unchanged('sealed remove joint', 'Passive topology closed', () => world.removeJoint(joint));
+    const second = world.step();
+    admissionSteps++;
+    check('admission/second ordinal', second.stepIndex === 2);
+    const retained = world.readJointState(joint);
+    const retainedJson = JSON.stringify(retained);
+    const survivor = { counts: other.counts(), body: other.readBodyState(foreign), joint: other.readJointState(foreignJoint) };
+    release(world);
+    const closedOps: readonly [string, () => unknown][] = [
+      ['config', () => world.config()], ['counts', () => world.counts()],
+      ['createBody', () => world.createBody(dynamic)], ['readBody', () => world.readBodyState(body)],
+      ['createJoint', () => world.createJoint(desc)], ['readJoint', () => world.readJointState(joint)],
+      ['removeBody', () => world.removeBody(body)], ['removeJoint', () => world.removeJoint(joint)],
+      ['step', () => world.step()],
+    ];
+    for (const [name, op] of closedOps) deny('disposed ' + name, 'Passive world not ready', op);
+    check('admission/retained after disposal', JSON.stringify(retained) === retainedJson);
+    check('admission/survivor unchanged', other.status() === 'ready' && equal(survivor,
+      { counts: other.counts(), body: other.readBodyState(foreign), joint: other.readJointState(foreignJoint) }));
+    check('admission/survivor first step', other.step().stepIndex === 1);
+    admissionSteps++;
+    release(other);
+
+    // All dynamic bodies share the authored pose. No stepping of this deliberately
+    // dense capacity-only topology: it is not a physical stability fixture.
+    const capacity = own();
+    const nodes: iPassiveBodyRef[] = [];
+    const edges: iPassiveJointRef[] = [];
+    const center = { position: v(), rotation: q() };
+    const at = (index: number): iPassiveBodyRef => {
+      const node = nodes[index];
+      if (!node) throw Error('Missing capacity fixture node');
+      return node;
+    };
+    const capSnapshot = () => ({ status: capacity.status(), counts: capacity.counts(),
+      bodies: nodes.map(ref => capacity.readBodyState(ref)), joints: edges.map(ref => capacity.readJointState(ref)) });
+    for (let i=0;i<32;i++) nodes.push(capacity.createBody(bodyDescriptor('dynamic', center, 'prismatic')).body);
+    check('capacity/body and collider exact 32', equal(capacity.counts(), { bodies: 32, colliders: 32, joints: 0 }));
+    let before = capSnapshot();
+    deny('33rd dynamic body', 'Passive capacity reached', () =>
+      capacity.createBody(bodyDescriptor('dynamic', center, 'prismatic')));
+    check('capacity/body rejection unchanged', equal(capSnapshot(), before));
+    deny('33rd fixed body', 'Passive capacity reached', () =>
+      capacity.createBody(bodyDescriptor('fixed', center, 'prismatic')));
+    check('capacity/fixed rejection unchanged', equal(capSnapshot(), before));
+    const edge = (a: number,b: number) => jointDescriptor('prismatic', at(a), at(b), center, center, v());
+    for (let i=1;i<32;i++) edges.push(capacity.createJoint(edge(0,i)));
+    edges.push(capacity.createJoint(edge(1,2)));
+    check('capacity/joints exact 32', capacity.counts().joints === 32);
+    before = capSnapshot();
+    deny('33rd distinct joint', 'Passive capacity reached', () => capacity.createJoint(edge(1,3)));
+    check('capacity/joint rejection unchanged', equal(capSnapshot(), before));
+    const removed = edges.pop();
+    if (!removed) throw Error('Missing capacity fixture joint');
+    capacity.removeJoint(removed);
+    edges.push(capacity.createJoint(edge(1,3)));
+    check('capacity/recovered slot', capacity.counts().joints === 32);
+    release(capacity);
+  }
+
   try {
     await engine.preparePhysicsRuntime();
     for (const n of [1,2,4] as const)
@@ -248,7 +425,9 @@ export async function runPublicPassiveJoints() {
         for (const supported of [true,false])
           for (const sign of [-1,1] as const) fixture(n, kind, supported, sign);
     check('matrix denominator', worlds === 24 && steps === 1680);
+    admission();
+    check('admission denominator', admissionWorlds === 3 && admissionSteps === 3);
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   finally { for (const world of owned) release(world); }
-  return { checks, observations, steps, worlds, error, cleanupErrors };
+  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, error, cleanupErrors };
 }
