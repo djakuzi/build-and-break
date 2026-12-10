@@ -1,11 +1,11 @@
-// DC10.6G — oracle packets R001–R112. Remaining frozen cases follow
-// in the same suite before hosted qualification; never claim partial denominator PASS.
+// DC10.6G — complete frozen R001–R128 register; runtime evidence is separate.
+import * as fc from 'fast-check';
 import {
   check, equal, frozen, ref, ok, denied, unchanged, recipient, identity, known,
   unavailable, safety, custody, pending, accepted, committed, noResult, unknown,
   interruptFixture, endFixture, cleanupOrder,
   incidentFixture, route, boundary, commandRef, MAX, ledgerFixture,
-  resumeFixture, runnerFixture,
+  resumeFixture, runnerFixture, leaseFixture,
 } from './dc10RecoveryFixture.mjs';
 
 export function run() {
@@ -1292,7 +1292,377 @@ export function run() {
     equal(actual.runner.snapshot().accumulator.completedSteps, 1);
   });
 
-  // Next packet appends R113–R128 before any host run.
-  check(cases.length === 112 && new Set(cases.map((item) => item.id)).size === 112, 'partial case register');
+
+  function contextRequest(f, i = 0) {
+    return { ...f.origin(i), actionContextRef: ref(840 + i) };
+  }
+  function expectedGrant(f, i = 0) {
+    return { ...contextRequest(f, i), lease: {
+      streamRef: ref(850 + i), leaseRef: ref(860 + i), bindingRevision: 3, revision: 0,
+    } };
+  }
+  function grantSeat(f, i = 0) {
+    ok(f.controller.context(f.origin(i)));
+    ok(f.controller.lease(contextRequest(f, i)));
+    ok(f.controller.observeGrant(expectedGrant(f, i)));
+  }
+  function press(f, i = 0, patch = {}) {
+    return {
+      ...contextRequest(f, i), leaseRef: ref(860 + i), streamRef: ref(850 + i),
+      bindingRevision: 3, inputRevision: 1, occurrence: 1, source: 'freshPress', ...patch,
+    };
+  }
+
+  test('R113', 'Status denied throughout preactive phases', () => {
+    const f = resumeFixture({ custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef()] }) });
+    const request = { ...f.origin(), ref: commandRef() };
+    const deniedStatus = () => equal(f.controller.status(request), denied('wrongPhase'));
+    deniedStatus();
+    f.prepareSeat(0);
+    deniedStatus();
+    f.prepareSeat(1);
+    deniedStatus();
+    ok(f.controller.beginArm(f.txnRef));
+    deniedStatus();
+    ok(f.controller.arm(f.receipt()));
+    ok(f.controller.arm(f.receipt(1)));
+    ok(f.controller.observed(f.receipt()));
+    deniedStatus();
+    ok(f.controller.observed(f.receipt(1)));
+    deniedStatus();
+    f.env.activateHook = () => {
+      equal(f.controller.status(request), denied('busy'));
+      f.env.gates.runner = 'activated';
+      return f.activationReceipt();
+    };
+    ok(f.activate());
+    equal(f.count('status'), 0);
+  });
+  test('R114', 'Current active retained status only', () => {
+    const f = resumeFixture({ custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef()] }) });
+    f.complete();
+    const request = { ...f.origin(), ref: commandRef() };
+    equal(f.controller.status({ ...request, routeGeneration: 2 }), denied('stale'));
+    equal(f.count('status'), 0);
+    ok(f.controller.status(request));
+    equal(f.controller.status({ ...f.origin(1), ref: commandRef() }), denied('notEligible'));
+    equal(f.controller.status({ ...request, ref: commandRef(2) }), denied('notEligible'));
+    equal(f.controller.status({ ...request, ref: { ...commandRef(), requestId: ref(999) } }), denied('notEligible'));
+    equal(f.calls.filter((x) => x[0] === 'status'), [
+      ['status', 'host', 1], ['status', 'guest', 1], ['status', 'host', 2], ['status', 'host', 1],
+    ]);
+    const actual = ledgerFixture();
+    actual.submit(1);
+    actual.ownerCommit(1);
+    actual.capture(1);
+    actual.routes[0].active = false;
+    equal(actual.ledger.status(actual.address(1)), denied('notEligible'));
+    actual.routes[0].active = true;
+    equal(actual.ledger.status(actual.address(1)), {
+      kind: 'ok', effect: 'evidence', fact: { kind: 'terminal', completedTick: 1, publicationEpoch: 1, outcome: 'applied' },
+    });
+    equal(actual.calls.length, 1);
+  });
+  test('R115', 'Postgate context before eligible lease', () => {
+    const f = resumeFixture();
+    equal(f.controller.context(f.origin()), denied('wrongPhase'));
+    equal(f.controller.lease(contextRequest(f)), denied('stale'));
+    f.complete();
+    equal(f.controller.lease(contextRequest(f)), denied('stale'));
+    const s = ok(f.controller.context(f.origin()));
+    equal(s.slots[0].context, contextRequest(f));
+    equal(s.slots[0].grant, { ...contextRequest(f), lease: null });
+    equal(s.slots[0].grantObserved, false);
+    ok(f.controller.lease(contextRequest(f)));
+    equal(f.calls.filter((x) => ['context', 'lease'].includes(x[0])), [['context', 'host'], ['lease', 'host']]);
+    equal(f.count('press'), 0);
+  });
+  test('R116', 'Ineligible direct control no lease', () => {
+    const f = resumeFixture();
+    f.complete();
+    ok(f.controller.context(f.origin()));
+    f.env.directEligible[0] = false;
+    equal(f.controller.lease(contextRequest(f)), denied('notEligible'));
+    equal(f.controller.snapshot().slots[0].grant, { ...contextRequest(f), lease: null });
+    equal(f.controller.snapshot().phase, 'active');
+    ok(f.controller.observeGrant({ ...contextRequest(f), lease: null }));
+    equal(f.controller.freshPress(press(f)), denied('stale'));
+    equal(f.count('press'), 0);
+  });
+  test('R117', 'Fresh neutral lease revision zero', () => {
+    const f = resumeFixture();
+    f.complete();
+    grantSeat(f);
+    const s = f.controller.snapshot();
+    equal(s.slots[0].grant, expectedGrant(f));
+    equal(s.slots[0].firstHeldRevision, 0);
+    equal(s.slots[0].occurrenceHighWater, 0);
+    equal(f.count('press'), 0);
+    const actual = leaseFixture();
+    actual.grant();
+    equal(actual.slot().receivedRevision, 0);
+    equal(actual.slot().admittedRevision, 0);
+    equal(actual.slot().deadline, null);
+    equal(actual.calls, []);
+  });
+  test('R118', 'Old context or lease denied', () => {
+    const f = resumeFixture();
+    f.complete();
+    grantSeat(f);
+    const before = f.calls.slice();
+    equal(f.controller.freshPress(press(f, 0, { actionContextRef: ref(820) })), denied('notEligible'));
+    equal(f.controller.freshPress(press(f, 0, { leaseRef: ref(830) })), denied('stale'));
+    equal(f.controller.freshPress(press(f, 0, { bindingRevision: 2 })), denied('stale'));
+    equal(f.controller.freshPress(press(f, 0, { inputRevision: 2 })), denied('stale'));
+    equal(f.controller.lease({ ...contextRequest(f), actionContextRef: ref(820) }), denied('stale'));
+    equal(f.calls, before);
+    equal(f.controller.snapshot().slots[0].firstHeldRevision, 0);
+    equal(f.controller.snapshot().slots[0].occurrenceHighWater, 0);
+  });
+  test('R119', 'Cached repeat and mask no fresh press', () => {
+    const f = resumeFixture();
+    f.complete();
+    grantSeat(f);
+    const before = f.calls.slice();
+    for (const source of ['cached', 'repeat', 'mask'])
+      equal(f.controller.freshPress(press(f, 0, { source })), denied('notEligible'));
+    equal(f.calls, before);
+    f.env.freshEligible[0] = false;
+    equal(f.controller.freshPress(press(f)), denied('notEligible'));
+    equal(f.count('press'), 1);
+    equal(f.controller.snapshot().slots[0].occurrenceHighWater, 0);
+    equal(f.controller.snapshot().slots[0].firstHeldRevision, 0);
+  });
+  test('R120', 'New observed press eligible', () => {
+    const f = resumeFixture();
+    f.complete();
+    ok(f.controller.context(f.origin()));
+    ok(f.controller.lease(contextRequest(f)));
+    equal(f.controller.freshPress(press(f)), denied('notEligible'));
+    equal(f.count('press'), 0);
+    ok(f.controller.observeGrant(expectedGrant(f)));
+    const s = ok(f.controller.freshPress(press(f)));
+    equal(s.slots[0].occurrenceHighWater, 1);
+    equal(s.slots[0].firstHeldRevision, 1);
+    equal(f.controller.freshPress(press(f)), denied('notEligible'));
+    equal(f.count('press'), 1);
+    const actual = leaseFixture();
+    actual.grant();
+    equal(actual.send(1, 1000), { kind: 'ok', effect: 'accepted' });
+    equal(actual.calls.length, 1);
+  });
+  test('R121', 'Host local and Guest symmetric gates', () => {
+    for (const i of [0, 1]) {
+      const f = resumeFixture();
+      f.prepareSeat(i);
+      equal(f.controller.beginArm(f.txnRef), denied('wrongPhase'));
+      f.prepareSeat(1 - i);
+      ok(f.controller.beginArm(f.txnRef));
+      ok(f.controller.arm(f.receipt(i)));
+      ok(f.controller.observed(f.receipt(i)));
+      equal(f.activate(), denied('wrongPhase'));
+      ok(f.controller.arm(f.receipt(1 - i)));
+      ok(f.controller.observed(f.receipt(1 - i)));
+      ok(f.activate());
+      grantSeat(f, i);
+      ok(f.controller.freshPress(press(f, i)));
+      equal(f.controller.snapshot().slots.map((x) => x.firstHeldRevision), i === 0 ? [1, 0] : [0, 1]);
+      equal(f.count('activate'), 1);
+      equal(f.count('press'), 1);
+    }
+  });
+  test('R122', 'Same route and replacement barrier parity', () => {
+    const same = resumeFixture();
+    const replaced = resumeFixture({
+      txnRef: ref(702), routes: [route(), { ...route(1), endpointRef: ref(801), generation: 2,
+        nextSend: 1, nextReceive: 1, proofVersion: 2 }],
+    });
+    for (const f of [same, replaced]) {
+      f.complete();
+      grantSeat(f, 1);
+      ok(f.controller.freshPress(press(f, 1)));
+      equal(f.controller.snapshot().boundary, boundary(8, 12));
+      equal(f.controller.snapshot().slots.map((x) => x.observed), [true, true]);
+      equal(f.controller.snapshot().slots[1].firstHeldRevision, 1);
+      equal(f.count('activate'), 1);
+    }
+    const semanticTrace = (f) => f.calls.filter((x) =>
+      ['offer', 'applied', 'prepared', 'arm', 'observed', 'context', 'lease', 'press'].includes(x[0]));
+    equal(semanticTrace(same), semanticTrace(replaced));
+  });
+  test('R123', 'Late old callback no activation', () => {
+    const old = resumeFixture();
+    old.observeBoth();
+    ok(old.controller.end(old.txnRef));
+    const next = resumeFixture({ txnRef: ref(702), routes: [route(), { ...route(1), generation: 2 }] });
+    const before = next.controller.snapshot();
+    equal(next.controller.observed(old.receipt(1)), denied('stale'));
+    equal(next.controller.activate(old.txnRef), denied('stale'));
+    equal(old.activate(), denied('disposed'));
+    equal(next.controller.snapshot(), before);
+    equal(next.calls, []);
+    equal(old.count('activate'), 0);
+    equal(next.count('activate'), 0);
+  });
+  test('R124', 'Terminal transition prevents future grant', () => {
+    const f = resumeFixture();
+    f.complete();
+    grantSeat(f);
+    ok(f.controller.end(f.txnRef));
+    const before = f.calls.slice();
+    equal(f.controller.context(f.origin(1)), denied('disposed'));
+    equal(f.controller.lease(contextRequest(f)), denied('disposed'));
+    equal(f.controller.observeGrant(expectedGrant(f)), denied('disposed'));
+    equal(f.controller.freshPress(press(f)), denied('disposed'));
+    equal(f.controller.status({ ...f.origin(), ref: commandRef() }), denied('disposed'));
+    equal(f.calls, before);
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.count('fence'), 1);
+  });
+
+  test('R125', 'Property deadline model seed10301', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 5001, max: 210000 }),
+      fc.array(fc.constantFrom(0, 1, 4999, 5000, 10000, 30000, 180000), { minLength: 1, maxLength: 32 }),
+      (ownerLimit, deltas) => {
+        const f = incidentFixture({ ownerDeadline: ownerLimit });
+        const parent = Math.min(ownerLimit, 180000);
+        equal(ok(f.start()).parentDeadline, parent);
+        let at = 0, phase = 'observingSameRoute', fences = 0;
+        for (const delta of deltas) {
+          at += delta;
+          f.env.now = at;
+          const result = f.wake();
+          if (phase === 'ending') equal(result, denied('disposed'));
+          else if (at >= parent) {
+            equal(result, denied('deadline'));
+            phase = 'ending';
+            fences++;
+          } else if (phase === 'observingSameRoute' && at >= 5000) {
+            equal(result, denied('deadline'));
+            phase = 'interrupted';
+          } else equal(result.kind, 'ok');
+          const s = f.controller.snapshot();
+          equal(s.phase, phase);
+          equal(s.parentDeadline, parent);
+          equal(f.count('fence'), fences);
+          equal(f.count('commit'), 0);
+        }
+      },
+    ), { seed: 10301, numRuns: 100 });
+  });
+  test('R126', 'Property custody ordinal model seed10302', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 0, max: 1000 }),
+      fc.integer({ min: 1, max: 1060 }),
+      fc.array(fc.boolean(), { minLength: 1, maxLength: 32 }),
+      (high, existing, matching) => {
+        const original = custody({ highWater: high, nextOrdinal: existing });
+        const f = incidentFixture({ custody: original });
+        ok(f.start());
+        ok(f.same());
+        ok(f.refresh());
+        const next = Math.max(existing, high + 1);
+        let expected = null;
+        for (const match of matching) {
+          const result = f.reconcile(0, match ? high : high + 1);
+          if (!match) equal(result, denied('conflict'));
+          else if (next - high > 32) equal(result, denied('exhausted'));
+          else {
+            equal(result.kind, 'ok');
+            expected = [next, 1];
+          }
+          equal(f.controller.snapshot().nextOrdinals, expected);
+          equal(f.controller.snapshot().custody, original);
+          equal(f.count('commit'), 0);
+        }
+      },
+    ), { seed: 10302, numRuns: 100 });
+  });
+  test('R127', 'Property barrier order model seed10303', () => {
+    const actions = fc.array(fc.integer({ min: 0, max: 11 }), { minLength: 1, maxLength: 32 });
+    fc.assert(fc.property(actions, (steps) => {
+      const f = resumeFixture();
+      // Model: per-seat prefix of offer/apply/prepare/arm/observe.
+      const progress = [0, 0];
+      let armed = false, active = false;
+      for (const action of steps) {
+        let actual, expected;
+        if (action === 10) {
+          actual = f.controller.beginArm(f.txnRef);
+          if (active) expected = 'rejected';
+          else if (armed) expected = 'unchanged';
+          else if (progress.every((v) => v >= 3)) { armed = true; expected = 'ok'; }
+          else expected = 'rejected';
+        } else if (action === 11) {
+          actual = f.activate();
+          if (active) expected = 'unchanged';
+          else if (progress.every((v) => v === 5)) { active = true; expected = 'ok'; }
+          else expected = 'rejected';
+        } else {
+          const i = action % 2, stage = Math.floor(action / 2);
+          const operations = [
+            () => f.controller.stateOffer(f.offer(i)),
+            () => f.controller.applied(f.appliedReceipt(i)),
+            () => f.controller.prepared(f.preparedReceipt(i)),
+            () => f.controller.arm(f.receipt(i)),
+            () => f.controller.observed(f.receipt(i)),
+          ];
+          actual = operations[stage]();
+          if (stage === 3 && active) expected = 'rejected';
+          else if (progress[i] > stage) expected = 'unchanged';
+          else if (progress[i] === stage && (stage < 3 ? !armed : armed && !active)) {
+            progress[i]++;
+            expected = 'ok';
+          } else expected = 'rejected';
+        }
+        equal(actual.kind, expected);
+        const s = f.controller.snapshot();
+        equal(s.phase, active ? 'active' : armed ? 'armed' : 'refreshing');
+        equal(s.slots.map((x) => x.prepared), progress.map((v) => v >= 3));
+        equal(s.slots.map((x) => x.observed), progress.map((v) => v === 5));
+        equal(f.count('activate'), active ? 1 : 0);
+      }
+    }), { seed: 10303, numRuns: 100 });
+  });
+  test('R128', 'Property cleanup once model seed10304', () => {
+    fc.assert(fc.property(
+      fc.array(fc.constantFrom('released', 'pending', 'faulted'), { minLength: 8, maxLength: 8 }),
+      fc.array(fc.integer({ min: 0, max: 7 }), { minLength: 1, maxLength: 32 }),
+      (facts, actions) => {
+        const f = endFixture();
+        const names = ['runnerInput', 'consumers', 'limitedHost', 'limitedGuest', 'full', 'localPair', 'borrowedRoute', 'groupProof'];
+        const dependencies = [[], [0], [1], [1], [0, 1], [2, 3, 4], [], [6]];
+        const expected = Array(8).fill('unrequested');
+        const requested = [];
+        for (let i = 0; i < 8; i++) f.env.releaseFacts[names[i]] = facts[i];
+        ok(f.begin());
+        function closeModel() {
+          for (let i = 0; i < 8; i++) {
+            if (expected[i] !== 'unrequested' || !dependencies[i].every((d) => expected[d] === 'released')) continue;
+            requested.push(names[i]);
+            expected[i] = facts[i];
+          }
+          ok(f.close());
+        }
+        closeModel();
+        for (const i of actions) {
+          if (expected[i] === 'pending' || expected[i] === 'faulted') {
+            f.env.lateFacts[names[i]] = 'released';
+            ok(f.controller.observeRelease(2, names[i]));
+            expected[i] = 'released';
+          } else if (expected[i] === 'released') {
+            equal(f.controller.observeRelease(2, names[i]), unchanged);
+          } else equal(f.controller.observeRelease(2, names[i]), denied('wrongPhase'));
+          closeModel();
+          equal(f.controller.snapshot().cleanup.map((x) => x.status), expected);
+          equal(f.releases(), requested);
+          equal(new Set(f.releases()).size, f.releases().length);
+        }
+      },
+    ), { seed: 10304, numRuns: 100 });
+  });
+
+  check(cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128, 'complete case register');
   return { cases, failures };
 }
