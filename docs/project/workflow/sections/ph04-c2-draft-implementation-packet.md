@@ -45,3 +45,15 @@ P/N/F/T/R labels are local planning groups, not new canonical risk/assertion IDs
 ## 4. Ready boundary
 
 Pending: actual reviewed C2 owner decision and applicable independent review; current consumer closure; exact execution environment and authorization; complete fixture case counts, reviewed anchors and active path lease. No code change from this packet. No new source risk closure. PHY-A09 remains bounded native only; PHY-A10/11 PARTIAL/BLOCKED; Q02/Q03/M02 OPEN. C3 Jolt/work/CCD, TR02 and TR08 remain separate. This draft must not be used to authorize itself or to represent an approved implementation. Next action after reviewed approval: rebaseline, freeze candidate implementation/test packet and execute authorized bounded scope.
+
+## 5. Exact-main static source inventory (actual readback, runtime NOT_RUN)
+
+Recursive Git tree GET at exact baseline `017a647a7964ad77b589b6c04957cc3269b355ac` returned 938 entries, including 792 blobs, truncated=false. Selected every blob beneath engine/src, game/src and apps/client/src with extension ts/tsx/mts/cts/js/mjs/cjs/vue: 139 paths (Engine 12 including generated JS/d.ts, Game 82, Client 45). Fetched all 139 at the exact commit; every returned blob SHA matched the tree, no missing fetches. This denominator is source-file inventory, not compiled module count or complete repository/config/test inventory.
+
+For 127 Game/Client sources, line-based literal scan for @engine, path fragments engine/src and engine/, Rapier/@dimforge and named existing/proposed physics factories/runtime functions and selected world interface names. Two matching paths only:
+- game/src/game/createGame.ts:1 — import { createFixedStep, getNextTick } from '@engine';
+- game/src/game/validateGameConfig.ts:1 — import { createFixedStep } from '@engine'.
+
+No direct literal physics factory/SDK match in this selected Game/Client source scope; both matches are Time consumers via the Engine barrel. Engine root reexports both Time and Physics; therefore even these Time consumers require actual barrel/runtime regression, and absence of direct physics imports does not establish absence of transitive loading. Static Engine import/export line inventory confirmed the public factory uses generated adapter values and authored types; private SDK literal imports in authored adapter and generated JS; qualificationWorld uses generated projection. Re-read private-rapier.mjs lines 116–242: exact six physics values/34 types, two imports in factory (six generated values/eight authored types), explicit return map. Candidate additive changes remain pending, no validator edits.
+
+Limitations: literal source scan is not TypeScript AST/resolver equivalence, dynamic/reflective closure, complete test/config coverage or runtime qualification. Current consumer closure is partially prepared, not PASS; run actual architecture and required consumer checks on authorized candidate. No source/lock/CI changes, no material decision or new implementation lease. All earlier holds and historical failures remain.
