@@ -2,6 +2,7 @@
 // No real network, Game adapter, native teardown or hardware attestation.
 import { interruptSharedRun } from '../../src/match/lifecycle/interruptSharedRun.ts';
 import { createRecoveryController } from '../../src/match/session/recovery/createRecoveryController.ts';
+import { resumeMatch } from '../../src/match/lifecycle/resumeMatch.ts';
 import { endSharedRun } from '../../src/match/lifecycle/endSharedRun.ts';
 import {
   check, equal, frozen, ref, runnerFixture,
@@ -282,4 +283,152 @@ export function incidentFixture(options = {}) {
   return { controller, env, calls, originalRoutes, startRequest, start, newIncident, wake,
     sameRequest, same, transaction, q, retire, handshake, prepare, rebind, refresh,
     reconcile, completeSame, count };
+}
+
+export function resumeFixture(options = {}) {
+  const calls = [];
+  const txnRef = options.txnRef ?? ref(701);
+  const stopped = options.boundary ?? boundary(8, 12);
+  const retained = options.custody ?? custody();
+  const routes = options.routes ?? [route(), route(1)];
+  const profiles = options.profiles ?? [{ kind: 'fullOnly' }, { kind: 'fullOnly' }];
+  const catalog = routes.map((r, i) => ({
+    route: r, previousStateRef: ref(810 + i),
+    previousOrdinal: retained.ledgers[i].publicationOrdinal,
+    profile: profiles[i], previousContextRef: ref(820 + i), previousLeaseRef: ref(830 + i),
+  }));
+  const env = {
+    now: options.now ?? 1000, clockGeneration: 1,
+    gates: {
+      txnRef, boundary: stopped, custody: retained,
+      routeGenerations: routes.map((r) => r.generation),
+      safety: 'conditional', scopesCurrent: true, runner: 'stopped',
+    },
+    offerEligible: [true, true], applyEligible: [true, true],
+    preparedEligible: [true, true], armFacts: ['accepted', 'accepted'],
+    observedEligible: [true, true], activeEligible: [true, true],
+    directEligible: [true, true], grantEligible: [true, true],
+    freshEligible: [true, true], statusEligible: [true, true],
+    activateHook: null,
+  };
+  const seatIndex = (who) => who.seat === 'host' ? 0 : 1;
+  function activationReceipt() {
+    return {
+      boundary: stopped, txnRef, runnerGeneration: 4,
+      clock: { generation: 1, now: env.now }, debtSeconds: 0, exclusive: true,
+    };
+  }
+  const controller = resumeMatch({
+    txnRef, boundary: stopped, custody: retained, recipients: catalog,
+    stoppedRunnerGeneration: 3, clockGeneration: 1,
+    parentDeadline: options.parentDeadline ?? 180000,
+    refreshDeadline: options.refreshDeadline ?? 120000,
+    ownerDeadline: options.ownerDeadline ?? null,
+  }, {
+    readClock() { return { generation: env.clockGeneration, now: env.now }; },
+    readGates() { calls.push(['gates', env.gates.runner]); return env.gates; },
+    verifyOffer(offer) {
+      calls.push(['offer', offer.recipient.seat]);
+      return env.offerEligible[seatIndex(offer.recipient)];
+    },
+    verifyApplied(receipt) {
+      calls.push(['applied', receipt.recipient.seat]);
+      return env.applyEligible[seatIndex(receipt.recipient)];
+    },
+    verifyPrepared(receipt, nextOrdinal) {
+      calls.push(['prepared', receipt.recipient.seat, nextOrdinal]);
+      return env.preparedEligible[seatIndex(receipt.recipient)];
+    },
+    offerArm(receipt) {
+      calls.push(['arm', receipt.recipient.seat]);
+      return { kind: env.armFacts[seatIndex(receipt.recipient)] };
+    },
+    verifyObserved(receipt) {
+      calls.push(['observed', receipt.recipient.seat]);
+      return env.observedEligible[seatIndex(receipt.recipient)];
+    },
+    activate(refValue, at) {
+      calls.push(['activate', refValue, at.completedTick]);
+      if (env.activateHook) return env.activateHook();
+      env.gates = { ...env.gates, runner: 'activated' };
+      return activationReceipt();
+    },
+    verifyActive(who, generation, currentTxn) {
+      calls.push(['active', who.seat, generation, currentTxn]);
+      return env.activeEligible[seatIndex(who)];
+    },
+    issueContext(who) {
+      calls.push(['context', who.seat]);
+      return ref(840 + seatIndex(who));
+    },
+    issueNeutralLease(context) {
+      const i = seatIndex(context.recipient);
+      calls.push(['lease', context.recipient.seat]);
+      if (!env.directEligible[i]) return null;
+      return { ...context, lease: {
+        streamRef: ref(850 + i), leaseRef: ref(860 + i), bindingRevision: 3, revision: 0,
+      } };
+    },
+    verifyGrantObserved(grant) {
+      calls.push(['grantObserved', grant.recipient.seat]);
+      return env.grantEligible[seatIndex(grant.recipient)];
+    },
+    verifyFreshPress(press) {
+      calls.push(['press', press.recipient.seat, press.occurrence]);
+      return env.freshEligible[seatIndex(press.recipient)];
+    },
+    verifyRetainedStatus(who, command) {
+      calls.push(['status', who.seat, command.operationOrdinal]);
+      return env.statusEligible[seatIndex(who)] &&
+        retained.ledgers[seatIndex(who)].terminal.some((entry) =>
+          entry.operationOrdinal === command.operationOrdinal && entry.requestId === command.requestId);
+    },
+    fence() { calls.push(['fence']); return true; },
+  });
+  const origin = (i = 0) => ({
+    recipient: recipient(i), routeGeneration: routes[i].generation, txnRef,
+  });
+  const state = (i = 0) => ({
+    stateRef: ref(870 + i), publicationOrdinal: 5 + i,
+    publicationEpoch: stopped.identity.publicationEpoch, completedTick: stopped.completedTick,
+  });
+  const receipt = (i = 0) => ({ ...origin(i), state: state(i) });
+  const offer = (i = 0) => ({
+    ...receipt(i), profile: profiles[i], actionContextRef: null,
+    commandHighWater: retained.ledgers[i].highWater,
+  });
+  function appliedReceipt(i = 0) {
+    const profile = profiles[i];
+    return { ...receipt(i), evidence: profile.kind === 'fullOnly' ? { kind: 'appliedOnly' } : {
+      kind: 'appliedAndRetained', baselineGeneration: profile.baselineGeneration,
+      targetDigest: profile.targetDigest,
+    } };
+  }
+  const preparedReceipt = (i = 0) => ({ ...receipt(i), requiredReady: true });
+  function applySeat(i) {
+    ok(controller.stateOffer(offer(i)));
+    ok(controller.applied(appliedReceipt(i)));
+  }
+  function prepareSeat(i) {
+    applySeat(i);
+    ok(controller.prepared(preparedReceipt(i)));
+  }
+  function prepareBoth() { prepareSeat(0); prepareSeat(1); }
+  function armBoth() {
+    prepareBoth();
+    ok(controller.beginArm(txnRef));
+    ok(controller.arm(receipt(0)));
+    ok(controller.arm(receipt(1)));
+  }
+  function observeBoth() {
+    armBoth();
+    ok(controller.observed(receipt(0)));
+    ok(controller.observed(receipt(1)));
+  }
+  const activate = () => controller.activate(txnRef);
+  function complete() { observeBoth(); return ok(activate()); }
+  const count = (kind) => calls.filter((entry) => entry[0] === kind).length;
+  return { controller, env, calls, txnRef, stopped, retained, routes, catalog,
+    origin, state, receipt, offer, appliedReceipt, preparedReceipt, applySeat,
+    prepareSeat, prepareBoth, armBoth, observeBoth, activate, activationReceipt, complete, count };
 }
