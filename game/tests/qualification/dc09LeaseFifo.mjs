@@ -34,7 +34,7 @@ export function run() {
     equal(sub.batches, []);
     equal(pendingRoot(f).completedTick, 0);
   });
-  test('F002', 'Active accepted release HOLD', () => {
+  test('F002', 'active accepted release HOLD', () => {
     const f = fifoFixture();
     f.activateDrive();
     const sub = f.listen();
@@ -47,7 +47,7 @@ export function run() {
     equal(pendingRoot(f).completedTick, 1);
     equal(sub.batches, []);
   });
-  test('F003', 'Repeated observation unchanged', () => {
+  test('F003', 'repeated observation unchanged', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     f.accept(neutral(), 2);
@@ -64,7 +64,7 @@ export function run() {
     equal(f.calls, []);
     equal(sub.batches, []);
   });
-  test('F004', 'Active then release normal candidate', () => {
+  test('F004', 'active then release normal candidate', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     f.accept(neutral(), 2);
@@ -75,7 +75,7 @@ export function run() {
     assertBatch(sub.batches[0], 4);
     equal(f.calls, [['step', 1]]);
   });
-  test('F005', 'Release then active normal candidate', () => {
+  test('F005', 'release then active normal candidate', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(neutral(), 1);
     f.accept(held(), 2);
@@ -85,7 +85,7 @@ export function run() {
     expectFacts(sub, 1, [scopedOutcome(1, 'neutralizeHeld'), scopedOutcome(2, 'setHeldLevel')]);
     assertBatch(sub.batches[0], 3);
   });
-  test('F006', 'Remove21 before release changes eligibility', () => {
+  test('F006', 'remove21 before release changes eligibility', () => {
     const f = fifoFixture({ ids: [1] });
     f.dependOnTarget21();
     f.activateDrive();
@@ -109,7 +109,7 @@ export function run() {
     equal(f.observeWithoutAdvance(), [unavailable(1, 2)]);
     f.assertCommitRoot(2, 5, 3, [[1, 3]]);
   });
-  test('F007', 'Release before remove21 final unavailable', () => {
+  test('F007', 'release before remove21 final unavailable', () => {
     const f = fifoFixture({ ids: [1] });
     f.dependOnTarget21();
     f.activateDrive();
@@ -124,7 +124,7 @@ export function run() {
     check(!ownerState(f).construction.parts.some((part) => part.partId === 21), 'remove absent');
     f.assertCommitRoot(2, 5, 3, [[1, 3]]);
   });
-  test('F008', 'Earlier removal does not rewrite retained active level', () => {
+  test('F008', 'earlier removal does not rewrite retained active level', () => {
     const f = fifoFixture({ ids: [1] });
     f.dependOnTarget21();
     f.activateDrive();
@@ -149,7 +149,7 @@ export function run() {
     expectFacts(sub, 1, [scopedOutcome(1, 'setHeldLevel', false)]);
     assertBatch(sub.batches[0], 1);
   });
-  test('F010', 'Boundary revoke old release', () => {
+  test('F010', 'boundary revoke old release', () => {
     const f = fifoFixture();
     f.activateDrive();
     const sub = f.listen();
@@ -160,7 +160,7 @@ export function run() {
     expectFacts(sub, 2, [scopedOutcome(2, 'neutralizeHeld', false, 2)]);
     assertBatch(sub.batches[0], 1);
   });
-  test('F011', 'Boundary rebind old active and release', () => {
+  test('F011', 'boundary rebind old active/release', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     f.accept(neutral(), 2);
@@ -170,7 +170,7 @@ export function run() {
     expectFacts(sub, 1, [scopedOutcome(1, 'setHeldLevel', false), scopedOutcome(2, 'neutralizeHeld', false)]);
     assertBatch(sub.batches[0], 2);
   });
-  test('F012', 'Other actor continues after revoke', () => {
+  test('F012', 'other actor continues after revoke', () => {
     const f = fifoFixture(), first = f.listen(1), second = f.listen(2);
     f.accept(held(), 1);
     f.accept(held(2, brake()), 1);
@@ -182,7 +182,7 @@ export function run() {
     expectFacts(second, 1, [scopedOutcome(1, 'setHeldLevel')]);
     assertBatch(second.batches[0], 2);
   });
-  test('F013', 'Stale release cannot affect replacement', () => {
+  test('F013', 'stale release cannot affect replacement', () => {
     const f = fifoFixture();
     f.activateDrive();
     f.hooks.before = (state) => f.transitionOwner(state, replacementRequest());
@@ -194,7 +194,7 @@ export function run() {
     equal(ownerState(f).control[0], bound(replacement(), coast()));
     equal(pendingRoot(f).pending, []);
   });
-  test('F014', 'Unrelated owner sentinel preserved', () => {
+  test('F014', 'unrelated owner sentinel preserved', () => {
     const f = fifoFixture(), sentinel = f.autonomous, other = ownerState(f).control[1];
     f.accept(held(), 1);
     f.hooks.before = (state) => f.revoke(state);
@@ -205,7 +205,7 @@ export function run() {
     check(f.autonomous === sentinel && frozen(sentinel), 'sentinel changed');
     equal(sentinel, { controllerId: 71, revision: 4, demand: 0.75 });
   });
-  test('F015', 'Unavailable not neutral', () => {
+  test('F015', 'unavailable not neutral', () => {
     const f = fifoFixture();
     f.activateDrive();
     f.hooks.eligibility = () => undefined;
@@ -216,7 +216,7 @@ export function run() {
     });
     equal(f.calls, [['step', 1]]);
   });
-  test('F016', 'Old sampled proof stale after new accepted entry', () => {
+  test('F016', 'old sampled proof stale after new accepted entry', () => {
     const f = fifoFixture(), old = f.game.inspect(), proof = f.observeWithoutAdvance();
     equal(proof[0], neutralSample());
     f.accept(held(), 1);
@@ -248,7 +248,7 @@ export function run() {
     equal(ownerLevel(f), coast());
     f.assertCommitRoot(1, 5, 4, [[1, 4]]);
   });
-  test('F018', 'Reserve saturated rejected release', () => {
+  test('F018', 'reserve saturated rejected release', () => {
     const f = fifoFixture({ ids: [1] });
     for (let i = 1; i <= 4; i++) f.accept(neutral(), i);
     const before = f.game.inspect();
@@ -259,7 +259,7 @@ export function run() {
     equal(pendingRoot(f).pending.length, 4);
     equal(f.calls, []);
   });
-  test('F019', 'Coast setHeldLevel ordinary budget', () => {
+  test('F019', 'coast setHeldLevel ordinary budget', () => {
     const f = fifoFixture({ ids: [1] });
     f.accept(held(), 1);
     f.accept(held(1, drive(-1)), 2);
@@ -271,7 +271,7 @@ export function run() {
     f.step();
     equal(ownerLevel(f), coast());
   });
-  test('F020', 'Interleaved two actors FIFO', () => {
+  test('F020', 'interleaved two actors FIFO', () => {
     const f = fifoFixture();
     f.accept(held(), 1);
     f.accept(held(2, brake()), 1);
@@ -285,7 +285,7 @@ export function run() {
     f.step();
     f.assertCommitRoot(1, 4, 3, [[1, 2], [2, 1]]);
   });
-  test('F021', 'Pause with accepted active', () => {
+  test('F021', 'pause with accepted active', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     check(f.game.pause(), 'pause failed');
@@ -294,7 +294,7 @@ export function run() {
     equal(f.calls, []);
     equal(sub.batches, []);
   });
-  test('F022', 'Pause with accepted release', () => {
+  test('F022', 'pause with accepted release', () => {
     const f = fifoFixture();
     f.activateDrive();
     const sub = f.listen();
@@ -305,7 +305,7 @@ export function run() {
     equal(f.calls, [['step', 1]]);
     equal(sub.batches, []);
   });
-  test('F023', 'Paused new admission denied', () => {
+  test('F023', 'paused new admission denied', () => {
     const f = fifoFixture(), token = f.token();
     f.accept(held(), 1);
     check(f.game.pause(), 'pause failed');
@@ -319,7 +319,7 @@ export function run() {
     f.assertPaused(0, 1);
     equal(f.calls, []);
   });
-  test('F024', 'No hidden resume or step', () => {
+  test('F024', 'no hidden resume or step', () => {
     const f = fifoFixture();
     f.activateDrive();
     const sub = f.listen();
@@ -351,7 +351,7 @@ export function run() {
     equal(sub.batches, []);
     equal(f.calls, [['step', 1], ['prepare']]);
   });
-  test('F026', 'Actual permitted commit retires once', () => {
+  test('F026', 'actual permitted commit retires once', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     const old = pendingRoot(f);
@@ -365,7 +365,7 @@ export function run() {
     equal(ownerLevel(f), drive());
     equal(f.trace.filter((entry) => entry[0] === 'resultScope'), [['resultScope', 1, 'setHeldLevel']]);
   });
-  test('F027', 'Scoped terminal result exact order', () => {
+  test('F027', 'scoped terminal result exact order', () => {
     const f = fifoFixture(), first = f.listen(1), second = f.listen(2);
     f.accept(held(), 1);
     f.accept(held(2, brake()), 1);
@@ -380,7 +380,7 @@ export function run() {
     equal(first.batches[0].items[1].fact.level, drive());
     equal(first.batches[0].items[3].fact.level, coast());
   });
-  test('F028', 'Precommit owner throw no terminal', () => {
+  test('F028', 'precommit owner throw no terminal', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     f.accept(neutral(), 2);
@@ -394,7 +394,7 @@ export function run() {
     f.unchanged(before);
     equal(pendingRoot(f).completedTick, 0);
   });
-  test('F029', 'Malformed owner transition faults', () => {
+  test('F029', 'malformed owner transition faults', () => {
     const f = fifoFixture(), sub = f.listen();
     f.accept(held(), 1);
     f.hooks.after = (state) => freeze({ ...state, control: [unbound(1, 0), bound(b(), coast())] });
@@ -404,7 +404,7 @@ export function run() {
     equal(f.game.getStatus(), 'faulted');
     equal(sub.batches, []);
   });
-  test('F030', 'Postcommit observer throw retains completion', () => {
+  test('F030', 'postcommit observer throw retains completion', () => {
     const f = fifoFixture(), observed = [];
     f.listen(1, () => {
       observed.push(f.game.inspect());
@@ -423,7 +423,7 @@ export function run() {
     equal(f.calls, [['step', 1]]);
     equal(ownerLevel(f), drive());
   });
-  test('F031', 'Observer reentrant mutation denied', () => {
+  test('F031', 'observer reentrant mutation denied', () => {
     const f = fifoFixture(), token = f.token();
     let seen;
     f.listen(1, () => {
@@ -438,7 +438,7 @@ export function run() {
     equal(ownerLevel(f), drive());
     equal(f.game.getStatus(), 'ready');
   });
-  test('F032', 'Immutable roots and independent instances', () => {
+  test('F032', 'immutable roots and independent instances', () => {
     const first = fifoFixture(), second = fifoFixture(), input = held();
     first.accept(input, 1);
     const old = first.game.inspect();
