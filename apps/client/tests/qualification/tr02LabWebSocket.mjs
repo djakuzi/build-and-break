@@ -27,12 +27,10 @@ function validClose(payload) {
   if (payload.length === 0) return true;
   if (payload.length === 1) return false;
   const code = payload.readUInt16BE();
-  if (
-    !(
-      (code >= 1000 && code <= 1014 && ![1004, 1005, 1006].includes(code)) ||
-      (code >= 3000 && code <= 4999)
-    )
-  )
+  if (!(
+    (code >= 1000 && code <= 1014 && ![1004, 1005, 1006].includes(code)) ||
+    (code >= 3000 && code <= 4999)
+  ))
     return false;
   decoder.decode(payload.subarray(2));
   return true;

@@ -117,12 +117,25 @@ test('W17 actual loopback upgrade, split message, pong and close', { timeout: 50
   assert.deepEqual(lease.snapshot(), { sockets: 0, rejected: 0, protocolErrors: 0 });
 });
 
-function request(port, path = '/relay', origin = 'http://127.0.0.1:' + port, version = '13', key = 'dGhlIHNhbXBsZSBub25jZQ==') {
+function request(
+  port,
+  path = '/relay',
+  origin = 'http://127.0.0.1:' + port,
+  version = '13',
+  key = 'dGhlIHNhbXBsZSBub25jZQ==',
+) {
   return (
-    'GET ' + path + ' HTTP/1.1\r\nHost: 127.0.0.1:' + port +
-    '\r\nOrigin: ' + origin +
-    '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: ' + version +
-    '\r\nSec-WebSocket-Key: ' + key + '\r\n\r\n'
+    'GET ' +
+    path +
+    ' HTTP/1.1\r\nHost: 127.0.0.1:' +
+    port +
+    '\r\nOrigin: ' +
+    origin +
+    '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: ' +
+    version +
+    '\r\nSec-WebSocket-Key: ' +
+    key +
+    '\r\n\r\n'
   );
 }
 
@@ -133,7 +146,11 @@ async function withFixture(run) {
   const port = server.address().port;
   const messages = [];
   let disconnected = 0;
-  const lease = attachLabWebSocket(server, (_peer, text) => messages.push(text), () => disconnected++);
+  const lease = attachLabWebSocket(
+    server,
+    (_peer, text) => messages.push(text),
+    () => disconnected++,
+  );
   const clients = [];
   async function open(wire = request(port)) {
     const socket = connect(port, '127.0.0.1');
@@ -179,20 +196,24 @@ for (const [name, wire] of invalidUpgrades) {
   });
 }
 
-test('W22 third connection rejected without evicting current peers', { timeout: 5000 }, async () => {
-  await withFixture(async ({ lease, open, messages, disconnected }) => {
-    const first = await open();
-    const second = await open();
-    assert.match(first.header, /^HTTP\/1\.1 101 /);
-    assert.match(second.header, /^HTTP\/1\.1 101 /);
-    const third = await open();
-    await third.closed;
-    assert.match(third.header, /^HTTP\/1\.1 400 /);
-    assert.deepEqual(lease.snapshot(), { sockets: 2, rejected: 1, protocolErrors: 0 });
-    assert.equal(disconnected(), 0);
-    assert.deepEqual(messages, []);
-  });
-});
+test(
+  'W22 third connection rejected without evicting current peers',
+  { timeout: 5000 },
+  async () => {
+    await withFixture(async ({ lease, open, messages, disconnected }) => {
+      const first = await open();
+      const second = await open();
+      assert.match(first.header, /^HTTP\/1\.1 101 /);
+      assert.match(second.header, /^HTTP\/1\.1 101 /);
+      const third = await open();
+      await third.closed;
+      assert.match(third.header, /^HTTP\/1\.1 400 /);
+      assert.deepEqual(lease.snapshot(), { sockets: 2, rejected: 1, protocolErrors: 0 });
+      assert.equal(disconnected(), 0);
+      assert.deepEqual(messages, []);
+    });
+  },
+);
 
 test('W23 malformed wire frame closes without text delivery', { timeout: 5000 }, async () => {
   await withFixture(async ({ lease, open, messages }) => {
@@ -206,19 +227,23 @@ test('W23 malformed wire frame closes without text delivery', { timeout: 5000 },
   });
 });
 
-test('W24 stop awaits both socket closes and rejects further upgrade', { timeout: 5000 }, async () => {
-  await withFixture(async ({ lease, open, disconnected }) => {
-    const first = await open();
-    const second = await open();
-    const stopped = lease.stop();
-    assert.equal(lease.stop(), stopped);
-    await stopped;
-    await Promise.all([first.closed, second.closed]);
-    assert.equal(disconnected(), 2);
-    assert.equal(lease.snapshot().sockets, 0);
-    const late = await open();
-    await late.closed;
-    assert.match(late.header, /^HTTP\/1\.1 400 /);
-    assert.deepEqual(lease.snapshot(), { sockets: 0, rejected: 1, protocolErrors: 0 });
-  });
-});
+test(
+  'W24 stop awaits both socket closes and rejects further upgrade',
+  { timeout: 5000 },
+  async () => {
+    await withFixture(async ({ lease, open, disconnected }) => {
+      const first = await open();
+      const second = await open();
+      const stopped = lease.stop();
+      assert.equal(lease.stop(), stopped);
+      await stopped;
+      await Promise.all([first.closed, second.closed]);
+      assert.equal(disconnected(), 2);
+      assert.equal(lease.snapshot().sockets, 0);
+      const late = await open();
+      await late.closed;
+      assert.match(late.header, /^HTTP\/1\.1 400 /);
+      assert.deepEqual(lease.snapshot(), { sockets: 0, rejected: 1, protocolErrors: 0 });
+    });
+  },
+);
