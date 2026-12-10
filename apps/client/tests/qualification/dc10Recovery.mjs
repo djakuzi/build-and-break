@@ -1,10 +1,11 @@
-// DC10.6G — oracle packets R001–R080. Remaining frozen cases follow
+// DC10.6G — oracle packets R001–R112. Remaining frozen cases follow
 // in the same suite before hosted qualification; never claim partial denominator PASS.
 import {
   check, equal, frozen, ref, ok, denied, unchanged, recipient, identity, known,
   unavailable, safety, custody, pending, accepted, committed, noResult, unknown,
   interruptFixture, endFixture, cleanupOrder,
   incidentFixture, route, boundary, commandRef, MAX, ledgerFixture,
+  resumeFixture, runnerFixture,
 } from './dc10RecoveryFixture.mjs';
 
 export function run() {
@@ -917,7 +918,381 @@ export function run() {
     equal(actual.calls.length, 1);
   });
 
-  // Next packet appends R081–R128 before any host run.
-  check(cases.length === 80 && new Set(cases.map((item) => item.id)).size === 80, 'partial case register');
+
+  test('R081', 'Both scoped state tuples exact', () => {
+    const f = resumeFixture();
+    f.prepareBoth();
+    const s = f.controller.snapshot();
+    equal(s.slots.map((x) => x.offer.state), [
+      { stateRef: ref(870), publicationOrdinal: 5, publicationEpoch: 1, completedTick: 8 },
+      { stateRef: ref(871), publicationOrdinal: 6, publicationEpoch: 1, completedTick: 8 },
+    ]);
+    equal(s.slots.map((x) => x.prepared), [true, true]);
+    equal(s.slots.map((x) => x.recipient), [recipient(), recipient(1)]);
+    equal(s.phase, 'refreshing');
+    check(frozen(s), 'mutable barrier evidence');
+    equal(f.count('activate'), 0);
+  });
+  test('R082', 'Wrong recipient state ACK denied', () => {
+    const f = resumeFixture();
+    ok(f.controller.stateOffer(f.offer(0)));
+    ok(f.controller.stateOffer(f.offer(1)));
+    const before = f.calls.slice();
+    equal(f.controller.applied({ ...f.appliedReceipt(0), recipient: recipient(1) }), denied('wrongPhase'));
+    equal(f.controller.snapshot().slots.map((x) => x.applied), [null, null]);
+    equal(f.calls, before);
+    equal(f.count('activate'), 0);
+  });
+  test('R083', 'Stale publication ordinal denied', () => {
+    const f = resumeFixture();
+    for (const ordinal of [3, 4]) {
+      equal(f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), publicationOrdinal: ordinal } }),
+        denied('notEligible'));
+    }
+    equal(f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), stateRef: ref(810) } }),
+      denied('notEligible'));
+    equal(f.calls, []);
+    equal(f.controller.snapshot().slots[0].offer, null);
+  });
+  test('R084', 'Wrong stopped tick or epoch denied', () => {
+    const f = resumeFixture();
+    for (const patch of [{ completedTick: 7 }, { completedTick: 9 }, { publicationEpoch: 2 }]) {
+      equal(f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), ...patch } }),
+        denied('notEligible'));
+    }
+    equal(f.calls, []);
+    equal(f.controller.snapshot().slots[0].offer, null);
+  });
+  test('R085', 'Recovery context unavailable', () => {
+    const f = resumeFixture();
+    equal(f.controller.stateOffer({ ...f.offer(), actionContextRef: ref(840) }), denied('invalidInput'));
+    equal(f.controller.context(f.origin()), denied('wrongPhase'));
+    equal(f.calls, []);
+    const s = ok(f.controller.stateOffer(f.offer()));
+    equal(s.slots[0].offer.actionContextRef, null);
+    equal(s.slots[0].grant, null);
+    equal(f.count('context'), 0);
+  });
+  test('R086', 'Full only apply receipt valid', () => {
+    const f = resumeFixture();
+    ok(f.controller.stateOffer(f.offer()));
+    equal(f.controller.applied({ ...f.receipt(), evidence: {
+      kind: 'appliedAndRetained', baselineGeneration: 1, targetDigest: 'digest-a',
+    } }), denied('notEligible'));
+    equal(f.count('applied'), 0);
+    const s = ok(f.controller.applied(f.appliedReceipt()));
+    equal(s.slots[0].applied.evidence, { kind: 'appliedOnly' });
+    equal(s.slots[0].prepared, false);
+    equal(f.count('applied'), 1);
+  });
+  test('R087', 'Delta pin missing blocks readiness', () => {
+    const f = resumeFixture({ profiles: [
+      { kind: 'deltaReset', baselineGeneration: 3, targetDigest: 'digest-a' }, { kind: 'fullOnly' },
+    ] });
+    ok(f.controller.stateOffer(f.offer()));
+    equal(f.controller.applied({ ...f.receipt(), evidence: { kind: 'appliedOnly' } }), denied('notEligible'));
+    equal(f.controller.prepared(f.preparedReceipt()), denied('wrongPhase'));
+    equal(f.controller.snapshot().slots[0].applied, null);
+    equal(f.count('applied'), 0);
+    equal(f.count('prepared'), 0);
+  });
+  test('R088', 'Delta exact generation digest required', () => {
+    const f = resumeFixture({ profiles: [
+      { kind: 'deltaReset', baselineGeneration: 3, targetDigest: 'digest-a' },
+      { kind: 'deltaReset', baselineGeneration: 1, targetDigest: 'digest-b' },
+    ] });
+    ok(f.controller.stateOffer(f.offer()));
+    for (const patch of [{ baselineGeneration: 2 }, { targetDigest: 'wrong' }]) {
+      const receipt = f.appliedReceipt();
+      equal(f.controller.applied({ ...receipt, evidence: { ...receipt.evidence, ...patch } }),
+        denied('notEligible'));
+    }
+    equal(f.count('applied'), 0);
+    ok(f.controller.applied(f.appliedReceipt()));
+    ok(f.controller.prepared(f.preparedReceipt()));
+    f.prepareSeat(1);
+    equal(f.controller.snapshot().slots.map((x) => x.applied.evidence), [
+      { kind: 'appliedAndRetained', baselineGeneration: 3, targetDigest: 'digest-a' },
+      { kind: 'appliedAndRetained', baselineGeneration: 1, targetDigest: 'digest-b' },
+    ]);
+  });
+  test('R089', 'Apply alone not consumer ready', () => {
+    const f = resumeFixture();
+    f.applySeat(0);
+    f.env.preparedEligible[0] = false;
+    equal(f.controller.prepared(f.preparedReceipt()), denied('notEligible'));
+    equal(f.controller.snapshot().slots[0].prepared, false);
+    equal(f.controller.beginArm(f.txnRef), denied('wrongPhase'));
+    f.env.preparedEligible[0] = true;
+    equal(ok(f.controller.prepared(f.preparedReceipt())).slots[0].prepared, true);
+    equal(f.count('activate'), 0);
+  });
+  test('R090', 'Ordinal contradiction blocks prepared', () => {
+    const f = resumeFixture({ custody: custody({ highWater: 7, nextOrdinal: 40 }) });
+    equal(f.controller.stateOffer({ ...f.offer(), commandHighWater: 6 }), denied('notEligible'));
+    f.applySeat(0);
+    equal(f.controller.prepared(f.preparedReceipt()), denied('exhausted'));
+    equal(f.controller.snapshot().slots[0].nextOrdinal, null);
+    equal(f.controller.snapshot().custody.ledgers[0].highWater, 7);
+    equal(f.count('prepared'), 0);
+  });
+  test('R091', 'One prepared cannot arm', () => {
+    const f = resumeFixture();
+    f.prepareSeat(0);
+    equal(f.controller.beginArm(f.txnRef), denied('wrongPhase'));
+    equal(f.controller.arm(f.receipt()), denied('wrongPhase'));
+    equal(f.controller.snapshot().slots.map((x) => x.prepared), [true, false]);
+    equal(f.count('arm'), 0);
+  });
+  test('R092', 'Both prepared arm eligible', () => {
+    const f = resumeFixture();
+    f.prepareBoth();
+    const s = ok(f.controller.beginArm(f.txnRef));
+    equal(s.phase, 'armed');
+    equal(s.deadline, 16000);
+    equal(s.slots.map((x) => x.arm), ['none', 'none']);
+    ok(f.controller.arm(f.receipt()));
+    ok(f.controller.arm(f.receipt(1)));
+    equal(f.calls.filter((x) => x[0] === 'arm'), [['arm', 'host'], ['arm', 'guest']]);
+    equal(f.controller.snapshot().slots.map((x) => x.observed), [false, false]);
+    equal(f.count('activate'), 0);
+  });
+  test('R093', 'Wrong arm tuple denied', () => {
+    const f = resumeFixture();
+    f.prepareBoth();
+    ok(f.controller.beginArm(f.txnRef));
+    const before = f.calls.slice();
+    equal(f.controller.arm({ ...f.receipt(), state: f.state(1) }), denied('wrongPhase'));
+    equal(f.controller.arm({ ...f.receipt(), txnRef: ref(999) }), denied('stale'));
+    equal(f.calls, before);
+    equal(f.controller.snapshot().slots.map((x) => x.arm), ['none', 'none']);
+  });
+  test('R094', 'Early observed before offer denied', () => {
+    const f = resumeFixture();
+    f.prepareBoth();
+    ok(f.controller.beginArm(f.txnRef));
+    ok(f.controller.arm(f.receipt(0)));
+    equal(f.controller.observed(f.receipt(1)), denied('wrongPhase'));
+    equal(f.controller.snapshot().slots.map((x) => x.observed), [false, false]);
+    equal(f.count('observed'), 0);
+  });
+  test('R095', 'Duplicate observation not second slot', () => {
+    const f = resumeFixture();
+    f.armBoth();
+    ok(f.controller.observed(f.receipt()));
+    const before = f.calls.slice();
+    equal(f.controller.observed(f.receipt()), unchanged);
+    equal(f.calls, before);
+    equal(f.controller.snapshot().slots.map((x) => x.observed), [true, false]);
+    equal(f.activate(), denied('wrongPhase'));
+    equal(f.count('activate'), 0);
+  });
+  test('R096', 'Conflicting observation faults', () => {
+    const f = resumeFixture();
+    f.armBoth();
+    ok(f.controller.observed(f.receipt()));
+    equal(f.controller.observed({ ...f.receipt(), state: f.state(1) }), { kind: 'faulted', reason: 'conflict' });
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.controller.snapshot().slots.map((x) => x.observed), [true, false]);
+    equal(f.count('fence'), 1);
+    equal(f.count('activate'), 0);
+  });
+  test('R097', 'Partial arm no activation', () => {
+    const f = resumeFixture();
+    f.prepareBoth();
+    ok(f.controller.beginArm(f.txnRef));
+    ok(f.controller.arm(f.receipt()));
+    f.env.armFacts[1] = 'unknown';
+    equal(f.controller.arm(f.receipt(1)), denied('ownerUnavailable'));
+    equal(f.controller.snapshot().slots.map((x) => x.arm), ['offered', 'unknown']);
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.activate(), denied('disposed'));
+    equal(f.count('activate'), 0);
+    equal(f.count('fence'), 1);
+  });
+  test('R098', 'One observed no activation', () => {
+    const f = resumeFixture();
+    f.armBoth();
+    ok(f.controller.observed(f.receipt(1)));
+    equal(f.activate(), denied('wrongPhase'));
+    equal(f.controller.snapshot().activationAttempted, false);
+    equal(f.controller.snapshot().slots.map((x) => x.observed), [false, true]);
+    equal(f.count('activate'), 0);
+  });
+  test('R099', 'Both observed final recheck', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    const before = f.calls.length;
+    equal(ok(f.activate()).phase, 'active');
+    equal(f.calls.slice(before), [
+      ['gates', 'stopped'], ['activate', ref(701), 8], ['gates', 'activated'],
+    ]);
+    equal(f.count('activate'), 1);
+  });
+  test('R100', 'Refresh deadline equality blocks', () => {
+    const f = resumeFixture({ refreshDeadline: 2000 });
+    f.env.now = 1999;
+    f.prepareSeat(0);
+    f.env.now = 2000;
+    equal(f.controller.stateOffer(f.offer(1)), denied('deadline'));
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.controller.snapshot().slots[1].offer, null);
+    equal(f.count('activate'), 0);
+    equal(f.count('fence'), 1);
+  });
+  test('R101', 'Arm deadline clipped by parent', () => {
+    const f = resumeFixture({ parentDeadline: 5000, refreshDeadline: 4000 });
+    f.prepareBoth();
+    f.env.now = 3500;
+    equal(ok(f.controller.beginArm(f.txnRef)).deadline, 5000);
+    f.env.now = 4999;
+    ok(f.controller.arm(f.receipt()));
+    equal(f.controller.beginArm(f.txnRef), unchanged);
+    f.env.now = 5000;
+    equal(f.controller.arm(f.receipt(1)), denied('deadline'));
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.count('activate'), 0);
+  });
+  test('R102', 'Safety changes after prepared', () => {
+    const f = resumeFixture();
+    f.prepareBoth();
+    f.env.gates.safety = 'hold';
+    equal(f.controller.beginArm(f.txnRef), { kind: 'held', reason: 'safety' });
+    equal(f.controller.snapshot().phase, 'refreshing');
+    f.env.gates.safety = 'end';
+    equal(f.controller.beginArm(f.txnRef), denied('notEligible'));
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.count('arm'), 0);
+    equal(f.count('activate'), 0);
+  });
+  test('R103', 'Boundary changes before activation', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.gates.boundary = boundary(8, 13);
+    equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
+    equal(f.controller.snapshot().boundary, boundary(8, 12));
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.count('activate'), 0);
+    equal(f.count('fence'), 1);
+  });
+  test('R104', 'Scope revoked before activation', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.gates.scopesCurrent = false;
+    equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.controller.snapshot().activation, null);
+    equal(f.count('activate'), 0);
+  });
+  test('R105', 'Exclusive activation once unchanged tick', () => {
+    const original = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [accepted()]);
+    const f = resumeFixture({ custody: original });
+    const s = f.complete();
+    equal(s.activation, {
+      boundary: boundary(8, 12), txnRef: ref(701), runnerGeneration: 4,
+      clock: { generation: 1, now: 1000 }, debtSeconds: 0, exclusive: true,
+    });
+    equal(s.custody, original);
+    equal(s.boundary, boundary(8, 12));
+    equal(s.phase, 'active');
+    check(frozen(s.activation), 'mutable activation receipt');
+    equal(f.activate(), unchanged);
+    equal(f.count('activate'), 1);
+  });
+  test('R106', 'Activation requires zero debt', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.activateHook = () => ({ ...f.activationReceipt(), debtSeconds: 0.001 });
+    equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
+    equal(f.controller.snapshot().activation, null);
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.count('activate'), 1);
+    equal(f.count('fence'), 1);
+  });
+  test('R107', 'Wrong fresh generation denied', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.activateHook = () => ({ ...f.activationReceipt(), runnerGeneration: 3 });
+    equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
+    equal(f.controller.snapshot().activation, null);
+    equal(f.count('activate'), 1);
+  });
+  test('R108', 'Unknown activation no retry', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.activateHook = () => { throw new Error('injected unknown activation'); };
+    equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
+    equal(f.controller.snapshot().activationAttempted, true);
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.activate(), denied('disposed'));
+    equal(f.count('activate'), 1);
+    equal(f.count('fence'), 1);
+  });
+  test('R109', 'Reentrant end during activation', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.activateHook = () => {
+      equal(f.controller.snapshot().phase, 'activating');
+      equal(f.controller.end(f.txnRef), denied('busy'));
+      return f.activationReceipt();
+    };
+    equal(f.activate(), denied('disposed'));
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.controller.snapshot().activation, f.activationReceipt());
+    equal(f.count('activate'), 1);
+    equal(f.count('fence'), 1);
+    equal(f.controller.context(f.origin()), denied('disposed'));
+  });
+  test('R110', 'Postcallback safety recheck fails', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.activateHook = () => {
+      f.env.gates = { ...f.env.gates, runner: 'activated', safety: 'end' };
+      return f.activationReceipt();
+    };
+    equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
+    equal(f.controller.snapshot().phase, 'ending');
+    equal(f.controller.snapshot().activation, f.activationReceipt());
+    equal(f.count('activate'), 1);
+    equal(f.count('fence'), 1);
+  });
+  test('R111', 'No preactivation step or submit', () => {
+    const actual = runnerFixture();
+    actual.activate();
+    equal(actual.runner.stop(1), { kind: 'ok', effect: 'stopped' });
+    const f = resumeFixture();
+    f.observeBoth();
+    equal(f.controller.context(f.origin()), denied('wrongPhase'));
+    equal(f.controller.status({ ...f.origin(), ref: commandRef() }), denied('wrongPhase'));
+    equal(f.count('context'), 0);
+    equal(f.count('lease'), 0);
+    equal(f.count('status'), 0);
+    equal(f.count('activate'), 0);
+    equal(actual.stepCalls, []);
+    equal(actual.count('admit'), 0);
+    equal(actual.runner.snapshot().status, 'interrupted');
+    equal(f.controller.snapshot().boundary, boundary(8, 12));
+  });
+  test('R112', 'No elapsed catchup after activation', () => {
+    const f = resumeFixture();
+    f.observeBoth();
+    f.env.now = 15000;
+    const s = ok(f.activate());
+    equal(s.activation.clock, { generation: 1, now: 15000 });
+    equal(s.activation.debtSeconds, 0);
+    equal(s.boundary, boundary(8, 12));
+    // Independent actual DC09 runner clock-origin control. This is not a
+    // replacement Runner adapter or proof of a real live resumed Full.
+    const actual = runnerFixture({ now: 15000 });
+    actual.activate();
+    actual.pump(15016);
+    equal(actual.stepCalls, []);
+    actual.pump(15017);
+    equal(actual.stepCalls, [1]);
+    equal(actual.runner.snapshot().accumulator.completedSteps, 1);
+  });
+
+  // Next packet appends R113–R128 before any host run.
+  check(cases.length === 112 && new Set(cases.map((item) => item.id)).size === 112, 'partial case register');
   return { cases, failures };
 }
