@@ -1,0 +1,79 @@
+name: TR02 Linux adapter standalone qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-linux-adapter-hosted-verification-v2
+    paths:
+      - .github/workflows/tr02-linux-adapter-qualification.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 74793c824798ae9282d61ee3ad4967bcd8493b4d
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact 45 synthetic and eight owned Linux adapter cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "74793c824798ae9282d61ee3ad4967bcd8493b4d"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --test --test-concurrency=1 --test-reporter=tap apps/client/tests/qualification/tr02LabIsolation.test.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.test.mjs | tee "$scratch/descriptor.tap"
+          python3 - "$scratch/descriptor.tap" <<'PY'
+          import json,re,sys
+          s=open(sys.argv[1]).read()
+          expected=["C%02d"%i for i in range(1,21)]+["D%02d"%i for i in range(1,26)]
+          actual=re.findall(r"^ok \d+ - ([CD]\d\d) ",s,re.M)
+          assert actual==expected,(actual,expected)
+          assert re.search(r"^# tests 45$",s,re.M)
+          assert re.search(r"^# pass 45$",s,re.M)
+          assert re.search(r"^# fail 0$",s,re.M)
+          assert re.search(r"^# skipped 0$",s,re.M) and re.search(r"^# todo 0$",s,re.M)
+          print("TR02_COLLECTOR_PASS "+json.dumps({"cases":45,"snapshotCases":25,"collectorCases":20,"kernelEvidence":False,"ids":actual,"sdkImport":False,"networkTests":False}))
+          PY
+          python3 -I -S - <<'PY' | tee "$scratch/linux.tap"
+          import os,resource,shutil
+          node=shutil.which("node")
+          assert node
+          resource.setrlimit(resource.RLIMIT_NOFILE,(2048,2048))
+          assert resource.getrlimit(resource.RLIMIT_NOFILE)==(2048,2048)
+          os.execve(node,[node,"--test","--test-concurrency=1","--test-reporter=tap","apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.test.mjs"],{"PATH":os.environ["PATH"],"LANG":"C"})
+          PY
+          python3 - "$scratch/linux.tap" <<'PY'
+          import json,re,sys
+          s=open(sys.argv[1]).read()
+          expected=["L%02d"%i for i in range(1,9)]
+          actual=re.findall(r"^ok \d+ - (L\d\d) ",s,re.M)
+          assert actual==expected
+          for label,count in (("tests",8),("pass",8),("fail",0),("skipped",0),("todo",0)):
+              assert re.search(r"^# "+label+" "+str(count)+r"$",s,re.M)
+          print("TR02_LINUX_ADAPTER_PASS "+json.dumps({"cases":8,"ids":actual,"retainedSyntheticCases":45,"fullCollectorL09":"NOT_RUN","runtimeAdmission":False,"browser":False,"sdk":False,"networkTests":False}))
+          PY
+          node node_modules/eslint/bin/eslint.js apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabIsolation.test.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.test.mjs apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.mjs apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.test.mjs --max-warnings 0
+          echo TR02_LINUX_ADAPTER_LINT_PASS
+          if ! node node_modules/prettier/bin/prettier.cjs --check apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabIsolation.test.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.test.mjs apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.mjs apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.test.mjs; then
+            for file in apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabIsolation.test.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.mjs apps/client/tests/qualification/tr02LabDescriptorCollector.test.mjs apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.mjs apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.test.mjs; do
+              node node_modules/prettier/bin/prettier.cjs "$file" > "$scratch/formatted.mjs"
+              diff -u "$file" "$scratch/formatted.mjs" || true
+            done
+            exit 1
+          fi
+          echo TR02_LINUX_ADAPTER_FORMAT_PASS
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_LINUX_ADAPTER_CLEAN_PASS
