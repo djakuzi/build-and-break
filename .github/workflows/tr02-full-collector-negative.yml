@@ -1,0 +1,325 @@
+name: TR02 full collector negative integration L09 (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-full-collector-negative-v1
+    paths:
+      - .github/workflows/tr02-full-collector-negative.yml
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 9dc378f7e3c933fa6fe212f67e5df60e819222d6
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Independent manifest and exact first unsupported descriptor
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9dc378f7e3c933fa6fe212f67e5df60e819222d6"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          cat > "$scratch/diagnostic.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import {openSync,closeSync,readSync,fstatSync,statSync,readlinkSync,constants} from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          const source=process.argv[2];
+          const {createLinuxDescriptorObservationAdapter}=await import(pathToFileURL(source+'/apps/client/tests/qualification/tr02LabLinuxDescriptorAdapter.mjs').href);
+          const {collectDescriptorSnapshot}=await import(pathToFileURL(source+'/apps/client/tests/qualification/tr02LabDescriptorCollector.mjs').href);
+          function bounded(path){
+            const fd=openSync(path,'r');
+            try{
+              const buf=Buffer.alloc(16385);
+              let n=0;
+              while(n<buf.length){
+                const got=readSync(fd,buf,n,buf.length-n,null);
+                if(!got)break;
+                n+=got;
+              }
+              assert(n<=16384);
+              assert(buf.subarray(0,n).every(x=>x===9||x===10||(x>=32&&x<=126)));
+              return buf.subarray(0,n).toString('ascii');
+            }finally{closeSync(fd);}
+          }
+          function identity(fd){
+            const st=fstatSync(fd,{bigint:true});
+            const info=bounded('/proc/self/fdinfo/'+fd);
+            const fields={};
+            for(const line of info.split('\n')){
+              if(!line)continue;
+              const m=/^(pos|flags|mnt_id|ino):[ \t]*([0-9]+)$/.exec(line);
+              assert(m&&!Object.hasOwn(fields,m[1]));
+              fields[m[1]]=m[2];
+            }
+            assert.equal(Object.keys(fields).length,4);
+            assert.equal(fields.ino,String(st.ino));
+            assert(/^[1-9][0-9]*$/.test(fields.mnt_id));
+            assert(/^0[0-7]+$/.test(fields.flags));
+            const flags=BigInt('0o'+fields.flags);
+            assert((flags&0o10000000n)===0n);
+            return {st,id:{device:String(st.dev),inode:String(st.ino),mount:fields.mnt_id},access:Number(flags&3n)};
+          }
+          function sameStat(a,b){
+            return a.dev===b.dev&&a.ino===b.ino&&a.mode===b.mode&&a.rdev===b.rdev;
+          }
+          function reference(path,kind,procPath){
+            const fd=openSync(path,constants.O_RDONLY|constants.O_CLOEXEC|(kind==='directory'?constants.O_DIRECTORY:0));
+            let x;
+            try{
+              x=identity(fd);
+              assert.equal(x.access,0);
+              assert(sameStat(x.st,statSync(path,{bigint:true})));
+              if(kind==='directory'){
+                assert(x.st.isDirectory());
+                assert(sameStat(x.st,statSync(procPath,{bigint:true})));
+              }else{
+                assert(x.st.isCharacterDevice()&&x.st.rdev===259n);
+                assert.equal(readlinkSync('/proc/self/fd/'+fd),'/dev/null');
+              }
+            }finally{closeSync(fd);}
+            assert.throws(()=>fstatSync(fd),{code:'EBADF'});
+            return x.id;
+          }
+          const equal=(a,b)=>a.device===b.device&&a.inode===b.inode&&a.mount===b.mount;
+          try{
+            assert.equal(process.version,'v24.23.0');
+            assert.equal(process.platform,'linux');
+            assert.match(bounded('/proc/self/limits'),/^Max open files\s+1024\s+1024\s+files\s*$/m);
+            const expected=JSON.parse(process.argv[1]);
+            const actual={
+              root:reference('/','directory','/proc/self/root'),
+              cwd:reference('.','directory','/proc/self/cwd'),
+              devnull:reference('/dev/null','devnull'),
+              stdio:[]
+            };
+            for(let fd=0;fd<3;fd++){
+              const x=identity(fd);
+              const target=readlinkSync('/proc/self/fd/'+fd);
+              if(fd===0){
+                assert(x.st.isCharacterDevice()&&x.st.rdev===259n&&target==='/dev/null'&&x.access===0);
+                assert(equal(x.id,actual.devnull));
+              }else{
+                assert(x.st.isFIFO()&&target==='pipe:['+x.id.inode+']'&&x.access===1);
+              }
+              actual.stdio.push(x.id);
+            }
+            for(const key of ['root','cwd','devnull'])assert(equal(actual[key],expected[key]));
+            for(let i=0;i<3;i++){
+              assert(equal(actual.stdio[i],expected.stdio[i]));
+              assert(expected.stdio[i].fd===i&&expected.stdio[i].kind===(i===0?'devnull':'pipe'));
+              assert(expected.stdio[i].mode===(i===0?'r':'w'));
+            }
+            assert.equal(process.versions.uv,'1.52.1');
+            function classify(fd,st){
+              const target=readlinkSync('/proc/self/fd/'+fd);
+              assert(target.length<=4096);
+              const info=bounded('/proc/self/fdinfo/'+fd);
+              const fields=new Map();
+              const extra=[];
+              for(const line of info.split('\n')){
+                if(!line)continue;
+                const m=/^([A-Za-z0-9_-]+):[ \t]*(.*)$/.exec(line);
+                assert(m);
+                if(['pos','flags','mnt_id','ino'].includes(m[1])){
+                  assert(!fields.has(m[1]));
+                  fields.set(m[1],m[2]);
+                }else extra.push([m[1],m[2]]);
+              }
+              assert(fields.size===4&&fields.get('ino')===String(st.ino)&&/^[1-9][0-9]*$/.test(fields.get('mnt_id')));
+              assert(/^0[0-7]{1,15}$/.test(fields.get('flags')));
+              const flags=BigInt('0o'+fields.get('flags'));
+              assert((flags&0o10000000n)===0n&&(flags&3n)!==3n);
+              const mode=['r','w','rw'][Number(flags&3n)];
+              const type=st.mode&0o170000n;
+              if(type===0o010000n&&target==='pipe:['+st.ino+']'&&st.rdev===0n)return 'pipe';
+              if(type===0o020000n&&st.rdev===259n&&target==='/dev/null'){
+                assert(equal({device:String(st.dev),inode:String(st.ino),mount:fields.get('mnt_id')},expected.devnull));
+                return 'devnull';
+              }
+              assert(type===0n&&st.rdev===0n&&mode==='rw');
+              if(target==='anon_inode:[eventfd]'){
+                assert(extra.filter(([k,v])=>k==='eventfd-count'&&/^[0-9a-fA-F]+$/.test(v)).length===1);
+                assert(extra.filter(([k,v])=>k==='eventfd-id'&&/^(0|[1-9][0-9]*)$/.test(v)).length===1);
+                return 'eventfd';
+              }
+              if(target==='anon_inode:[eventpoll]'){
+                const rows=extra.filter(([k])=>k==='tfd');
+                if(rows.length===0){assert(extra.length===0);return 'empty-eventpoll';}
+                assert(rows.length===extra.length&&rows.every(([,v])=>/^[0-9]+\s+events:\s+[0-9a-fA-F]+\s+data:\s+[0-9a-fA-F]+\s+pos:\s*-?[0-9]+\s+ino:\s*[0-9a-fA-F]+\s+sdev:\s*[0-9a-fA-F]+$/.test(v)));
+                return 'eventpoll';
+              }
+              assert(target==='anon_inode:[io_uring]'||target==='anon_inode:io_uring');
+              return 'io-uring';
+            }
+            let first=null;
+            let prefix=0;
+            let observed=0;
+            for(let fd=0;fd<=1023;fd++){
+              let st;
+              try{st=fstatSync(fd,{bigint:true});}
+              catch(e){if(e.code!=='EBADF')throw e;continue;}
+              observed++;
+              assert(observed<=64);
+              const kind=classify(fd,st);
+              if(first===null){
+                if(kind==='empty-eventpoll'||kind==='io-uring'){
+                  first={fd,kind,code:kind==='empty-eventpoll'?'TR02_COLLECTOR_ANON_METADATA':'TR02_COLLECTOR_KIND'};
+                }else prefix++;
+              }
+            }
+            assert(first&&first.fd>=3&&prefix>=3);
+            const adapter=createLinuxDescriptorObservationAdapter();
+            let last=null;
+            let successfulMetadata=0;
+            const trace=Object.freeze({
+              stat:adapter.stat,
+              boundary:adapter.boundary,
+              limit:adapter.limit,
+              metadata(fd){
+                const value=adapter.metadata(fd);
+                last=fd;
+                successfulMetadata++;
+                return value;
+              }
+            });
+            let rejected=false;
+            try{collectDescriptorSnapshot(trace,expected);}
+            catch(e){
+              assert(e.message===first.code&&last===first.fd);
+              assert(successfulMetadata===prefix*2+1);
+              rejected=true;
+            }
+            assert(rejected);
+            console.log(JSON.stringify({id:'L09',expectedClass:first.kind,rejection:first.code,prefix,observed,independentManifest:true,exactRejection:true,traceMatched:true,runtimeAdmission:false,browser:false,sdk:false}));
+          }catch{
+            console.log('TR02_L09_CAPTURE_FAILED');
+            process.exitCode=1;
+          }
+          JS
+          python3 - "$scratch" <<'PY'
+          import errno,fcntl,json,os,re,resource,shutil,stat,subprocess,sys
+          from pathlib import Path
+          scratch=Path(sys.argv[1])
+          code=(scratch/"diagnostic.mjs").read_text()
+          a=scratch/"cwd-a"
+          b=scratch/"cwd-b"
+          a.mkdir()
+          b.mkdir()
+          node=shutil.which("node")
+          assert node
+          def closed(fd):
+              try: os.fstat(fd)
+              except OSError as e: assert e.errno==errno.EBADF
+              else: raise AssertionError("OWNED_SLOT_NOT_CLOSED")
+          def identity(fd):
+              st=os.fstat(fd)
+              with open(f"/proc/self/fdinfo/{fd}","rb") as stream:
+                  raw=stream.read(16385)
+              assert len(raw)<=16384
+              text=raw.decode("ascii")
+              fields={}
+              for line in text.splitlines():
+                  m=re.fullmatch(r"(pos|flags|mnt_id|ino):[ \t]*([0-9]+)",line)
+                  assert m and m[1] not in fields
+                  fields[m[1]]=m[2]
+              assert set(fields)=={"pos","flags","mnt_id","ino"}
+              assert fields["ino"]==str(st.st_ino)
+              assert re.fullmatch(r"[1-9][0-9]*",fields["mnt_id"])
+              return {"device":str(st.st_dev),"inode":str(st.st_ino),"mount":fields["mnt_id"]}
+          def reference(path,directory):
+              fd=os.open(path,os.O_RDONLY|os.O_CLOEXEC|(os.O_DIRECTORY if directory else 0))
+              try:
+                  st=os.fstat(fd)
+                  pathst=os.stat(path)
+                  assert (st.st_dev,st.st_ino,st.st_mode,st.st_rdev)==(pathst.st_dev,pathst.st_ino,pathst.st_mode,pathst.st_rdev)
+                  if directory: assert stat.S_ISDIR(st.st_mode)
+                  else: assert stat.S_ISCHR(st.st_mode) and os.major(st.st_rdev)==1 and os.minor(st.st_rdev)==3
+                  return identity(fd)
+              finally:
+                  os.close(fd)
+                  closed(fd)
+          root=reference("/",True)
+          cwd=reference(a,True)
+          other=reference(b,True)
+          devnull=reference("/dev/null",False)
+          assert cwd!=other and root!=cwd
+          def limit_child():
+              resource.setrlimit(resource.RLIMIT_NOFILE,(1024,1024))
+          def capture(fd):
+              data=os.read(fd,513)
+              assert len(data)<=512 and not os.read(fd,1)
+              return data
+          owned=set()
+          all_fds=[]
+          def take(fd):
+              assert fd not in owned
+              owned.add(fd)
+              all_fds.append(fd)
+              return fd
+          def release(fd):
+              os.close(fd)
+              owned.remove(fd)
+              closed(fd)
+          source=os.getcwd()
+          try:
+              stdin=take(os.open("/dev/null",os.O_RDONLY|os.O_CLOEXEC))
+              r1,w1=os.pipe()
+              take(r1);take(w1)
+              r2,w2=os.pipe()
+              take(r2);take(w2)
+              assert identity(stdin)==devnull and identity(w1)!=identity(w2)
+              assert fcntl.fcntl(stdin,fcntl.F_GETFL)&os.O_ACCMODE==os.O_RDONLY
+              manifest={"root":root,"cwd":cwd,"devnull":devnull,
+                        "stdio":[{"fd":i,"kind":"devnull" if i==0 else "pipe",
+                                  "mode":"r" if i==0 else "w",**identity(fd)}
+                                 for i,fd in enumerate((stdin,w1,w2))]}
+              assert len(json.dumps(manifest))<=2048
+              p=subprocess.Popen([node,"--input-type=module","-e",code,json.dumps(manifest),source],
+                  cwd=a,stdin=stdin,stdout=w1,stderr=w2,close_fds=True,preexec_fn=limit_child,
+                  env={"PATH":os.environ["PATH"],"LANG":"C"})
+              try:
+                  for fd in (stdin,w1,w2): release(fd)
+                  try: rc=p.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
+                      p.kill()
+                      p.wait()
+                      raise AssertionError("CHILD_TIMEOUT") from None
+                  out=capture(r1)
+                  err=capture(r2)
+                  if rc or err:
+                      print("TR02_L09_CAPTURE_FAILED",flush=True)
+                      raise SystemExit(1)
+                  data=json.loads(out)
+                  assert data["id"]=="L09"
+                  assert (data["expectedClass"],data["rejection"]) in (
+                      ("empty-eventpoll","TR02_COLLECTOR_ANON_METADATA"),
+                      ("io-uring","TR02_COLLECTOR_KIND"))
+                  assert 3<=data["prefix"]<data["observed"]<=64
+                  assert all(data[x] is True for x in ("independentManifest","exactRejection","traceMatched"))
+                  assert all(data[x] is False for x in ("runtimeAdmission","browser","sdk"))
+              finally:
+                  if p.poll() is None: p.kill();p.wait()
+          finally:
+              for fd in sorted(owned): os.close(fd)
+          assert len(all_fds)==5
+          for fd in all_fds: closed(fd)
+          print("TR02_L09_PASS "+json.dumps({**data,"cases":1,"passed":1,"owned":5,"closed":5,
+              "completePositiveSweep":False,"trustedManifestProven":False,"closureProven":False,
+              "policyChanged":False,"hostIntegration":False}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_L09_CLEAN_PASS
