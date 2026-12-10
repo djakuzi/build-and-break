@@ -30,7 +30,11 @@ const denied = (fn, code) => assert.throws(fn, { message: 'TR02_COLLECTOR_' + co
 const errno = (code) => Object.assign(new Error('synthetic'), { code });
 
 function fixture() {
-  const slots = new Map([[0, pipe(100)], [1, pipe(101, '02000001')], [2, pipe(102, '02000001')]]);
+  const slots = new Map([
+    [0, pipe(100)],
+    [1, pipe(101, '02000001')],
+    [2, pipe(102, '02000001')],
+  ]);
   const expected = {
     root: { ...root },
     cwd: { ...cwd },
@@ -57,14 +61,19 @@ test('C01 canonical pipe identity', () => {
   assert.deepEqual(normalize(pipe(103)), { fd: 3, kind: 'pipe', mode: 'r', ...identity('103') });
 });
 test('C02 canonical eventfd', () => {
-  assert.deepEqual(
-    normalize(anon('eventfd', 'eventfd-count: 0\neventfd-id: 7\n')),
-    { fd: 3, kind: 'eventfd', mode: 'rw', ...identity('91') },
-  );
+  assert.deepEqual(normalize(anon('eventfd', 'eventfd-count: 0\neventfd-id: 7\n')), {
+    fd: 3,
+    kind: 'eventfd',
+    mode: 'rw',
+    ...identity('91'),
+  });
 });
 test('C03 canonical eventpoll', () => {
   assert.deepEqual(normalize(anon('eventpoll', 'tfd: 4 events: 19 data: 0\n')), {
-    fd: 3, kind: 'eventpoll', mode: 'rw', ...identity('91'),
+    fd: 3,
+    kind: 'eventpoll',
+    mode: 'rw',
+    ...identity('91'),
   });
 });
 test('C04 local devnull', () => {
@@ -79,7 +88,10 @@ test('C05 empty slots and two complete sweeps', () => {
     return original(fd);
   };
   assert.deepEqual(collectDescriptorSnapshot(adapter, expected), {
-    scope: 'normalized-snapshot', descriptorCount: 3, rootMatched: true, cwdMatched: true,
+    scope: 'normalized-snapshot',
+    descriptorCount: 3,
+    rootMatched: true,
+    cwdMatched: true,
   });
   assert.equal(empty, 2042);
 });
@@ -134,12 +146,16 @@ test('C14 unknown or unsupported anonymous metadata', () => {
 });
 test('C15 disappears after open observation', () => {
   const { adapter, expected } = fixture();
-  adapter.metadata = () => { throw errno('ENOENT'); };
+  adapter.metadata = () => {
+    throw errno('ENOENT');
+  };
   denied(() => collectDescriptorSnapshot(adapter, expected), 'METADATA_READ');
 });
 test('C16 unexpected acquisition error', () => {
   const { adapter, expected } = fixture();
-  adapter.stat = () => { throw errno('EACCES'); };
+  adapter.stat = () => {
+    throw errno('EACCES');
+  };
   denied(() => collectDescriptorSnapshot(adapter, expected), 'STAT_READ');
   adapter.stat = () => null;
   denied(() => collectDescriptorSnapshot(adapter, expected), 'STAT_SHAPE');

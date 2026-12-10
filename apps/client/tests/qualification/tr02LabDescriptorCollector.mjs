@@ -101,7 +101,9 @@ export function normalizeDescriptor(fd, stat, observation, localNull) {
     // Candidate evidence for a nonempty instance only. Empty instances and
     // unrecognized kernel formats remain unsupported until actual qualification.
     demand(
-      info.extra.some(([key, value]) => key === 'tfd' && /^\d+\s+events:\s+[0-9a-fA-F]+(?:\s|$)/.test(value)),
+      info.extra.some(
+        ([key, value]) => key === 'tfd' && /^\d+\s+events:\s+[0-9a-fA-F]+(?:\s|$)/.test(value),
+      ),
       'ANON_METADATA',
     );
     kind = 'eventpoll';
@@ -176,8 +178,11 @@ function boundary(adapter) {
   for (const key of ['root', 'cwd', 'devnull']) {
     const id = value[key];
     demand(
-      decimal(id.device) && decimal(id.inode) && id.inode !== '0' &&
-        decimal(id.mount) && id.mount !== '0',
+      decimal(id.device) &&
+        decimal(id.inode) &&
+        id.inode !== '0' &&
+        decimal(id.mount) &&
+        id.mount !== '0',
       'BOUNDARY',
     );
   }
