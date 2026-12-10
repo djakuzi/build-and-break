@@ -1,0 +1,69 @@
+name: TR07 pinned inventory reconciliation (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr07-inventory-artifact-verification-v1
+    paths:
+      - .github/workflows/tr07-inventory-artifact-verification.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 5dbd7dbf77dc3c97dab1c258d05692e2cab47b8c
+          persist-credentials: false
+      - name: Compare exact pinned text with historical inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5dbd7dbf77dc3c97dab1c258d05692e2cab47b8c"
+          test -z "$(git status --porcelain=v1)"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          for name in core nostr; do
+            curl --fail --silent --show-error --proto '=https' --connect-timeout 10 --max-time 45 --max-filesize 8388608 \
+              "https://registry.npmjs.org/@trystero-p2p/$name/-/$name-0.27.0.tgz" -o "$scratch/$name.tgz"
+          done
+          python3 - "$scratch" <<'PY'
+          import hashlib,json,pathlib,re,sys,tarfile
+          root=pathlib.Path(sys.argv[1])
+          def read(name,path,archive_hash,member_hash,size):
+              archive=root/(name+".tgz")
+              assert archive.stat().st_size<=8388608
+              assert hashlib.sha256(archive.read_bytes()).hexdigest()==archive_hash
+              with tarfile.open(archive,"r:gz") as tar:
+                  matches=[m for m in tar.getmembers() if m.name==path]
+                  assert len(matches)==1 and matches[0].isreg() and matches[0].size==size
+                  with tar.extractfile(matches[0]) as member:
+                      data=member.read(size+1)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==member_hash
+              return data.decode("utf-8")
+          nostr=read("nostr","package/dist/index.mjs","92949b08f8edfd018a6643a1165116ff71b7f5b2eabb28cd1deda3cdb645f7d4","013277d10dcb222bb77f37b9a81db2b12ce6d3b10bb7703ca7f68fff4efeab4b",13696)
+          peer=read("core","package/dist/peer.mjs","ee1e7587af570ec11b62722b22bc57dc3cb5b2a546ca2b238129d83910fe6de4","eb63742e7dac54267fdccee2c4807f6858ab343654c888c7c92d0a41714eb375",18024)
+          def array(text,key,scheme):
+              m=re.search(r"\bconst\s+"+key+r"\s*=\s*(?:/\*.*?\*/\s*)?\[([\s\S]*?)\];",text)
+              assert m is not None,key
+              start=text[:m.start()].count("\n")+1
+              end=text[:m.end()].count("\n")+1
+              urls=re.findall(r'["\x27]('+scheme+r'[^"\x27\s]+)["\x27]',m.group(1))
+              return urls,start,end
+          relay,ra,rb=array(nostr,"defaultRelayUrls","wss://")
+          stun,sa,sb=array(peer,"defaultIceServers","stun:")
+          histrelay=pathlib.Path("docs/stages/07-networking/09-signaling-and-peer-discovery.md").read_text()
+          histstun=pathlib.Path("docs/stages/07-networking/10-ice-stun-and-turn.md").read_text()
+          expectedrelay=re.findall(r"^\|\s*\d+\s*\|\s*(wss://[^ |]+)\s*\|",histrelay,re.M)
+          expectedstun=re.findall(r"^\|\s*(stun:[^ |]+)\s*\|",histstun,re.M)
+          print("TR07_ARTIFACT_RELAY "+json.dumps({"rows":relay,"lines":[ra,rb]}),flush=True)
+          print("TR07_ARTIFACT_STUN "+json.dumps({"rows":stun,"lines":[sa,sb]}),flush=True)
+          assert len(relay)==len(set(relay))==len(expectedrelay)==30 and relay==expectedrelay
+          assert len(stun)==len(set(stun))==len(expectedstun)==4 and stun==expectedstun
+          print("TR07_INVENTORY_PASS "+json.dumps({"relay":30,"stun":4,"exactOrder":True,"archiveHashes":2,"memberHashes":2,"sdkExecution":False,"providerProbe":False}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR07_INVENTORY_CLEAN_PASS
