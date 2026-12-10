@@ -1,0 +1,141 @@
+name: TR02 owned epoll watch metadata diagnostic (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-epoll-watch-inventory-v1
+    paths:
+      - .github/workflows/tr02-epoll-watch-inventory.yml
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: bb98f9710d0510e0769dda248daf7e05d784dbfd
+          persist-credentials: false
+      - name: Owned epoll interest-set observations
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "bb98f9710d0510e0769dda248daf7e05d784dbfd"
+          test -z "$(git status --porcelain=v1)"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          python3 - <<'PY'
+          import errno,json,os,re,select,stat
+          from pathlib import Path
+          pattern=re.compile(r"tfd:[ \t]*([0-9]+)[ \t]+events:[ \t]*([0-9a-fA-F]+)[ \t]+data:[ \t]*([0-9a-fA-F]+)[ \t]+pos:[ \t]*(-?[0-9]+)[ \t]+ino:[ \t]*([0-9a-fA-F]+)[ \t]+sdev:[ \t]*([0-9a-fA-F]+)")
+          def closed(fd):
+              try: os.fstat(fd)
+              except OSError as e: assert e.errno==errno.EBADF
+              else: raise AssertionError("OWNED_SLOT_NOT_CLOSED")
+          def rows(fd):
+              assert os.readlink(f"/proc/self/fd/{fd}")=="anon_inode:[eventpoll]"
+              with open(f"/proc/self/fdinfo/{fd}","rb") as stream:
+                  raw=stream.read(16385)
+              assert len(raw)<=16384
+              result={}
+              headers={}
+              for line in raw.decode("ascii").splitlines():
+                  if line.startswith("tfd:"):
+                      match=pattern.fullmatch(line)
+                      assert match,"WATCH_ROW_GRAMMAR"
+                      target,events,data,pos,ino,sdev=match.groups()
+                      target=int(target)
+                      assert 0<=target<=1023 and target not in result
+                      result[target]=(int(events,16),int(ino,16),int(sdev,16))
+                  else:
+                      match=re.fullmatch(r"(pos|flags|mnt_id|ino):[ \t]*([0-9]+)",line)
+                      assert match,"UNRECOGNIZED_EPOLL_HEADER"
+                      name,value=match.groups()
+                      assert name not in headers
+                      headers[name]=value
+              assert set(headers)=={"pos","flags","mnt_id","ino"}
+              assert int(headers["ino"])==os.fstat(fd).st_ino
+              assert int(headers["mnt_id"])>0
+              assert int(headers["flags"],8)&os.O_ACCMODE==os.O_RDWR
+              assert len(result)<=64
+              return result
+          def match_watch(row,fd):
+              st=os.fstat(fd)
+              major,minor=os.major(st.st_dev),os.minor(st.st_dev)
+              assert 0<=minor<(1<<20)
+              assert row==(select.EPOLLIN|select.EPOLLERR|select.EPOLLHUP,st.st_ino,(major<<20)|minor)
+          passed=[]
+          def report(case,count):
+              passed.append(case)
+              print("TR02_EPOLL_CASE "+json.dumps({"id":case,"rows":count,"pass":True}),flush=True)
+          owned=set()
+          all_slots=set()
+          ep=None
+          def take(fd):
+              assert 3<=fd<=1023 and fd not in all_slots
+              owned.add(fd)
+              all_slots.add(fd)
+              return fd
+          def release(fd):
+              assert fd in owned
+              os.close(fd)
+              owned.remove(fd)
+              closed(fd)
+          try:
+              ep=select.epoll()
+              epfd=ep.fileno()
+              assert 3<=epfd<=1023
+              all_slots.add(epfd)
+              r,w=os.pipe()
+              take(r)
+              take(w)
+              event=take(os.eventfd(0,os.EFD_CLOEXEC))
+              assert stat.S_ISFIFO(os.fstat(r).st_mode)
+              assert os.readlink(f"/proc/self/fd/{event}")=="anon_inode:[eventfd]"
+              assert rows(epfd)=={}
+              report("E01",0)
+              ep.register(r,select.EPOLLIN)
+              watch=rows(epfd)
+              assert set(watch)=={r}
+              match_watch(watch[r],r)
+              report("E02",1)
+              ep.register(event,select.EPOLLIN)
+              watch=rows(epfd)
+              assert set(watch)=={r,event}
+              match_watch(watch[r],r)
+              match_watch(watch[event],event)
+              report("E03",2)
+              ep.unregister(event)
+              watch=rows(epfd)
+              assert set(watch)=={r}
+              match_watch(watch[r],r)
+              report("E04",1)
+              alias=take(os.dup(r))
+              assert os.fstat(alias).st_ino==os.fstat(r).st_ino
+              release(r)
+              watch=rows(epfd)
+              closed(r)
+              assert set(watch)=={r}
+              match_watch(watch[r],alias)
+              report("E05",1)
+              release(alias)
+              assert rows(epfd)=={}
+              closed(r)
+              closed(alias)
+              report("E06",0)
+          finally:
+              if ep is not None: ep.close()
+              for fd in sorted(owned): os.close(fd)
+          assert len(all_slots)==5
+          for fd in all_slots: closed(fd)
+          assert passed==[f"E{i:02d}" for i in range(1,7)]
+          print("TR02_EPOLL_RESULT "+json.dumps({
+              "cases":6,"passed":6,"owned":5,"closed":5,"staleRegistrationObserved":True,
+              "kernelMetadata":True,"nodeOwnershipProven":False,"runtimeAdmission":False,
+              "policyChanged":False,"browser":False,"sdk":False}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_EPOLL_INVENTORY_CLEAN_PASS
