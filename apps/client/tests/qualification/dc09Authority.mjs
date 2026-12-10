@@ -829,7 +829,20 @@ export function run() {
     f.capture(1);
     // Explicit observer-side injected failure after the retained commit.
     // No claim that this is an actual network delivery or Game P11.
-    throws(() => { throw new Error('injected postcommit delivery fault'); });
+    const sent = [];
+    function deliver(result, observer) {
+      sent.push(result);
+      observer(result);
+    }
+    const original = f.state().terminal[0];
+    const message = f.ledger.status(f.address(1));
+    throws(() => deliver(message, (result) => {
+      equal(result, evidence(terminalFact()));
+      check(f.state().terminal[0] === original, 'delivery preceded commit custody');
+      throw new Error('injected postcommit delivery fault');
+    }));
+    equal(sent, [evidence(terminalFact())]);
+    check(f.state().terminal[0] === original, 'delivery fault replaced terminal');
     f.env.commitHook = () => { throw new Error('must not fetch terminal again'); };
     equal(f.ledger.captureCommitted(f.primary, f.address(1).ref), evidence(terminalFact()));
     equal(f.ledger.status(f.address(1)), evidence(terminalFact()));
