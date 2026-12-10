@@ -2611,3 +2611,219 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
     addBody, addJoint, removeJoint, removeBody, clear,
   };
 }
+
+// PH04 draft owner boundary. Expected input errors remain outside checked();
+// any unexpected native or registry failure terminates the affected world.
+function createPassiveWorld(
+  passiveWorld: RAPIER.World,
+  config: iPassiveJointConfig,
+): iPhysicsPassiveJointWorld {
+  const registry = createPassiveRegistry(passiveWorld, config);
+  let state: 'ready' | 'faulted' | 'disposed' = 'ready';
+  let stepIndex = 0;
+
+  function live(): void {
+    if (state !== 'ready') throw Error('Passive world not ready');
+  }
+
+  function topologyOpen(): void {
+    live();
+    if (stepIndex !== 0) throw Error('Passive topology closed');
+  }
+
+  function checked<T>(operation: () => T): T {
+    try {
+      return operation();
+    } catch {
+      state = 'faulted';
+      throw Error('Passive world integrity fault');
+    }
+  }
+
+  function createBody(value: iPassiveBodyDescriptor): {
+    readonly body: iPassiveBodyRef;
+    readonly collider: iPassiveColliderRef | null;
+  } {
+    topologyOpen();
+    const descriptor = passiveBody(value);
+    const counts = registry.counts();
+    if (counts.bodies >= 32 || (descriptor.kind === 'dynamic' && counts.colliders >= 32))
+      throw Error('Passive capacity reached');
+    return checked(() => {
+      registry.verify();
+      const p = descriptor.pose.position;
+      const linear = descriptor.linearVelocityMetersPerSecond;
+      const angular = descriptor.angularVelocityRadiansPerSecond;
+      const nativeDescriptor =
+        descriptor.kind === 'fixed'
+          ? RAPIER.RigidBodyDesc.fixed()
+          : RAPIER.RigidBodyDesc.dynamic()
+              .setCanSleep(false)
+              .setLinearDamping(0)
+              .setAngularDamping(0)
+              .setLinvel(linear.x, linear.y, linear.z)
+              .setAngvel(angular);
+      const body = passiveWorld.createRigidBody(
+        nativeDescriptor.setTranslation(p.x, p.y, p.z).setRotation(descriptor.pose.rotation),
+      );
+      let collider: RAPIER.Collider | null = null;
+      if (descriptor.kind === 'dynamic') {
+        collider = passiveWorld.createCollider(
+          RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5)
+            .setDensity(2)
+            .setFriction(0)
+            .setRestitution(0),
+          body,
+        );
+        body.recomputeMassPropertiesFromColliders();
+      }
+      return registry.addBody(descriptor, body, collider);
+    });
+  }
+
+  function createJoint(value: iPassiveJointDescriptor): iPassiveJointRef {
+    topologyOpen();
+    const descriptor = passiveJoint(value);
+    const a = registry.bodyEntry(descriptor.bodyA);
+    const b = registry.bodyEntry(descriptor.bodyB);
+    if (
+      descriptor.bodyA === descriptor.bodyB ||
+      (a.descriptor.kind === 'fixed' && b.descriptor.kind === 'fixed') ||
+      registry.hasPair(descriptor.bodyA, descriptor.bodyB)
+    )
+      throw Error('Invalid passive joint descriptor');
+    if (registry.counts().joints >= 32) throw Error('Passive capacity reached');
+    const authoredA = passiveCompose(a.descriptor.pose, descriptor.bodyFromJointA);
+    const authoredB = passiveCompose(b.descriptor.pose, descriptor.bodyFromJointB);
+    if (!passiveFrameCompatible(authoredA, authoredB))
+      throw Error('Invalid passive joint descriptor');
+    const compatible = checked(() => {
+      registry.verify();
+      const actualA = passiveCompose(registry.readBody(a).pose, descriptor.bodyFromJointA);
+      const actualB = passiveCompose(registry.readBody(b).pose, descriptor.bodyFromJointB);
+      return passiveFrameCompatible(actualA, actualB);
+    });
+    if (!compatible) throw Error('Invalid passive joint descriptor');
+    return checked(() => {
+      const localA = descriptor.bodyFromJointA;
+      const localB = descriptor.bodyFromJointB;
+      const axis = { x: 1, y: 0, z: 0 };
+      const data = descriptor.kind === 'revolute'
+        ? RAPIER.JointData.revolute(localA.position, localB.position, axis)
+        : RAPIER.JointData.prismatic(localA.position, localB.position, axis);
+      const joint = passiveWorld.createImpulseJoint(data, a.native, b.native, true);
+      const expected = descriptor.kind === 'revolute'
+        ? RAPIER.JointType.Revolute
+        : RAPIER.JointType.Prismatic;
+      if (!joint.isValid() || joint.type() !== expected)
+        throw Error('Native passive joint creation mismatch');
+      // The exact native declaration/class identity must be qualified on the
+      // locked SDK. Reject mismatches instead of blindly using a raw handle.
+      if (
+        !(joint instanceof RAPIER.RevoluteImpulseJoint) &&
+        !(joint instanceof RAPIER.PrismaticImpulseJoint)
+      )
+        throw Error('Native passive joint class mismatch');
+      joint.setLocalFrame1(localA.position, localA.rotation);
+      joint.setLocalFrame2(localB.position, localB.rotation);
+      joint.setContactsEnabled(false);
+      joint.setLimits(-0.2, 0.3);
+      return registry.addJoint(descriptor, joint);
+    });
+  }
+
+  registry.verify();
+  return Object.freeze({
+    status(): 'ready' | 'faulted' | 'disposed' {
+      return state;
+    },
+    config(): iPassiveJointConfig {
+      live();
+      return checked(() => {
+        registry.verify();
+        return config;
+      });
+    },
+    counts() {
+      live();
+      return checked(() => {
+        registry.verify();
+        return registry.counts();
+      });
+    },
+    createBody,
+    readBodyState(ref: iPassiveBodyRef): iPassiveBodyState {
+      live();
+      const entry = registry.bodyEntry(ref);
+      return checked(() => {
+        registry.verify();
+        return registry.readBody(entry);
+      });
+    },
+    createJoint,
+    readJointState(ref: iPassiveJointRef): iPassiveJointState {
+      live();
+      const entry = registry.jointEntry(ref);
+      return checked(() => {
+        registry.verify();
+        return registry.readJoint(entry);
+      });
+    },
+    removeJoint(ref: iPassiveJointRef): void {
+      topologyOpen();
+      registry.jointEntry(ref);
+      checked(() => registry.removeJoint(ref));
+    },
+    removeBody(ref: iPassiveBodyRef): void {
+      topologyOpen();
+      registry.bodyEntry(ref);
+      checked(() => registry.removeBody(ref));
+    },
+    step(): iPassiveStepObservation {
+      live();
+      const next = stepIndex + 1;
+      if (!Number.isSafeInteger(next)) throw Error('Passive step index exhausted');
+      return checked(() => {
+        registry.verify();
+        passiveWorld.step();
+        registry.verify();
+        const observation = Object.freeze({ stepIndex: next, dtSeconds: passiveWorld.timestep });
+        stepIndex = next;
+        return observation;
+      });
+    },
+    dispose(): void {
+      if (state === 'disposed') return;
+      state = 'disposed';
+      try {
+        passiveWorld.free();
+      } catch {
+        throw Error('Passive world disposal failed');
+      } finally {
+        registry.clear();
+      }
+    },
+  });
+}
+
+export function createOwnedPassiveJointWorld(value: iPassiveJointConfig): iPhysicsPassiveJointWorld {
+  if (readiness !== 'ready') throw Error('Physics runtime not ready');
+  const config = passiveConfig(value);
+  let acquired: RAPIER.World | undefined;
+  try {
+    acquired = new RAPIER.World({ x: 0, y: 0, z: 0 });
+    acquired.timestep = 1 / (60 * config.substeps);
+    acquired.numSolverIterations = 4;
+    acquired.maxCcdSubsteps = 1;
+    return createPassiveWorld(acquired, config);
+  } catch {
+    if (acquired !== undefined) {
+      try {
+        acquired.free();
+      } catch {
+        throw Error('Passive world acquisition and cleanup failed');
+      }
+    }
+    throw Error('Passive world acquisition failed');
+  }
+}
