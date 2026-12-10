@@ -188,11 +188,13 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
   const browserCloses = [];
   let server;
   let relay;
+  let activeRelay = null;
   let beforeContainment;
   let afterContainment;
   let serverClosed = false;
   let failure = null;
   let exchange = null;
+  let phase = 'http';
   const deadline = performance.now() + 30000;
 
   try {
@@ -219,12 +221,14 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
     const origin = 'http://127.0.0.1:' + port;
     const profile = profileFor(port);
 
+    phase = 'browser-launch';
     const creator = await launchPeer(chromium, origin, assets, counters, browsers, deadline);
     pages.push(creator);
     const guest = await launchPeer(chromium, origin, assets, counters, browsers, deadline);
     pages.push(guest);
     requireFact(browsers.length === 2 && browsers[0] !== browsers[1], 'BROWSER_OWNERS');
 
+    phase = 'creator-open';
     const password = randomBytes(32).toString('hex');
     const roomId = randomBytes(24).toString('hex');
     const creatorSelf = await invoke(
@@ -234,6 +238,7 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
       deadline,
     );
     requireFact(validSelf(creatorSelf, true), 'CREATOR_SELF');
+    phase = 'guest-open';
     const guestSelf = await invoke(
       guest,
       'open',
@@ -247,6 +252,7 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
         creatorSelf.userId !== guestSelf.userId,
       'GUEST_SELF',
     );
+    phase = 'bind';
     const bound = await Promise.all([
       invoke(creator, 'bind', guestSelf, deadline),
       invoke(guest, 'bind', creatorSelf, deadline),
@@ -256,6 +262,7 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
       'BIND',
     );
 
+    phase = 'binary-exchange';
     const sentForward = await invoke(creator, 'send', forward, deadline);
     const gotForward = await invoke(guest, 'receive', null, deadline);
     const sentReverse = await invoke(guest, 'send', reverse, deadline);
@@ -263,10 +270,12 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
     requireFact(sentForward.settled && sentReverse.settled, 'SEND_SETTLEMENT');
     requireFact(sameBytes(gotForward, forward) && sameBytes(gotReverse, reverse), 'RECEIVE_BYTES');
 
+    phase = 'native-route';
     const routes = await Promise.all(pages.map((page) => invoke(page, 'route', null, deadline)));
     const snapshots = await Promise.all(
       pages.map((page) => invoke(page, 'snapshot', null, deadline)),
     );
+    activeRelay = relay.snapshot();
     exchange = {
       distinctEndpoints: true,
       settledSends: 2,
@@ -280,10 +289,31 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
     );
     requireFact(
       snapshots.every(
-        (item) => item.errors === 0 && item.joins > 0 && item.received === 1 && !item.pending,
+        (item) =>
+          item.ready &&
+          item.peers === 1 &&
+          item.errors === 0 &&
+          item.joins > 0 &&
+          item.received === 1 &&
+          !item.pending,
       ),
       'BROWSER_STATE',
     );
+    phase = 'relay-evidence';
+    requireFact(
+      counters.allowedWs === 2 &&
+        activeRelay.wire.sockets === 2 &&
+        activeRelay.wire.rejected === 0 &&
+        activeRelay.wire.protocolErrors === 0 &&
+        activeRelay.relay.peers === 2 &&
+        activeRelay.relay.subscriptions >= 2 &&
+        activeRelay.relay.events > 0 &&
+        activeRelay.relay.deliveries > 0 &&
+        activeRelay.relay.rejected === 0 &&
+        activeRelay.relay.sendFailures === 0,
+      'RELAY_ACTIVITY',
+    );
+    phase = 'exchange-complete';
   } catch (error) {
     // Third-party error strings can include room IDs, addresses or credentials.
     failure = /^TR02_HOST_[A-Z_]+$/.test(error?.message)
@@ -296,6 +326,15 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
         roomCloses.push(await invoke(page, 'close', null, cleanupDeadline));
       } catch {
         roomCloses.push({ settled: false });
+      }
+    }
+    // Give actual WebSocket close notifications a bounded opportunity to arrive
+    // after leave, before closing Chromium or destroying any fixture socket.
+    // Preserve the pre-containment observation even if forced cleanup follows.
+    if (relay) {
+      const grace = Math.min(cleanupDeadline - 1000, performance.now() + 1000);
+      while (performance.now() < grace && relay.snapshot().wire.sockets !== 0) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
       }
     }
     beforeContainment = relay?.snapshot() ?? null;
@@ -332,13 +371,21 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
   const logicalCleanup =
     roomCloses.length === 2 &&
     roomCloses.every((item) => item.settled && !item.pending && item.peers === 0);
+  const gracefulRelayCleanup =
+    beforeContainment?.wire.sockets === 0 &&
+    beforeContainment?.relay.peers === 0 &&
+    beforeContainment?.relay.subscriptions === 0 &&
+    beforeContainment?.relay.topics === 0;
   const containment =
     browserCloses.length === 2 &&
     browserCloses.every(Boolean) &&
     serverClosed &&
     afterContainment?.wire.sockets === 0 &&
-    afterContainment?.relay.subscriptions === 0;
-  if (!logicalCleanup || !containment) failure ??= 'TR02_HOST_CLEANUP_UNPROVEN';
+    afterContainment?.relay.peers === 0 &&
+    afterContainment?.relay.subscriptions === 0 &&
+    afterContainment?.relay.topics === 0;
+  if (!logicalCleanup || !gracefulRelayCleanup || !containment)
+    failure ??= 'TR02_HOST_CLEANUP_UNPROVEN';
   if (counters.unexpectedHttp || counters.unexpectedWs || counters.pageErrors)
     failure ??= 'TR02_HOST_UNEXPECTED_BROWSER_ACTIVITY';
   // This record never claims LAB09 or native release. A separate privileged
@@ -346,15 +393,18 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
   return {
     status: failure ? 'FAIL' : 'OBSERVED',
     failure,
+    phase,
     isolation: isolationFacts,
     counters,
     exchange,
     roomCloses,
     browserCloses,
+    activeRelay,
     beforeContainment,
     afterContainment,
     serverClosed,
     logicalCleanup,
+    gracefulRelayCleanup,
     containment,
     nativeEgress: 'UNVERIFIED_BY_HOST_MODULE',
     nativeRelease: 'UNVERIFIED_BY_HOST_MODULE',
