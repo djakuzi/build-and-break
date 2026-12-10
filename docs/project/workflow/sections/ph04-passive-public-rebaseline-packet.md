@@ -62,3 +62,38 @@ Exact current main `017a647a7964ad77b589b6c04957cc3269b355ac`; compare to histor
 | PJ-R14 | game/tests/qualification/dc11SemanticParityFixture.mjs:45–80 and dc11SemanticParity.mjs:86: exact public Game capability keys, profile headlessQualification, frozen object and no invented submit/admitCommand. | Preserve eight public Game keys and original32 named semantic scenarios per environment; passive Engine factory must not extend Game public object or its behavior. Preserve all earlier independent DC leaves and fixture denominators. |
 
 Verified actual historical workflow tree at `ea9d37c330f9b764ecc0561c52f8bd6265eee755` is nontruncated and contains [dc11-input-faults-full-regression.yml](https://github.com/djakuzi/build-and-break/blob/ea9d37c330f9b764ecc0561c52f8bd6265eee755/.github/workflows/dc11-input-faults-full-regression.yml). Initial guessed path dc11-full-qualification.yml returned404; corrected by exact tree inventory, no guessed workflow retained as evidence. Actual 253-line workflow contains60 unique ordered run labels matching DC11 evidence from filter-gravity through static-bytes; exact historical source18cd4fd276408a8b39a09c0b7f6b0f59a881272e, ubuntu24.04, Node24.23.0, locked scripts-disabled install, private checker and public physics/simulation/DC11 semantic parity commands, final four baseline hashes and static artifact SHA checks. This is actual workflow readback, not a new run. Preserve60 gates plus independently specified new PH04 controls; do not freeze additional counts until exact approved fixture/oracles exist. No additional code/test leaf indicated by this textual delta review; proposal remains11 leaves, nine unchanged existing and two absent new. No complete AST/transitive proof or runtime compatibility inferred, C2 not approved and C3 separate. No source, dependency, generated output, main, CI or provider change. Next independent preparation: exact passive profile test-oracle/denominator packet against current baseline, without implementation or self-approval; actual implementation remains held until reviewed decision. Q02/Q03/M02 OPEN.
+
+
+## PH04.9D — Final C2 packet readiness (2026-12-10; proposed, not approved)
+
+Exact current main `017a647a7964ad77b589b6c04957cc3269b355ac`, PH04 predecessor `7d53798092991d6cdb950371d41744114242c16a`, TR02 independent hold branch051f3cb84dfca4324f3f9129dde30e858899fd83. Re-read actual public Engine/Physics barrels, world factory, PH01 namespace consumer and private checker at immutable main, [8.26 change classes](../../../stages/08-roadmap/26-effort-estimation-and-change-control.md), [proposed contract](ph04-passive-joint-contract-specification.md), [review](ph04-passive-joint-contract-review.md) and [current test matrix](ph04-passive-public-test-matrix.md). Recomputed exact current Physics export counts6 values/34 types; Engine adds2 Time values/1 Time type, so8 values/35 types. Proposed7/44 Physics and9/45 Engine counts, exactly one additive factory plus ten named types. No change to PH01–03 profile union or Math deny-list. PH01 currently asserts exact eight sorted runtime names; candidate adds only createPhysicsPassiveJointWorld and retains exact equality. Private checker currently explicitly admits iSimulationBodyState alias only; proposed second named alias requires independent exact AST oracle, not generic intersections. All historical gate and projection checks remain.
+
+| Proposed code/test leaf | Current main Git blob or absence |
+| --- | --- |
+| engine/src/physics/world/world.types.ts | 613f226aef5c6628cdcef75729ad2a0d2ce8943f |
+| engine/src/physics/world/createPhysicsWorld.ts | d850d29a6cb03208a3c909177eba323a4bdd2369 |
+| engine/src/physics/index.ts | 1f90df37dc6e918cba644e3243beab340e70e30c |
+| engine/src/index.ts | c1063606f532f59ea45ccb462c38e118fe400d76 |
+| engine/src/physics/backend/rapier.adapter.ts | a8cbf7476d28110ec5660e8bd7fe1b7ef9691433 |
+| engine/src/physics/backend/rapier.generated.js | 306399c17c8888a6f0a3868daa04032a023195da |
+| engine/src/physics/backend/rapier.generated.d.ts | 5271e6df2083760bece4304fdab25231cca3a1cf |
+| tests/architecture/private-rapier.mjs | f042e0f3dd04301d665c944b10d4683b802f1656 |
+| game/tests/qualification/ph01PublicPhysicsConsumer.ts | 6d4299bff81edc0aabacba926f3815b040f54b94 |
+| game/tests/qualification/ph04PublicPassiveJointsConsumer.ts | ABSENT |
+| engine/tests/qualification/ph04PublicPassiveJoints.mjs | ABSENT |
+
+Complete tree comparison to historical main3b7167ea confirms all nine existing blob/mode/type entries identical and both new leaves absent. This is a proposed compare-and-swap precondition for a future approved lease, not an actual lease. Recheck then-current main before implementation; changed preconditions require review, not overwrite. Prior153/153 textual delta review and DC11 exact54-source closure obligations retained; no AST/transitive or runtime compatibility inferred.
+
+| Readiness predicate | Actual disposition |
+| --- | --- |
+| Bounded native predecessor evidence | PASS scoped frames353/353, lifetime349/349, initial-rates434/434 per environment; historical evidence only |
+| Proposed contract, alternatives, consumers, exact11 paths | PREPARED; review-ready, not approved |
+| Numerical/scenario oracle design | PREPARED:124 runtime scenario IDs/environment,8 compile negatives,10 injected Node faults and separate transport control; no final assertion denominator |
+| Existing regression baseline | PREPARED: preserve actual ordered60 gates,3104 prior named DC executions, PJ-R09–14; no fresh run |
+| Material owner decision CHG-PH04-PASSIVE-PUBLIC-V1 | NOT_YET_APPROVED; Architecture/Engine Physics with Game Machines consumer and independent verification; no approval asserted |
+| Implementation execution lease and resource timebox | NOT_GRANTED; freeze exact authorized paths/owner/stop/rollback conditions after reviewed decision |
+| Candidate-specific test IDs, fault anchors, mutator counters, generated projection evidence | NOT_RESOLVED; freeze/verify against actual candidate before runtime, no approximate anchor or self-derived expected output |
+| Actual public passive qualification, full regression, integration | NOT_RUN/BLOCKED |
+| C3 powered work, CCD and alternate native artifact feasibility | Separate HOLD; passive profile cannot replace original acceptance; Q02/Q03/M02 OPEN |
+
+Recommended material disposition remains separate bounded passive leaf (not widening PH01/PH03), subject to explicit reviewed C2 record with named actual owner/reviewer, source requirements, chosen/rejected alternatives, exact error mappings, affected consumers and verification/rollback plan. Retain all mandatory powered/CCD failures, no solver/SDK/provider/dependency changes. Sequence after actual approval: exact current baseline/lease and independently authored tests -> additive private/public implementation and compiler-generated outputs -> exact static seam/negative TS/AST controls -> bounded actual passive Node/Chromium and independent fault projection -> retained full60 gates and applicable frame/lifetime/initial-rate controls -> independent scoped review and separate integration disposition. Failures hold downstream; preserve logs, no automatic threshold/fixture widening, no repeated retries beyond approved bound, discard isolated candidate rather than mutate main. No new implementation, CI or external action authorized by this document. Preparation is complete at the current evidence boundary; do not generate another equivalent review packet or speculative test matrix absent a distinct new input. Actual next progress requires recorded material decision or genuinely independent authorized scope. Main unchanged; PH04 remains BLOCKED, no task completion marker.
