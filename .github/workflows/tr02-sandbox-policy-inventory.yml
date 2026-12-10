@@ -1,0 +1,73 @@
+name: TR02 alternative runner read-only inventory (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-alternative-runner-inventory-v1
+    paths:
+      - .github/workflows/tr02-sandbox-policy-inventory.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e
+          persist-credentials: false
+      - name: Read-only browser sandbox policy inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e"
+          test -z "$(git status --porcelain=v1)"
+          sudo -n true
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          sudo /usr/bin/python3 - <<'PY'
+          import json,pathlib,re,shutil,subprocess,platform
+          def read(path):
+              p=pathlib.Path(path)
+              return p.read_text(errors="replace").strip() if p.is_file() else None
+          keys={"apparmorEnabled":"/sys/module/apparmor/parameters/enabled",
+                "restrictUnprivilegedUserns":"/proc/sys/kernel/apparmor_restrict_unprivileged_userns",
+                "unprivilegedUsernsClone":"/proc/sys/kernel/unprivileged_userns_clone",
+                "maxUserNamespaces":"/proc/sys/user/max_user_namespaces"}
+          policy={key:read(path) for key,path in keys.items()}
+          print("TR02_ALT_RUNNER_OS "+json.dumps({"os":platform.freedesktop_os_release().get("VERSION_ID"),"kernel":platform.release(),"machine":platform.machine()}),flush=True)
+          assert platform.freedesktop_os_release().get("VERSION_ID")=="22.04"
+          # Inventory only: missing or different protections are evidence of
+          # a security difference, never a compatibility or admission pass.
+          print("TR02_POLICY_KERNEL "+json.dumps(policy,sort_keys=True),flush=True)
+          active=read("/sys/kernel/security/apparmor/profiles")
+          print("TR02_ALT_RUNNER_LSM_READABLE "+json.dumps(active is not None),flush=True)
+          if active is None:active=""
+          names=["chrome","chromium","chrome-headless-shell","unshare","bwrap"]
+          def relevant(line):
+              return any(re.search(r"(?<![a-zA-Z0-9_-])"+re.escape(n)+r"(?![a-zA-Z0-9_-])",line) for n in names)
+          loaded=[line for line in active.splitlines() if relevant(line)]
+          print("TR02_POLICY_RELEVANT_LOADED "+json.dumps(loaded),flush=True)
+          # Only browser and local namespace-tool profile files; not unrelated
+          # service profiles, host process data, or user-supplied credentials.
+          profiles=[]
+          root=pathlib.Path("/etc/apparmor.d")
+          for p in sorted(root.iterdir()) if root.is_dir() else []:
+              if not p.is_file() or not relevant(p.name):continue
+              text=p.read_text(errors="replace")
+              assert len(text)<=262144
+              lines=[line.strip() for line in text.splitlines()
+                     if line.strip() and not line.lstrip().startswith("#")]
+              headers=[line for line in lines if line.startswith("profile ") or
+                       re.match(r"^/[^ ]+\s+(?:flags=|\{)",line)]
+              profiles.append({"file":p.name,"headers":headers[:12],
+                               "explicitUsernsRule":any(re.fullmatch(r"userns\s*,",line) for line in lines),
+                               "unconfinedFlag":any("flags=(unconfined)" in line for line in headers)})
+          print("TR02_POLICY_PROFILE_SOURCE "+json.dumps(profiles,sort_keys=True),flush=True)
+          print("TR02_POLICY_TOOLS "+json.dumps({n:bool(shutil.which(n)) for n in ("aa-status","apparmor_parser","unshare","bwrap")}),flush=True)
+          print("TR02_POLICY_INVENTORY_PASS "+json.dumps({"readOnly":True,"browserLaunch":False,"sdkExecution":False,"policyChanged":False,"compatibilityProven":False,"runnerApproved":False,"securityEquivalent":False}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_POLICY_CLEAN_PASS
