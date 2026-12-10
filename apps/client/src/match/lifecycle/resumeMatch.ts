@@ -100,12 +100,19 @@ export interface iResumePorts {
   readonly activate: (txnRef: string, boundary: iRecoveryBoundary) => unknown;
   // Active checks are current owner facts, not the old stopped tick; ordinary
   // Game progression after activation is outside this coordinator.
-  readonly verifyActive: (recipient: iRecoveryRecipient, routeGeneration: number, txnRef: string) => unknown;
+  readonly verifyActive: (
+    recipient: iRecoveryRecipient,
+    routeGeneration: number,
+    txnRef: string,
+  ) => unknown;
   readonly issueContext: (recipient: iRecoveryRecipient) => unknown;
   readonly issueNeutralLease: (context: iResumeContext) => unknown;
   readonly verifyGrantObserved: (grant: iRecoveryGrant) => unknown;
   readonly verifyFreshPress: (press: iResumeFreshPress) => unknown;
-  readonly verifyRetainedStatus: (recipient: iRecoveryRecipient, ref: iRecoveryCommandRef) => unknown;
+  readonly verifyRetainedStatus: (
+    recipient: iRecoveryRecipient,
+    ref: iRecoveryCommandRef,
+  ) => unknown;
   readonly fence: () => unknown;
 }
 
@@ -161,7 +168,8 @@ type tIndex = 0 | 1;
 type tMutableSlot = {
   -readonly [K in keyof iResumeSlotSnapshot]: iResumeSlotSnapshot[K];
 };
-const reject = (reason: tRecoveryRejectReason): tResult => Object.freeze({ kind: 'rejected', reason });
+const reject = (reason: tRecoveryRejectReason): tResult =>
+  Object.freeze({ kind: 'rejected', reason });
 const unchanged = (): tResult => Object.freeze({ kind: 'unchanged' });
 
 // Equality is restricted to fixed bounded descriptor-copied data with
@@ -174,35 +182,64 @@ function readProfile(input: unknown): tRecoveryProfile | undefined {
   const empty = recoveryRecord(input, ['kind']);
   if (empty?.kind === 'fullOnly') return Object.freeze({ kind: 'fullOnly' });
   const d = recoveryRecord(input, ['kind', 'baselineGeneration', 'targetDigest']);
-  if (d?.kind !== 'deltaReset' || !recoveryPositive(d.baselineGeneration) || !recoveryToken(d.targetDigest))
+  if (
+    d?.kind !== 'deltaReset' ||
+    !recoveryPositive(d.baselineGeneration) ||
+    !recoveryToken(d.targetDigest)
+  )
     return undefined;
-  return Object.freeze({ kind: 'deltaReset', baselineGeneration: d.baselineGeneration, targetDigest: d.targetDigest });
+  return Object.freeze({
+    kind: 'deltaReset',
+    baselineGeneration: d.baselineGeneration,
+    targetDigest: d.targetDigest,
+  });
 }
 
 function readApply(input: unknown): tRecoveryApplyEvidence | undefined {
   const empty = recoveryRecord(input, ['kind']);
   if (empty?.kind === 'appliedOnly') return Object.freeze({ kind: 'appliedOnly' });
   const d = recoveryRecord(input, ['kind', 'baselineGeneration', 'targetDigest']);
-  if (d?.kind !== 'appliedAndRetained' || !recoveryPositive(d.baselineGeneration) || !recoveryToken(d.targetDigest))
+  if (
+    d?.kind !== 'appliedAndRetained' ||
+    !recoveryPositive(d.baselineGeneration) ||
+    !recoveryToken(d.targetDigest)
+  )
     return undefined;
   return Object.freeze({
-    kind: 'appliedAndRetained', baselineGeneration: d.baselineGeneration, targetDigest: d.targetDigest,
+    kind: 'appliedAndRetained',
+    baselineGeneration: d.baselineGeneration,
+    targetDigest: d.targetDigest,
   });
 }
 
 function readRecipientConfig(input: unknown): iResumeRecipientConfig | undefined {
   const d = recoveryRecord(input, [
-    'route', 'previousStateRef', 'previousOrdinal', 'profile', 'previousContextRef', 'previousLeaseRef',
+    'route',
+    'previousStateRef',
+    'previousOrdinal',
+    'profile',
+    'previousContextRef',
+    'previousLeaseRef',
   ]);
   const route = d && readRecoveryRoute(d.route);
   const profile = d && readProfile(d.profile);
-  if (!d || !route || !profile || !recoveryRef(d.previousStateRef) ||
+  if (
+    !d ||
+    !route ||
+    !profile ||
+    !recoveryRef(d.previousStateRef) ||
     !recoveryCounter(d.previousOrdinal) ||
     (d.previousContextRef !== null && !recoveryRef(d.previousContextRef)) ||
-    (d.previousLeaseRef !== null && !recoveryRef(d.previousLeaseRef))) return undefined;
+    (d.previousLeaseRef !== null && !recoveryRef(d.previousLeaseRef))
+  )
+    return undefined;
   return Object.freeze({
-    route, profile, previousStateRef: d.previousStateRef, previousOrdinal: d.previousOrdinal,
-    previousContextRef: d.previousContextRef, previousLeaseRef: d.previousLeaseRef,
+    route,
+    profile,
+    previousStateRef: d.previousStateRef,
+    previousOrdinal: d.previousOrdinal,
+    previousContextRef: d.previousContextRef,
+    previousLeaseRef: d.previousLeaseRef,
   });
 }
 
@@ -217,7 +254,8 @@ interface iOrigin {
 
 function readOrigin(d: Readonly<Record<string, unknown>>): iOrigin | undefined {
   const recipient = readRecoveryRecipient(d.recipient);
-  if (!recipient || !recoveryPositive(d.routeGeneration) || !recoveryRef(d.txnRef)) return undefined;
+  if (!recipient || !recoveryPositive(d.routeGeneration) || !recoveryRef(d.txnRef))
+    return undefined;
   return Object.freeze({ recipient, routeGeneration: d.routeGeneration, txnRef: d.txnRef });
 }
 
@@ -228,12 +266,28 @@ function readReceipt(d: Readonly<Record<string, unknown>>): iRecoveryStateReceip
 }
 
 function readOffer(input: unknown): iRecoveryStateOffer | undefined {
-  const d = recoveryRecord(input, [...receiptKeys, 'profile', 'actionContextRef', 'commandHighWater']);
+  const d = recoveryRecord(input, [
+    ...receiptKeys,
+    'profile',
+    'actionContextRef',
+    'commandHighWater',
+  ]);
   const receipt = d && readReceipt(d);
   const profile = d && readProfile(d.profile);
-  if (!d || !receipt || !profile || d.actionContextRef !== null || !recoveryCounter(d.commandHighWater))
+  if (
+    !d ||
+    !receipt ||
+    !profile ||
+    d.actionContextRef !== null ||
+    !recoveryCounter(d.commandHighWater)
+  )
     return undefined;
-  return Object.freeze({ ...receipt, profile, actionContextRef: null, commandHighWater: d.commandHighWater });
+  return Object.freeze({
+    ...receipt,
+    profile,
+    actionContextRef: null,
+    commandHighWater: d.commandHighWater,
+  });
 }
 
 function readApplied(input: unknown): iRecoveryAppliedReceipt | undefined {
@@ -244,13 +298,34 @@ function readApplied(input: unknown): iRecoveryAppliedReceipt | undefined {
 }
 
 function readActivation(input: unknown): iRecoveryActivationReceipt | undefined {
-  const d = recoveryRecord(input, ['boundary', 'txnRef', 'runnerGeneration', 'clock', 'debtSeconds', 'exclusive']);
+  const d = recoveryRecord(input, [
+    'boundary',
+    'txnRef',
+    'runnerGeneration',
+    'clock',
+    'debtSeconds',
+    'exclusive',
+  ]);
   const boundary = d && readRecoveryBoundary(d.boundary);
   const clock = d && readRecoveryClock(d.clock);
-  if (!d || !boundary || !clock || !recoveryRef(d.txnRef) || !recoveryPositive(d.runnerGeneration) ||
-    d.debtSeconds !== 0 || Object.is(d.debtSeconds, -0) || d.exclusive !== true) return undefined;
+  if (
+    !d ||
+    !boundary ||
+    !clock ||
+    !recoveryRef(d.txnRef) ||
+    !recoveryPositive(d.runnerGeneration) ||
+    d.debtSeconds !== 0 ||
+    Object.is(d.debtSeconds, -0) ||
+    d.exclusive !== true
+  )
+    return undefined;
   return Object.freeze({
-    boundary, clock, txnRef: d.txnRef, runnerGeneration: d.runnerGeneration, debtSeconds: 0, exclusive: true,
+    boundary,
+    clock,
+    txnRef: d.txnRef,
+    runnerGeneration: d.runnerGeneration,
+    debtSeconds: 0,
+    exclusive: true,
   });
 }
 
@@ -266,57 +341,119 @@ function readGrant(input: unknown): iRecoveryGrant | undefined {
   if (!d || !context) return undefined;
   if (d.lease === null) return Object.freeze({ ...context, lease: null });
   const lease = recoveryRecord(d.lease, ['streamRef', 'leaseRef', 'bindingRevision', 'revision']);
-  if (!lease || !recoveryRef(lease.streamRef) || !recoveryRef(lease.leaseRef) ||
-    !recoveryPositive(lease.bindingRevision) || !recoveryCounter(lease.revision) || lease.revision !== 0)
+  if (
+    !lease ||
+    !recoveryRef(lease.streamRef) ||
+    !recoveryRef(lease.leaseRef) ||
+    !recoveryPositive(lease.bindingRevision) ||
+    !recoveryCounter(lease.revision) ||
+    lease.revision !== 0
+  )
     return undefined;
   return Object.freeze({
-    ...context, lease: Object.freeze({
-      streamRef: lease.streamRef, leaseRef: lease.leaseRef, bindingRevision: lease.bindingRevision, revision: 0,
+    ...context,
+    lease: Object.freeze({
+      streamRef: lease.streamRef,
+      leaseRef: lease.leaseRef,
+      bindingRevision: lease.bindingRevision,
+      revision: 0,
     }),
   });
 }
 
 function readPress(input: unknown): iResumeFreshPress | undefined {
   const d = recoveryRecord(input, [
-    ...originKeys, 'actionContextRef', 'leaseRef', 'streamRef', 'bindingRevision', 'inputRevision', 'occurrence', 'source',
+    ...originKeys,
+    'actionContextRef',
+    'leaseRef',
+    'streamRef',
+    'bindingRevision',
+    'inputRevision',
+    'occurrence',
+    'source',
   ]);
   const context = d && readContext(d);
-  if (!d || !context || !recoveryPositive(d.occurrence) ||
-    (d.source !== 'freshPress' && d.source !== 'repeat' && d.source !== 'cached' && d.source !== 'mask'))
+  if (
+    !d ||
+    !context ||
+    !recoveryPositive(d.occurrence) ||
+    (d.source !== 'freshPress' &&
+      d.source !== 'repeat' &&
+      d.source !== 'cached' &&
+      d.source !== 'mask')
+  )
     return undefined;
-  if (d.leaseRef === null && d.streamRef === null && d.bindingRevision === null && d.inputRevision === null)
+  if (
+    d.leaseRef === null &&
+    d.streamRef === null &&
+    d.bindingRevision === null &&
+    d.inputRevision === null
+  )
     return Object.freeze({
-      ...context, leaseRef: null, streamRef: null, bindingRevision: null, inputRevision: null,
-      occurrence: d.occurrence, source: d.source,
+      ...context,
+      leaseRef: null,
+      streamRef: null,
+      bindingRevision: null,
+      inputRevision: null,
+      occurrence: d.occurrence,
+      source: d.source,
     });
-  if (!recoveryRef(d.leaseRef) || !recoveryRef(d.streamRef) ||
-    !recoveryPositive(d.bindingRevision) || !recoveryPositive(d.inputRevision)) return undefined;
+  if (
+    !recoveryRef(d.leaseRef) ||
+    !recoveryRef(d.streamRef) ||
+    !recoveryPositive(d.bindingRevision) ||
+    !recoveryPositive(d.inputRevision)
+  )
+    return undefined;
   return Object.freeze({
-    ...context, leaseRef: d.leaseRef, streamRef: d.streamRef, bindingRevision: d.bindingRevision,
-    inputRevision: d.inputRevision, occurrence: d.occurrence, source: d.source,
+    ...context,
+    leaseRef: d.leaseRef,
+    streamRef: d.streamRef,
+    bindingRevision: d.bindingRevision,
+    inputRevision: d.inputRevision,
+    occurrence: d.occurrence,
+    source: d.source,
   });
 }
 
 export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResumeController {
   const d = recoveryRecord(config, [
-    'txnRef', 'boundary', 'custody', 'recipients', 'stoppedRunnerGeneration', 'clockGeneration',
-    'parentDeadline', 'refreshDeadline', 'ownerDeadline',
+    'txnRef',
+    'boundary',
+    'custody',
+    'recipients',
+    'stoppedRunnerGeneration',
+    'clockGeneration',
+    'parentDeadline',
+    'refreshDeadline',
+    'ownerDeadline',
   ]);
   const boundary = d && readRecoveryBoundary(d.boundary);
   const custody = d && readRecoveryCustody(d.custody);
   const recipients = d && recoveryArray(d.recipients, 2, readRecipientConfig);
   const host = recipients?.[0];
   const guest = recipients?.[1];
-  if (!d || !boundary || !custody || !host || !guest || !recoveryRef(d.txnRef) ||
-    !recoveryPositive(d.stoppedRunnerGeneration) || !recoveryPositive(d.clockGeneration) ||
-    !recoveryTime(d.parentDeadline) || !recoveryTime(d.refreshDeadline) ||
+  if (
+    !d ||
+    !boundary ||
+    !custody ||
+    !host ||
+    !guest ||
+    !recoveryRef(d.txnRef) ||
+    !recoveryPositive(d.stoppedRunnerGeneration) ||
+    !recoveryPositive(d.clockGeneration) ||
+    !recoveryTime(d.parentDeadline) ||
+    !recoveryTime(d.refreshDeadline) ||
     (d.ownerDeadline !== null && !recoveryTime(d.ownerDeadline)) ||
-    d.refreshDeadline > d.parentDeadline || host.route.recipient.seat !== 'host' ||
-    guest.route.recipient.seat !== 'guest' || host.route.endpointRef === guest.route.endpointRef ||
+    d.refreshDeadline > d.parentDeadline ||
+    host.route.recipient.seat !== 'host' ||
+    guest.route.recipient.seat !== 'guest' ||
+    host.route.endpointRef === guest.route.endpointRef ||
     !sameRecoveryRecipient(host.route.recipient, custody.ledgers[0].recipient) ||
     !sameRecoveryRecipient(guest.route.recipient, custody.ledgers[1].recipient) ||
     host.previousOrdinal !== custody.ledgers[0].publicationOrdinal ||
-    guest.previousOrdinal !== custody.ledgers[1].publicationOrdinal)
+    guest.previousOrdinal !== custody.ledgers[1].publicationOrdinal
+  )
     throw new TypeError('invalid resume configuration');
   const stopped = boundary;
   const frozenCustody = custody;
@@ -328,19 +465,44 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
   const catalog = Object.freeze([host, guest] as const);
   const p = Object.freeze({ ...ports });
   for (const fn of [
-    p.readClock, p.readGates, p.verifyOffer, p.verifyApplied, p.verifyPrepared, p.offerArm,
-    p.verifyObserved, p.activate, p.verifyActive, p.issueContext, p.issueNeutralLease,
-    p.verifyGrantObserved, p.verifyFreshPress, p.verifyRetainedStatus, p.fence,
-  ]) if (typeof fn !== 'function') throw new TypeError('invalid resume capability');
+    p.readClock,
+    p.readGates,
+    p.verifyOffer,
+    p.verifyApplied,
+    p.verifyPrepared,
+    p.offerArm,
+    p.verifyObserved,
+    p.activate,
+    p.verifyActive,
+    p.issueContext,
+    p.issueNeutralLease,
+    p.verifyGrantObserved,
+    p.verifyFreshPress,
+    p.verifyRetainedStatus,
+    p.fence,
+  ])
+    if (typeof fn !== 'function') throw new TypeError('invalid resume capability');
 
   function slot(recipient: iRecoveryRecipient): tMutableSlot {
     return {
-      recipient, offer: null, applied: null, prepared: false, nextOrdinal: null, arm: 'none',
-      observed: false, context: null, grant: null, grantObserved: false,
-      occurrenceHighWater: 0, firstHeldRevision: 0,
+      recipient,
+      offer: null,
+      applied: null,
+      prepared: false,
+      nextOrdinal: null,
+      arm: 'none',
+      observed: false,
+      context: null,
+      grant: null,
+      grantObserved: false,
+      occurrenceHighWater: 0,
+      firstHeldRevision: 0,
     };
   }
-  const slots: [tMutableSlot, tMutableSlot] = [slot(host.route.recipient), slot(guest.route.recipient)];
+  const slots: [tMutableSlot, tMutableSlot] = [
+    slot(host.route.recipient),
+    slot(guest.route.recipient),
+  ];
   let phase: tResumePhase = 'refreshing';
   let deadline = Math.min(d.refreshDeadline, ownerDeadline ?? d.refreshDeadline);
   let lastClock: number | null = null;
@@ -352,19 +514,33 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
 
   function snapshot(): iResumeSnapshot {
     return Object.freeze({
-      phase, txnRef, boundary: stopped, custody: frozenCustody, deadline, activationAttempted,
-      activation, fault, slots: Object.freeze([
-        Object.freeze({ ...slots[0] }), Object.freeze({ ...slots[1] }),
+      phase,
+      txnRef,
+      boundary: stopped,
+      custody: frozenCustody,
+      deadline,
+      activationAttempted,
+      activation,
+      fault,
+      slots: Object.freeze([
+        Object.freeze({ ...slots[0] }),
+        Object.freeze({ ...slots[1] }),
       ] as const),
     });
   }
-  function result(): tResult { return Object.freeze({ kind: 'ok', value: snapshot() }); }
+  function result(): tResult {
+    return Object.freeze({ kind: 'ok', value: snapshot() });
+  }
 
   function terminate(reason: tRecoveryRejectReason, integrity = false): tResult {
     if (integrity) fault = true;
     if (phase !== 'ending') {
       phase = 'ending';
-      try { if (p.fence() !== true) fault = true; } catch { fault = true; }
+      try {
+        if (p.fence() !== true) fault = true;
+      } catch {
+        fault = true;
+      }
     }
     return integrity ? Object.freeze({ kind: 'faulted', reason }) : reject(reason);
   }
@@ -376,14 +552,21 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     try {
       const answer = fn();
       return endLatched ? terminate('disposed') : answer;
-    } catch { return terminate('integrity', true); }
-    finally { busy = false; }
+    } catch {
+      return terminate('integrity', true);
+    } finally {
+      busy = false;
+    }
   }
 
   function now(): number | undefined {
     const clock = readRecoveryClock(p.readClock());
-    if (!clock || clock.generation !== clockGeneration ||
-      (lastClock !== null && clock.now < lastClock)) return undefined;
+    if (
+      !clock ||
+      clock.generation !== clockGeneration ||
+      (lastClock !== null && clock.now < lastClock)
+    )
+      return undefined;
     lastClock = clock.now;
     return clock.now;
   }
@@ -400,18 +583,41 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     const expired = time();
     if (expired) return expired;
     const g = recoveryRecord(p.readGates(), [
-      'txnRef', 'boundary', 'custody', 'routeGenerations', 'safety', 'scopesCurrent', 'runner',
+      'txnRef',
+      'boundary',
+      'custody',
+      'routeGenerations',
+      'safety',
+      'scopesCurrent',
+      'runner',
     ]);
     const currentBoundary = g && readRecoveryBoundary(g.boundary);
     const currentCustody = g && readRecoveryCustody(g.custody);
-    const generations = g && recoveryArray(g.routeGenerations, 2, (value) =>
-      recoveryPositive(value) ? value : undefined);
-    if (!g || g.txnRef !== txnRef || !currentBoundary || !sameRecoveryBoundary(stopped, currentBoundary) ||
-      !currentCustody || !equal(frozenCustody, currentCustody) ||
-      generations?.[0] !== catalog[0].route.generation || generations?.[1] !== catalog[1].route.generation ||
-      g.runner !== runner || g.scopesCurrent !== true) return terminate('integrity', true);
-    if (g.safety !== 'conditional' || !currentCustody.complete ||
-      currentCustody.ledgers.some((ledger) => ledger.pending.some((item) => item.custody === 'unknown'))) {
+    const generations =
+      g &&
+      recoveryArray(g.routeGenerations, 2, (value) =>
+        recoveryPositive(value) ? value : undefined,
+      );
+    if (
+      !g ||
+      g.txnRef !== txnRef ||
+      !currentBoundary ||
+      !sameRecoveryBoundary(stopped, currentBoundary) ||
+      !currentCustody ||
+      !equal(frozenCustody, currentCustody) ||
+      generations?.[0] !== catalog[0].route.generation ||
+      generations?.[1] !== catalog[1].route.generation ||
+      g.runner !== runner ||
+      g.scopesCurrent !== true
+    )
+      return terminate('integrity', true);
+    if (
+      g.safety !== 'conditional' ||
+      !currentCustody.complete ||
+      currentCustody.ledgers.some((ledger) =>
+        ledger.pending.some((item) => item.custody === 'unknown'),
+      )
+    ) {
       if (g.safety === 'hold' && runner === 'stopped' && !activationAttempted)
         return Object.freeze({ kind: 'held', reason: 'safety' });
       return terminate('notEligible', g.safety !== 'end');
@@ -421,8 +627,11 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
 
   function index(origin: iOrigin): tIndex | undefined {
     const i = origin.recipient.seat === 'host' ? 0 : 1;
-    return origin.txnRef === txnRef && origin.routeGeneration === catalog[i].route.generation &&
-      sameRecoveryRecipient(origin.recipient, catalog[i].route.recipient) ? i : undefined;
+    return origin.txnRef === txnRef &&
+      origin.routeGeneration === catalog[i].route.generation &&
+      sameRecoveryRecipient(origin.recipient, catalog[i].route.recipient)
+      ? i
+      : undefined;
   }
 
   function matches(i: tIndex, receipt: iRecoveryStateReceipt): boolean {
@@ -437,14 +646,20 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     if (i === undefined) return reject('stale');
     return operate(() => {
       const target = slots[i];
-      if (target.offer) return equal(target.offer, offer) ? unchanged() : terminate('conflict', true);
+      if (target.offer)
+        return equal(target.offer, offer) ? unchanged() : terminate('conflict', true);
       if (phase !== 'refreshing') return reject('wrongPhase');
       const prior = catalog[i];
-      if (offer.state.stateRef === prior.previousStateRef || offer.state.publicationOrdinal <= prior.previousOrdinal ||
+      if (
+        offer.state.stateRef === prior.previousStateRef ||
+        offer.state.publicationOrdinal <= prior.previousOrdinal ||
         offer.state.publicationEpoch !== stopped.identity.publicationEpoch ||
-        offer.state.completedTick !== stopped.completedTick || !equal(offer.profile, prior.profile) ||
+        offer.state.completedTick !== stopped.completedTick ||
+        !equal(offer.profile, prior.profile) ||
         offer.commandHighWater !== frozenCustody.ledgers[i].highWater ||
-        slots[i === 0 ? 1 : 0].offer?.state.stateRef === offer.state.stateRef) return reject('notEligible');
+        slots[i === 0 ? 1 : 0].offer?.state.stateRef === offer.state.stateRef
+      )
+        return reject('notEligible');
       const unsafe = gates('stopped');
       if (unsafe) return unsafe;
       if (p.verifyOffer(offer) !== true) return reject('notEligible');
@@ -462,13 +677,20 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     if (i === undefined) return reject('stale');
     return operate(() => {
       const target = slots[i];
-      if (target.applied) return equal(target.applied, receipt) ? unchanged() : terminate('conflict', true);
-      if (phase !== 'refreshing' || !target.offer || !matches(i, receipt)) return reject('wrongPhase');
+      if (target.applied)
+        return equal(target.applied, receipt) ? unchanged() : terminate('conflict', true);
+      if (phase !== 'refreshing' || !target.offer || !matches(i, receipt))
+        return reject('wrongPhase');
       const profile = target.offer.profile;
       const evidence = receipt.evidence;
-      if (profile.kind === 'fullOnly' ? evidence.kind !== 'appliedOnly' :
-        evidence.kind !== 'appliedAndRetained' || evidence.baselineGeneration !== profile.baselineGeneration ||
-        evidence.targetDigest !== profile.targetDigest) return reject('notEligible');
+      if (
+        profile.kind === 'fullOnly'
+          ? evidence.kind !== 'appliedOnly'
+          : evidence.kind !== 'appliedAndRetained' ||
+            evidence.baselineGeneration !== profile.baselineGeneration ||
+            evidence.targetDigest !== profile.targetDigest
+      )
+        return reject('notEligible');
       const unsafe = gates('stopped');
       if (unsafe) return unsafe;
       if (p.verifyApplied(receipt) !== true) return reject('notEligible');
@@ -490,7 +712,10 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
       if (target.prepared) return matches(i, receipt) ? unchanged() : terminate('conflict', true);
       if (phase !== 'refreshing' || !target.applied || !target.offer || !matches(i, receipt))
         return reject('wrongPhase');
-      const next = reconcileRecoveryOrdinal(frozenCustody.ledgers[i].nextOrdinal, target.offer.commandHighWater);
+      const next = reconcileRecoveryOrdinal(
+        frozenCustody.ledgers[i].nextOrdinal,
+        target.offer.commandHighWater,
+      );
       if (next === undefined) return reject('exhausted');
       const unsafe = gates('stopped');
       if (unsafe) return unsafe;
@@ -507,7 +732,8 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     if (ref !== txnRef) return reject('stale');
     return operate(() => {
       if (phase === 'armed') return unchanged();
-      if (phase !== 'refreshing' || !slots.every((item) => item.prepared)) return reject('wrongPhase');
+      if (phase !== 'refreshing' || !slots.every((item) => item.prepared))
+        return reject('wrongPhase');
       const unsafe = gates('stopped');
       if (unsafe) return unsafe;
       const at = lastClock;
@@ -554,7 +780,8 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     return operate(() => {
       const target = slots[i];
       if (target.observed) return matches(i, receipt) ? unchanged() : terminate('conflict', true);
-      if (phase !== 'armed' || target.arm !== 'offered' || !matches(i, receipt)) return reject('wrongPhase');
+      if (phase !== 'armed' || target.arm !== 'offered' || !matches(i, receipt))
+        return reject('wrongPhase');
       const unsafe = gates('stopped');
       if (unsafe) return unsafe;
       if (p.verifyObserved(receipt) !== true) return reject('notEligible');
@@ -578,9 +805,16 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
       activationAttempted = true;
       phase = 'activating';
       const receipt = readActivation(p.activate(txnRef, stopped));
-      if (!receipt || receipt.txnRef !== txnRef || !sameRecoveryBoundary(stopped, receipt.boundary) ||
-        receipt.runnerGeneration <= stoppedGeneration || receipt.clock.generation !== clockGeneration ||
-        receipt.clock.now < before || receipt.clock.now >= deadline) return terminate('integrity', true);
+      if (
+        !receipt ||
+        receipt.txnRef !== txnRef ||
+        !sameRecoveryBoundary(stopped, receipt.boundary) ||
+        receipt.runnerGeneration <= stoppedGeneration ||
+        receipt.clock.generation !== clockGeneration ||
+        receipt.clock.now < before ||
+        receipt.clock.now >= deadline
+      )
+        return terminate('integrity', true);
       // Preserve exact owner evidence even if the postcallback check fails.
       activation = receipt;
       if (endLatched) return terminate('disposed');
@@ -613,8 +847,12 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
       const target = slots[i];
       if (target.context) return unchanged();
       const issued = p.issueContext(target.recipient);
-      if (!recoveryRef(issued) || catalog.some((item) => item.previousContextRef === issued) ||
-        slots.some((item) => item.context?.actionContextRef === issued)) return terminate('integrity', true);
+      if (
+        !recoveryRef(issued) ||
+        catalog.some((item) => item.previousContextRef === issued) ||
+        slots.some((item) => item.context?.actionContextRef === issued)
+      )
+        return terminate('integrity', true);
       const changed = activeCheck(i);
       if (changed) return changed;
       target.context = Object.freeze({ ...origin, actionContextRef: issued });
@@ -642,9 +880,14 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
       // or a fabricated lease. No actual lease controller migration is assumed.
       if (rawGrant === null) return reject('notEligible');
       const grant = readGrant(rawGrant);
-      if (!grant || !grant.lease || index(grant) !== i || grant.actionContextRef !== request.actionContextRef ||
+      if (
+        !grant ||
+        !grant.lease ||
+        index(grant) !== i ||
+        grant.actionContextRef !== request.actionContextRef ||
         catalog.some((item) => item.previousLeaseRef === grant.lease?.leaseRef) ||
-        slots.some((item) => item.grant?.lease?.leaseRef === grant.lease?.leaseRef))
+        slots.some((item) => item.grant?.lease?.leaseRef === grant.lease?.leaseRef)
+      )
         return terminate('integrity', true);
       const changed = activeCheck(i);
       if (changed) return changed;
@@ -681,11 +924,24 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
     return operate(() => {
       const target = slots[i];
       const grant = target.grant;
-      if (!grant || !target.grantObserved || grant.actionContextRef !== press.actionContextRef ||
-        press.occurrence <= target.occurrenceHighWater || press.source !== 'freshPress') return reject('notEligible');
-      if (press.leaseRef !== null && (!grant.lease || press.leaseRef !== grant.lease.leaseRef ||
-        press.streamRef !== grant.lease.streamRef || press.bindingRevision !== grant.lease.bindingRevision ||
-        press.inputRevision !== 1 || target.firstHeldRevision !== 0)) return reject('stale');
+      if (
+        !grant ||
+        !target.grantObserved ||
+        grant.actionContextRef !== press.actionContextRef ||
+        press.occurrence <= target.occurrenceHighWater ||
+        press.source !== 'freshPress'
+      )
+        return reject('notEligible');
+      if (
+        press.leaseRef !== null &&
+        (!grant.lease ||
+          press.leaseRef !== grant.lease.leaseRef ||
+          press.streamRef !== grant.lease.streamRef ||
+          press.bindingRevision !== grant.lease.bindingRevision ||
+          press.inputRevision !== 1 ||
+          target.firstHeldRevision !== 0)
+      )
+        return reject('stale');
       const unsafe = activeCheck(i);
       if (unsafe) return unsafe;
       // The input owner independently verifies actual newly observed nonrepeat
@@ -728,13 +984,34 @@ export function resumeMatch(config: iResumeConfig, ports: iResumePorts): iResume
   function end(ref: unknown): tResult {
     if (ref !== txnRef) return reject('stale');
     if (phase === 'ending') return unchanged();
-    if (busy) { endLatched = true; return reject('busy'); }
+    if (busy) {
+      endLatched = true;
+      return reject('busy');
+    }
     busy = true;
-    try { terminate('disposed'); return result(); } finally { busy = false; }
+    try {
+      terminate('disposed');
+      return result();
+    } finally {
+      busy = false;
+    }
   }
 
   return Object.freeze({
-    stateOffer, applied, prepared, beginArm, arm, observed, activate,
-    context, lease, observeGrant, freshPress, status, wake, end, snapshot,
+    stateOffer,
+    applied,
+    prepared,
+    beginArm,
+    arm,
+    observed,
+    activate,
+    context,
+    lease,
+    observeGrant,
+    freshPress,
+    status,
+    wake,
+    end,
+    snapshot,
   });
 }

@@ -131,12 +131,7 @@ export type tRecoverySafetyDecision = 'conditional' | 'hold' | 'end';
 
 export type tRunRecoveryStatus = 'active' | 'stopping' | 'interrupted' | 'ending' | 'ended';
 export type tRecoveryStopReason =
-  | 'routeLost'
-  | 'safetyHeld'
-  | 'runnerFault'
-  | 'readinessLost'
-  | 'explicitEnd'
-  | 'terminalResult';
+  'routeLost' | 'safetyHeld' | 'runnerFault' | 'readinessLost' | 'explicitEnd' | 'terminalResult';
 
 export type tRecoveryEndReason =
   | 'explicitEnd'
@@ -180,11 +175,10 @@ export const recoveryCleanupSlots = Object.freeze([
   'groupProof',
 ] as const);
 export type tRecoveryCleanupSlot = (typeof recoveryCleanupSlots)[number];
-export type tRecoveryCleanupStatus = 'unrequested' | 'requested' | 'pending' | 'released' | 'faulted';
+export type tRecoveryCleanupStatus =
+  'unrequested' | 'requested' | 'pending' | 'released' | 'faulted';
 export type tRecoveryReleaseReceipt =
-  | { readonly kind: 'released' }
-  | { readonly kind: 'pending' }
-  | { readonly kind: 'faulted' };
+  { readonly kind: 'released' } | { readonly kind: 'pending' } | { readonly kind: 'faulted' };
 
 export type tRecoveryPhase =
   | 'interrupted'
@@ -199,13 +193,7 @@ export type tRecoveryPhase =
   | 'ended';
 
 export type tRecoveryQStage =
-  | 'hello'
-  | 'challenged'
-  | 'proved'
-  | 'prepared'
-  | 'accepted'
-  | 'committed'
-  | 'observed';
+  'hello' | 'challenged' | 'proved' | 'prepared' | 'accepted' | 'committed' | 'observed';
 
 export interface iRecoveryTransaction {
   readonly identity: iRecoveryIdentity;
@@ -229,7 +217,11 @@ export interface iRecoveryStateIdentity {
 
 export type tRecoveryProfile =
   | { readonly kind: 'fullOnly' }
-  | { readonly kind: 'deltaReset'; readonly baselineGeneration: number; readonly targetDigest: string };
+  | {
+      readonly kind: 'deltaReset';
+      readonly baselineGeneration: number;
+      readonly targetDigest: string;
+    };
 
 export interface iRecoveryStateOffer {
   readonly recipient: iRecoveryRecipient;
@@ -243,7 +235,11 @@ export interface iRecoveryStateOffer {
 
 export type tRecoveryApplyEvidence =
   | { readonly kind: 'appliedOnly' }
-  | { readonly kind: 'appliedAndRetained'; readonly baselineGeneration: number; readonly targetDigest: string };
+  | {
+      readonly kind: 'appliedAndRetained';
+      readonly baselineGeneration: number;
+      readonly targetDigest: string;
+    };
 
 export interface iRecoveryStateReceipt {
   readonly recipient: iRecoveryRecipient;
@@ -464,7 +460,12 @@ export function readRecoveryRecipient(input: unknown): iRecoveryRecipient | unde
 export function readRecoveryBoundary(input: unknown): iRecoveryBoundary | undefined {
   const d = recoveryRecord(input, ['identity', 'completedTick', 'continuationRevision']);
   const identity = d && readRecoveryIdentity(d.identity);
-  if (!d || !identity || !recoveryCounter(d.completedTick) || !recoveryCounter(d.continuationRevision))
+  if (
+    !d ||
+    !identity ||
+    !recoveryCounter(d.completedTick) ||
+    !recoveryCounter(d.continuationRevision)
+  )
     return undefined;
   return Object.freeze({
     identity,
@@ -486,7 +487,9 @@ export function sameRecoveryIdentity(a: iRecoveryIdentity, b: iRecoveryIdentity)
 }
 
 export function sameRecoveryRecipient(a: iRecoveryRecipient, b: iRecoveryRecipient): boolean {
-  return a.seat === b.seat && a.participantId === b.participantId && a.identityRef === b.identityRef;
+  return (
+    a.seat === b.seat && a.participantId === b.participantId && a.identityRef === b.identityRef
+  );
 }
 
 export function sameRecoveryBoundary(a: iRecoveryBoundary, b: iRecoveryBoundary): boolean {
@@ -499,12 +502,21 @@ export function sameRecoveryBoundary(a: iRecoveryBoundary, b: iRecoveryBoundary)
 
 export function readRecoveryRoute(input: unknown): iRecoveryRoute | undefined {
   const d = recoveryRecord(input, [
-    'recipient', 'endpointRef', 'generation', 'nextSend', 'nextReceive', 'proofVersion',
+    'recipient',
+    'endpointRef',
+    'generation',
+    'nextSend',
+    'nextReceive',
+    'proofVersion',
   ]);
   const recipient = d && readRecoveryRecipient(d.recipient);
   if (
-    !d || !recipient || !recoveryRef(d.endpointRef) || !recoveryPositive(d.generation) ||
-    !recoveryPositive(d.nextSend) || !recoveryPositive(d.nextReceive) ||
+    !d ||
+    !recipient ||
+    !recoveryRef(d.endpointRef) ||
+    !recoveryPositive(d.generation) ||
+    !recoveryPositive(d.nextSend) ||
+    !recoveryPositive(d.nextReceive) ||
     !recoveryPositive(d.proofVersion)
   )
     return undefined;
@@ -534,16 +546,30 @@ function readPending(input: unknown): iRecoveryPendingRef | undefined {
 
 export function readRecoveryLedger(input: unknown): iRecoveryLedger | undefined {
   const d = recoveryRecord(input, [
-    'recipient', 'highWater', 'nextOrdinal', 'pending', 'terminal',
-    'resultHighWater', 'eventHighWater', 'publicationOrdinal', 'resyncCount',
+    'recipient',
+    'highWater',
+    'nextOrdinal',
+    'pending',
+    'terminal',
+    'resultHighWater',
+    'eventHighWater',
+    'publicationOrdinal',
+    'resyncCount',
   ]);
   const recipient = d && readRecoveryRecipient(d.recipient);
   const pending = d && recoveryArray(d.pending, recoveryLimits.pendingRefs, readPending);
-  const terminal = d && recoveryArray(d.terminal, recoveryLimits.terminalRefs, readRecoveryCommandRef);
+  const terminal =
+    d && recoveryArray(d.terminal, recoveryLimits.terminalRefs, readRecoveryCommandRef);
   if (
-    !d || !recipient || !pending || !terminal || !recoveryCounter(d.highWater) ||
-    !recoveryPositive(d.nextOrdinal) || !recoveryCounter(d.resultHighWater) ||
-    !recoveryCounter(d.eventHighWater) || !recoveryCounter(d.publicationOrdinal) ||
+    !d ||
+    !recipient ||
+    !pending ||
+    !terminal ||
+    !recoveryCounter(d.highWater) ||
+    !recoveryPositive(d.nextOrdinal) ||
+    !recoveryCounter(d.resultHighWater) ||
+    !recoveryCounter(d.eventHighWater) ||
+    !recoveryCounter(d.publicationOrdinal) ||
     !recoveryCounter(d.resyncCount)
   )
     return undefined;
@@ -554,18 +580,33 @@ export function readRecoveryLedger(input: unknown): iRecoveryLedger | undefined 
     ordinals.add(ref.operationOrdinal);
   }
   return Object.freeze({
-    recipient, highWater: d.highWater, nextOrdinal: d.nextOrdinal, pending, terminal,
-    resultHighWater: d.resultHighWater, eventHighWater: d.eventHighWater,
-    publicationOrdinal: d.publicationOrdinal, resyncCount: d.resyncCount,
+    recipient,
+    highWater: d.highWater,
+    nextOrdinal: d.nextOrdinal,
+    pending,
+    terminal,
+    resultHighWater: d.resultHighWater,
+    eventHighWater: d.eventHighWater,
+    publicationOrdinal: d.publicationOrdinal,
+    resyncCount: d.resyncCount,
   });
 }
 
 function readAccepted(input: unknown): iRecoveryAccepted | undefined {
   const d = recoveryRecord(input, ['recipient', 'correlation', 'earliestEligibleTick']);
   const recipient = d && readRecoveryRecipient(d.recipient);
-  if (!d || !recipient || !recoveryPositive(d.correlation) || !recoveryPositive(d.earliestEligibleTick))
+  if (
+    !d ||
+    !recipient ||
+    !recoveryPositive(d.correlation) ||
+    !recoveryPositive(d.earliestEligibleTick)
+  )
     return undefined;
-  return Object.freeze({ recipient, correlation: d.correlation, earliestEligibleTick: d.earliestEligibleTick });
+  return Object.freeze({
+    recipient,
+    correlation: d.correlation,
+    earliestEligibleTick: d.earliestEligibleTick,
+  });
 }
 
 export function readRecoveryCustody(input: unknown): iRecoveryCustody | undefined {
@@ -575,9 +616,15 @@ export function readRecoveryCustody(input: unknown): iRecoveryCustody | undefine
   const host = ledgers?.[0];
   const guest = ledgers?.[1];
   if (
-    !d || !host || !guest || !accepted || host.recipient.seat !== 'host' ||
-    guest.recipient.seat !== 'guest' || host.recipient.participantId === guest.recipient.participantId ||
-    host.recipient.identityRef === guest.recipient.identityRef || typeof d.complete !== 'boolean'
+    !d ||
+    !host ||
+    !guest ||
+    !accepted ||
+    host.recipient.seat !== 'host' ||
+    guest.recipient.seat !== 'guest' ||
+    host.recipient.participantId === guest.recipient.participantId ||
+    host.recipient.identityRef === guest.recipient.identityRef ||
+    typeof d.complete !== 'boolean'
   )
     return undefined;
   const seen = new Set<string>();
@@ -595,22 +642,34 @@ export function readRecoveryCustody(input: unknown): iRecoveryCustody | undefine
 }
 
 export function readRecoveryStateIdentity(input: unknown): iRecoveryStateIdentity | undefined {
-  const d = recoveryRecord(input, ['stateRef', 'publicationOrdinal', 'publicationEpoch', 'completedTick']);
+  const d = recoveryRecord(input, [
+    'stateRef',
+    'publicationOrdinal',
+    'publicationEpoch',
+    'completedTick',
+  ]);
   if (
-    !d || !recoveryRef(d.stateRef) || !recoveryPositive(d.publicationOrdinal) ||
-    !recoveryPositive(d.publicationEpoch) || !recoveryCounter(d.completedTick)
+    !d ||
+    !recoveryRef(d.stateRef) ||
+    !recoveryPositive(d.publicationOrdinal) ||
+    !recoveryPositive(d.publicationEpoch) ||
+    !recoveryCounter(d.completedTick)
   )
     return undefined;
   return Object.freeze({
-    stateRef: d.stateRef, publicationOrdinal: d.publicationOrdinal,
-    publicationEpoch: d.publicationEpoch, completedTick: d.completedTick,
+    stateRef: d.stateRef,
+    publicationOrdinal: d.publicationOrdinal,
+    publicationEpoch: d.publicationEpoch,
+    completedTick: d.completedTick,
   });
 }
 
 export function sameRecoveryState(a: iRecoveryStateIdentity, b: iRecoveryStateIdentity): boolean {
   return (
-    a.stateRef === b.stateRef && a.publicationOrdinal === b.publicationOrdinal &&
-    a.publicationEpoch === b.publicationEpoch && a.completedTick === b.completedTick
+    a.stateRef === b.stateRef &&
+    a.publicationOrdinal === b.publicationOrdinal &&
+    a.publicationEpoch === b.publicationEpoch &&
+    a.completedTick === b.completedTick
   );
 }
 
@@ -625,7 +684,10 @@ export function readRecoveryOutcome(input: unknown): tRecoveryDomainOutcome | un
 }
 
 // Nonexecuting arithmetic only. A gap must not become a synthetic receipt.
-export function reconcileRecoveryOrdinal(existingNext: unknown, highWater: unknown): number | undefined {
+export function reconcileRecoveryOrdinal(
+  existingNext: unknown,
+  highWater: unknown,
+): number | undefined {
   if (!recoveryPositive(existingNext) || !recoveryCounter(highWater)) return undefined;
   const minimum = recoveryNext(highWater);
   if (minimum === undefined) return undefined;

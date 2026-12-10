@@ -1,10 +1,33 @@
 // DC10.6F — frozen E001–E024 independent Game oracle register.
 // Actual private Game coordinator, not live Match or native physics.
 import {
-  check, equal, frozen, reject, safeEndFixture, pendingIdentity, pendingRoot,
-  ownerState, ownerLevel, a, b, replacement, replacementRequest, bound,
-  sampled, unavailable, coast, drive, brake, held, neutral, remove,
-  scopedOutcome, neutralSample, activeSample, assertPreservedSlot, initialRoot,
+  check,
+  equal,
+  frozen,
+  reject,
+  safeEndFixture,
+  pendingIdentity,
+  pendingRoot,
+  ownerState,
+  ownerLevel,
+  a,
+  b,
+  replacement,
+  replacementRequest,
+  bound,
+  sampled,
+  unavailable,
+  coast,
+  drive,
+  brake,
+  held,
+  neutral,
+  remove,
+  scopedOutcome,
+  neutralSample,
+  activeSample,
+  assertPreservedSlot,
+  initialRoot,
 } from './dc10SafeEndFixture.mjs';
 
 export function run() {
@@ -21,15 +44,19 @@ export function run() {
   }
 
   test('E001', 'Stop neutral empty no advance', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.stop(0, 0);
-    f.noAdvance(() => equal(f.observeWithoutAdvance(), [neutralSample(), sampled(b(), coast(), true)]));
+    f.noAdvance(() =>
+      equal(f.observeWithoutAdvance(), [neutralSample(), sampled(b(), coast(), true)]),
+    );
     equal(pendingRoot(f), initialRoot());
     equal(f.calls, []);
     equal(sub.batches, []);
   });
   test('E002', 'Stop neutral pending activation preserved', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
     const before = f.stop(0, 1);
     f.noAdvance(() => {
@@ -55,22 +82,28 @@ export function run() {
     equal(sub.batches, []);
   });
   test('E004', 'Stop two actor FIFO order preserved', () => {
-    const f = safeEndFixture(), first = f.listen(1), second = f.listen(2);
+    const f = safeEndFixture(),
+      first = f.listen(1),
+      second = f.listen(2);
     f.accept(held(), 1);
     f.accept(held(2, brake()), 1);
     f.accept(neutral(), 2);
     f.stop(0, 3);
-    f.noAdvance(() => equal(pendingIdentity(pendingRoot(f)), [
-      [1, 1, 1, 1, 'setHeldLevel'], [2, 2, 1, 1, 'setHeldLevel'],
-      [3, 1, 2, 1, 'neutralizeHeld'],
-    ]));
+    f.noAdvance(() =>
+      equal(pendingIdentity(pendingRoot(f)), [
+        [1, 1, 1, 1, 'setHeldLevel'],
+        [2, 2, 1, 1, 'setHeldLevel'],
+        [3, 1, 2, 1, 'neutralizeHeld'],
+      ]),
+    );
     equal(ownerState(f).control, [bound(a(), coast()), bound(b(), coast())]);
     equal(first.batches, []);
     equal(second.batches, []);
     equal(f.calls, []);
   });
   test('E005', 'Paused submit denied without mutation', () => {
-    const f = safeEndFixture(), token = f.token();
+    const f = safeEndFixture(),
+      token = f.token();
     f.accept(held(), 1);
     f.stop(0, 1);
     f.noAdvance(() => {
@@ -81,10 +114,12 @@ export function run() {
     });
   });
   test('E006', 'Paused step denied without commit', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
     f.stop(0, 1);
-    const before = f.game.inspect(), traceLength = f.trace.length;
+    const before = f.game.inspect(),
+      traceLength = f.trace.length;
     reject(f.attemptStep(), 'notPermitted');
     f.unchanged(before);
     equal(f.trace.length, traceLength);
@@ -102,9 +137,13 @@ export function run() {
     f.stop(1, 2);
     f.noAdvance(() => {
       equal(pendingIdentity(pendingRoot(f)), [
-        [2, 1, 2, 2, 'remove'], [3, 1, 3, 2, 'neutralizeHeld'],
+        [2, 1, 2, 2, 'remove'],
+        [3, 1, 3, 2, 'neutralizeHeld'],
       ]);
-      check(ownerState(f).construction.parts.some((p) => p.partId === 21), 'speculative remove');
+      check(
+        ownerState(f).construction.parts.some((p) => p.partId === 21),
+        'speculative remove',
+      );
       equal(ownerLevel(f), drive());
     });
     equal(sub.batches, []);
@@ -130,9 +169,12 @@ export function run() {
       for (let i = 0; i < 3; i++) equal(f.observeWithoutAdvance()[0], neutralSample());
     });
     equal(f.trace, [
-      ['eligibility', 1, 21, 'driveA'], ['eligibility', 2, 21, 'driveB'],
-      ['eligibility', 1, 21, 'driveA'], ['eligibility', 2, 21, 'driveB'],
-      ['eligibility', 1, 21, 'driveA'], ['eligibility', 2, 21, 'driveB'],
+      ['eligibility', 1, 21, 'driveA'],
+      ['eligibility', 2, 21, 'driveB'],
+      ['eligibility', 1, 21, 'driveA'],
+      ['eligibility', 2, 21, 'driveB'],
+      ['eligibility', 1, 21, 'driveA'],
+      ['eligibility', 2, 21, 'driveB'],
     ]);
     equal(pendingRoot(f).continuationRevision, 1);
     equal(f.calls, []);
@@ -149,9 +191,15 @@ export function run() {
       equal(old, activeSample());
       equal(ownerState(f).control[0], bound(replacement(), coast()));
       equal(f.observeWithoutAdvance()[0], sampled(replacement(), coast(), true));
-      check(old.bindingRevision !== replacement().bindingRevision, 'old binding treated as current');
+      check(
+        old.bindingRevision !== replacement().bindingRevision,
+        'old binding treated as current',
+      );
     });
-    equal(f.calls, [['step', 1], ['step', 2]]);
+    equal(f.calls, [
+      ['step', 1],
+      ['step', 2],
+    ]);
   });
   test('E011', 'Unrelated operator remains unchanged', () => {
     const f = safeEndFixture();
@@ -167,7 +215,8 @@ export function run() {
     });
   });
   test('E012', 'Autonomous fixture sentinel unchanged', () => {
-    const f = safeEndFixture(), sentinel = f.autonomous;
+    const f = safeEndFixture(),
+      sentinel = f.autonomous;
     f.accept(held(), 1);
     f.stop(0, 1);
     f.noAdvance(() => {
@@ -179,7 +228,8 @@ export function run() {
     check(f.autonomous === sentinel && frozen(sentinel), 'fixture sentinel disposed by Game');
   });
   test('E013', 'Allowed prior commit preserves actual receipt', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
     f.step();
     f.stop(1, 0);
@@ -193,7 +243,8 @@ export function run() {
     equal(sub.batches.length, 1);
   });
   test('E014', 'Postcommit observer failure retains tick', () => {
-    const f = safeEndFixture(), observed = [];
+    const f = safeEndFixture(),
+      observed = [];
     f.listen(1, () => {
       observed.push(f.game.inspect().root.completedTick);
       throw new Error('injected observer fault');
@@ -211,9 +262,12 @@ export function run() {
     equal(observed, [1]);
   });
   test('E015', 'Precommit failure no invented result', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
-    f.hooks.after = () => { throw new Error('injected precommit fault'); };
+    f.hooks.after = () => {
+      throw new Error('injected precommit fault');
+    };
     const before = f.game.inspect();
     equal(f.attemptStep(), { kind: 'faulted' });
     f.unchanged(before);
@@ -234,18 +288,25 @@ export function run() {
     f.accept(held(), 1);
     f.step();
     equal(seen, [false, { kind: 'rejected', reason: 'notPermitted' }, false]);
-    equal(f.trace.filter((item) => item[0] === 'before'), [['before', 1]]);
+    equal(
+      f.trace.filter((item) => item[0] === 'before'),
+      [['before', 1]],
+    );
     f.stop(1, 0);
     equal(f.calls, [['step', 1]]);
     f.dispose();
   });
   test('E017', 'End captures accepted FIFO before dispose', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
     f.accept(neutral(), 2);
     f.stop(0, 2);
     const fact = f.capture([sub]);
-    equal(fact.accepted, [[1, 1, 1, 1, 'setHeldLevel'], [2, 1, 2, 1, 'neutralizeHeld']]);
+    equal(fact.accepted, [
+      [1, 1, 1, 1, 'setHeldLevel'],
+      [2, 1, 2, 1, 'neutralizeHeld'],
+    ]);
     equal(fact.scopedResults, [[]]);
     f.dispose();
     equal(fact.accepted.length, 2);
@@ -254,9 +315,12 @@ export function run() {
     equal(f.calls, []);
   });
   test('E018', 'End captures uncertain terminal evidence', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
-    f.hooks.before = () => { throw new Error('owner integrity unavailable'); };
+    f.hooks.before = () => {
+      throw new Error('owner integrity unavailable');
+    };
     equal(f.attemptStep(), { kind: 'faulted' });
     const fact = f.capture([sub]);
     equal(fact.status, 'faulted');
@@ -269,7 +333,9 @@ export function run() {
     equal(sub.batches, []);
   });
   test('E019', 'Disposal retires context without step', () => {
-    const f = safeEndFixture(), token = f.token(), sub = f.listen();
+    const f = safeEndFixture(),
+      token = f.token(),
+      sub = f.listen();
     f.accept(held(), 1);
     f.stop(0, 1);
     f.dispose();
@@ -279,16 +345,26 @@ export function run() {
     equal(f.lifecycleCalls, ['pause', 'dispose']);
   });
   test('E020', 'Disposed submit denied', () => {
-    const f = safeEndFixture(), token = f.token();
+    const f = safeEndFixture(),
+      token = f.token();
     f.dispose();
     let reads = 0;
-    const trap = new Proxy({}, { ownKeys() { reads++; throw new Error('unexpected reflection'); } });
+    const trap = new Proxy(
+      {},
+      {
+        ownKeys() {
+          reads++;
+          throw new Error('unexpected reflection');
+        },
+      },
+    );
     reject(f.game.admitCommand(token, trap), 'notPermitted');
     equal(reads, 0);
     equal(f.game.inspect().root, undefined);
   });
   test('E021', 'Disposed step denied', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
     f.dispose();
     const traceLength = f.trace.length;
@@ -298,10 +374,12 @@ export function run() {
     equal(sub.batches, []);
   });
   test('E022', 'Duplicate disposal no second effect', () => {
-    const f = safeEndFixture(), sub = f.listen();
+    const f = safeEndFixture(),
+      sub = f.listen();
     f.accept(held(), 1);
     f.dispose();
-    const traceLength = f.trace.length, after = f.game.inspect();
+    const traceLength = f.trace.length,
+      after = f.game.inspect();
     equal(f.game.dispose(), false);
     equal(f.game.inspect(), after);
     equal(f.trace.length, traceLength);
@@ -309,7 +387,9 @@ export function run() {
     equal(f.calls, []);
   });
   test('E023', 'Independent Game instance unaffected', () => {
-    const first = safeEndFixture(), second = safeEndFixture(), sub = second.listen();
+    const first = safeEndFixture(),
+      second = safeEndFixture(),
+      sub = second.listen();
     first.accept(held(), 1);
     second.accept(held(2, brake()), 1);
     const before = second.game.inspect();
@@ -324,7 +404,9 @@ export function run() {
     equal(first.game.inspect().root, undefined);
   });
   test('E024', 'Immutable retained evidence survives disposal', () => {
-    const f = safeEndFixture(), sub = f.listen(), command = held();
+    const f = safeEndFixture(),
+      sub = f.listen(),
+      command = held();
     f.accept(command, 1);
     f.stop(0, 1);
     const fact = f.capture([sub]);
@@ -333,7 +415,8 @@ export function run() {
     check(frozen(fact) && frozen(fact.accepted), 'retained evidence mutable');
     equal(fact.accepted, [[1, 1, 1, 1, 'setHeldLevel']]);
     equal(fact.participants, [
-      { participantId: 1, lastCorrelationId: 1 }, { participantId: 2, lastCorrelationId: 0 },
+      { participantId: 1, lastCorrelationId: 1 },
+      { participantId: 2, lastCorrelationId: 0 },
     ]);
     equal(fact.scopedResults, [[]]);
     equal(fact.completedTick, 0);

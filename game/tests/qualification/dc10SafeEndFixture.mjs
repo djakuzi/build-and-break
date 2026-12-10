@@ -106,9 +106,12 @@ export function safeEndFixture(options = {}) {
     equal(f.game.advanceView(), false);
     equal(f.game.pause(), false);
     equal(f.game.resume(), false);
-    reject(f.game.subscribeParticipantEvents(token, () => {
-      throw new Error('disposed subscription called');
-    }), 'notPermitted');
+    reject(
+      f.game.subscribeParticipantEvents(token, () => {
+        throw new Error('disposed subscription called');
+      }),
+      'notPermitted',
+    );
     equal(f.trace.length, traceLength);
     equal(f.game.inspect(), {
       status: 'disposed',

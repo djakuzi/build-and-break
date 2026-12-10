@@ -23,7 +23,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-dc10-game-safe-end-')));
-const emit = (label, data) => console.log('DC10_GAME_SAFE_END_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('DC10_GAME_SAFE_END_' + label + ' ' + JSON.stringify(data));
 const suite = 'game/tests/qualification/dc10SafeEnd.mjs';
 // Frozen expected inventory: union of DC02 discrete, DC03 held, contextual
 // construction and nine DC04 leaves; no validateBindingContextProbe or public Game.

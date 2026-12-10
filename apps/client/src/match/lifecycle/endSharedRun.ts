@@ -76,13 +76,7 @@ export interface iEndPorts {
 }
 
 export type tEndNoticeStatus =
-  | 'unrequested'
-  | 'requested'
-  | 'accepted'
-  | 'drained'
-  | 'blocked'
-  | 'faulted'
-  | 'expired';
+  'unrequested' | 'requested' | 'accepted' | 'drained' | 'blocked' | 'faulted' | 'expired';
 
 export interface iEndCleanupFact {
   readonly slot: tRecoveryCleanupSlot;
@@ -147,14 +141,18 @@ function readKnown(input: unknown): tKnownBoundary | undefined {
   if (absent?.kind === 'unavailable') return Object.freeze({ kind: 'unavailable' });
   const d = recoveryRecord(input, ['kind', 'boundary']);
   const boundary = d && readRecoveryBoundary(d.boundary);
-  return d?.kind === 'known' && boundary
-    ? Object.freeze({ kind: 'known', boundary })
-    : undefined;
+  return d?.kind === 'known' && boundary ? Object.freeze({ kind: 'known', boundary }) : undefined;
 }
 
 function readTerminal(input: unknown): iTerminalObservation | undefined {
   const d = recoveryRecord(input, [
-    'identity', 'generation', 'settled', 'coherent', 'boundary', 'custody', 'outcomes',
+    'identity',
+    'generation',
+    'settled',
+    'coherent',
+    'boundary',
+    'custody',
+    'outcomes',
   ]);
   const identity = d && readRecoveryIdentity(d.identity);
   const boundary = d && readKnown(d.boundary);
@@ -163,14 +161,26 @@ function readTerminal(input: unknown): iTerminalObservation | undefined {
   const host = outcomes?.[0];
   const guest = outcomes?.[1];
   if (
-    !d || !identity || !boundary || custody === undefined || !host || !guest ||
-    !recoveryPositive(d.generation) || typeof d.settled !== 'boolean' ||
+    !d ||
+    !identity ||
+    !boundary ||
+    custody === undefined ||
+    !host ||
+    !guest ||
+    !recoveryPositive(d.generation) ||
+    typeof d.settled !== 'boolean' ||
     typeof d.coherent !== 'boolean' ||
     (boundary.kind === 'known' && !sameRecoveryIdentity(identity, boundary.boundary.identity))
-  ) return undefined;
+  )
+    return undefined;
   return Object.freeze({
-    identity, generation: d.generation, settled: d.settled, coherent: d.coherent,
-    boundary, custody, outcomes: Object.freeze([host, guest] as const),
+    identity,
+    generation: d.generation,
+    settled: d.settled,
+    coherent: d.coherent,
+    boundary,
+    custody,
+    outcomes: Object.freeze([host, guest] as const),
   });
 }
 
@@ -196,18 +206,31 @@ const prerequisites: Readonly<Record<tRecoveryCleanupSlot, readonly tRecoveryCle
   });
 
 export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndController {
-  const d = recoveryRecord(config, ['identity', 'recipients', 'generation', 'clockGeneration', 'ownerDeadline']);
+  const d = recoveryRecord(config, [
+    'identity',
+    'recipients',
+    'generation',
+    'clockGeneration',
+    'ownerDeadline',
+  ]);
   const identity = d && readRecoveryIdentity(d.identity);
   const recipients = d && recoveryArray(d.recipients, 2, readRecoveryRecipient);
   const host = recipients?.[0];
   const guest = recipients?.[1];
   if (
-    !d || !identity || !host || !guest ||
-    host.seat !== 'host' || guest.seat !== 'guest' ||
-    host.participantId === guest.participantId || host.identityRef === guest.identityRef ||
-    !recoveryPositive(d.generation) || !recoveryPositive(d.clockGeneration) ||
+    !d ||
+    !identity ||
+    !host ||
+    !guest ||
+    host.seat !== 'host' ||
+    guest.seat !== 'guest' ||
+    host.participantId === guest.participantId ||
+    host.identityRef === guest.identityRef ||
+    !recoveryPositive(d.generation) ||
+    !recoveryPositive(d.clockGeneration) ||
     (d.ownerDeadline !== null && !recoveryTime(d.ownerDeadline))
-  ) throw new TypeError('invalid end configuration');
+  )
+    throw new TypeError('invalid end configuration');
   const owner = identity;
   const seats = Object.freeze([host, guest] as const);
   const generation = d.generation;
@@ -215,9 +238,17 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
   const ownerDeadline = d.ownerDeadline;
   const p = Object.freeze({ ...ports });
   for (const fn of [
-    p.readClock, p.readTerminal, p.readCommittedOutcome, p.revoke, p.canOffer,
-    p.offer, p.readDrain, p.release, p.readRelease,
-  ]) if (typeof fn !== 'function') throw new TypeError('invalid end capability');
+    p.readClock,
+    p.readTerminal,
+    p.readCommittedOutcome,
+    p.revoke,
+    p.canOffer,
+    p.offer,
+    p.readDrain,
+    p.release,
+    p.readRelease,
+  ])
+    if (typeof fn !== 'function') throw new TypeError('invalid end capability');
 
   let status: iEndSnapshot['status'] = 'idle';
   let lastClock: number | null = null;
@@ -232,7 +263,10 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
   let custody: iRecoveryCustody | null = null;
   let receipts: tRecoveryPair<iRecoveryEndReceipt> | null = null;
   let requestFact: iEndRequest | null = null;
-  const prior: [tRecoveryDomainOutcome, tRecoveryDomainOutcome] = [unknownOutcome(), unknownOutcome()];
+  const prior: [tRecoveryDomainOutcome, tRecoveryDomainOutcome] = [
+    unknownOutcome(),
+    unknownOutcome(),
+  ];
   const notices: [tEndNoticeStatus, tEndNoticeStatus] = ['unrequested', 'unrequested'];
   const cleanup = new Map<tRecoveryCleanupSlot, tRecoveryCleanupStatus>(
     recoveryCleanupSlots.map((slot) => [slot, 'unrequested'] as const),
@@ -240,12 +274,22 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
 
   function snapshot(): iEndSnapshot {
     return Object.freeze({
-      status, generation, decisionAt, noticeDeadline, closeDeadline,
-      noticeClosed, closeExpired, receipts, custody, fault,
+      status,
+      generation,
+      decisionAt,
+      noticeDeadline,
+      closeDeadline,
+      noticeClosed,
+      closeExpired,
+      receipts,
+      custody,
+      fault,
       notices: Object.freeze([notices[0], notices[1]] as const),
-      cleanup: Object.freeze(recoveryCleanupSlots.map((slot) =>
-        Object.freeze({ slot, status: cleanup.get(slot) ?? 'faulted' }),
-      )),
+      cleanup: Object.freeze(
+        recoveryCleanupSlots.map((slot) =>
+          Object.freeze({ slot, status: cleanup.get(slot) ?? 'faulted' }),
+        ),
+      ),
     });
   }
 
@@ -254,13 +298,21 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
   }
 
   function call(fn: () => unknown): unknown {
-    try { return fn(); } catch { fault = true; return undefined; }
+    try {
+      return fn();
+    } catch {
+      fault = true;
+      return undefined;
+    }
   }
 
   function now(): number | undefined {
     const clock = readRecoveryClock(call(p.readClock));
-    if (!clock || clock.generation !== clockGeneration ||
-      (lastClock !== null && clock.now < lastClock)) {
+    if (
+      !clock ||
+      clock.generation !== clockGeneration ||
+      (lastClock !== null && clock.now < lastClock)
+    ) {
       fault = true;
       return undefined;
     }
@@ -298,7 +350,9 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
       if (!observed || observed.kind !== 'committed') return rejected('ownerUnavailable');
       merge(i, observed);
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function begin(input: unknown): tResult {
@@ -319,19 +373,27 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
     busy = true;
     try {
       const terminal = readTerminal(call(p.readTerminal));
-      if (!terminal || terminal.generation !== generation ||
-        !sameRecoveryIdentity(owner, terminal.identity)) {
+      if (
+        !terminal ||
+        terminal.generation !== generation ||
+        !sameRecoveryIdentity(owner, terminal.identity)
+      ) {
         fault = true;
         return Object.freeze({ kind: 'held', reason: 'settlement' });
       }
       if (!terminal.settled) return Object.freeze({ kind: 'held', reason: 'settlement' });
-      if (terminal.custody && !terminal.custody.ledgers.every((ledger, i) =>
-        sameRecoveryRecipient(seats[i === 0 ? 0 : 1], ledger.recipient))) {
+      if (
+        terminal.custody &&
+        !terminal.custody.ledgers.every((ledger, i) =>
+          sameRecoveryRecipient(seats[i === 0 ? 0 : 1], ledger.recipient),
+        )
+      ) {
         fault = true;
       } else {
         custody = terminal.custody;
       }
-      const tick = terminal.boundary.kind === 'known' ? terminal.boundary.boundary.completedTick : null;
+      const tick =
+        terminal.boundary.kind === 'known' ? terminal.boundary.boundary.completedTick : null;
       const coherent = terminal.coherent && tick !== null;
       for (const i of [0, 1] as const) {
         const outcome = terminal.outcomes[i];
@@ -342,31 +404,46 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
           merge(i, outcome);
         }
         const previous = prior[i];
-        if (previous.kind === 'committed' && tick !== null && previous.resultTick > tick) fault = true;
+        if (previous.kind === 'committed' && tick !== null && previous.resultTick > tick)
+          fault = true;
       }
       const at = now();
       decisionAt = at ?? null;
-      noticeDeadline = at === undefined ? null :
-        recoveryDeadline(at, recoveryLimits.endNoticeMs, null, ownerDeadline) ?? null;
-      if (noticeDeadline === null) { noticeClosed = true; fault = true; }
+      noticeDeadline =
+        at === undefined
+          ? null
+          : (recoveryDeadline(at, recoveryLimits.endNoticeMs, null, ownerDeadline) ?? null);
+      if (noticeDeadline === null) {
+        noticeClosed = true;
+        fault = true;
+      }
       requestFact = Object.freeze({ identity: owner, generation, endRef: raw.endRef, reason });
-      const makeReceipt = (i: tSlotIndex): iRecoveryEndReceipt => Object.freeze({
-        identity: owner, recipient: seats[i], endRef: raw.endRef as string, reason,
-        lastCoherentTick: tick, domainOutcome: prior[i],
-      });
+      const makeReceipt = (i: tSlotIndex): iRecoveryEndReceipt =>
+        Object.freeze({
+          identity: owner,
+          recipient: seats[i],
+          endRef: raw.endRef as string,
+          reason,
+          lastCoherentTick: tick,
+          domainOutcome: prior[i],
+        });
       receipts = Object.freeze([makeReceipt(0), makeReceipt(1)] as const);
       // Irreversible decision visible before revocation/notification callbacks.
       status = 'ending';
       revoked = call(p.revoke) === true;
-      if (!revoked) { fault = true; noticeClosed = true; }
+      if (!revoked) {
+        fault = true;
+        noticeClosed = true;
+      }
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function expireNotices(): void {
     noticeClosed = true;
-    for (const i of [0, 1] as const)
-      if (notices[i] === 'unrequested') notices[i] = 'expired';
+    for (const i of [0, 1] as const) if (notices[i] === 'unrequested') notices[i] = 'expired';
   }
 
   function eligibleNoticeTime(): boolean {
@@ -384,8 +461,7 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
     const i = index(recipient);
     if (i === undefined) return rejected('foreign');
     if (busy) return rejected('busy');
-    if (status !== 'ending' || !receipts || noticeClosed || !revoked)
-      return rejected('wrongPhase');
+    if (status !== 'ending' || !receipts || noticeClosed || !revoked) return rejected('wrongPhase');
     if (notices[i] !== 'unrequested') return Object.freeze({ kind: 'unchanged' });
     busy = true;
     try {
@@ -398,11 +474,19 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
       if (!eligibleNoticeTime()) return rejected('deadline');
       const receipt = receipts[i];
       notices[i] = 'requested';
-      const offer = recoveryRecord(call(() => p.offer(receipt)), ['kind']);
+      const offer = recoveryRecord(
+        call(() => p.offer(receipt)),
+        ['kind'],
+      );
       if (offer?.kind === 'accepted') notices[i] = 'accepted';
-      else { notices[i] = 'faulted'; fault = true; }
+      else {
+        notices[i] = 'faulted';
+        fault = true;
+      }
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function observeDrain(request: unknown, recipient: unknown): tResult {
@@ -415,11 +499,19 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
     if (notices[i] !== 'accepted') return rejected('wrongPhase');
     busy = true;
     try {
-      const observed = recoveryRecord(call(() => p.readDrain(seats[i])), ['kind']);
+      const observed = recoveryRecord(
+        call(() => p.readDrain(seats[i])),
+        ['kind'],
+      );
       if (observed?.kind === 'drained') notices[i] = 'drained';
-      else if (observed?.kind !== 'pending') { notices[i] = 'faulted'; fault = true; }
+      else if (observed?.kind !== 'pending') {
+        notices[i] = 'faulted';
+        fault = true;
+      }
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function updateCloseDeadline(): void {
@@ -438,15 +530,20 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
       if (status === 'ending') {
         expireNotices();
         const at = now();
-        closeDeadline = at === undefined ? null :
-          recoveryDeadline(at, recoveryLimits.closeWaitMs, null, ownerDeadline) ?? null;
+        closeDeadline =
+          at === undefined
+            ? null
+            : (recoveryDeadline(at, recoveryLimits.closeWaitMs, null, ownerDeadline) ?? null);
         if (closeDeadline === null || at === undefined || at >= closeDeadline) closeExpired = true;
         // Logical end is not a native release receipt. No ACK prerequisite.
         status = 'ended';
       } else updateCloseDeadline();
       for (const slot of recoveryCleanupSlots) {
-        if (cleanup.get(slot) !== 'unrequested' ||
-          prerequisites[slot].some((dependency) => cleanup.get(dependency) !== 'released')) continue;
+        if (
+          cleanup.get(slot) !== 'unrequested' ||
+          prerequisites[slot].some((dependency) => cleanup.get(dependency) !== 'released')
+        )
+          continue;
         cleanup.set(slot, 'requested');
         const observed = readRelease(call(() => p.release(slot)));
         cleanup.set(slot, observed);
@@ -454,7 +551,9 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
       }
       updateCloseDeadline();
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function observeRelease(request: unknown, input: unknown): tResult {
@@ -475,8 +574,18 @@ export function endSharedRun(config: iEndConfig, ports: iEndPorts): iEndControll
       if (observed === 'faulted') fault = true;
       updateCloseDeadline();
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
-  return Object.freeze({ observeCommitted, begin, notify, observeDrain, close, observeRelease, snapshot });
+  return Object.freeze({
+    observeCommitted,
+    begin,
+    notify,
+    observeDrain,
+    close,
+    observeRelease,
+    snapshot,
+  });
 }

@@ -1,11 +1,36 @@
 // DC10.6G — complete frozen R001–R128 register; runtime evidence is separate.
 import * as fc from 'fast-check';
 import {
-  check, equal, frozen, ref, ok, denied, unchanged, recipient, identity, known,
-  unavailable, safety, custody, pending, accepted, committed, noResult, unknown,
-  interruptFixture, endFixture, cleanupOrder,
-  incidentFixture, route, boundary, commandRef, MAX, ledgerFixture,
-  resumeFixture, runnerFixture, leaseFixture,
+  check,
+  equal,
+  frozen,
+  ref,
+  ok,
+  denied,
+  unchanged,
+  recipient,
+  identity,
+  known,
+  unavailable,
+  safety,
+  custody,
+  pending,
+  accepted,
+  committed,
+  noResult,
+  unknown,
+  interruptFixture,
+  endFixture,
+  cleanupOrder,
+  incidentFixture,
+  route,
+  boundary,
+  commandRef,
+  MAX,
+  ledgerFixture,
+  resumeFixture,
+  runnerFixture,
+  leaseFixture,
 } from './dc10RecoveryFixture.mjs';
 
 export function run() {
@@ -37,19 +62,27 @@ export function run() {
   test('R002', 'Busy stop latched not interrupted', () => {
     const f = interruptFixture();
     let during;
-    f.actual.env.stepHook = () => { during = ok(f.stop()); };
+    f.actual.env.stepHook = () => {
+      during = ok(f.stop());
+    };
     f.actual.pump(17);
     equal(during.status, 'stopping');
     equal(during.decision, null);
     equal(during.boundary, known());
-    equal(f.calls, [['fence', 'host'], ['fence', 'guest'], ['stop', 1]]);
+    equal(f.calls, [
+      ['fence', 'host'],
+      ['fence', 'guest'],
+      ['stop', 1],
+    ]);
     f.env.proof = safety(1);
     equal(ok(f.controller.observeSettlement(2)).status, 'interrupted');
     f.assertNoSteps([1]);
   });
   test('R003', 'Busy commit retained once', () => {
     const f = interruptFixture();
-    f.actual.env.stepHook = () => { ok(f.stop()); };
+    f.actual.env.stepHook = () => {
+      ok(f.stop());
+    };
     f.actual.pump(100);
     f.env.proof = safety(1);
     const s = ok(f.controller.observeSettlement(2));
@@ -78,7 +111,9 @@ export function run() {
   test('R005', 'Postcommit delivery fault preserves tick', () => {
     const f = interruptFixture();
     f.actual.env.stepMode = 'deliveryFailed';
-    f.actual.env.stepHook = () => { ok(f.stop()); };
+    f.actual.env.stepHook = () => {
+      ok(f.stop());
+    };
     f.actual.pump(17);
     const s = ok(f.controller.observeSettlement(2));
     equal(s.boundary, known(1));
@@ -111,7 +146,11 @@ export function run() {
     const s = ok(f.stop());
     equal(s.status, 'ending');
     equal(s.decision, 'end');
-    equal(f.calls, [['fence', 'host'], ['fence', 'guest'], ['stop', 1]]);
+    equal(f.calls, [
+      ['fence', 'host'],
+      ['fence', 'guest'],
+      ['stop', 1],
+    ]);
     f.assertNoSteps();
   });
   test('R009', 'First route fence fault still fences other', () => {
@@ -124,7 +163,11 @@ export function run() {
     equal(s.status, 'ending');
     equal(s.fences, [false, true]);
     equal(s.fault, true);
-    equal(f.calls, [['fence', 'host'], ['fence', 'guest'], ['stop', 1]]);
+    equal(f.calls, [
+      ['fence', 'host'],
+      ['fence', 'guest'],
+      ['stop', 1],
+    ]);
     f.assertNoSteps();
   });
   test('R010', 'Runner fence failure blocks continuation', () => {
@@ -139,10 +182,9 @@ export function run() {
   });
   test('R011', 'Neutral complete custody conditional', () => {
     const f = interruptFixture();
-    f.env.proof.custody = custody(
-      { highWater: 2, nextOrdinal: 3, pending: [pending(2)] }, {},
-      [accepted(0, 7)],
-    );
+    f.env.proof.custody = custody({ highWater: 2, nextOrdinal: 3, pending: [pending(2)] }, {}, [
+      accepted(0, 7),
+    ]);
     const s = ok(f.stop());
     equal(s.decision, 'conditional');
     equal(s.custody, f.env.proof.custody);
@@ -153,7 +195,9 @@ export function run() {
     const f = interruptFixture();
     f.env.proof.affected[0].pendingRisk = 'conflicting';
     f.env.proof.nonadvancingPath = 'impossible';
-    f.env.proof.custody = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [accepted()]);
+    f.env.proof.custody = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [
+      accepted(),
+    ]);
     const s = ok(f.stop());
     equal(s.status, 'ending');
     equal(s.decision, 'end');
@@ -165,7 +209,9 @@ export function run() {
     f.env.proof.affected[0].observation = 'active';
     f.env.proof.affected[0].pendingRisk = 'conflicting';
     f.env.proof.nonadvancingPath = 'impossible';
-    f.env.proof.custody = custody({ highWater: 2, nextOrdinal: 3, pending: [pending(2)] }, {}, [accepted(0, 2)]);
+    f.env.proof.custody = custody({ highWater: 2, nextOrdinal: 3, pending: [pending(2)] }, {}, [
+      accepted(0, 2),
+    ]);
     const s = ok(f.stop());
     equal(s.decision, 'end');
     equal(s.custody.ledgers[0].pending, [pending(2)]);
@@ -205,14 +251,23 @@ export function run() {
     const f = endFixture();
     const s = ok(f.begin());
     equal(s.status, 'ending');
-    equal(s.receipts.map((r) => r.domainOutcome), [unknown(), unknown()]);
-    equal(s.receipts.map((r) => r.reason), ['explicitEnd', 'explicitEnd']);
+    equal(
+      s.receipts.map((r) => r.domainOutcome),
+      [unknown(), unknown()],
+    );
+    equal(
+      s.receipts.map((r) => r.reason),
+      ['explicitEnd', 'explicitEnd'],
+    );
   });
   test('R018', 'Committed result takes precedence', () => {
     const f = endFixture();
     f.env.terminal.outcomes = [committed('host-result'), committed('guest-result')];
     const s = ok(f.begin('deadline'));
-    equal(s.receipts.map((r) => r.domainOutcome), [committed('host-result'), committed('guest-result')]);
+    equal(
+      s.receipts.map((r) => r.domainOutcome),
+      [committed('host-result'), committed('guest-result')],
+    );
     ok(f.close());
     equal(f.controller.snapshot().receipts, s.receipts);
   });
@@ -220,8 +275,14 @@ export function run() {
     const f = endFixture();
     f.env.terminal.outcomes = [noResult(), noResult()];
     const s = ok(f.begin());
-    equal(s.receipts.map((r) => r.domainOutcome), [noResult(), noResult()]);
-    equal(s.receipts.map((r) => r.lastCoherentTick), [0, 0]);
+    equal(
+      s.receipts.map((r) => r.domainOutcome),
+      [noResult(), noResult()],
+    );
+    equal(
+      s.receipts.map((r) => r.lastCoherentTick),
+      [0, 0],
+    );
   });
   test('R020', 'Unavailable result unknown', () => {
     const f = endFixture();
@@ -229,8 +290,14 @@ export function run() {
     f.env.terminal.boundary = unavailable();
     f.env.terminal.outcomes = [noResult(), noResult()];
     const s = ok(f.begin('integrity'));
-    equal(s.receipts.map((r) => r.domainOutcome), [unknown(), unknown()]);
-    equal(s.receipts.map((r) => r.lastCoherentTick), [null, null]);
+    equal(
+      s.receipts.map((r) => r.domainOutcome),
+      [unknown(), unknown()],
+    );
+    equal(
+      s.receipts.map((r) => r.lastCoherentTick),
+      [null, null],
+    );
   });
   test('R021', 'Unknown cannot downgrade committed', () => {
     const f = endFixture();
@@ -253,7 +320,10 @@ export function run() {
   });
   test('R023', 'Wrong scope end rejected', () => {
     const f = endFixture();
-    equal(f.controller.begin({ ...f.request(), identity: { ...identity(), runId: ref(800) } }), denied('foreign'));
+    equal(
+      f.controller.begin({ ...f.request(), identity: { ...identity(), runId: ref(800) } }),
+      denied('foreign'),
+    );
     equal(f.controller.begin({ ...f.request(), generation: 3 }), denied('stale'));
     equal(f.calls, []);
     equal(f.controller.snapshot().status, 'idle');
@@ -262,7 +332,9 @@ export function run() {
     const f = endFixture();
     const ownerFact = committed('verified');
     f.env.terminal.outcomes[0] = ownerFact;
-    f.env.terminal.custody = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [accepted()]);
+    f.env.terminal.custody = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [
+      accepted(),
+    ]);
     const s = ok(f.begin());
     ownerFact.result = 'changed';
     f.env.terminal.custody.accepted.length = 0;
@@ -290,7 +362,10 @@ export function run() {
     };
     ok(f.begin());
     equal(ok(f.notify()).notices[0], 'accepted');
-    equal(f.calls.filter((x) => x[0] === 'offer'), [['offer', 'host']]);
+    equal(
+      f.calls.filter((x) => x[0] === 'offer'),
+      [['offer', 'host']],
+    );
   });
   test('R027', 'Ineligible route no notification', () => {
     const f = endFixture();
@@ -303,7 +378,9 @@ export function run() {
   });
   test('R028', 'Offer failure does not block disposal', () => {
     const f = endFixture();
-    f.env.offerHook = () => { throw new Error('injected send failure'); };
+    f.env.offerHook = () => {
+      throw new Error('injected send failure');
+    };
     ok(f.begin());
     equal(ok(f.notify()).notices[0], 'faulted');
     equal(ok(f.close()).status, 'ended');
@@ -314,7 +391,10 @@ export function run() {
     equal(ok(f.begin()).noticeDeadline, 2000);
     f.env.now = 1999;
     equal(ok(f.notify()).notices[0], 'accepted');
-    equal(f.calls.filter((x) => x[0] === 'offer'), [['offer', 'host']]);
+    equal(
+      f.calls.filter((x) => x[0] === 'offer'),
+      [['offer', 'host']],
+    );
   });
   test('R030', 'Notification2000 expires', () => {
     const f = endFixture();
@@ -344,7 +424,10 @@ export function run() {
     ok(f.begin());
     const s = ok(f.close());
     equal(f.releases(), cleanupOrder);
-    equal(s.cleanup.map((x) => x.status), Array(8).fill('released'));
+    equal(
+      s.cleanup.map((x) => x.status),
+      Array(8).fill('released'),
+    );
   });
   test('R034', 'Cleanup requested before callback', () => {
     const f = endFixture();
@@ -406,7 +489,8 @@ export function run() {
     equal(f.releases(), cleanupOrder);
   });
   test('R040', 'Late cleanup isolated from new generation', () => {
-    const f = endFixture(), next = endFixture({ generation: 3 });
+    const f = endFixture(),
+      next = endFixture({ generation: 3 });
     f.env.releaseFacts.borrowedRoute = 'pending';
     ok(f.begin());
     ok(f.close());
@@ -422,7 +506,6 @@ export function run() {
     equal(next.calls, []);
     equal(f.releases(), cleanupOrder.slice(0, 7));
   });
-
 
   test('R041', 'Original Run and Full identity required', () => {
     const f = incidentFixture();
@@ -441,7 +524,10 @@ export function run() {
     const txn = f.transaction();
     const before = f.calls.slice();
     equal(f.controller.replace({ ...txn, recipient: recipient() }), denied('foreign'));
-    equal(f.controller.replace({ ...txn, identity: { ...identity(), agreementRef: 'different' } }), denied('foreign'));
+    equal(
+      f.controller.replace({ ...txn, identity: { ...identity(), agreementRef: 'different' } }),
+      denied('foreign'),
+    );
     equal(f.calls, before);
     equal(f.controller.snapshot().attempts, 0);
   });
@@ -583,7 +669,8 @@ export function run() {
     const f = incidentFixture();
     ok(f.start());
     f.retire();
-    const a = f.transaction(), b = f.transaction(703, 802);
+    const a = f.transaction(),
+      b = f.transaction(703, 802);
     ok(f.controller.replace(a));
     ok(f.controller.abort(a));
     f.env.now = 7000;
@@ -598,7 +685,8 @@ export function run() {
     const f = incidentFixture();
     ok(f.start());
     f.retire();
-    const a = f.transaction(), b = f.transaction(703, 802);
+    const a = f.transaction(),
+      b = f.transaction(703, 802);
     ok(f.controller.replace(a));
     equal(ok(f.controller.abort(a)).cooldownUntil, 7000);
     f.env.now = 6999;
@@ -683,8 +771,14 @@ export function run() {
     f.retire();
     const txn = f.rebind();
     const s = f.controller.snapshot();
-    const expected = { ...route(1), endpointRef: ref(801), generation: 2,
-      nextSend: 1, nextReceive: 1, proofVersion: 2 };
+    const expected = {
+      ...route(1),
+      endpointRef: ref(801),
+      generation: 2,
+      nextSend: 1,
+      nextReceive: 1,
+      proofVersion: 2,
+    };
     equal(s.routes, [route(), expected]);
     equal(s.committed, { transaction: txn, route: expected });
     equal(s.phase, 'boundObserved');
@@ -760,11 +854,17 @@ export function run() {
     const txn = f.prepare();
     const committedFact = ok(f.q(txn, 'accepted', 2)).committed;
     f.env.now = 6000;
-    equal(f.controller.retry({ transaction: { ...txn, endpointRef: ref(999) }, stage: 'accepted' }), denied('stale'));
+    equal(
+      f.controller.retry({ transaction: { ...txn, endpointRef: ref(999) }, stage: 'accepted' }),
+      denied('stale'),
+    );
     equal(f.controller.retry({ transaction: txn, stage: 'prepared' }), denied('wrongPhase'));
     equal(f.count('query'), 0);
     ok(f.controller.retry({ transaction: txn, stage: 'accepted' }));
-    equal(f.calls.filter((x) => x[0] === 'query'), [['query', ref(702), 'accepted']]);
+    equal(
+      f.calls.filter((x) => x[0] === 'query'),
+      [['query', ref(702), 'accepted']],
+    );
     equal(f.controller.snapshot().committed, committedFact);
     equal(f.count('commit'), 1);
   });
@@ -805,7 +905,9 @@ export function run() {
     ok(f.start());
     f.retire();
     const txn = f.prepare();
-    f.env.commitHook = () => { throw new Error('injected indeterminate rotation'); };
+    f.env.commitHook = () => {
+      throw new Error('injected indeterminate rotation');
+    };
     equal(f.q(txn, 'accepted', 2), { kind: 'faulted', reason: 'integrity' });
     equal(f.controller.snapshot().phase, 'ending');
     equal(f.controller.snapshot().committed, null);
@@ -826,7 +928,11 @@ export function run() {
     const txn = f.rebind();
     ok(f.refresh(txn.txnRef));
     equal(f.controller.snapshot().custody, original);
-    equal(f.controller.snapshot().custody.accepted, [accepted(0, 1), accepted(1, 1), accepted(0, 2)]);
+    equal(f.controller.snapshot().custody.accepted, [
+      accepted(0, 1),
+      accepted(1, 1),
+      accepted(0, 2),
+    ]);
     check(frozen(f.controller.snapshot().custody), 'mutable custody');
     equal(f.count('commit'), 1);
   });
@@ -836,7 +942,9 @@ export function run() {
     actual.env.mode = 'throw';
     actual.ledger.dispatch(actual.address(1));
     const previous = actual.ledger.snapshot();
-    const f = incidentFixture({ custody: custody({ highWater: 1, nextOrdinal: 2, pending: [pending(1, 'unknown')] }) });
+    const f = incidentFixture({
+      custody: custody({ highWater: 1, nextOrdinal: 2, pending: [pending(1, 'unknown')] }),
+    });
     ok(f.start());
     equal(f.same(), { kind: 'held', reason: 'safety' });
     f.retire();
@@ -853,7 +961,9 @@ export function run() {
     actual.ownerCommit(1);
     actual.capture(1);
     const previous = actual.state().terminal[0];
-    const f = incidentFixture({ custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef(1)] }) });
+    const f = incidentFixture({
+      custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef(1)] }),
+    });
     ok(f.start());
     f.retire();
     const txn = f.rebind();
@@ -866,15 +976,23 @@ export function run() {
     equal(actual.calls.length, 1);
   });
   test('R076', 'Sender ordinal max reconciliation', () => {
-    const f = incidentFixture({ custody: custody({ highWater: 5, nextOrdinal: 3 }, { highWater: 4, nextOrdinal: 9 }) });
+    const f = incidentFixture({
+      custody: custody({ highWater: 5, nextOrdinal: 3 }, { highWater: 4, nextOrdinal: 9 }),
+    });
     ok(f.start());
     ok(f.same());
     ok(f.refresh());
     equal(ok(f.reconcile(0, 5)).nextOrdinals, [6, 9]);
     equal(ok(f.reconcile(1, 4)).nextOrdinals, [6, 9]);
     equal(f.reconcile(0, 4), denied('conflict'));
-    equal(f.controller.snapshot().custody.ledgers.map((x) => x.highWater), [5, 4]);
-    equal(f.controller.snapshot().custody.ledgers.map((x) => x.nextOrdinal), [3, 9]);
+    equal(
+      f.controller.snapshot().custody.ledgers.map((x) => x.highWater),
+      [5, 4],
+    );
+    equal(
+      f.controller.snapshot().custody.ledgers.map((x) => x.nextOrdinal),
+      [3, 9],
+    );
   });
   test('R077', 'Forward gap32 allowed', () => {
     const f = incidentFixture({ custody: custody({ highWater: 7, nextOrdinal: 39 }) });
@@ -918,17 +1036,25 @@ export function run() {
     equal(actual.calls.length, 1);
   });
 
-
   test('R081', 'Both scoped state tuples exact', () => {
     const f = resumeFixture();
     f.prepareBoth();
     const s = f.controller.snapshot();
-    equal(s.slots.map((x) => x.offer.state), [
-      { stateRef: ref(870), publicationOrdinal: 5, publicationEpoch: 1, completedTick: 8 },
-      { stateRef: ref(871), publicationOrdinal: 6, publicationEpoch: 1, completedTick: 8 },
-    ]);
-    equal(s.slots.map((x) => x.prepared), [true, true]);
-    equal(s.slots.map((x) => x.recipient), [recipient(), recipient(1)]);
+    equal(
+      s.slots.map((x) => x.offer.state),
+      [
+        { stateRef: ref(870), publicationOrdinal: 5, publicationEpoch: 1, completedTick: 8 },
+        { stateRef: ref(871), publicationOrdinal: 6, publicationEpoch: 1, completedTick: 8 },
+      ],
+    );
+    equal(
+      s.slots.map((x) => x.prepared),
+      [true, true],
+    );
+    equal(
+      s.slots.map((x) => x.recipient),
+      [recipient(), recipient(1)],
+    );
     equal(s.phase, 'refreshing');
     check(frozen(s), 'mutable barrier evidence');
     equal(f.count('activate'), 0);
@@ -938,34 +1064,52 @@ export function run() {
     ok(f.controller.stateOffer(f.offer(0)));
     ok(f.controller.stateOffer(f.offer(1)));
     const before = f.calls.slice();
-    equal(f.controller.applied({ ...f.appliedReceipt(0), recipient: recipient(1) }), denied('wrongPhase'));
-    equal(f.controller.snapshot().slots.map((x) => x.applied), [null, null]);
+    equal(
+      f.controller.applied({ ...f.appliedReceipt(0), recipient: recipient(1) }),
+      denied('wrongPhase'),
+    );
+    equal(
+      f.controller.snapshot().slots.map((x) => x.applied),
+      [null, null],
+    );
     equal(f.calls, before);
     equal(f.count('activate'), 0);
   });
   test('R083', 'Stale publication ordinal denied', () => {
     const f = resumeFixture();
     for (const ordinal of [3, 4]) {
-      equal(f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), publicationOrdinal: ordinal } }),
-        denied('notEligible'));
+      equal(
+        f.controller.stateOffer({
+          ...f.offer(),
+          state: { ...f.state(), publicationOrdinal: ordinal },
+        }),
+        denied('notEligible'),
+      );
     }
-    equal(f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), stateRef: ref(810) } }),
-      denied('notEligible'));
+    equal(
+      f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), stateRef: ref(810) } }),
+      denied('notEligible'),
+    );
     equal(f.calls, []);
     equal(f.controller.snapshot().slots[0].offer, null);
   });
   test('R084', 'Wrong stopped tick or epoch denied', () => {
     const f = resumeFixture();
     for (const patch of [{ completedTick: 7 }, { completedTick: 9 }, { publicationEpoch: 2 }]) {
-      equal(f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), ...patch } }),
-        denied('notEligible'));
+      equal(
+        f.controller.stateOffer({ ...f.offer(), state: { ...f.state(), ...patch } }),
+        denied('notEligible'),
+      );
     }
     equal(f.calls, []);
     equal(f.controller.snapshot().slots[0].offer, null);
   });
   test('R085', 'Recovery context unavailable', () => {
     const f = resumeFixture();
-    equal(f.controller.stateOffer({ ...f.offer(), actionContextRef: ref(840) }), denied('invalidInput'));
+    equal(
+      f.controller.stateOffer({ ...f.offer(), actionContextRef: ref(840) }),
+      denied('invalidInput'),
+    );
     equal(f.controller.context(f.origin()), denied('wrongPhase'));
     equal(f.calls, []);
     const s = ok(f.controller.stateOffer(f.offer()));
@@ -976,9 +1120,17 @@ export function run() {
   test('R086', 'Full only apply receipt valid', () => {
     const f = resumeFixture();
     ok(f.controller.stateOffer(f.offer()));
-    equal(f.controller.applied({ ...f.receipt(), evidence: {
-      kind: 'appliedAndRetained', baselineGeneration: 1, targetDigest: 'digest-a',
-    } }), denied('notEligible'));
+    equal(
+      f.controller.applied({
+        ...f.receipt(),
+        evidence: {
+          kind: 'appliedAndRetained',
+          baselineGeneration: 1,
+          targetDigest: 'digest-a',
+        },
+      }),
+      denied('notEligible'),
+    );
     equal(f.count('applied'), 0);
     const s = ok(f.controller.applied(f.appliedReceipt()));
     equal(s.slots[0].applied.evidence, { kind: 'appliedOnly' });
@@ -986,35 +1138,48 @@ export function run() {
     equal(f.count('applied'), 1);
   });
   test('R087', 'Delta pin missing blocks readiness', () => {
-    const f = resumeFixture({ profiles: [
-      { kind: 'deltaReset', baselineGeneration: 3, targetDigest: 'digest-a' }, { kind: 'fullOnly' },
-    ] });
+    const f = resumeFixture({
+      profiles: [
+        { kind: 'deltaReset', baselineGeneration: 3, targetDigest: 'digest-a' },
+        { kind: 'fullOnly' },
+      ],
+    });
     ok(f.controller.stateOffer(f.offer()));
-    equal(f.controller.applied({ ...f.receipt(), evidence: { kind: 'appliedOnly' } }), denied('notEligible'));
+    equal(
+      f.controller.applied({ ...f.receipt(), evidence: { kind: 'appliedOnly' } }),
+      denied('notEligible'),
+    );
     equal(f.controller.prepared(f.preparedReceipt()), denied('wrongPhase'));
     equal(f.controller.snapshot().slots[0].applied, null);
     equal(f.count('applied'), 0);
     equal(f.count('prepared'), 0);
   });
   test('R088', 'Delta exact generation digest required', () => {
-    const f = resumeFixture({ profiles: [
-      { kind: 'deltaReset', baselineGeneration: 3, targetDigest: 'digest-a' },
-      { kind: 'deltaReset', baselineGeneration: 1, targetDigest: 'digest-b' },
-    ] });
+    const f = resumeFixture({
+      profiles: [
+        { kind: 'deltaReset', baselineGeneration: 3, targetDigest: 'digest-a' },
+        { kind: 'deltaReset', baselineGeneration: 1, targetDigest: 'digest-b' },
+      ],
+    });
     ok(f.controller.stateOffer(f.offer()));
     for (const patch of [{ baselineGeneration: 2 }, { targetDigest: 'wrong' }]) {
       const receipt = f.appliedReceipt();
-      equal(f.controller.applied({ ...receipt, evidence: { ...receipt.evidence, ...patch } }),
-        denied('notEligible'));
+      equal(
+        f.controller.applied({ ...receipt, evidence: { ...receipt.evidence, ...patch } }),
+        denied('notEligible'),
+      );
     }
     equal(f.count('applied'), 0);
     ok(f.controller.applied(f.appliedReceipt()));
     ok(f.controller.prepared(f.preparedReceipt()));
     f.prepareSeat(1);
-    equal(f.controller.snapshot().slots.map((x) => x.applied.evidence), [
-      { kind: 'appliedAndRetained', baselineGeneration: 3, targetDigest: 'digest-a' },
-      { kind: 'appliedAndRetained', baselineGeneration: 1, targetDigest: 'digest-b' },
-    ]);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.applied.evidence),
+      [
+        { kind: 'appliedAndRetained', baselineGeneration: 3, targetDigest: 'digest-a' },
+        { kind: 'appliedAndRetained', baselineGeneration: 1, targetDigest: 'digest-b' },
+      ],
+    );
   });
   test('R089', 'Apply alone not consumer ready', () => {
     const f = resumeFixture();
@@ -1041,7 +1206,10 @@ export function run() {
     f.prepareSeat(0);
     equal(f.controller.beginArm(f.txnRef), denied('wrongPhase'));
     equal(f.controller.arm(f.receipt()), denied('wrongPhase'));
-    equal(f.controller.snapshot().slots.map((x) => x.prepared), [true, false]);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.prepared),
+      [true, false],
+    );
     equal(f.count('arm'), 0);
   });
   test('R092', 'Both prepared arm eligible', () => {
@@ -1050,11 +1218,23 @@ export function run() {
     const s = ok(f.controller.beginArm(f.txnRef));
     equal(s.phase, 'armed');
     equal(s.deadline, 16000);
-    equal(s.slots.map((x) => x.arm), ['none', 'none']);
+    equal(
+      s.slots.map((x) => x.arm),
+      ['none', 'none'],
+    );
     ok(f.controller.arm(f.receipt()));
     ok(f.controller.arm(f.receipt(1)));
-    equal(f.calls.filter((x) => x[0] === 'arm'), [['arm', 'host'], ['arm', 'guest']]);
-    equal(f.controller.snapshot().slots.map((x) => x.observed), [false, false]);
+    equal(
+      f.calls.filter((x) => x[0] === 'arm'),
+      [
+        ['arm', 'host'],
+        ['arm', 'guest'],
+      ],
+    );
+    equal(
+      f.controller.snapshot().slots.map((x) => x.observed),
+      [false, false],
+    );
     equal(f.count('activate'), 0);
   });
   test('R093', 'Wrong arm tuple denied', () => {
@@ -1065,7 +1245,10 @@ export function run() {
     equal(f.controller.arm({ ...f.receipt(), state: f.state(1) }), denied('wrongPhase'));
     equal(f.controller.arm({ ...f.receipt(), txnRef: ref(999) }), denied('stale'));
     equal(f.calls, before);
-    equal(f.controller.snapshot().slots.map((x) => x.arm), ['none', 'none']);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.arm),
+      ['none', 'none'],
+    );
   });
   test('R094', 'Early observed before offer denied', () => {
     const f = resumeFixture();
@@ -1073,7 +1256,10 @@ export function run() {
     ok(f.controller.beginArm(f.txnRef));
     ok(f.controller.arm(f.receipt(0)));
     equal(f.controller.observed(f.receipt(1)), denied('wrongPhase'));
-    equal(f.controller.snapshot().slots.map((x) => x.observed), [false, false]);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.observed),
+      [false, false],
+    );
     equal(f.count('observed'), 0);
   });
   test('R095', 'Duplicate observation not second slot', () => {
@@ -1083,7 +1269,10 @@ export function run() {
     const before = f.calls.slice();
     equal(f.controller.observed(f.receipt()), unchanged);
     equal(f.calls, before);
-    equal(f.controller.snapshot().slots.map((x) => x.observed), [true, false]);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.observed),
+      [true, false],
+    );
     equal(f.activate(), denied('wrongPhase'));
     equal(f.count('activate'), 0);
   });
@@ -1091,9 +1280,15 @@ export function run() {
     const f = resumeFixture();
     f.armBoth();
     ok(f.controller.observed(f.receipt()));
-    equal(f.controller.observed({ ...f.receipt(), state: f.state(1) }), { kind: 'faulted', reason: 'conflict' });
+    equal(f.controller.observed({ ...f.receipt(), state: f.state(1) }), {
+      kind: 'faulted',
+      reason: 'conflict',
+    });
     equal(f.controller.snapshot().phase, 'ending');
-    equal(f.controller.snapshot().slots.map((x) => x.observed), [true, false]);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.observed),
+      [true, false],
+    );
     equal(f.count('fence'), 1);
     equal(f.count('activate'), 0);
   });
@@ -1104,7 +1299,10 @@ export function run() {
     ok(f.controller.arm(f.receipt()));
     f.env.armFacts[1] = 'unknown';
     equal(f.controller.arm(f.receipt(1)), denied('ownerUnavailable'));
-    equal(f.controller.snapshot().slots.map((x) => x.arm), ['offered', 'unknown']);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.arm),
+      ['offered', 'unknown'],
+    );
     equal(f.controller.snapshot().phase, 'ending');
     equal(f.activate(), denied('disposed'));
     equal(f.count('activate'), 0);
@@ -1116,7 +1314,10 @@ export function run() {
     ok(f.controller.observed(f.receipt(1)));
     equal(f.activate(), denied('wrongPhase'));
     equal(f.controller.snapshot().activationAttempted, false);
-    equal(f.controller.snapshot().slots.map((x) => x.observed), [false, true]);
+    equal(
+      f.controller.snapshot().slots.map((x) => x.observed),
+      [false, true],
+    );
     equal(f.count('activate'), 0);
   });
   test('R099', 'Both observed final recheck', () => {
@@ -1125,7 +1326,9 @@ export function run() {
     const before = f.calls.length;
     equal(ok(f.activate()).phase, 'active');
     equal(f.calls.slice(before), [
-      ['gates', 'stopped'], ['activate', ref(701), 8], ['gates', 'activated'],
+      ['gates', 'stopped'],
+      ['activate', ref(701), 8],
+      ['gates', 'activated'],
     ]);
     equal(f.count('activate'), 1);
   });
@@ -1185,12 +1388,18 @@ export function run() {
     equal(f.count('activate'), 0);
   });
   test('R105', 'Exclusive activation once unchanged tick', () => {
-    const original = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [accepted()]);
+    const original = custody({ highWater: 1, nextOrdinal: 2, pending: [pending()] }, {}, [
+      accepted(),
+    ]);
     const f = resumeFixture({ custody: original });
     const s = f.complete();
     equal(s.activation, {
-      boundary: boundary(8, 12), txnRef: ref(701), runnerGeneration: 4,
-      clock: { generation: 1, now: 1000 }, debtSeconds: 0, exclusive: true,
+      boundary: boundary(8, 12),
+      txnRef: ref(701),
+      runnerGeneration: 4,
+      clock: { generation: 1, now: 1000 },
+      debtSeconds: 0,
+      exclusive: true,
     });
     equal(s.custody, original);
     equal(s.boundary, boundary(8, 12));
@@ -1220,7 +1429,9 @@ export function run() {
   test('R108', 'Unknown activation no retry', () => {
     const f = resumeFixture();
     f.observeBoth();
-    f.env.activateHook = () => { throw new Error('injected unknown activation'); };
+    f.env.activateHook = () => {
+      throw new Error('injected unknown activation');
+    };
     equal(f.activate(), { kind: 'faulted', reason: 'integrity' });
     equal(f.controller.snapshot().activationAttempted, true);
     equal(f.controller.snapshot().phase, 'ending');
@@ -1292,14 +1503,19 @@ export function run() {
     equal(actual.runner.snapshot().accumulator.completedSteps, 1);
   });
 
-
   function contextRequest(f, i = 0) {
     return { ...f.origin(i), actionContextRef: ref(840 + i) };
   }
   function expectedGrant(f, i = 0) {
-    return { ...contextRequest(f, i), lease: {
-      streamRef: ref(850 + i), leaseRef: ref(860 + i), bindingRevision: 3, revision: 0,
-    } };
+    return {
+      ...contextRequest(f, i),
+      lease: {
+        streamRef: ref(850 + i),
+        leaseRef: ref(860 + i),
+        bindingRevision: 3,
+        revision: 0,
+      },
+    };
   }
   function grantSeat(f, i = 0) {
     ok(f.controller.context(f.origin(i)));
@@ -1308,13 +1524,21 @@ export function run() {
   }
   function press(f, i = 0, patch = {}) {
     return {
-      ...contextRequest(f, i), leaseRef: ref(860 + i), streamRef: ref(850 + i),
-      bindingRevision: 3, inputRevision: 1, occurrence: 1, source: 'freshPress', ...patch,
+      ...contextRequest(f, i),
+      leaseRef: ref(860 + i),
+      streamRef: ref(850 + i),
+      bindingRevision: 3,
+      inputRevision: 1,
+      occurrence: 1,
+      source: 'freshPress',
+      ...patch,
     };
   }
 
   test('R113', 'Status denied throughout preactive phases', () => {
-    const f = resumeFixture({ custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef()] }) });
+    const f = resumeFixture({
+      custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef()] }),
+    });
     const request = { ...f.origin(), ref: commandRef() };
     const deniedStatus = () => equal(f.controller.status(request), denied('wrongPhase'));
     deniedStatus();
@@ -1339,7 +1563,9 @@ export function run() {
     equal(f.count('status'), 0);
   });
   test('R114', 'Current active retained status only', () => {
-    const f = resumeFixture({ custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef()] }) });
+    const f = resumeFixture({
+      custody: custody({ highWater: 1, nextOrdinal: 2, terminal: [commandRef()] }),
+    });
     f.complete();
     const request = { ...f.origin(), ref: commandRef() };
     equal(f.controller.status({ ...request, routeGeneration: 2 }), denied('stale'));
@@ -1347,10 +1573,19 @@ export function run() {
     ok(f.controller.status(request));
     equal(f.controller.status({ ...f.origin(1), ref: commandRef() }), denied('notEligible'));
     equal(f.controller.status({ ...request, ref: commandRef(2) }), denied('notEligible'));
-    equal(f.controller.status({ ...request, ref: { ...commandRef(), requestId: ref(999) } }), denied('notEligible'));
-    equal(f.calls.filter((x) => x[0] === 'status'), [
-      ['status', 'host', 1], ['status', 'guest', 1], ['status', 'host', 2], ['status', 'host', 1],
-    ]);
+    equal(
+      f.controller.status({ ...request, ref: { ...commandRef(), requestId: ref(999) } }),
+      denied('notEligible'),
+    );
+    equal(
+      f.calls.filter((x) => x[0] === 'status'),
+      [
+        ['status', 'host', 1],
+        ['status', 'guest', 1],
+        ['status', 'host', 2],
+        ['status', 'host', 1],
+      ],
+    );
     const actual = ledgerFixture();
     actual.submit(1);
     actual.ownerCommit(1);
@@ -1359,7 +1594,9 @@ export function run() {
     equal(actual.ledger.status(actual.address(1)), denied('notEligible'));
     actual.routes[0].active = true;
     equal(actual.ledger.status(actual.address(1)), {
-      kind: 'ok', effect: 'evidence', fact: { kind: 'committedOutcome', completedTick: 1, publicationEpoch: 1, outcome: 'applied' },
+      kind: 'ok',
+      effect: 'evidence',
+      fact: { kind: 'committedOutcome', completedTick: 1, publicationEpoch: 1, outcome: 'applied' },
     });
     equal(actual.calls.length, 1);
   });
@@ -1374,7 +1611,13 @@ export function run() {
     equal(s.slots[0].grant, { ...contextRequest(f), lease: null });
     equal(s.slots[0].grantObserved, false);
     ok(f.controller.lease(contextRequest(f)));
-    equal(f.calls.filter((x) => ['context', 'lease'].includes(x[0])), [['context', 'host'], ['lease', 'host']]);
+    equal(
+      f.calls.filter((x) => ['context', 'lease'].includes(x[0])),
+      [
+        ['context', 'host'],
+        ['lease', 'host'],
+      ],
+    );
     equal(f.count('press'), 0);
   });
   test('R116', 'Ineligible direct control no lease', () => {
@@ -1410,11 +1653,17 @@ export function run() {
     f.complete();
     grantSeat(f);
     const before = f.calls.slice();
-    equal(f.controller.freshPress(press(f, 0, { actionContextRef: ref(820) })), denied('notEligible'));
+    equal(
+      f.controller.freshPress(press(f, 0, { actionContextRef: ref(820) })),
+      denied('notEligible'),
+    );
     equal(f.controller.freshPress(press(f, 0, { leaseRef: ref(830) })), denied('stale'));
     equal(f.controller.freshPress(press(f, 0, { bindingRevision: 2 })), denied('stale'));
     equal(f.controller.freshPress(press(f, 0, { inputRevision: 2 })), denied('stale'));
-    equal(f.controller.lease({ ...contextRequest(f), actionContextRef: ref(820) }), denied('stale'));
+    equal(
+      f.controller.lease({ ...contextRequest(f), actionContextRef: ref(820) }),
+      denied('stale'),
+    );
     equal(f.calls, before);
     equal(f.controller.snapshot().slots[0].firstHeldRevision, 0);
     equal(f.controller.snapshot().slots[0].occurrenceHighWater, 0);
@@ -1466,7 +1715,10 @@ export function run() {
       ok(f.activate());
       grantSeat(f, i);
       ok(f.controller.freshPress(press(f, i)));
-      equal(f.controller.snapshot().slots.map((x) => x.firstHeldRevision), i === 0 ? [1, 0] : [0, 1]);
+      equal(
+        f.controller.snapshot().slots.map((x) => x.firstHeldRevision),
+        i === 0 ? [1, 0] : [0, 1],
+      );
       equal(f.count('activate'), 1);
       equal(f.count('press'), 1);
     }
@@ -1474,27 +1726,47 @@ export function run() {
   test('R122', 'Same route and replacement barrier parity', () => {
     const same = resumeFixture();
     const replaced = resumeFixture({
-      txnRef: ref(702), routes: [route(), { ...route(1), endpointRef: ref(801), generation: 2,
-        nextSend: 1, nextReceive: 1, proofVersion: 2 }],
+      txnRef: ref(702),
+      routes: [
+        route(),
+        {
+          ...route(1),
+          endpointRef: ref(801),
+          generation: 2,
+          nextSend: 1,
+          nextReceive: 1,
+          proofVersion: 2,
+        },
+      ],
     });
     for (const f of [same, replaced]) {
       f.complete();
       grantSeat(f, 1);
       ok(f.controller.freshPress(press(f, 1)));
       equal(f.controller.snapshot().boundary, boundary(8, 12));
-      equal(f.controller.snapshot().slots.map((x) => x.observed), [true, true]);
+      equal(
+        f.controller.snapshot().slots.map((x) => x.observed),
+        [true, true],
+      );
       equal(f.controller.snapshot().slots[1].firstHeldRevision, 1);
       equal(f.count('activate'), 1);
     }
-    const semanticTrace = (f) => f.calls.filter((x) =>
-      ['offer', 'applied', 'prepared', 'arm', 'observed', 'context', 'lease', 'press'].includes(x[0]));
+    const semanticTrace = (f) =>
+      f.calls.filter((x) =>
+        ['offer', 'applied', 'prepared', 'arm', 'observed', 'context', 'lease', 'press'].includes(
+          x[0],
+        ),
+      );
     equal(semanticTrace(same), semanticTrace(replaced));
   });
   test('R123', 'Late old callback no activation', () => {
     const old = resumeFixture();
     old.observeBoth();
     ok(old.controller.end(old.txnRef));
-    const next = resumeFixture({ txnRef: ref(702), routes: [route(), { ...route(1), generation: 2 }] });
+    const next = resumeFixture({
+      txnRef: ref(702),
+      routes: [route(), { ...route(1), generation: 2 }],
+    });
     const before = next.controller.snapshot();
     equal(next.controller.observed(old.receipt(1)), denied('stale'));
     equal(next.controller.activate(old.txnRef), denied('stale'));
@@ -1521,148 +1793,196 @@ export function run() {
   });
 
   test('R125', 'Property deadline model seed10301', () => {
-    fc.assert(fc.property(
-      fc.integer({ min: 5001, max: 210000 }),
-      fc.array(fc.constantFrom(0, 1, 4999, 5000, 10000, 30000, 180000), { minLength: 1, maxLength: 32 }),
-      (ownerLimit, deltas) => {
-        const f = incidentFixture({ ownerDeadline: ownerLimit });
-        const parent = Math.min(ownerLimit, 180000);
-        equal(ok(f.start()).parentDeadline, parent);
-        let at = 0, phase = 'observingSameRoute', fences = 0;
-        for (const delta of deltas) {
-          at += delta;
-          f.env.now = at;
-          const result = f.wake();
-          if (phase === 'ending') equal(result, denied('disposed'));
-          else if (at >= parent) {
-            equal(result, denied('deadline'));
-            phase = 'ending';
-            fences++;
-          } else if (phase === 'observingSameRoute' && at >= 5000) {
-            equal(result, denied('deadline'));
-            phase = 'interrupted';
-          } else equal(result.kind, 'ok');
-          const s = f.controller.snapshot();
-          equal(s.phase, phase);
-          equal(s.parentDeadline, parent);
-          equal(f.count('fence'), fences);
-          equal(f.count('commit'), 0);
-        }
-      },
-    ), { seed: 10301, numRuns: 100 });
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 5001, max: 210000 }),
+        fc.array(fc.constantFrom(0, 1, 4999, 5000, 10000, 30000, 180000), {
+          minLength: 1,
+          maxLength: 32,
+        }),
+        (ownerLimit, deltas) => {
+          const f = incidentFixture({ ownerDeadline: ownerLimit });
+          const parent = Math.min(ownerLimit, 180000);
+          equal(ok(f.start()).parentDeadline, parent);
+          let at = 0,
+            phase = 'observingSameRoute',
+            fences = 0;
+          for (const delta of deltas) {
+            at += delta;
+            f.env.now = at;
+            const result = f.wake();
+            if (phase === 'ending') equal(result, denied('disposed'));
+            else if (at >= parent) {
+              equal(result, denied('deadline'));
+              phase = 'ending';
+              fences++;
+            } else if (phase === 'observingSameRoute' && at >= 5000) {
+              equal(result, denied('deadline'));
+              phase = 'interrupted';
+            } else equal(result.kind, 'ok');
+            const s = f.controller.snapshot();
+            equal(s.phase, phase);
+            equal(s.parentDeadline, parent);
+            equal(f.count('fence'), fences);
+            equal(f.count('commit'), 0);
+          }
+        },
+      ),
+      { seed: 10301, numRuns: 100 },
+    );
   });
   test('R126', 'Property custody ordinal model seed10302', () => {
-    fc.assert(fc.property(
-      fc.integer({ min: 0, max: 1000 }),
-      fc.integer({ min: 1, max: 1060 }),
-      fc.array(fc.boolean(), { minLength: 1, maxLength: 32 }),
-      (high, existing, matching) => {
-        const original = custody({ highWater: high, nextOrdinal: existing });
-        const f = incidentFixture({ custody: original });
-        ok(f.start());
-        ok(f.same());
-        ok(f.refresh());
-        const next = Math.max(existing, high + 1);
-        let expected = null;
-        for (const match of matching) {
-          const result = f.reconcile(0, match ? high : high + 1);
-          if (!match) equal(result, denied('conflict'));
-          else if (next - high > 32) equal(result, denied('exhausted'));
-          else {
-            equal(result.kind, 'ok');
-            expected = [next, 1];
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 1000 }),
+        fc.integer({ min: 1, max: 1060 }),
+        fc.array(fc.boolean(), { minLength: 1, maxLength: 32 }),
+        (high, existing, matching) => {
+          const original = custody({ highWater: high, nextOrdinal: existing });
+          const f = incidentFixture({ custody: original });
+          ok(f.start());
+          ok(f.same());
+          ok(f.refresh());
+          const next = Math.max(existing, high + 1);
+          let expected = null;
+          for (const match of matching) {
+            const result = f.reconcile(0, match ? high : high + 1);
+            if (!match) equal(result, denied('conflict'));
+            else if (next - high > 32) equal(result, denied('exhausted'));
+            else {
+              equal(result.kind, 'ok');
+              expected = [next, 1];
+            }
+            equal(f.controller.snapshot().nextOrdinals, expected);
+            equal(f.controller.snapshot().custody, original);
+            equal(f.count('commit'), 0);
           }
-          equal(f.controller.snapshot().nextOrdinals, expected);
-          equal(f.controller.snapshot().custody, original);
-          equal(f.count('commit'), 0);
-        }
-      },
-    ), { seed: 10302, numRuns: 100 });
+        },
+      ),
+      { seed: 10302, numRuns: 100 },
+    );
   });
   test('R127', 'Property barrier order model seed10303', () => {
     const actions = fc.array(fc.integer({ min: 0, max: 11 }), { minLength: 1, maxLength: 32 });
-    fc.assert(fc.property(actions, (steps) => {
-      const f = resumeFixture();
-      // Model: per-seat prefix of offer/apply/prepare/arm/observe.
-      const progress = [0, 0];
-      let armed = false, active = false;
-      for (const action of steps) {
-        let actual, expected;
-        if (action === 10) {
-          actual = f.controller.beginArm(f.txnRef);
-          if (active) expected = 'rejected';
-          else if (armed) expected = 'unchanged';
-          else if (progress.every((v) => v >= 3)) { armed = true; expected = 'ok'; }
-          else expected = 'rejected';
-        } else if (action === 11) {
-          actual = f.activate();
-          if (active) expected = 'unchanged';
-          else if (progress.every((v) => v === 5)) { active = true; expected = 'ok'; }
-          else expected = 'rejected';
-        } else {
-          const i = action % 2, stage = Math.floor(action / 2);
-          const operations = [
-            () => f.controller.stateOffer(f.offer(i)),
-            () => f.controller.applied(f.appliedReceipt(i)),
-            () => f.controller.prepared(f.preparedReceipt(i)),
-            () => f.controller.arm(f.receipt(i)),
-            () => f.controller.observed(f.receipt(i)),
-          ];
-          actual = operations[stage]();
-          if (stage === 3 && active) expected = 'rejected';
-          else if (progress[i] > stage) expected = 'unchanged';
-          else if (progress[i] === stage && (stage < 3 ? !armed : armed && !active)) {
-            progress[i]++;
-            expected = 'ok';
-          } else expected = 'rejected';
+    fc.assert(
+      fc.property(actions, (steps) => {
+        const f = resumeFixture();
+        // Model: per-seat prefix of offer/apply/prepare/arm/observe.
+        const progress = [0, 0];
+        let armed = false,
+          active = false;
+        for (const action of steps) {
+          let actual, expected;
+          if (action === 10) {
+            actual = f.controller.beginArm(f.txnRef);
+            if (active) expected = 'rejected';
+            else if (armed) expected = 'unchanged';
+            else if (progress.every((v) => v >= 3)) {
+              armed = true;
+              expected = 'ok';
+            } else expected = 'rejected';
+          } else if (action === 11) {
+            actual = f.activate();
+            if (active) expected = 'unchanged';
+            else if (progress.every((v) => v === 5)) {
+              active = true;
+              expected = 'ok';
+            } else expected = 'rejected';
+          } else {
+            const i = action % 2,
+              stage = Math.floor(action / 2);
+            const operations = [
+              () => f.controller.stateOffer(f.offer(i)),
+              () => f.controller.applied(f.appliedReceipt(i)),
+              () => f.controller.prepared(f.preparedReceipt(i)),
+              () => f.controller.arm(f.receipt(i)),
+              () => f.controller.observed(f.receipt(i)),
+            ];
+            actual = operations[stage]();
+            if (stage === 3 && active) expected = 'rejected';
+            else if (progress[i] > stage) expected = 'unchanged';
+            else if (progress[i] === stage && (stage < 3 ? !armed : armed && !active)) {
+              progress[i]++;
+              expected = 'ok';
+            } else expected = 'rejected';
+          }
+          equal(actual.kind, expected);
+          const s = f.controller.snapshot();
+          equal(s.phase, active ? 'active' : armed ? 'armed' : 'refreshing');
+          equal(
+            s.slots.map((x) => x.prepared),
+            progress.map((v) => v >= 3),
+          );
+          equal(
+            s.slots.map((x) => x.observed),
+            progress.map((v) => v === 5),
+          );
+          equal(f.count('activate'), active ? 1 : 0);
         }
-        equal(actual.kind, expected);
-        const s = f.controller.snapshot();
-        equal(s.phase, active ? 'active' : armed ? 'armed' : 'refreshing');
-        equal(s.slots.map((x) => x.prepared), progress.map((v) => v >= 3));
-        equal(s.slots.map((x) => x.observed), progress.map((v) => v === 5));
-        equal(f.count('activate'), active ? 1 : 0);
-      }
-    }), { seed: 10303, numRuns: 100 });
+      }),
+      { seed: 10303, numRuns: 100 },
+    );
   });
   test('R128', 'Property cleanup once model seed10304', () => {
-    fc.assert(fc.property(
-      fc.array(fc.constantFrom('released', 'pending', 'faulted'), { minLength: 8, maxLength: 8 }),
-      fc.array(fc.integer({ min: 0, max: 7 }), { minLength: 1, maxLength: 32 }),
-      (facts, actions) => {
-        const f = endFixture();
-        const names = ['runnerInput', 'consumers', 'limitedHost', 'limitedGuest', 'full', 'localPair', 'borrowedRoute', 'groupProof'];
-        const dependencies = [[], [0], [1], [1], [0, 1], [2, 3, 4], [], [6]];
-        const expected = Array(8).fill('unrequested');
-        const requested = [];
-        for (let i = 0; i < 8; i++) f.env.releaseFacts[names[i]] = facts[i];
-        ok(f.begin());
-        function closeModel() {
-          for (let i = 0; i < 8; i++) {
-            if (expected[i] !== 'unrequested' || !dependencies[i].every((d) => expected[d] === 'released')) continue;
-            requested.push(names[i]);
-            expected[i] = facts[i];
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom('released', 'pending', 'faulted'), { minLength: 8, maxLength: 8 }),
+        fc.array(fc.integer({ min: 0, max: 7 }), { minLength: 1, maxLength: 32 }),
+        (facts, actions) => {
+          const f = endFixture();
+          const names = [
+            'runnerInput',
+            'consumers',
+            'limitedHost',
+            'limitedGuest',
+            'full',
+            'localPair',
+            'borrowedRoute',
+            'groupProof',
+          ];
+          const dependencies = [[], [0], [1], [1], [0, 1], [2, 3, 4], [], [6]];
+          const expected = Array(8).fill('unrequested');
+          const requested = [];
+          for (let i = 0; i < 8; i++) f.env.releaseFacts[names[i]] = facts[i];
+          ok(f.begin());
+          function closeModel() {
+            for (let i = 0; i < 8; i++) {
+              if (
+                expected[i] !== 'unrequested' ||
+                !dependencies[i].every((d) => expected[d] === 'released')
+              )
+                continue;
+              requested.push(names[i]);
+              expected[i] = facts[i];
+            }
+            ok(f.close());
           }
-          ok(f.close());
-        }
-        closeModel();
-        for (const i of actions) {
-          if (expected[i] === 'pending' || expected[i] === 'faulted') {
-            f.env.lateFacts[names[i]] = 'released';
-            ok(f.controller.observeRelease(2, names[i]));
-            expected[i] = 'released';
-          } else if (expected[i] === 'released') {
-            equal(f.controller.observeRelease(2, names[i]), unchanged);
-          } else equal(f.controller.observeRelease(2, names[i]), denied('wrongPhase'));
           closeModel();
-          equal(f.controller.snapshot().cleanup.map((x) => x.status), expected);
-          equal(f.releases(), requested);
-          equal(new Set(f.releases()).size, f.releases().length);
-        }
-      },
-    ), { seed: 10304, numRuns: 100 });
+          for (const i of actions) {
+            if (expected[i] === 'pending' || expected[i] === 'faulted') {
+              f.env.lateFacts[names[i]] = 'released';
+              ok(f.controller.observeRelease(2, names[i]));
+              expected[i] = 'released';
+            } else if (expected[i] === 'released') {
+              equal(f.controller.observeRelease(2, names[i]), unchanged);
+            } else equal(f.controller.observeRelease(2, names[i]), denied('wrongPhase'));
+            closeModel();
+            equal(
+              f.controller.snapshot().cleanup.map((x) => x.status),
+              expected,
+            );
+            equal(f.releases(), requested);
+            equal(new Set(f.releases()).size, f.releases().length);
+          }
+        },
+      ),
+      { seed: 10304, numRuns: 100 },
+    );
   });
 
-  check(cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128, 'complete case register');
+  check(
+    cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128,
+    'complete case register',
+  );
   return { cases, failures };
 }

@@ -67,7 +67,11 @@ export interface iRecoveryIncidentPorts {
   readonly commit: (transaction: iRecoveryTransaction, generation: number) => unknown;
   readonly abort: (transaction: iRecoveryTransaction) => unknown;
   readonly query: (transaction: iRecoveryTransaction, stage: tRecoveryQStage) => unknown;
-  readonly verifyRefreshOrdinal: (recipient: iRecoveryRecipient, txnRef: string, highWater: number) => unknown;
+  readonly verifyRefreshOrdinal: (
+    recipient: iRecoveryRecipient,
+    txnRef: string,
+    highWater: number,
+  ) => unknown;
   readonly verifyActivated: (txnRef: string, boundary: iRecoveryBoundary) => unknown;
   readonly fence: () => unknown;
 }
@@ -114,44 +118,91 @@ export interface iRecoveryIncidentController {
 
 type tResult = tRecoveryResult<iRecoveryIncidentSnapshot>;
 type tIndex = 0 | 1;
-const reject = (reason: tRecoveryRejectReason): tResult => Object.freeze({ kind: 'rejected', reason });
+const reject = (reason: tRecoveryRejectReason): tResult =>
+  Object.freeze({ kind: 'rejected', reason });
 const unchanged = (): tResult => Object.freeze({ kind: 'unchanged' });
 const stages = Object.freeze([
-  'hello', 'challenged', 'proved', 'prepared', 'accepted', 'committed', 'observed',
+  'hello',
+  'challenged',
+  'proved',
+  'prepared',
+  'accepted',
+  'committed',
+  'observed',
 ] as const);
 
 function readStart(input: unknown): iIncidentStart | undefined {
   const d = recoveryRecord(input, ['incidentRef', 'boundary', 'observedAt']);
   const boundary = d && readRecoveryBoundary(d.boundary);
-  if (!d || !boundary || !recoveryRef(d.incidentRef) || !recoveryTime(d.observedAt)) return undefined;
+  if (!d || !boundary || !recoveryRef(d.incidentRef) || !recoveryTime(d.observedAt))
+    return undefined;
   return Object.freeze({ incidentRef: d.incidentRef, boundary, observedAt: d.observedAt });
 }
 
 function readOwner(input: unknown): iIncidentOwnerObservation | undefined {
-  const d = recoveryRecord(input, ['incidentRef', 'boundary', 'observedAt', 'custody', 'eligibility']);
+  const d = recoveryRecord(input, [
+    'incidentRef',
+    'boundary',
+    'observedAt',
+    'custody',
+    'eligibility',
+  ]);
   const boundary = d && readRecoveryBoundary(d.boundary);
   const custody = d && readRecoveryCustody(d.custody);
   if (
-    !d || !boundary || !custody || !recoveryRef(d.incidentRef) || !recoveryTime(d.observedAt) ||
+    !d ||
+    !boundary ||
+    !custody ||
+    !recoveryRef(d.incidentRef) ||
+    !recoveryTime(d.observedAt) ||
     (d.eligibility !== 'conditional' && d.eligibility !== 'hold' && d.eligibility !== 'end')
-  ) return undefined;
-  return Object.freeze({ incidentRef: d.incidentRef, boundary, observedAt: d.observedAt,
-    custody, eligibility: d.eligibility });
+  )
+    return undefined;
+  return Object.freeze({
+    incidentRef: d.incidentRef,
+    boundary,
+    observedAt: d.observedAt,
+    custody,
+    eligibility: d.eligibility,
+  });
 }
 
 function readTransaction(input: unknown): iRecoveryTransaction | undefined {
-  const d = recoveryRecord(input, ['identity', 'txnRef', 'endpointRef', 'recipient', 'priorGeneration']);
+  const d = recoveryRecord(input, [
+    'identity',
+    'txnRef',
+    'endpointRef',
+    'recipient',
+    'priorGeneration',
+  ]);
   const identity = d && readRecoveryIdentity(d.identity);
   const recipient = d && readRecoveryRecipient(d.recipient);
-  if (!d || !identity || !recipient || !recoveryRef(d.txnRef) || !recoveryRef(d.endpointRef) ||
-    !recoveryPositive(d.priorGeneration)) return undefined;
-  return Object.freeze({ identity, recipient, txnRef: d.txnRef, endpointRef: d.endpointRef,
-    priorGeneration: d.priorGeneration });
+  if (
+    !d ||
+    !identity ||
+    !recipient ||
+    !recoveryRef(d.txnRef) ||
+    !recoveryRef(d.endpointRef) ||
+    !recoveryPositive(d.priorGeneration)
+  )
+    return undefined;
+  return Object.freeze({
+    identity,
+    recipient,
+    txnRef: d.txnRef,
+    endpointRef: d.endpointRef,
+    priorGeneration: d.priorGeneration,
+  });
 }
 
 function sameTransaction(a: iRecoveryTransaction, b: iRecoveryTransaction): boolean {
-  return sameRecoveryIdentity(a.identity, b.identity) && sameRecoveryRecipient(a.recipient, b.recipient) &&
-    a.txnRef === b.txnRef && a.endpointRef === b.endpointRef && a.priorGeneration === b.priorGeneration;
+  return (
+    sameRecoveryIdentity(a.identity, b.identity) &&
+    sameRecoveryRecipient(a.recipient, b.recipient) &&
+    a.txnRef === b.txnRef &&
+    a.endpointRef === b.endpointRef &&
+    a.priorGeneration === b.priorGeneration
+  );
 }
 
 function readCommit(input: unknown): iRecoveryRebindReceipt | undefined {
@@ -176,18 +227,39 @@ export function createRecoveryController(
   const routes = d && recoveryArray(d.routes, 2, readRecoveryRoute);
   const host = routes?.[0];
   const guest = routes?.[1];
-  if (!d || !identity || !host || !guest || host.recipient.seat !== 'host' ||
-    guest.recipient.seat !== 'guest' || host.recipient.participantId === guest.recipient.participantId ||
-    host.recipient.identityRef === guest.recipient.identityRef || host.endpointRef === guest.endpointRef ||
-    !recoveryPositive(d.clockGeneration) || (d.ownerDeadline !== null && !recoveryTime(d.ownerDeadline)))
+  if (
+    !d ||
+    !identity ||
+    !host ||
+    !guest ||
+    host.recipient.seat !== 'host' ||
+    guest.recipient.seat !== 'guest' ||
+    host.recipient.participantId === guest.recipient.participantId ||
+    host.recipient.identityRef === guest.recipient.identityRef ||
+    host.endpointRef === guest.endpointRef ||
+    !recoveryPositive(d.clockGeneration) ||
+    (d.ownerDeadline !== null && !recoveryTime(d.ownerDeadline))
+  )
     throw new TypeError('invalid recovery configuration');
   const owner = identity;
   const clockGeneration = d.clockGeneration;
   const ownerDeadline = d.ownerDeadline;
   let currentRoutes: tRecoveryPair<iRecoveryRoute> = Object.freeze([host, guest] as const);
   const p = Object.freeze({ ...ports });
-  for (const fn of [p.readClock, p.readStopped, p.verifySameRoute, p.canAcquire, p.acquire,
-    p.verifyQ, p.commit, p.abort, p.query, p.verifyRefreshOrdinal, p.verifyActivated, p.fence])
+  for (const fn of [
+    p.readClock,
+    p.readStopped,
+    p.verifySameRoute,
+    p.canAcquire,
+    p.acquire,
+    p.verifyQ,
+    p.commit,
+    p.abort,
+    p.query,
+    p.verifyRefreshOrdinal,
+    p.verifyActivated,
+    p.fence,
+  ])
     if (typeof fn !== 'function') throw new TypeError('invalid recovery capability');
 
   let phase: tRecoveryPhase = 'active';
@@ -214,20 +286,41 @@ export function createRecoveryController(
 
   function snapshot(): iRecoveryIncidentSnapshot {
     return Object.freeze({
-      phase, incidentRef: incident?.incidentRef ?? null, boundary: incident?.boundary ?? null,
-      custody, routes: currentRoutes, parentDeadline, phaseDeadline, starts: Object.freeze([...starts]),
-      attempts, cooldownUntil, oldRetired, transaction, stage, proposedGeneration, committed,
-      retries, txnRef, nextOrdinals, fault,
+      phase,
+      incidentRef: incident?.incidentRef ?? null,
+      boundary: incident?.boundary ?? null,
+      custody,
+      routes: currentRoutes,
+      parentDeadline,
+      phaseDeadline,
+      starts: Object.freeze([...starts]),
+      attempts,
+      cooldownUntil,
+      oldRetired,
+      transaction,
+      stage,
+      proposedGeneration,
+      committed,
+      retries,
+      txnRef,
+      nextOrdinals,
+      fault,
     });
   }
 
-  function result(): tResult { return Object.freeze({ kind: 'ok', value: snapshot() }); }
+  function result(): tResult {
+    return Object.freeze({ kind: 'ok', value: snapshot() });
+  }
 
   function terminate(reason: tRecoveryRejectReason): tResult {
     if (phase !== 'ending' && phase !== 'ended') {
       phase = 'ending';
       phaseDeadline = null;
-      try { if (p.fence() !== true) fault = true; } catch { fault = true; }
+      try {
+        if (p.fence() !== true) fault = true;
+      } catch {
+        fault = true;
+      }
     }
     return reject(reason);
   }
@@ -242,13 +335,23 @@ export function createRecoveryController(
     if (busy) return reject('busy');
     if (phase === 'ending' || phase === 'ended') return reject('disposed');
     busy = true;
-    try { return fn(); } catch { return integrity(); } finally { busy = false; }
+    try {
+      return fn();
+    } catch {
+      return integrity();
+    } finally {
+      busy = false;
+    }
   }
 
   function now(): number | undefined {
     const clock = readRecoveryClock(p.readClock());
-    if (!clock || clock.generation !== clockGeneration ||
-      (lastClock !== null && clock.now < lastClock)) return undefined;
+    if (
+      !clock ||
+      clock.generation !== clockGeneration ||
+      (lastClock !== null && clock.now < lastClock)
+    )
+      return undefined;
     lastClock = clock.now;
     return clock.now;
   }
@@ -259,20 +362,37 @@ export function createRecoveryController(
 
   function ownerObservation(): iIncidentOwnerObservation | undefined {
     const proof = readOwner(p.readStopped());
-    if (!proof || !sameRecoveryIdentity(owner, proof.boundary.identity) ||
+    if (
+      !proof ||
+      !sameRecoveryIdentity(owner, proof.boundary.identity) ||
       !proof.custody.ledgers.every((ledger, i) =>
-        sameRecoveryRecipient(ledger.recipient, currentRoutes[i === 0 ? 0 : 1].recipient))) return undefined;
+        sameRecoveryRecipient(ledger.recipient, currentRoutes[i === 0 ? 0 : 1].recipient),
+      )
+    )
+      return undefined;
     return proof;
   }
 
   function checkSafety(): tResult | undefined {
     const proof = ownerObservation();
-    if (!incident || !custody || !proof || proof.incidentRef !== incident.incidentRef ||
-      proof.observedAt !== incident.observedAt || !sameRecoveryBoundary(proof.boundary, incident.boundary) ||
-      !equalCustody(custody, proof.custody)) return integrity();
+    if (
+      !incident ||
+      !custody ||
+      !proof ||
+      proof.incidentRef !== incident.incidentRef ||
+      proof.observedAt !== incident.observedAt ||
+      !sameRecoveryBoundary(proof.boundary, incident.boundary) ||
+      !equalCustody(custody, proof.custody)
+    )
+      return integrity();
     if (proof.eligibility === 'end') return terminate('notEligible');
-    if (proof.eligibility !== 'conditional' || !proof.custody.complete ||
-      proof.custody.ledgers.some((ledger) => ledger.pending.some((entry) => entry.custody === 'unknown')))
+    if (
+      proof.eligibility !== 'conditional' ||
+      !proof.custody.complete ||
+      proof.custody.ledgers.some((ledger) =>
+        ledger.pending.some((entry) => entry.custody === 'unknown'),
+      )
+    )
       return Object.freeze({ kind: 'held', reason: 'safety' });
     return undefined;
   }
@@ -307,8 +427,14 @@ export function createRecoveryController(
   function checkTime(at: number): tResult | undefined {
     if (!incident || parentDeadline === null || at >= parentDeadline) return terminate('deadline');
     if (phaseDeadline === null || at < phaseDeadline) return undefined;
-    if (phase === 'observingSameRoute') { retireOld(); return reject('deadline'); }
-    if (phase === 'acquiringReplacement' || (phase === 'handshake' && !committed && stage !== 'accepted')) {
+    if (phase === 'observingSameRoute') {
+      retireOld();
+      return reject('deadline');
+    }
+    if (
+      phase === 'acquiringReplacement' ||
+      (phase === 'handshake' && !committed && stage !== 'accepted')
+    ) {
       abortCurrent(at);
       return reject('deadline');
     }
@@ -322,22 +448,36 @@ export function createRecoveryController(
     return operate(() => {
       if (incident?.incidentRef === request.incidentRef) {
         return sameRecoveryBoundary(incident.boundary, request.boundary) &&
-          incident.observedAt === request.observedAt ? unchanged() : reject('conflict');
+          incident.observedAt === request.observedAt
+          ? unchanged()
+          : reject('conflict');
       }
       if (phase !== 'active') return reject('wrongPhase');
       const at = now();
       if (at === undefined) return integrity();
       const proof = ownerObservation();
-      if (!proof || proof.incidentRef !== request.incidentRef || proof.observedAt !== request.observedAt ||
-        request.observedAt > at || !sameRecoveryBoundary(proof.boundary, request.boundary))
+      if (
+        !proof ||
+        proof.incidentRef !== request.incidentRef ||
+        proof.observedAt !== request.observedAt ||
+        request.observedAt > at ||
+        !sameRecoveryBoundary(proof.boundary, request.boundary)
+      )
         return reject('notEligible');
       if (proof.eligibility === 'end') return terminate('notEligible');
       starts = starts.filter((time) => request.observedAt - time < recoveryLimits.incidentWindowMs);
       if (starts.some((time) => time > request.observedAt)) return integrity();
       if (starts.length >= recoveryLimits.incidentStarts) return terminate('capacity');
-      const parent = recoveryDeadline(request.observedAt, recoveryLimits.incidentMs, null, ownerDeadline);
-      const child = parent === undefined ? undefined :
-        recoveryDeadline(request.observedAt, recoveryLimits.sameRouteMs, parent, ownerDeadline);
+      const parent = recoveryDeadline(
+        request.observedAt,
+        recoveryLimits.incidentMs,
+        null,
+        ownerDeadline,
+      );
+      const child =
+        parent === undefined
+          ? undefined
+          : recoveryDeadline(request.observedAt, recoveryLimits.sameRouteMs, parent, ownerDeadline);
       if (parent === undefined || child === undefined) return integrity();
       incident = request;
       custody = proof.custody;
@@ -376,7 +516,8 @@ export function createRecoveryController(
   function sameRoute(input: unknown): tResult {
     const d = recoveryRecord(input, ['incidentRef', 'txnRef', 'route']);
     const route = d && readRecoveryRoute(d.route);
-    if (!d || !route || !recoveryRef(d.incidentRef) || !recoveryRef(d.txnRef)) return reject('invalidInput');
+    if (!d || !route || !recoveryRef(d.incidentRef) || !recoveryRef(d.txnRef))
+      return reject('invalidInput');
     if (d.incidentRef !== incident?.incidentRef) return reject('stale');
     const ref = d.txnRef;
     return operate(() => {
@@ -388,9 +529,15 @@ export function createRecoveryController(
       const unsafe = checkSafety();
       if (unsafe) return unsafe;
       const old = currentRoutes[1];
-      if (!sameRecoveryRecipient(old.recipient, route.recipient) ||
-        JSON.stringify(old) !== JSON.stringify(route)) return reject('foreign');
-      if (p.verifySameRoute(old, ref) !== true) { retireOld(); return reject('notEligible'); }
+      if (
+        !sameRecoveryRecipient(old.recipient, route.recipient) ||
+        JSON.stringify(old) !== JSON.stringify(route)
+      )
+        return reject('foreign');
+      if (p.verifySameRoute(old, ref) !== true) {
+        retireOld();
+        return reject('notEligible');
+      }
       const after = now();
       if (after === undefined) return integrity();
       const late = checkTime(after);
@@ -405,11 +552,15 @@ export function createRecoveryController(
   function replace(input: unknown): tResult {
     const candidate = readTransaction(input);
     if (!candidate) return reject('invalidInput');
-    if (!sameRecoveryIdentity(owner, candidate.identity) ||
-      !sameRecoveryRecipient(currentRoutes[1].recipient, candidate.recipient)) return reject('foreign');
+    if (
+      !sameRecoveryIdentity(owner, candidate.identity) ||
+      !sameRecoveryRecipient(currentRoutes[1].recipient, candidate.recipient)
+    )
+      return reject('foreign');
     return operate(() => {
       if (transaction && sameTransaction(transaction, candidate)) return unchanged();
-      if (phase !== 'interrupted' || !oldRetired || transaction || committed) return reject('wrongPhase');
+      if (phase !== 'interrupted' || !oldRetired || transaction || committed)
+        return reject('wrongPhase');
       const at = now();
       if (at === undefined) return integrity();
       const expired = checkTime(at);
@@ -417,9 +568,13 @@ export function createRecoveryController(
       if (attempts >= recoveryLimits.replacementAttempts) return terminate('capacity');
       if (cooldownUntil !== null && at < cooldownUntil) return reject('notEligible');
       const old = currentRoutes[1];
-      if (candidate.priorGeneration !== old.generation || candidate.endpointRef === old.endpointRef ||
+      if (
+        candidate.priorGeneration !== old.generation ||
+        candidate.endpointRef === old.endpointRef ||
         candidate.endpointRef === currentRoutes[0].endpointRef ||
-        retiredTransactions.includes(candidate.txnRef)) return reject('stale');
+        retiredTransactions.includes(candidate.txnRef)
+      )
+        return reject('stale');
       const unsafe = checkSafety();
       if (unsafe) return unsafe;
       if (p.canAcquire(old, candidate.endpointRef) !== true)
@@ -471,8 +626,13 @@ export function createRecoveryController(
     const d = recoveryRecord(input, ['transaction', 'stage', 'proposedGeneration']);
     const candidate = d && readTransaction(d.transaction);
     const requested = stages.find((item) => item === d?.stage);
-    if (!d || !candidate || !requested ||
-      (d.proposedGeneration !== null && !recoveryPositive(d.proposedGeneration))) return reject('invalidInput');
+    if (
+      !d ||
+      !candidate ||
+      !requested ||
+      (d.proposedGeneration !== null && !recoveryPositive(d.proposedGeneration))
+    )
+      return reject('invalidInput');
     if (!transaction || !sameTransaction(candidate, transaction)) return reject('stale');
     return operate(() => {
       if (phase !== 'handshake' && phase !== 'boundObserved') return reject('wrongPhase');
@@ -485,11 +645,20 @@ export function createRecoveryController(
         return p.verifyQ(candidate, requested) === true ? result() : reject('notEligible');
       }
       if (requested === stage) {
-        const expected = requested === 'prepared' || requested === 'accepted' ||
-          requested === 'committed' || requested === 'observed' ? proposedGeneration : null;
+        const expected =
+          requested === 'prepared' ||
+          requested === 'accepted' ||
+          requested === 'committed' ||
+          requested === 'observed'
+            ? proposedGeneration
+            : null;
         return d.proposedGeneration === expected ? unchanged() : integrity();
       }
-      if (phase !== 'handshake' || !stage || stages.indexOf(requested) !== stages.indexOf(stage) + 1)
+      if (
+        phase !== 'handshake' ||
+        !stage ||
+        stages.indexOf(requested) !== stages.indexOf(stage) + 1
+      )
         return reject('wrongPhase');
       const unsafe = checkSafety();
       if (unsafe) return unsafe;
@@ -501,12 +670,15 @@ export function createRecoveryController(
       const old = currentRoutes[1];
       if (requested === 'prepared') {
         const next = recoveryNext(old.generation);
-        if (next === undefined || recoveryNext(old.proofVersion) === undefined) return terminate('exhausted');
+        if (next === undefined || recoveryNext(old.proofVersion) === undefined)
+          return terminate('exhausted');
         if (d.proposedGeneration !== next) return reject('notEligible');
         proposedGeneration = next;
       } else {
-        const expected = requested === 'accepted' || requested === 'committed' || requested === 'observed'
-          ? proposedGeneration : null;
+        const expected =
+          requested === 'accepted' || requested === 'committed' || requested === 'observed'
+            ? proposedGeneration
+            : null;
         if (d.proposedGeneration !== expected) return reject('conflict');
       }
       if (requested === 'accepted') {
@@ -514,11 +686,17 @@ export function createRecoveryController(
         // Reserve once before the effect. Uncertain return is terminal, no retry.
         stage = 'accepted';
         const receipt = readCommit(p.commit(candidate, proposedGeneration));
-        if (!receipt || !sameTransaction(candidate, receipt.transaction) ||
+        if (
+          !receipt ||
+          !sameTransaction(candidate, receipt.transaction) ||
           !sameRecoveryRecipient(old.recipient, receipt.route.recipient) ||
-          receipt.route.endpointRef !== candidate.endpointRef || receipt.route.generation !== proposedGeneration ||
+          receipt.route.endpointRef !== candidate.endpointRef ||
+          receipt.route.generation !== proposedGeneration ||
           receipt.route.proofVersion !== recoveryNext(old.proofVersion) ||
-          receipt.route.nextSend !== 1 || receipt.route.nextReceive !== 1) return integrity();
+          receipt.route.nextSend !== 1 ||
+          receipt.route.nextReceive !== 1
+        )
+          return integrity();
         committed = receipt;
         currentRoutes = Object.freeze([currentRoutes[0], receipt.route] as const);
         // Keep actual commit even if later proof, deadline or delivery fails.
@@ -598,7 +776,12 @@ export function createRecoveryController(
     });
   }
 
-  function transition(ref: unknown, from: tRecoveryPhase, to: tRecoveryPhase, duration: number): tResult {
+  function transition(
+    ref: unknown,
+    from: tRecoveryPhase,
+    to: tRecoveryPhase,
+    duration: number,
+  ): tResult {
     if (!recoveryRef(ref)) return reject('invalidInput');
     if (ref !== txnRef) return reject('stale');
     return operate(() => {
@@ -624,7 +807,8 @@ export function createRecoveryController(
   function reconcile(input: unknown): tResult {
     const d = recoveryRecord(input, ['txnRef', 'recipient', 'highWater']);
     const recipient = d && readRecoveryRecipient(d.recipient);
-    if (!d || !recipient || !recoveryRef(d.txnRef) || !recoveryCounter(d.highWater)) return reject('invalidInput');
+    if (!d || !recipient || !recoveryRef(d.txnRef) || !recoveryCounter(d.highWater))
+      return reject('invalidInput');
     if (d.txnRef !== txnRef) return reject('stale');
     const i: tIndex = recipient.seat === 'host' ? 0 : 1;
     const highWater = d.highWater;
@@ -639,12 +823,19 @@ export function createRecoveryController(
       if (!sameRecoveryRecipient(recipient, ledger.recipient)) return reject('foreign');
       const unsafe = checkSafety();
       if (unsafe) return unsafe;
-      if (highWater !== ledger.highWater || p.verifyRefreshOrdinal(recipient, ref, highWater) !== true)
+      if (
+        highWater !== ledger.highWater ||
+        p.verifyRefreshOrdinal(recipient, ref, highWater) !== true
+      )
         return reject('conflict');
       const next = reconcileRecoveryOrdinal(ledger.nextOrdinal, highWater);
       if (next === undefined) return reject('exhausted');
-      const previous = nextOrdinals ?? Object.freeze([custody.ledgers[0].nextOrdinal, custody.ledgers[1].nextOrdinal] as const);
-      nextOrdinals = Object.freeze(i === 0 ? [next, previous[1]] as const : [previous[0], next] as const);
+      const previous =
+        nextOrdinals ??
+        Object.freeze([custody.ledgers[0].nextOrdinal, custody.ledgers[1].nextOrdinal] as const);
+      nextOrdinals = Object.freeze(
+        i === 0 ? ([next, previous[1]] as const) : ([previous[0], next] as const),
+      );
       return result();
     });
   }
@@ -679,11 +870,29 @@ export function createRecoveryController(
     if (busy) return reject('busy');
     if (phase === 'ending' || phase === 'ended') return unchanged();
     busy = true;
-    try { terminate('disposed'); return result(); } finally { busy = false; }
+    try {
+      terminate('disposed');
+      return result();
+    } finally {
+      busy = false;
+    }
   }
 
   return Object.freeze({
-    start, wake, sameRoute, replace, acquired, advanceQ, abort, retry, endpointLost,
-    refresh, reconcile, arm, activated, end, snapshot,
+    start,
+    wake,
+    sameRoute,
+    replace,
+    acquired,
+    advanceQ,
+    abort,
+    retry,
+    endpointLost,
+    refresh,
+    reconcile,
+    arm,
+    activated,
+    end,
+    snapshot,
   });
 }

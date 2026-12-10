@@ -68,7 +68,6 @@ export interface iInterruptController {
 }
 
 type tResult = tRecoveryResult<iInterruptSnapshot>;
-const unavailable = (): tKnownBoundary => Object.freeze({ kind: 'unavailable' });
 const known = (boundary: iRecoveryBoundary): tKnownBoundary =>
   Object.freeze({ kind: 'known', boundary });
 
@@ -98,28 +97,46 @@ function readAffected(input: unknown): iRecoveryAffected | undefined {
   const d = recoveryRecord(input, ['recipient', 'scopeRef', 'observation', 'pendingRisk']);
   const recipient = d && readRecoveryRecipient(d.recipient);
   if (
-    !d || !recipient || !recoveryRef(d.scopeRef) ||
-    (d.observation !== 'neutral' && d.observation !== 'revoked' &&
-      d.observation !== 'active' && d.observation !== 'unavailable') ||
+    !d ||
+    !recipient ||
+    !recoveryRef(d.scopeRef) ||
+    (d.observation !== 'neutral' &&
+      d.observation !== 'revoked' &&
+      d.observation !== 'active' &&
+      d.observation !== 'unavailable') ||
     (d.pendingRisk !== 'clear' && d.pendingRisk !== 'conflicting' && d.pendingRisk !== 'unknown')
-  ) return undefined;
+  )
+    return undefined;
   return Object.freeze({
-    recipient, scopeRef: d.scopeRef, observation: d.observation, pendingRisk: d.pendingRisk,
+    recipient,
+    scopeRef: d.scopeRef,
+    observation: d.observation,
+    pendingRisk: d.pendingRisk,
   });
 }
 
 function readSafety(input: unknown): iRecoverySafety | undefined {
   const d = recoveryRecord(input, [
-    'boundary', 'custody', 'affected', 'affectedComplete', 'integrity', 'nonadvancingPath',
+    'boundary',
+    'custody',
+    'affected',
+    'affectedComplete',
+    'integrity',
+    'nonadvancingPath',
   ]);
   const boundary = d && readRecoveryBoundary(d.boundary);
   const custody = d && readRecoveryCustody(d.custody);
   const affected = d && recoveryArray(d.affected, recoveryLimits.affectedScopes, readAffected);
   if (
-    !d || !boundary || !custody || !affected || typeof d.affectedComplete !== 'boolean' ||
+    !d ||
+    !boundary ||
+    !custody ||
+    !affected ||
+    typeof d.affectedComplete !== 'boolean' ||
     (d.integrity !== 'coherent' && d.integrity !== 'unknown' && d.integrity !== 'faulted') ||
     (d.nonadvancingPath !== 'available' && d.nonadvancingPath !== 'impossible')
-  ) return undefined;
+  )
+    return undefined;
   const seen = new Set<string>();
   for (const item of affected) {
     const owner = custody.ledgers[item.recipient.seat === 'host' ? 0 : 1].recipient;
@@ -128,8 +145,12 @@ function readSafety(input: unknown): iRecoverySafety | undefined {
     seen.add(key);
   }
   return Object.freeze({
-    boundary, custody, affected, affectedComplete: d.affectedComplete,
-    integrity: d.integrity, nonadvancingPath: d.nonadvancingPath,
+    boundary,
+    custody,
+    affected,
+    affectedComplete: d.affectedComplete,
+    integrity: d.integrity,
+    nonadvancingPath: d.nonadvancingPath,
   });
 }
 
@@ -138,10 +159,15 @@ function readSafety(input: unknown): iRecoverySafety | undefined {
 export function evaluateStoppedSafety(proof: iRecoverySafety): tRecoverySafetyDecision {
   if (proof.integrity !== 'coherent') return 'end';
   const clear =
-    proof.custody.complete && proof.affectedComplete &&
-    proof.custody.ledgers.every((ledger) => ledger.pending.every((entry) => entry.custody !== 'unknown')) &&
-    proof.affected.every((item) =>
-      (item.observation === 'neutral' || item.observation === 'revoked') && item.pendingRisk === 'clear',
+    proof.custody.complete &&
+    proof.affectedComplete &&
+    proof.custody.ledgers.every((ledger) =>
+      ledger.pending.every((entry) => entry.custody !== 'unknown'),
+    ) &&
+    proof.affected.every(
+      (item) =>
+        (item.observation === 'neutral' || item.observation === 'revoked') &&
+        item.pendingRisk === 'clear',
     );
   return clear ? 'conditional' : proof.nonadvancingPath === 'impossible' ? 'end' : 'hold';
 }
@@ -157,10 +183,19 @@ export function interruptSharedRun(
   const host = recipients?.[0];
   const guest = recipients?.[1];
   if (
-    !d || !identity || !host || !guest || !initial || !recoveryPositive(d.generation) ||
-    host.seat !== 'host' || guest.seat !== 'guest' || host.participantId === guest.participantId ||
-    host.identityRef === guest.identityRef || !sameRecoveryIdentity(identity, initial.identity)
-  ) throw new TypeError('invalid interruption configuration');
+    !d ||
+    !identity ||
+    !host ||
+    !guest ||
+    !initial ||
+    !recoveryPositive(d.generation) ||
+    host.seat !== 'host' ||
+    guest.seat !== 'guest' ||
+    host.participantId === guest.participantId ||
+    host.identityRef === guest.identityRef ||
+    !sameRecoveryIdentity(identity, initial.identity)
+  )
+    throw new TypeError('invalid interruption configuration');
   const owner = identity;
   const seats = Object.freeze([host, guest] as const);
   const p = Object.freeze({ ...ports });
@@ -182,9 +217,15 @@ export function interruptSharedRun(
 
   function snapshot(): iInterruptSnapshot {
     return Object.freeze({
-      status, generation, boundary, custody, decision, reason,
+      status,
+      generation,
+      boundary,
+      custody,
+      decision,
+      reason,
       fences: Object.freeze([fences[0], fences[1]] as const),
-      localGuestInterrupted, fault,
+      localGuestInterrupted,
+      fault,
     });
   }
 
@@ -203,7 +244,12 @@ export function interruptSharedRun(
   }
 
   function safeCall(fn: () => unknown): unknown {
-    try { return fn(); } catch { fault = true; return undefined; }
+    try {
+      return fn();
+    } catch {
+      fault = true;
+      return undefined;
+    }
   }
 
   function acceptBoundary(input: unknown): boolean {
@@ -219,7 +265,8 @@ export function interruptSharedRun(
         next.completedTick < previous.completedTick ||
         next.completedTick - previous.completedTick > 1 ||
         next.continuationRevision < previous.continuationRevision
-      ) return false;
+      )
+        return false;
     }
     boundary = known(next);
     return true;
@@ -230,7 +277,10 @@ export function interruptSharedRun(
     if (latched?.kind === 'latched') return;
     const stopped = recoveryRecord(raw, ['kind', 'generation', 'boundary']);
     if (stopped?.kind === 'stopped' && stopped.generation === generation) {
-      if (!acceptBoundary(stopped.boundary)) { fail(); return; }
+      if (!acceptBoundary(stopped.boundary)) {
+        fail();
+        return;
+      }
       status = 'interrupted';
       if (fault || endLatched || terminal(reason)) end();
       return;
@@ -244,16 +294,24 @@ export function interruptSharedRun(
   function assessInternal(): void {
     if (status !== 'interrupted' || boundary.kind !== 'known') return;
     const proof = readSafety(safeCall(p.readSafety));
-    if (fault) { fail(); return; }
+    if (fault) {
+      fail();
+      return;
+    }
     if (!proof || !sameRecoveryBoundary(boundary.boundary, proof.boundary)) {
       decision = 'hold';
       if (endLatched || terminal(reason)) end();
       return;
     }
-    if (!proof.custody.ledgers.every((ledger, index) => {
-      const expected = seats[index];
-      return expected !== undefined && sameRecoveryRecipient(expected, ledger.recipient);
-    })) { fail(); return; }
+    if (
+      !proof.custody.ledgers.every((ledger, index) => {
+        const expected = seats[index];
+        return expected !== undefined && sameRecoveryRecipient(expected, ledger.recipient);
+      })
+    ) {
+      fail();
+      return;
+    }
     // Preserve the copied independent observation; never edit its FIFO.
     custody = proof.custody;
     decision = evaluateStoppedSafety(proof);
@@ -289,10 +347,12 @@ export function interruptSharedRun(
       fences[1] = safeCall(() => p.fence(seats[1])) === true;
       if (!fences[0] || !fences[1]) fault = true;
       settle(safeCall(() => p.stop(previous)));
-      if (status === 'interrupted') assessInternal();
+      assessInternal();
       // A latched synchronous call must settle before final reads/disposal.
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function observeSettlement(request: unknown): tResult {
@@ -303,9 +363,11 @@ export function interruptSharedRun(
     busy = true;
     try {
       settle(safeCall(p.readSettlement));
-      if (status === 'interrupted') assessInternal();
+      assessInternal();
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   function assess(request: unknown): tResult {
@@ -314,7 +376,12 @@ export function interruptSharedRun(
     if (busy) return rejected('busy');
     if (status !== 'interrupted') return rejected('wrongPhase');
     busy = true;
-    try { assessInternal(); return result(); } finally { busy = false; }
+    try {
+      assessInternal();
+      return result();
+    } finally {
+      busy = false;
+    }
   }
 
   function observeGuestLoss(): tResult {
@@ -325,9 +392,15 @@ export function interruptSharedRun(
     try {
       localGuestInterrupted = true;
       // Local loss is not evidence that the Authority has stopped.
-      try { p.fenceLocal(seats[1]); } catch { /* local remains fenced */ }
+      try {
+        p.fenceLocal(seats[1]);
+      } catch {
+        /* local remains fenced */
+      }
       return result();
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+    }
   }
 
   return Object.freeze({ requestStop, observeSettlement, assess, observeGuestLoss, snapshot });
