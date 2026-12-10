@@ -1,0 +1,56 @@
+# DC11.3 — Exact receipt evidence, mandatory capacity and latency uncertainty
+
+**Status: documentary verification contract; runtime NOT_RUN.** DC-A20, NET-INPR23/24/26, WP-DOMAIN-INPUT-FAULTS. Baseline c6aa4a8f3bca950ffa1935af1f8aa89bf0feeba9, predecessor 5932e5598d22843d02b0fde9b2bc88162e889cca, sole write this document. [Entry](dc11-implementation-plan.md), [route parity](dc11-semantic-route-parity-contract.md), [7.29 input results](../../../stages/07-networking/29-command-results-and-input-recovery.md), [7.40 latency](../../../stages/07-networking/40-lag-compensation-and-host-advantage.md), [7.46 resources](../../../stages/07-networking/46-network-resource-protection-and-diagnostics.md), [7.47 budgets](../../../stages/07-networking/47-network-performance-and-infrastructure-budgets.md), [7.49 registry](../../../stages/07-networking/49-complete-protocol-and-public-contracts.md), [7.52 reconciliation](../../../stages/07-networking/52-networking-architecture-review.md). Use canonical NET-RSRC/NET-RSRCR aliases for 7.46; no historical identifier rewrite.
+
+## 1. Exact receipt facts, not cumulative ACK
+
+605 InputStatus reserved A→P, R, critical, max2048 bytes including 12-byte RP header; one stream/lease per frame. Current actual registry reservation is not an enabled wire schema. Owner leaf InputEvidence, reason subsets, scope and exact maximum serialization remain unqualified. Test only private fixture records, not invented 605 payloads or production descriptors. All 72 live reservations stay disabled.
+
+| Evidence family | Required independent oracle |
+| --- | --- |
+| offeredNeutral | Exact eligible action context, stream, lease; no committed revision inferred from grant. Mandatory fact. |
+| received | Exact represented revision, not acceptance, application or all previous revisions. |
+| gameAccepted | Actual exact accepted occurrence and correlation in private custody; not committed. |
+| committedLevel / neutralCommitted | Actual matching owner commit, exact revision and current scope/lease; committed tick/epoch only where actually supplied and authorized. Neutral proof requires appropriate owner semantics and absence of conflicting pending work. Required release outcome mandatory. |
+| neutralizationRequired / leaseRevoked | Fence and required safety fact separate from achieved neutral; mandatory revocation and required release outcome retained. |
+| rejected | Exact authorized reason and affected fact only; no guessed outcome for unobserved earlier revisions. |
+
+These are normative families from 7.29/49, not executable schemas. Distinguish current marker from receipt history; no unbounded per-revision ledger, no cumulative interpretation of latest received/admitted/committed number, no invented intermediate receipts. Repeated equivalent held refresh can renew without new Game submission/commit only when actual equivalence/current proof/no dependent pending work holds. Fresh revision or successful transport offer does not prove execution. Do not equate release accepted, lease expired, route fenced or owner outcome executionRejected with actual neutral. Historical verified commit must not be overwritten by missing later observation; foreign/stale conflicting receipt cannot mutate current evidence. No status-only execution, arbitrary history sweep or replay; 603/604 remain current active only per NET-REV06; do not extend their explicit correction into a new enabled 605 phase policy.
+
+## 2. Actual private implementation versus model
+
+[Lease types](../../../../apps/client/src/match/authority/input/inputLease.types.ts), [controller](../../../../apps/client/src/match/authority/input/createInputLeaseController.ts), [DC09 fixture](../../../../apps/client/tests/qualification/dc09AuthorityFixture.mjs), [lease contract](dc09-lease-timing-contract.md), [receipt contract](dc09-receipt-ordinal-contract.md), [Ledger](../../../../apps/client/src/match/authority/commands/createCommandLedger.ts). Actual lease slot tracks receivedRevision, admittedRevision, exact committed marker (revision, correlationId, boundary, outcome) and ordered pending correlations. A recognized revision can update receivedRevision before stale-age or capacity denial; this is intentionally not an admission marker. First revision1, later strictly increasing (gaps possible), current lease only. Renewal with no submit does not advance admitted or committed marker. observeCommitted requires exact FIFO head, matching binding/correlation/incarnation/timeline/eligible tick and matching independent current owner boundary; only then consumes head and records its original revision. Private lease boundary contains continuationRevision, not publicationEpoch: no synthetic epoch or direct conversion to wire 605. Separate modeled epoch evidence must be explicitly supplied independently if used.
+
+Actual discrete ledger reserve/dispatch: bounded pending32/terminal128 per participant, logical detail2048B; reserve worst-case terminal detail before submit, fence unresolved ref on receiptCapacity with no submit; mark custody unknown before owner call, preserve uncertainty after throw/malformed response; no retry. Terminal eviction is bounded diagnostic detail, not authorization to replay or discard unobserved mandatory transport facts. This private ledger is not the outbound transport queue. Test actual lease/ledger operations independently, including gaps, stale received-without-admission, renewal without commit, wrong correlation, out-of-order observation, rejected outcome, exact prior committed marker, capacity before effect and unknown admission. Use literal expected traces and independently supplied owner facts, not subject snapshots as oracle. Retain prior DC09/DC10 tests unchanged.
+
+## 3. Mandatory capacity model (separate from actual ledger)
+
+Use bounded qualification-only model for technical queue reservations with independent count and byte oracles, fixed trusted class/route inventory, no allocation from untrusted declared length. Both count and byte limits checked atomically before copy/encode/admission; use registry max when exact length unknown and shrink only after validated exact bytes; count one logical charge through custody transfers, physical memory separate. Actual 7.46/47/49/52 caps:
+
+| Direction | Total bytes / units | Mandatory reserve within total | Ordinary ceiling |
+| --- | --- | --- | --- |
+| Outbound app aggregate | 262144 / 256 | 32768 / 32 (P0/P1) | 229376 / 224 (P2–P4) |
+| Ingress app aggregate, Local + Remote | 131072 / 128 | 16384 / 16 | 114688 / 112 |
+
+Mandatory may use available total, never exceed it. Reserve is inside total, not additive, not delivery guarantee and not a per-seat extra pool. Independent outbound/ingress; count and bytes each bind, exact equality permitted for capacity, one over denied. Sender token bursts32KiB/32 and receiver192KiB/128 are distinct from queue occupancy caps; no implicit refill/extra queue. Use full encoded bytes including header for frame charge, 605 max2048, body at most2036 before tighter leaf constraints. 2048B discrete local detail is a different limit. Local no wire rate shaping but same aggregate memory/work constraints. Derive mandatory class from approved fixture registry/phase/origin, not a sender-supplied priority. Header-only ingress classification provisional, invalid current ordered traffic faults continuity rather than silently skipping sequence. No live parser/transport qualification.
+
+Model reservation, prepared immutable evidence, offer and unresolved custody separately. Keep required grant/revoke/required release outcome and required committed results nonreplaceable. Optional unsent independent evidence may coalesce only with explicit owner-approved equivalence/dependency policy; never overwrite accepted/assigned-sequence facts, mandatory facts or unresolved action. No generic ACK for every sample and no unbounded backlog. Preserve causal order before priority; no bypass of earlier ordered frame. Unknown offer completion retains charge until actual settlement; no refund on timeout, no second unresolved native attempt by implication. If required reservation cannot fit before effect, stop/hold before irreversible work where possible; if effect already happened retain known commit and fault delivery, do not fabricate failure or retry. At saturation report explicit bounded fault and fence, no silent mandatory drop or truncation. Actual SDK charge release, real queue integration, ingress batching/HOL, mandatory serialization and physical allocation remain unqualified.
+
+## 4. Time and latency: separate local constraints and measured observation
+
+| Quantity | Normative boundary or evidence |
+| --- | --- |
+| Held dispatch freshness | Original authority receipt age <100ms; equality stale. |
+| Discrete unsubmitted freshness | Original authority receipt age <250ms; equality expiry. |
+| Active lease | Original eligible receipt +250ms; equality expiry, not dispatch time +250ms. |
+| Input opportunity / nominal refresh | 30Hz overall / 50ms active refresh; no guaranteed network cadence. |
+| Mandatory P0/P1 queue age | >=250ms escalation, not a physical-release deadline. |
+| Controlled W2 performance candidate | Mandatory offer-to-remote application-observed p95<=150ms / p99<=250ms; future actual measurement only. |
+
+Use monotonic single-clock generation for each local elapsed interval, reject backward/nonfinite/stale-generation observations. Never subtract unsynchronized remote/local clocks, estimate actual one-way from RTT/2, or infer physical key release from receipt/expiry/commit alone. Record receipt-to-dispatch, confirmed commit, local offer and separately verified observer facts only where available; distinguish actual physical event-to-effect as unknown unless calibrated/independently observed. Synthetic clock schedules demonstrate boundary arithmetic and safe fault classification, not measured latency or device safety. Positive queue-age or lease deadline examples cannot authorize hidden release step. If safe nonadvancing proof impossible, preserve existing DC10 terminal path.
+
+Frozen later test vectors should include 99/100ms freshness, 249/250ms lease/age, original receipt versus delayed dispatch, missing/late observation, clock mismatch, receipt-to-commit distinct from end-to-end, success/unknown/timeout/denied counts and observed-only latency denominator. Use explicit modeled observation categories and independent literal intervals; no fabricated latency zero, no excluding unknown from all-attempt denominator. Actual W2 hardware/browser/profile/paired roles, p50/p95/p99/max, sample counts and uncertainty required by 7.40/47 later. No performance pass from model.
+
+## 5. Handoff and residual gates
+
+DC11.4 freezes exact new test-only paths, source closures, named case counts, oracle and hosted regression plan for both assertion families. No new production leaf, public seam, provider, codec/schema enablement, transport queue, dependency or workflow change here. Actual 605 wire contract, real transport mandatory reserve, authenticated observer, actual physical release and recovery remain BLOCKED. Q05/Q06/PH04/Q02/Q03/M02/Q09/Q15/Q16/Q17 and aggregate exits OPEN. Preserve DC10 exact prior 58 gates/2848 named executions; no new runtime claim.
