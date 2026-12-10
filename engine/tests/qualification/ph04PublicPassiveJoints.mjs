@@ -400,15 +400,64 @@ async function qualifyAdmissionCounters(reference) {
   });
 }
 
+
+// These are scratch-only authored-contract mutations. The private source and
+// generated outputs stay identical, so failure must come from the exact alias
+// policy rather than compiler errors or stale projection bytes.
+function qualifyPassiveDeclarationPolicy() {
+  const path = 'engine/src/physics/world/world.types.ts';
+  const original = readFileSync(join(scratch, path), 'utf8');
+  const startAnchor = 'export type iPassiveJointDescriptor = {';
+  const endAnchor = 'export interface iPassiveBodyState';
+  assert.equal(original.split(startAnchor).length, 2);
+  assert.equal(original.split(endAnchor).length, 2);
+  const start = original.indexOf(startAnchor);
+  const end = original.indexOf(endAnchor, start);
+  assert.ok(end > start);
+  const alias = original.slice(start, end);
+  const cases = [
+    ['mutable endpoint', 'readonly bodyA:', 'bodyA:'],
+    ['optional endpoint', 'readonly bodyB:', 'readonly bodyB?:'],
+    ['foreign endpoint type', 'readonly bodyA: iPassiveBodyRef;', 'readonly bodyA: iGeometryBodyRef;'],
+    ['widened contacts flag', 'readonly contactsEnabled: false;', 'readonly contactsEnabled: boolean;'],
+    ['wrong discriminant', "readonly kind: 'prismatic';", "readonly kind: 'fixed';"],
+    ['widened lower limit', 'readonly minRadians: -0.2;', 'readonly minRadians: number;'],
+    ['changed upper limit', 'readonly maxMeters: 0.3;', 'readonly maxMeters: 0.4;'],
+    ['extra field', 'readonly contactsEnabled: false;', 'readonly contactsEnabled: false; readonly motor: false;'],
+  ];
+  assert.equal(inspectPrivateRapier(scratch, true).status, 'PASS');
+  const controls = [];
+  for (const [label, anchor, replacement] of cases) {
+    assert.equal(alias.split(anchor).length, 2, label);
+    const mutant = original.slice(0, start) + alias.replace(anchor, replacement) + original.slice(end);
+    assert.notEqual(mutant, original, label);
+    put(path, mutant);
+    try {
+      const result = inspectPrivateRapier(scratch, true);
+      assert.equal(result.status, 'FAIL', label);
+      assert.deepEqual(result.issues.map(x => x.code), ['PRIVATE_DECLARATION_LEAK'],
+        label + ': ' + JSON.stringify(result.issues));
+      controls.push(label);
+    } finally {
+      put(path, original);
+    }
+  }
+  assert.equal(readFileSync(join(scratch, path), 'utf8'), original);
+  assert.equal(inspectPrivateRapier(scratch, true).status, 'PASS');
+  assert.equal(controls.length, 8);
+  emit('DECLARATION_POLICY', {status: 'PASS', controls, recovery: true});
+}
+
 let browser;
 let server;
 try {
   assert.equal(process.versions.node, '24.23.0');
   assert.equal(ts.version, '6.0.3');
   assert.equal(inspectPrivateRapier(root, true).status, 'PASS');
-  for (const path of ['engine', 'game', 'package.json', 'tsconfig.base.json'])
+  for (const path of ['engine', 'game', 'package.json', 'package-lock.json', 'tsconfig.base.json'])
     cpSync(join(root, path), join(scratch, path), { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(scratch, 'node_modules'), 'dir');
+  qualifyPassiveDeclarationPolicy();
   const positive = compile(fixture, true);
   assert.deepEqual(positive.diagnostics, []);
   assert.deepEqual(positive.platform, []);
