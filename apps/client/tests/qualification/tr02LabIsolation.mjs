@@ -203,10 +203,7 @@ function sameIdentity(a, b) {
 
 function descriptorShape(value) {
   closedRecord(value, descriptorKeys, 'FD_SHAPE');
-  requireFact(
-    Number.isInteger(value.fd) && value.fd >= 0 && value.fd <= 1023,
-    'FD_RANGE',
-  );
+  requireFact(Number.isInteger(value.fd) && value.fd >= 0 && value.fd <= 1023, 'FD_RANGE');
   identityFields(value);
   requireFact(typeof value.kind === 'string', 'FD_KIND');
   requireFact(['r', 'w', 'rw'].includes(value.mode), 'FD_MODE');
@@ -215,8 +212,7 @@ function descriptorShape(value) {
 function checkStandardStream(value, localNull) {
   requireFact(['pipe', 'devnull'].includes(value.kind), 'STDIO_KIND');
   requireFact(value.mode === (value.fd === 0 ? 'r' : 'w'), 'STDIO_MODE');
-  if (value.kind === 'devnull')
-    requireFact(sameIdentity(value, localNull), 'DEVNULL_IDENTITY');
+  if (value.kind === 'devnull') requireFact(sameIdentity(value, localNull), 'DEVNULL_IDENTITY');
 }
 
 export function validateDescriptorSnapshot(snapshot, expected) {
@@ -264,7 +260,10 @@ export function validateDescriptorSnapshot(snapshot, expected) {
     if (value.kind === 'devnull')
       requireFact(sameIdentity(value, expected.devnull), 'DEVNULL_IDENTITY');
   }
-  requireFact([0, 1, 2].every((fd) => seen.has(fd)), 'STDIO_MISSING');
+  requireFact(
+    [0, 1, 2].every((fd) => seen.has(fd)),
+    'STDIO_MISSING',
+  );
   return Object.freeze({
     scope: 'normalized-snapshot',
     descriptorCount: seen.size,

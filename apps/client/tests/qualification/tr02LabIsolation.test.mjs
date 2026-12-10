@@ -93,8 +93,7 @@ const cases = [
     'D25 too many descriptors',
     'FD_COUNT',
     (s) => {
-      for (let number = 7; number < 65; number++)
-        s.descriptors.push(fd(number, 'pipe', 'r'));
+      for (let number = 7; number < 65; number++) s.descriptors.push(fd(number, 'pipe', 'r'));
     },
   ],
 ];
