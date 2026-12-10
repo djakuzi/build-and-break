@@ -1,0 +1,206 @@
+name: TR02 pinned Node descriptor inventory (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-node-descriptor-inventory-v3
+    paths:
+      - .github/workflows/tr02-node-descriptor-inventory.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 7455b3370f1ad29c770992d541074825dd20dd3e
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Owned Node startup descriptor diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "7455b3370f1ad29c770992d541074825dd20dd3e"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          cat > "$scratch/diagnostic.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import { openSync, closeSync, readSync, fstatSync, readlinkSync, statSync } from 'node:fs';
+          import { normalizeDescriptor } from './apps/client/tests/qualification/tr02LabDescriptorCollector.mjs';
+          function bounded(path) {
+            const fd = openSync(path, 'r');
+            try {
+              const buf = Buffer.alloc(16385);
+              let n = 0;
+              while (n < buf.length) {
+                const got = readSync(fd, buf, n, buf.length - n, null);
+                if (got === 0) break;
+                n += got;
+              }
+              assert(n <= 16384);
+              return buf.subarray(0, n).toString('ascii');
+            } finally { closeSync(fd); }
+          }
+          function observe(fd) {
+            const target = readlinkSync('/proc/self/fd/' + fd);
+            assert(target.length <= 4096);
+            return { target, info: bounded('/proc/self/fdinfo/' + fd) };
+          }
+          function shape(st, obs) {
+            const type = st.mode & 0o170000n;
+            const knownAnon = ['eventfd', 'eventpoll', 'io_uring', 'timerfd', 'signalfd', 'inotify', 'pidfd'];
+            let kind = 'other';
+            if (st.isFIFO()) kind = /^pipe:\[\d+\]$/.test(obs.target) ? 'anonymous-pipe' : 'fifo-other';
+            else if (st.isSocket()) kind = 'socket';
+            else if (st.isDirectory()) kind = 'directory';
+            else if (st.isFile()) kind = 'regular';
+            else if (st.isCharacterDevice()) kind = st.rdev === 259n && obs.target === '/dev/null' ? 'devnull' : 'character-other';
+            else if (type === 0n && obs.target.startsWith('anon_inode:')) {
+              const known = knownAnon.find((name) =>
+                obs.target === 'anon_inode:[' + name + ']' || obs.target === 'anon_inode:' + name);
+              kind = known ? 'anon-' + known : 'anon-other';
+            }
+            const flags = [...obs.info.matchAll(/^flags:[ \t]*(0[0-7]{1,15})$/gm)];
+            let mode = 'unknown';
+            if (flags.length === 1) {
+              const raw = BigInt('0o' + flags[0][1]);
+              mode = raw & 0o10000000n ? 'path' : (['r', 'w', 'rw'][Number(raw & 3n)] ?? 'unknown');
+            }
+            return { kind, mode };
+          }
+          try {
+            assert.equal(process.version, 'v24.23.0');
+            assert.equal(process.platform, 'linux');
+            const limits = bounded('/proc/self/limits');
+            assert.match(limits, /^Max open files\s+1024\s+1024\s+files\s*$/m);
+            const ref = openSync('/dev/null', 'r');
+            let localNull;
+            try {
+              const st = fstatSync(ref, { bigint: true });
+              const pathStat = statSync('/dev/null', { bigint: true });
+              assert(st.isCharacterDevice() && st.rdev === 259n);
+              assert(st.dev === pathStat.dev && st.ino === pathStat.ino && st.rdev === pathStat.rdev);
+              const obs = observe(ref);
+              assert.equal(obs.target, '/dev/null');
+              const mounts = [...obs.info.matchAll(/^mnt_id:\s*([1-9][0-9]*)$/gm)];
+              assert.equal(mounts.length, 1);
+              localNull = { device: String(st.dev), inode: String(st.ino), mount: mounts[0][1] };
+              assert.equal(normalizeDescriptor(ref, st, obs, localNull).kind, 'devnull');
+            } finally { closeSync(ref); }
+            assert.throws(() => fstatSync(ref), { code: 'EBADF' });
+            const counts = { pipe: 0, eventfd: 0, eventpoll: 0, devnull: 0, emptyEventpoll: 0, otherRejected: 0 };
+            const stdio = [];
+            const errors = {};
+            const rejectedShapes = {};
+            const observedStdio = [];
+            let observed = 0, accepted = 0, empty = 0, epollRows = 0, malformedWatchRows = 0;
+            for (let fd = 0; fd <= 1023; fd++) {
+              let st;
+              try { st = fstatSync(fd, { bigint: true }); }
+              catch (e) { if (e.code !== 'EBADF') throw e; empty++; continue; }
+              observed++;
+              assert(observed <= 64);
+              const obs = observe(fd);
+              const observedShape = shape(st, obs);
+              let stdioEntry;
+              if (fd < 3) {
+                stdioEntry = { fd, ...observedShape, result: 'NOT_CLASSIFIED' };
+                observedStdio.push(stdioEntry);
+              }
+              if (obs.target === 'anon_inode:[eventpoll]') {
+                const rows = obs.info.split('\n').filter((line) => /^tfd:/.test(line));
+                epollRows += rows.length;
+                malformedWatchRows += rows.filter((line) => !/^tfd:\s*\d+\s+events:\s+[0-9a-fA-F]+(?:\s|$)/.test(line)).length;
+              }
+              try {
+                const item = normalizeDescriptor(fd, st, obs, localNull);
+                assert(Object.hasOwn(counts, item.kind));
+                counts[item.kind]++;
+                accepted++;
+                if (stdioEntry) stdioEntry.result = 'ACCEPT';
+                if (fd < 3) stdio.push({ fd, kind: item.kind, mode: item.mode });
+              } catch (e) {
+                const code = /^TR02_COLLECTOR_[A-Z_]+$/.test(e?.message) ? e.message : 'UNEXPECTED_ERROR';
+                errors[code] = (errors[code] ?? 0) + 1;
+                const key = observedShape.kind + ':' + observedShape.mode + ':' + code;
+                rejectedShapes[key] = (rejectedShapes[key] ?? 0) + 1;
+                if (stdioEntry) stdioEntry.result = code;
+                if (obs.target === 'anon_inode:[eventpoll]' && !/^tfd:/m.test(obs.info) && code === 'TR02_COLLECTOR_ANON_METADATA')
+                  counts.emptyEventpoll++;
+                else counts.otherRejected++;
+              }
+            }
+            assert.equal(observed + empty, 1024);
+            assert.equal(accepted + counts.emptyEventpoll + counts.otherRejected, observed);
+            assert.equal(Object.values(rejectedShapes).reduce((a, b) => a + b, 0), observed - accepted);
+            const stdioShape = stdio.length === 3 && stdio.every((x, i) =>
+              x.fd === i && x.kind === (i === 0 ? 'devnull' : 'pipe') && x.mode === (i === 0 ? 'r' : 'w'));
+            const compatible = accepted === observed && stdioShape && malformedWatchRows === 0;
+            console.log('TR02_NODE_FD_DIAGNOSTIC ' + JSON.stringify({
+              observed, accepted, empty, counts, errors, rejectedShapes, observedStdio,
+              stdioShape, epollRows, malformedWatchRows,
+              uvVersion: process.versions.uv, uvOption: process.env.UV_USE_IO_URING ?? 'unset',
+              limits1024: true, compatible, runtimeAdmission: false, closureProven: false,
+              watchOwnershipProven: false, browser: false, sdk: false,
+            }));
+          } catch {
+            console.log('TR02_NODE_FD_CAPTURE_FAILED');
+            process.exitCode = 1;
+          }
+          JS
+          python3 - "$scratch/diagnostic.mjs" <<'PY'
+          import fcntl,json,os,resource,shutil,subprocess,sys
+          from pathlib import Path
+          code=Path(sys.argv[1]).read_text()
+          def limit_child():
+              resource.setrlimit(resource.RLIMIT_NOFILE,(1024,1024))
+          node=shutil.which("node")
+          assert node
+          results=[]
+          for variant,option in (("readonly-default",None),("readonly-uv-zero","0")):
+              env={"PATH":os.environ["PATH"],"LANG":"C"}
+              if option is not None: env["UV_USE_IO_URING"]=option
+              fd=os.open("/dev/null",os.O_RDONLY|os.O_CLOEXEC)
+              try:
+                  assert fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE==os.O_RDONLY
+                  result=subprocess.run([node,"--input-type=module","-e",code],
+                      stdin=fd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                      close_fds=True,preexec_fn=limit_child,timeout=30,check=False,env=env)
+              finally: os.close(fd)
+              if result.returncode!=0 or result.stderr:
+                  print("TR02_NODE_FD_CAPTURE_FAILED",flush=True)
+                  raise SystemExit(1)
+              lines=result.stdout.decode("ascii").splitlines()
+              assert len(lines)==1 and lines[0].startswith("TR02_NODE_FD_DIAGNOSTIC ")
+              data=json.loads(lines[0].split(" ",1)[1])
+              assert data["limits1024"] is True and data["runtimeAdmission"] is False
+              assert data["closureProven"] is False and data["watchOwnershipProven"] is False
+              assert data["browser"] is False and data["sdk"] is False
+              assert data["observed"]+data["empty"]==1024
+              assert sum(data["rejectedShapes"].values())==data["observed"]-data["accepted"]
+              assert all(x["fd"] in (0,1,2) for x in data["observedStdio"])
+              assert data["uvOption"]==("unset" if option is None else option)
+              assert isinstance(data["uvVersion"],str) and len(data["uvVersion"])<=64
+              data["variant"]=variant
+              data["parentStdinReadonly"]=True
+              results.append(data)
+              print("TR02_NODE_FD_DIAGNOSTIC "+json.dumps(data),flush=True)
+          assert len(results)==2 and results[0]["uvVersion"]==results[1]["uvVersion"]
+          print("TR02_NODE_FD_COMPARISON "+json.dumps({
+              "variants":2,"compatible":sum(x["compatible"] for x in results),
+              "stdioShape":[x["stdioShape"] for x in results],
+              "ioUringRejected":[x["rejectedShapes"].get("anon-io_uring:rw:TR02_COLLECTOR_KIND",0) for x in results],
+              "runtimeAdmission":False,"policyChanged":False,"browser":False,"sdk":False}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_NODE_FD_CLEAN_PASS
