@@ -1,6 +1,6 @@
 # TR07.9 — Guarded documentary integration
 
-**Disposition: documentary integration candidate READY; provider approval and runtime BLOCKED.** Stage11 / IT05 / M02 / WP-TRANSPORT-PROVIDER-REVIEW, Infrastructure / Privacy. Date 2026-12-10. Main baseline `60b3ea3c0ea5d351c273efa7134a9a1ae8eed841`; reviewed work predecessor `37819634f9f6857ad55a9edbe71c7ecc18bda99b`. [Task packet](tr07-implementation-plan.md), [inventory](tr07-provider-inventory.md), [priority relay dossiers](tr07-relay-priority-research.md), [remaining relay dossiers](tr07-relay-remaining-research.md), [STUN dossiers](tr07-stun-provider-research.md), [privacy and limits](tr07-provider-privacy-and-limits.md), [decision matrix](tr07-provider-decision-matrix.md), [final scoped review](tr07-final-scoped-review.md), [workflow navigation](../index.md).
+**Disposition: PASS for guarded documentary integration of blocked outcome; provider approval and runtime BLOCKED.** Stage11 / IT05 / M02 / WP-TRANSPORT-PROVIDER-REVIEW, Infrastructure / Privacy. Date 2026-12-10. Main baseline `60b3ea3c0ea5d351c273efa7134a9a1ae8eed841`; reviewed work predecessor `37819634f9f6857ad55a9edbe71c7ecc18bda99b`. [Task packet](tr07-implementation-plan.md), [inventory](tr07-provider-inventory.md), [priority relay dossiers](tr07-relay-priority-research.md), [remaining relay dossiers](tr07-relay-remaining-research.md), [STUN dossiers](tr07-stun-provider-research.md), [privacy and limits](tr07-provider-privacy-and-limits.md), [decision matrix](tr07-provider-decision-matrix.md), [final scoped review](tr07-final-scoped-review.md), [workflow navigation](../index.md).
 
 ## 1. Scope and guarded entry
 
@@ -12,7 +12,7 @@ Inventory V5 [run48555645794](https://github.com/djakuzi/build-and-break/actions
 
 | Boundary | Disposition |
 | --- | --- |
-| TR07 documentary deliverable | Complete candidate; guarded integration pending actual ref verification |
+| TR07 documentary deliverable | PASS: documentary record integrated, provider approval not obtained |
 | TR-A11 / TR-A12 and seven mapped source risks | OPEN |
 | ROAD-TFQR17 | OPEN |
 | TR02 | BLOCKED, qualified browser sandbox and controlled runtime evidence missing |
@@ -23,3 +23,7 @@ Inventory V5 [run48555645794](https://github.com/djakuzi/build-and-break/actions
 ## 3. Integration verification and handoff
 
 Require exact candidate readback, tree comparison against main (nine added TR07 Markdown leaves plus one modified workflow index only), no other changes/deletions, all local targets resolved, exact inventory/matrix and preserved baseline hashes. Only nonforced fast-forward with expected old main SHA; stop on conflicts or permission failure. Verify actual main ref/tree and TR02 ref afterward. Record actual outcome in a follow-up evidence-only commit, not a prospective success claim. Fresh external documentation, exact operator authorization and internal scope, privacy/limits and controlled browser qualification remain required before any public runtime. No automatic fallback, TURN, alternative provider or paid service. Independent work may proceed only after checking its actual canonical prerequisites. No Stage11 or project completion implied.
+
+## 4. Actual integration evidence
+
+Candidate `92145fc3b89a250665bd83316616c097916a6efd` verified before updating main: both complete recursive trees, 783 baseline non-tree entries versus 792 candidate entries, exactly nine added TR07 documents (460 lines at candidate), one modified workflow index (+3 lines), zero deleted or other modified entries. 120 local inline link occurrences across nine documents and workflow index resolved; zero missing. 109 external link occurrences counted, not refreshed. Inventory/matrix 34 exact unique URIs, all UNKNOWN/NO/NO; four baseline blob hashes unchanged. GitHub Compare ahead14/behind0 and ten allowed changed paths. Nonforced compare-and-swap main update from `60b3ea3c0ea5d351c273efa7134a9a1ae8eed841` to `92145fc3b89a250665bd83316616c097916a6efd` returned success. Actual subsequent ref readback: main and work branch both at candidate; TR02 branch unchanged at `766572234c9c61826f18cd1881bee69148deb742`. No local worktree or fresh runtime regression claimed. This follow-up evidence-only leaf records the observed integration, and its own promotion requires nonforced ref verification. TR07 documentary task complete upon that final check; external authorization, all mapped risks and runtime gates remain held. No provider or production release approved.
