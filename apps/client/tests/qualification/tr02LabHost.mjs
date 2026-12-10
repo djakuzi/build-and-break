@@ -65,10 +65,7 @@ function readAssets(directory) {
     assets.set(url, { data, mime });
   }
 
-  requireFact(
-    readdirSync(directory).sort().join(',') === 'assets,index.html',
-    'ASSET_LAYOUT',
-  );
+  requireFact(readdirSync(directory).sort().join(',') === 'assets,index.html', 'ASSET_LAYOUT');
   requireFact(lstatSync(join(directory, 'assets')).isDirectory(), 'ASSET_DIRECTORY');
   add('index.html', 'text/html; charset=utf-8', '/fixture');
   for (const name of readdirSync(join(directory, 'assets')).sort()) {
@@ -115,10 +112,10 @@ const validSelf = (self, admin) =>
 
 async function invoke(page, method, input, deadline) {
   return bounded(
-    page.evaluate(
-      ({ name, value }) => globalThis.tr02Lab[name](value),
-      { name: method, value: input },
-    ),
+    page.evaluate(({ name, value }) => globalThis.tr02Lab[name](value), {
+      name: method,
+      value: input,
+    }),
     deadline,
     'BROWSER_CALL_TIMEOUT',
   );
@@ -178,7 +175,13 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
   checkLauncherProof(launcherProof, isolation);
   const assets = readAssets(distDirectory);
   const { chromium } = await import('playwright');
-  const counters = { allowedHttp: 0, unexpectedHttp: 0, allowedWs: 0, unexpectedWs: 0, pageErrors: 0 };
+  const counters = {
+    allowedHttp: 0,
+    unexpectedHttp: 0,
+    allowedWs: 0,
+    unexpectedWs: 0,
+    pageErrors: 0,
+  };
   const browsers = [];
   const pages = [];
   const roomCloses = [];
@@ -248,7 +251,10 @@ export async function runLabHost({ isolation, launcherProof, distDirectory }) {
       invoke(creator, 'bind', guestSelf, deadline),
       invoke(guest, 'bind', creatorSelf, deadline),
     ]);
-    requireFact(bound.every((value) => value === true), 'BIND');
+    requireFact(
+      bound.every((value) => value === true),
+      'BIND',
+    );
 
     const sentForward = await invoke(creator, 'send', forward, deadline);
     const gotForward = await invoke(guest, 'receive', null, deadline);
