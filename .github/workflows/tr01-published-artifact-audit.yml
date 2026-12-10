@@ -1,0 +1,120 @@
+name: TR01 published artifact audit (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr01-artifact-hosted-verification-v1
+    paths:
+      - .github/workflows/tr01-published-artifact-audit.yml
+permissions:
+  contents: read
+concurrency:
+  group: tr01-artifact-audit-v1
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b88f00613b7617ae79ace2f0ea5c41695f294cbf
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Fetch and inspect exact published bytes without install
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b88f00613b7617ae79ace2f0ea5c41695f294cbf"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          python3 - "$scratch" <<'PY'
+          import base64, hashlib, json, os, pathlib, re, subprocess, sys, tarfile
+          root = pathlib.Path(sys.argv[1])
+          def marker(name, value):
+              print("TR01_" + name + " " + json.dumps(value, ensure_ascii=True, separators=(",", ":"), sort_keys=True), flush=True)
+          def fetch(url, path, limit):
+              subprocess.run(["curl", "--fail", "--silent", "--show-error", "--proto", "=https", "--connect-timeout", "10", "--max-time", "45", "--max-filesize", str(limit), "--output", str(path), url], check=True)
+              assert 0 < path.stat().st_size <= limit
+          for name, encoded, tarname in [
+              ("trystero", "trystero", "trystero"),
+              ("@trystero-p2p/nostr", "@trystero-p2p%2fnostr", "nostr"),
+              ("@trystero-p2p/core", "@trystero-p2p%2fcore", "core")
+          ]:
+              version = "0.27.0"
+              meta_path = root / (tarname + ".json")
+              archive = root / (tarname + ".tgz")
+              meta_url = "https://registry.npmjs.org/" + encoded + "/" + version
+              expected_url = "https://registry.npmjs.org/" + name + "/-/" + tarname + "-" + version + ".tgz"
+              fetch(meta_url, meta_path, 1048576)
+              meta = json.loads(meta_path.read_bytes())
+              assert (meta["name"], meta["version"]) == (name, version)
+              dist = meta["dist"]
+              assert dist["tarball"] == expected_url, (dist["tarball"], expected_url)
+              fetch(expected_url, archive, 8388608)
+              data = archive.read_bytes()
+              sri = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode("ascii")
+              sha1 = hashlib.sha1(data).hexdigest()
+              assert sri == dist["integrity"]
+              assert sha1 == dist["shasum"]
+              marker("ARTIFACT", {"name":name,"version":version,"metadataUrl":meta_url,"tarball":expected_url,"bytes":len(data),"sha512":sri,"sha1":sha1,"sha256":hashlib.sha256(data).hexdigest(),"gitHead":meta.get("gitHead"),"declaredFileCount":dist.get("fileCount"),"declaredUnpackedSize":dist.get("unpackedSize")})
+              files = {}
+              dirs = set()
+              total = 0
+              with tarfile.open(archive, "r:gz") as tar:
+                  for member in tar:
+                      path = member.name
+                      assert len(files) + len(dirs) < 512
+                      parts = path.split("/")
+                      assert parts[0] == "package" and all(p not in ("", ".", "..") for p in parts)
+                      assert "\\" not in path and not any(ord(ch) < 32 for ch in path)
+                      assert path not in files and path not in dirs
+                      if member.isdir():
+                          dirs.add(path)
+                          continue
+                      assert member.isfile(), (path, member.type)
+                      assert 0 <= member.size <= 8388608
+                      total += member.size
+                      assert total <= 16777216
+                      stream = tar.extractfile(member)
+                      assert stream is not None
+                      blob = stream.read(member.size + 1)
+                      assert len(blob) == member.size
+                      files[path] = blob
+              manifest = json.loads(files["package/package.json"])
+              assert (manifest["name"], manifest["version"]) == (name, version)
+              fields = ["name","version","license","type","engines","main","module","types","typings","exports","dependencies","optionalDependencies","peerDependencies","peerDependenciesMeta","bin","scripts","sideEffects"]
+              for field in ("name","version","license","type","engines","exports","dependencies","optionalDependencies","peerDependencies","peerDependenciesMeta"):
+                  assert meta.get(field) == manifest.get(field), (name,field)
+              if dist.get("fileCount") is not None:
+                  assert len(files) == dist["fileCount"], (name,len(files),dist["fileCount"])
+              if dist.get("unpackedSize") is not None:
+                  assert total == dist["unpackedSize"], (name,total,dist["unpackedSize"])
+              marker("MANIFEST", {"name":name,"fields":{k:manifest[k] for k in fields if k in manifest}})
+              marker("INVENTORY", {"name":name,"count":len(files),"directories":len(dirs),"unpackedBytes":total,"files":[{"path":p,"bytes":len(v),"sha256":hashlib.sha256(v).hexdigest()} for p,v in sorted(files.items())]})
+              licenses = [p for p in files if re.search(r"(^|/)(license|licence|copying|notice)([._-]|$)", p, re.I)]
+              marker("LICENSES", {"name":name,"declared":manifest.get("license"),"files":[{"path":p,"bytes":len(files[p]),"sha256":hashlib.sha256(files[p]).hexdigest()} for p in sorted(licenses)]})
+              def targets(obj):
+                  if isinstance(obj, str):
+                      yield obj
+                  elif isinstance(obj, list):
+                      for item in obj:
+                          yield from targets(item)
+                  elif isinstance(obj, dict):
+                      for item in obj.values():
+                          yield from targets(item)
+              export_targets = sorted(set(targets(manifest.get("exports",{}))))
+              checks = [{"target":v,"present":("package/"+v[2:]) in files if v.startswith("./") and "*" not in v else None} for v in export_targets]
+              marker("EXPORT_TARGETS", {"name":name,"targets":checks})
+              assert all(x["present"] is not False for x in checks)
+          marker("ARTIFACT_AUDIT", {"status":"PASS","packages":3,"install":False,"sdkImport":False,"provider":False})
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR01_CLEAN_PASS
