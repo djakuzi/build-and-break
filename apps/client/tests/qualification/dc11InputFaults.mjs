@@ -67,7 +67,10 @@ function offer(f, actor, seq, kind, ordinal, value) {
 
 function completed(report, expected) {
   equal([report.kind, report.reason], ['completed', 'none']);
-  equal(report.attempts.map((a) => [a.order, a.participantId, a.kind, a.disposition]), expected);
+  equal(
+    report.attempts.map((a) => [a.order, a.participantId, a.kind, a.disposition]),
+    expected,
+  );
   check(frozen(report), 'mutable scheduler report');
 }
 
@@ -83,10 +86,10 @@ function statusRoundTrip(id, expectedBytes) {
   equal(expected.length, expectedBytes);
   const encoded = codecOk(encodeFrame(id, body, route, f.manifest, f.parse));
   equal(Array.from(encoded), Array.from(expected));
-  const decoded = codecAccepted(
-    decodeFrame(expected, route, f.manifest, f.parse),
-    { messageId: id, body },
-  );
+  const decoded = codecAccepted(decodeFrame(expected, route, f.manifest, f.parse), {
+    messageId: id,
+    body,
+  });
   equal(f.handled, []);
   return decoded;
 }
@@ -149,14 +152,20 @@ scenario('M005', 'Odd tick first configured seat', (route) => {
   const f = route();
   offer(f, 2, 1);
   offer(f, 1, 1);
-  completed(f.pump(1), [[2, 1, 'discrete', 'accepted'], [1, 2, 'discrete', 'accepted']]);
+  completed(f.pump(1), [
+    [2, 1, 'discrete', 'accepted'],
+    [1, 2, 'discrete', 'accepted'],
+  ]);
 });
 scenario('M006', 'Even tick second configured seat', (route) => {
   const f = route();
   f.observeBoundary(1, 1);
   offer(f, 1, 1);
   offer(f, 2, 1);
-  completed(f.pump(2), [[2, 2, 'discrete', 'accepted'], [1, 1, 'discrete', 'accepted']]);
+  completed(f.pump(2), [
+    [2, 2, 'discrete', 'accepted'],
+    [1, 1, 'discrete', 'accepted'],
+  ]);
   equal(f.semanticCalls, [semantic(2), semantic(1)]);
   equal(f.ledger.state().pending[0].mapping.earliestEligibleTick, 2);
 });
@@ -212,7 +221,10 @@ scenario('M011', 'Wrong endpoint no semantic call', (route) => {
 scenario('M012', 'Claimed actor mismatch denied', (route) => {
   const f = route();
   equal(f.receive('host-local', routeEnvelope(2, 1)), deniedRoute('actor'));
-  equal(f.routes.map((r) => r.next), [1, 1]);
+  equal(
+    f.routes.map((r) => r.next),
+    [1, 1],
+  );
   equal(f.semanticCalls, []);
 });
 scenario('M013', 'Stale route generation denied', (route) => {
@@ -224,7 +236,10 @@ scenario('M013', 'Stale route generation denied', (route) => {
 });
 scenario('M014', 'Stale action context denied', (route) => {
   const f = route();
-  equal(f.receive('host-local', { ...routeEnvelope(1, 1), context: ref(99) }), deniedRoute('route'));
+  equal(
+    f.receive('host-local', { ...routeEnvelope(1, 1), context: ref(99) }),
+    deniedRoute('route'),
+  );
   equal(f.routes[0].next, 1);
   equal(f.semanticCalls, []);
 });
@@ -273,10 +288,16 @@ scenario('M019', 'Malformed extra field denied', (route) => {
   const input = routeEnvelope(1, 1);
   Object.defineProperty(input, 'value', {
     enumerable: true,
-    get() { reads++; return 'part21'; },
+    get() {
+      reads++;
+      return 'part21';
+    },
   });
   equal(f.receive('host-local', input), deniedRoute('shape'));
-  equal(f.receive('host-local', { ...routeEnvelope(1, 1), priority: 'mandatory' }), deniedRoute('shape'));
+  equal(
+    f.receive('host-local', { ...routeEnvelope(1, 1), priority: 'mandatory' }),
+    deniedRoute('shape'),
+  );
   equal(reads, 0);
   equal(f.snapshot().inbox, []);
   equal(f.semanticCalls, []);
@@ -298,8 +319,17 @@ scenario('M021', 'Ordinary budget symmetric', (route) => {
   }
   const report = f.pump(1);
   equal(report.kind, 'completed');
-  equal(report.attempts.map((a) => a.order), [1, 2, 3, 4, 5, 6, 7, 8]);
-  equal(report.budgets.map((b) => [b.ordinaryAttempts, b.ordinaryUnits]), [[4, 4], [4, 4]]);
+  equal(
+    report.attempts.map((a) => a.order),
+    [1, 2, 3, 4, 5, 6, 7, 8],
+  );
+  equal(
+    report.budgets.map((b) => [b.ordinaryAttempts, b.ordinaryUnits]),
+    [
+      [4, 4],
+      [4, 4],
+    ],
+  );
   equal(pendingOrders(f, 1), [9]);
   equal(pendingOrders(f, 2), [10]);
   equal(f.semanticCalls.length, 8);
@@ -312,7 +342,13 @@ scenario('M022', 'Release cannot overtake causal head', (route) => {
   f.env.deferActor = 1;
   const result = f.pump(1);
   equal([result.kind, result.reason], ['held', 'requiredRelease']);
-  equal(result.attempts.map((a) => [a.order, a.disposition]), [[1, 'deferred'], [3, 'accepted']]);
+  equal(
+    result.attempts.map((a) => [a.order, a.disposition]),
+    [
+      [1, 'deferred'],
+      [3, 'accepted'],
+    ],
+  );
   equal(pendingOrders(f, 1), [1, 2]);
   equal(f.semanticCalls, [semantic(2)]);
 });
@@ -322,7 +358,10 @@ scenario('M023', 'Required release hold before step', (route) => {
   offer(f, 1, 6, 'release', 1);
   const result = f.pump(1);
   equal([result.kind, result.reason], ['held', 'requiredRelease']);
-  equal(result.attempts.map((a) => a.order), [1, 2, 3, 4]);
+  equal(
+    result.attempts.map((a) => a.order),
+    [1, 2, 3, 4],
+  );
   equal(pendingOrders(f, 1), [5, 6]);
   equal(f.ledger.env.boundary.completedTick, 0);
   equal(f.lease.env.boundary.completedTick, 0);
@@ -432,7 +471,10 @@ const leaseMarkers = (f, index = 0) => {
   return [slot.receivedRevision, slot.admittedRevision, slot.committed];
 };
 const marker = (revision, correlationId, tick, continuationRevision, outcome = 'applied') => ({
-  revision, correlationId, boundary: boundary(tick, continuationRevision), outcome,
+  revision,
+  correlationId,
+  boundary: boundary(tick, continuationRevision),
+  outcome,
 });
 function commitFact(f, correlationId, tick, revision, patch = {}) {
   const fact = {
@@ -456,7 +498,10 @@ scenario('M033', 'Grant revision zero not commit', (_route, owners) => {
   const f = owners.lease();
   f.grant();
   equal(leaseMarkers(f), [0, 0, null]);
-  equal([f.slot().phase, f.slot().deadline, f.slot().possibleActive], ['offeredNeutral', null, false]);
+  equal(
+    [f.slot().phase, f.slot().deadline, f.slot().possibleActive],
+    ['offeredNeutral', null, false],
+  );
   equal(f.slot().pending, []);
   equal(f.calls, []);
 });
@@ -475,7 +520,13 @@ scenario('M035', 'Later revision gap not cumulative', (_route, owners) => {
   equal(f.send(1, 1000), ok('accepted'));
   f.env.now = 1050;
   equal(f.send(4, 1050, 'brake'), ok('accepted'));
-  equal(f.slot().pending.map((e) => [e.revision, e.correlationId]), [[1, 1], [4, 2]]);
+  equal(
+    f.slot().pending.map((e) => [e.revision, e.correlationId]),
+    [
+      [1, 1],
+      [4, 2],
+    ],
+  );
   equal(leaseMarkers(f), [4, 4, null]);
   equal(f.send(3, 1050), denied('stale'));
   equal(f.send(2, 1050), denied('stale'));
@@ -503,7 +554,10 @@ scenario('M037', 'Accepted marker not committed', (_route, owners) => {
   f.grant();
   equal(f.send(1, 1000), ok('accepted'));
   equal(leaseMarkers(f), [1, 1, null]);
-  equal(f.slot().pending.map((e) => [e.revision, e.correlationId, e.earliestEligibleTick]), [[1, 1, 1]]);
+  equal(
+    f.slot().pending.map((e) => [e.revision, e.correlationId, e.earliestEligibleTick]),
+    [[1, 1, 1]],
+  );
   equal(f.controller.observeCommitted(f.primary, 1), { kind: 'held', reason: 'safety' });
   equal(leaseMarkers(f), [1, 1, null]);
   equal(f.env.boundary.completedTick, 0);
@@ -519,7 +573,10 @@ scenario('M038', 'Exact FIFO head commit required', (_route, owners) => {
   equal(f.controller.observeCommitted(f.primary, 2), denied('stale'));
   equal(f.slot(), before);
   f.commit(1, 'drive', 1, 3);
-  equal(f.slot().pending.map((e) => e.revision), [2]);
+  equal(
+    f.slot().pending.map((e) => e.revision),
+    [2],
+  );
   f.commit(2, 'brake', 1, 3);
   equal(leaseMarkers(f), [2, 2, marker(2, 2, 1, 3)]);
 });
@@ -598,7 +655,10 @@ scenario('M044', 'Equivalent refresh no new admission', (_route, owners) => {
 scenario('M045', 'Equivalent refresh no new commit', (_route, owners) => {
   const f = activeLease(owners);
   const committed = f.slot().committed;
-  for (const [revision, at] of [[4, 1050], [8, 1100]]) {
+  for (const [revision, at] of [
+    [4, 1050],
+    [8, 1100],
+  ]) {
     f.env.now = at;
     equal(f.send(revision, at), ok('renewed'));
     equal(leaseMarkers(f), [revision, 1, marker(1, 1, 1, 2)]);
@@ -612,7 +672,10 @@ scenario('M046', 'Release acceptance not neutral proof', (_route, owners) => {
   const f = activeLease(owners);
   equal(f.controller.release(release(f.primary, ref(100), 2)), ok('accepted'));
   equal(leaseMarkers(f), [2, 2, marker(1, 1, 1, 2)]);
-  equal(f.slot().pending.map((e) => [e.revision, e.correlationId, e.command.kind]), [[2, 2, 'release']]);
+  equal(
+    f.slot().pending.map((e) => [e.revision, e.correlationId, e.command.kind]),
+    [[2, 2, 'release']],
+  );
   equal([f.slot().phase, f.slot().possibleActive], ['fenced', true]);
   equal(f.controller.checkExpiry(), { kind: 'held', reason: 'safety' });
   f.commit(2, 'coast', 2, 4);
@@ -622,7 +685,10 @@ scenario('M046', 'Release acceptance not neutral proof', (_route, owners) => {
 scenario('M047', 'Revocation fence not neutral proof', (_route, owners) => {
   const f = activeLease(owners);
   equal(f.controller.fence(f.primary, 'revoked'), ok('fenced'));
-  equal([f.slot().phase, f.slot().fenceReason, f.slot().possibleActive], ['fenced', 'revoked', true]);
+  equal(
+    [f.slot().phase, f.slot().fenceReason, f.slot().possibleActive],
+    ['fenced', 'revoked', true],
+  );
   equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
   equal(f.controller.checkExpiry(), { kind: 'held', reason: 'safety' });
   equal(f.controller.grant(f.primary), { kind: 'held', reason: 'safety' });
@@ -637,7 +703,10 @@ scenario('M048', 'Old lease cannot reactivate', (_route, owners) => {
   equal(leaseMarkers(f), [0, 0, null]);
   equal(f.slot().leaseRef, ref(101));
   equal(f.send(1, 1000, 'drive', f.primary, ref(101)), ok('accepted'));
-  equal(f.slot().pending.map((e) => [e.leaseRef, e.revision, e.correlationId]), [[ref(101), 1, 3]]);
+  equal(
+    f.slot().pending.map((e) => [e.leaseRef, e.revision, e.correlationId]),
+    [[ref(101), 1, 3]],
+  );
 });
 scenario('M049', 'Missing later observation retains commit', (_route, owners) => {
   const f = activeLease(owners);
@@ -647,7 +716,10 @@ scenario('M049', 'Missing later observation retains commit', (_route, owners) =>
   equal(f.controller.observeCommitted(f.primary, 2), { kind: 'held', reason: 'safety' });
   equal(leaseMarkers(f), [2, 2, marker(1, 1, 1, 2)]);
   check(f.slot().committed === prior, 'lost known commit');
-  equal(f.slot().pending.map((e) => [e.revision, e.correlationId]), [[2, 2]]);
+  equal(
+    f.slot().pending.map((e) => [e.revision, e.correlationId]),
+    [[2, 2]],
+  );
 });
 scenario('M050', 'Foreign scope marker isolated', (_route, owners) => {
   const a = scope(1, 1);
@@ -765,25 +837,28 @@ scenario('M056', 'Mandatory evidence distinct from ledger eviction', (_route, ow
 
 // DC11.5E3 — independent literal capacity oracles; no live queue or wire claim.
 function reserveReceipt(q, actor, kind, revision, bytes, expectedId) {
-  equal(q.reserve(capacityRequest(actor, kind, revision, bytes)), { kind: 'reserved', id: expectedId });
+  equal(q.reserve(capacityRequest(actor, kind, revision, bytes)), {
+    kind: 'reserved',
+    id: expectedId,
+  });
 }
 function fillReceipts(q, kind, count, bytes, offset = 0, actor = 1) {
-  for (let i = 1; i <= count; i++)
-    reserveReceipt(q, actor, kind, i, bytes, offset + i);
+  for (let i = 1; i <= count; i++) reserveReceipt(q, actor, kind, i, bytes, offset + i);
 }
 function capacityTotals(q, expected) {
   const s = q.snapshot();
   equal([s.bytes, s.units, s.ordinaryBytes, s.ordinaryUnits], expected);
   // Recount from retained records independently of the model's counters.
-  const optional = s.entries.filter((e) =>
-    ['ordinary', 'bulk', 'optionalStatus'].includes(e.kind),
+  const optional = s.entries.filter((e) => ['ordinary', 'bulk', 'optionalStatus'].includes(e.kind));
+  equal(
+    [
+      s.entries.reduce((n, e) => n + e.charge, 0),
+      s.entries.length,
+      optional.reduce((n, e) => n + e.charge, 0),
+      optional.length,
+    ],
+    expected,
   );
-  equal([
-    s.entries.reduce((n, e) => n + e.charge, 0),
-    s.entries.length,
-    optional.reduce((n, e) => n + e.charge, 0),
-    optional.length,
-  ], expected);
   check(frozen(s), 'mutable capacity snapshot');
   equal(new Set(s.entries.map((e) => e.id)).size, s.entries.length);
 }
@@ -926,9 +1001,15 @@ scenario('M066', 'Unknown size reserve maximum', () => {
   reserveReceipt(q, 2, 'committedResult', 1, null, 3);
   reserveReceipt(q, 2, 'bulk', 1, null, 4);
   capacityTotals(q, [16384, 4, 6144, 2]);
-  equal(q.snapshot().entries.map((e) => [e.charge, e.state]), [
-    [2048, 'reserved'], [2048, 'reserved'], [8192, 'reserved'], [4096, 'reserved'],
-  ]);
+  equal(
+    q.snapshot().entries.map((e) => [e.charge, e.state]),
+    [
+      [2048, 'reserved'],
+      [2048, 'reserved'],
+      [8192, 'reserved'],
+      [4096, 'reserved'],
+    ],
+  );
   equal(q.snapshot().copies, 0);
 });
 scenario('M067', 'Validated size shrink once', () => {
@@ -958,8 +1039,14 @@ scenario('M069', 'Untrusted priority cannot borrow reserve', () => {
   const q = capacityFixture();
   fillReceipts(q, 'ordinary', 28, 8192);
   const before = q.snapshot();
-  equal(q.reserve({ ...capacityRequest(2, 'ordinary', 1, 12), mandatory: true }), deniedRoute('shape'));
-  equal(q.reserve({ ...capacityRequest(2, 'ordinary', 1, 12), priority: 'P0' }), deniedRoute('shape'));
+  equal(
+    q.reserve({ ...capacityRequest(2, 'ordinary', 1, 12), mandatory: true }),
+    deniedRoute('shape'),
+  );
+  equal(
+    q.reserve({ ...capacityRequest(2, 'ordinary', 1, 12), priority: 'P0' }),
+    deniedRoute('shape'),
+  );
   equal(q.reserve(capacityRequest(2, 'P0', 1, 12)), deniedRoute('shape'));
   equal(q.reserve(capacityRequest(2, 'optionalStatus', 1, 12)), deniedRoute('capacity'));
   equal(q.snapshot(), before);
@@ -985,8 +1072,15 @@ scenario('M073', 'Optional unsent approved coalescing', () => {
   equal(q.coalesce(1, 3, 1024, true), { kind: 'coalesced', id: 1 });
   capacityTotals(q, [1024, 1, 1024, 1]);
   equal(q.snapshot().entries[0], {
-    id: 1, actor: 1, kind: 'optionalStatus', revision: 3, mandatory: false,
-    charge: 1024, at: 1000, state: 'prepared', sequence: null,
+    id: 1,
+    actor: 1,
+    kind: 'optionalStatus',
+    revision: 3,
+    mandatory: false,
+    charge: 1024,
+    at: 1000,
+    state: 'prepared',
+    sequence: null,
   });
   equal(original.entries[0].revision, 1);
   equal(q.snapshot().copies, 2);
@@ -1018,7 +1112,10 @@ scenario('M075', 'Unresolved offer retains charge', () => {
   equal(q.offer(2), deniedRoute('causalHead'));
   equal(q.offer(3), { kind: 'offered', id: 3, sequence: 1 });
   capacityTotals(q, [896, 3, 0, 0]);
-  equal(q.snapshot().entries.map((e) => e.state), ['unresolved', 'prepared', 'offered']);
+  equal(
+    q.snapshot().entries.map((e) => e.state),
+    ['unresolved', 'prepared', 'offered'],
+  );
 });
 scenario('M076', 'Timeout not actual release', () => {
   const q = capacityFixture();
@@ -1041,7 +1138,11 @@ scenario('M077', 'Exact settlement releases once', () => {
   equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
   equal(q.unresolved(1), { kind: 'unresolved', id: 1 });
   const before = q.snapshot();
-  for (const args of [[99, 1, 1], [1, 2, 1], [1, 1, 2]])
+  for (const args of [
+    [99, 1, 1],
+    [1, 2, 1],
+    [1, 1, 2],
+  ])
     equal(q.settle(...args), deniedRoute('settlement'));
   equal(q.snapshot(), before);
   equal(q.settle(1, 1, 1), { kind: 'settled', id: 1 });
@@ -1055,15 +1156,19 @@ scenario('M077', 'Exact settlement releases once', () => {
 scenario('M078', 'Mandatory saturation faults before effect', () => {
   const control = capacityFixture('ingress');
   let effects = 0;
-  equal(control.beforeEffect(capacityRequest(1, 'grant', 1, 2048), () => effects++),
-    { kind: 'reserved', id: 1 });
+  equal(
+    control.beforeEffect(capacityRequest(1, 'grant', 1, 2048), () => effects++),
+    { kind: 'reserved', id: 1 },
+  );
   equal(effects, 1);
   equal(control.snapshot().effects, 1);
   capacityTotals(control, [2048, 1, 0, 0]);
   const q = capacityFixture('ingress');
   fillReceipts(q, 'committedResult', 16, 8192);
-  equal(q.beforeEffect(capacityRequest(2, 'releaseOutcome', 1, 12), () => effects++),
-    heldRoute('receiptCapacity'));
+  equal(
+    q.beforeEffect(capacityRequest(2, 'releaseOutcome', 1, 12), () => effects++),
+    heldRoute('receiptCapacity'),
+  );
   equal(effects, 1);
   equal(q.snapshot().effects, 0);
   capacityTotals(q, [131072, 16, 0, 0]);
@@ -1077,7 +1182,10 @@ scenario('M079', 'Posteffect pressure preserves known result', () => {
   equal(q.reserve(capacityRequest(2, 'releaseOutcome', 7, 12)), heldRoute('receiptCapacity'));
   equal(q.snapshot().committed, [null, { revision: 7, tick: 3, outcome: 'applied' }]);
   equal(q.retainCommit(2, { revision: 7, tick: 3, outcome: 'applied' }), { kind: 'unchanged' });
-  equal(q.retainCommit(2, { revision: 7, tick: 3, outcome: 'executionRejected' }), heldRoute('receiptCapacity'));
+  equal(
+    q.retainCommit(2, { revision: 7, tick: 3, outcome: 'executionRejected' }),
+    heldRoute('receiptCapacity'),
+  );
   equal(q.snapshot().committed, [null, { revision: 7, tick: 3, outcome: 'applied' }]);
   capacityTotals(q, [262144, 32, 0, 0]);
   equal(q.snapshot().effects, 0);
@@ -1094,7 +1202,10 @@ scenario('M080', 'Aggregate reserve shared across roles', () => {
       reserveReceipt(q, 2, 'ordinary', i, 12, ++id);
     }
     for (const actor of [1, 2])
-      equal(q.reserve(capacityRequest(actor, 'ordinary', ordinaryCount, 12)), deniedRoute('capacity'));
+      equal(
+        q.reserve(capacityRequest(actor, 'ordinary', ordinaryCount, 12)),
+        deniedRoute('capacity'),
+      );
     for (let i = 1; i <= reserveCount / 2; i++) {
       reserveReceipt(q, 1, 'grant', i, 12, ++id);
       reserveReceipt(q, 2, 'revoke', i, 12, ++id);
@@ -1127,9 +1238,10 @@ scenario('M082', 'Discrete receipt age249 versus250', (_route, owners) => {
     const f = owners.ledger();
     f.reserve(1);
     f.env.now = 1000 + age;
-    const fact = age === 249
-      ? { kind: 'gameAccepted', earliestEligibleTick: 1 }
-      : { kind: 'externalRejected', reason: 'expired' };
+    const fact =
+      age === 249
+        ? { kind: 'gameAccepted', earliestEligibleTick: 1 }
+        : { kind: 'externalRejected', reason: 'expired' };
     equal(f.ledger.dispatch(f.address(1)), evidence(fact));
     equal(f.calls.length, age === 249 ? 1 : 0);
     equal(f.ledger.status(f.address(1)), evidence(fact));
@@ -1221,8 +1333,12 @@ scenario('M089', 'Missing observation latency unknown', () => {
   equal(o.observe(1, observationStamp(1020), false), deniedRoute('evidence'));
   equal(o.finish(1, 'unknown'), { kind: 'unknown' });
   equal(o.summary(), {
-    total: 1, counts: { pending: 0, observed: 0, unknown: 1, timeout: 0, denied: 0 },
-    observedDenominator: 0, observedMs: [], lateObserved: 0, physicalReleaseLatency: 'unknown',
+    total: 1,
+    counts: { pending: 0, observed: 0, unknown: 1, timeout: 0, denied: 0 },
+    observedDenominator: 0,
+    observedMs: [],
+    lateObserved: 0,
+    physicalReleaseLatency: 'unknown',
   });
   equal(o.snapshot().attempts[0].milliseconds, null);
 });
@@ -1232,8 +1348,12 @@ scenario('M090', 'Late observation not guaranteed release', () => {
   equal(o.advance(observationStamp(1250)), { kind: 'advanced' });
   equal(o.observe(1, observationStamp(1400), true), { kind: 'lateObserved' });
   equal(o.summary(), {
-    total: 1, counts: { pending: 0, observed: 0, unknown: 0, timeout: 1, denied: 0 },
-    observedDenominator: 0, observedMs: [], lateObserved: 1, physicalReleaseLatency: 'unknown',
+    total: 1,
+    counts: { pending: 0, observed: 0, unknown: 0, timeout: 1, denied: 0 },
+    observedDenominator: 0,
+    observedMs: [],
+    lateObserved: 1,
+    physicalReleaseLatency: 'unknown',
   });
   equal(o.snapshot().attempts[0].milliseconds, null);
 });
@@ -1261,196 +1381,242 @@ scenario('M092', 'Attempt denominator includes unknown', () => {
   equal(o.observe(4, observationStamp(1100), true), { kind: 'observed', milliseconds: 100 });
   equal(o.advance(observationStamp(1250)), { kind: 'advanced' });
   equal(o.summary(), {
-    total: 5, counts: { pending: 0, observed: 2, unknown: 1, timeout: 1, denied: 1 },
-    observedDenominator: 2, observedMs: [10, 100], lateObserved: 0, physicalReleaseLatency: 'unknown',
+    total: 5,
+    counts: { pending: 0, observed: 2, unknown: 1, timeout: 1, denied: 1 },
+    observedDenominator: 2,
+    observedMs: [10, 100],
+    lateObserved: 0,
+    physicalReleaseLatency: 'unknown',
   });
 });
 
 // Reference route uses separate per-seat arrays and alternates their heads
 // without consulting the actual Scheduler/owner snapshots to select work.
 scenario('M093', 'Property route FIFO seed10401', () => {
-  const operations = fc.array(fc.record({
-    actor: fc.integer({ min: 1, max: 2 }),
-    duplicate: fc.boolean(),
-  }), { minLength: 1, maxLength: 32 });
-  fc.assert(fc.property(operations, fc.boolean(), (steps, swapped) => {
-    const f = routeFixture(swapped);
-    try {
-      const expectedQueues = [[], []];
-      const next = [1, 1];
-      let order = 0;
-      for (const action of steps) {
-        const i = action.actor - 1;
-        const duplicate = action.duplicate && next[i] > 1;
-        const seq = next[i] - (duplicate ? 1 : 0);
-        const payload = 'part' + seq;
-        const result = f.offer(action.actor, seq, 'discrete', seq, payload);
-        equal(result, duplicate ? deniedRoute('duplicate') : queued);
-        if (!duplicate) {
-          expectedQueues[i].push({ order: ++order, actor: action.actor, payload });
-          next[i]++;
+  const operations = fc.array(
+    fc.record({
+      actor: fc.integer({ min: 1, max: 2 }),
+      duplicate: fc.boolean(),
+    }),
+    { minLength: 1, maxLength: 32 },
+  );
+  fc.assert(
+    fc.property(operations, fc.boolean(), (steps, swapped) => {
+      const f = routeFixture(swapped);
+      try {
+        const expectedQueues = [[], []];
+        const next = [1, 1];
+        let order = 0;
+        for (const action of steps) {
+          const i = action.actor - 1;
+          const duplicate = action.duplicate && next[i] > 1;
+          const seq = next[i] - (duplicate ? 1 : 0);
+          const payload = 'part' + seq;
+          const result = f.offer(action.actor, seq, 'discrete', seq, payload);
+          equal(result, duplicate ? deniedRoute('duplicate') : queued);
+          if (!duplicate) {
+            expectedQueues[i].push({ order: ++order, actor: action.actor, payload });
+            next[i]++;
+          }
+          equal(f.semanticCalls, []);
         }
-        equal(f.semanticCalls, []);
-      }
-      const expectedCalls = [];
-      let tick = 1;
-      while (expectedQueues.some((q) => q.length)) {
-        const attempts = [];
-        const first = tick % 2 === 1 ? 0 : 1;
-        for (let round = 0; round < 4; round++) {
-          for (const i of [first, 1 - first]) {
-            const item = expectedQueues[i].shift();
-            if (item) {
-              attempts.push([item.order, item.actor, 'discrete', 'accepted']);
-              expectedCalls.push(semantic(item.actor, item.payload));
+        const expectedCalls = [];
+        let tick = 1;
+        while (expectedQueues.some((q) => q.length)) {
+          const attempts = [];
+          const first = tick % 2 === 1 ? 0 : 1;
+          for (let round = 0; round < 4; round++) {
+            for (const i of [first, 1 - first]) {
+              const item = expectedQueues[i].shift();
+              if (item) {
+                attempts.push([item.order, item.actor, 'discrete', 'accepted']);
+                expectedCalls.push(semantic(item.actor, item.payload));
+              }
             }
           }
+          completed(f.pump(tick), attempts);
+          equal(f.semanticCalls, expectedCalls);
+          equal(
+            pendingOrders(f, 1),
+            expectedQueues[0].map((e) => e.order),
+          );
+          equal(
+            pendingOrders(f, 2),
+            expectedQueues[1].map((e) => e.order),
+          );
+          f.observeBoundary(tick, tick);
+          tick++;
         }
-        completed(f.pump(tick), attempts);
-        equal(f.semanticCalls, expectedCalls);
-        equal(pendingOrders(f, 1), expectedQueues[0].map((e) => e.order));
-        equal(pendingOrders(f, 2), expectedQueues[1].map((e) => e.order));
-        f.observeBoundary(tick, tick);
-        tick++;
+        equal(f.snapshot().inbox, []);
+      } finally {
+        f.cleanup();
       }
-      equal(f.snapshot().inbox, []);
-    } finally {
-      f.cleanup();
-    }
-  }), { seed: 10401, numRuns: 100 });
+    }),
+    { seed: 10401, numRuns: 100 },
+  );
 });
 
 // Capacity reference recomputes totals from an independent list of accepted
 // requests, using literal direction limits rather than the subject constants.
 scenario('M094', 'Property receipt capacity seed10402', () => {
-  const operations = fc.array(fc.record({
-    actor: fc.integer({ min: 1, max: 2 }),
-    mandatory: fc.boolean(),
-    bytes: fc.integer({ min: 12, max: 8192 }),
-    shrink: fc.boolean(),
-  }), { minLength: 1, maxLength: 32 });
-  fc.assert(fc.property(operations, fc.boolean(), (steps, ingress) => {
-    const q = capacityFixture(ingress ? 'ingress' : 'outbound');
-    const cap = ingress ? 131072 : 262144;
-    const ordinaryCap = ingress ? 114688 : 229376;
-    const records = [];
-    let fault = false;
-    for (let i = 0; i < steps.length; i++) {
-      const action = steps[i];
-      const charge = action.bytes;
-      const total = records.reduce((n, e) => n + e.bytes, 0);
-      const ordinary = records.filter((e) => !e.mandatory).reduce((n, e) => n + e.bytes, 0);
-      const fits = total + charge <= cap && (action.mandatory || ordinary + charge <= ordinaryCap);
-      const input = capacityRequest(action.actor, action.mandatory ? 'committedResult' : 'ordinary', i + 1, charge);
-      const result = q.reserve(input);
-      if (fault || (!fits && action.mandatory)) {
-        fault = true;
-        equal(result, heldRoute('receiptCapacity'));
-      } else if (!fits) equal(result, deniedRoute('capacity'));
-      else {
-        const id = records.length + 1;
-        equal(result, { kind: 'reserved', id });
-        const actual = action.shrink ? 12 : charge;
-        equal(q.prepare(id, actual), { kind: 'prepared', id });
-        records.push({ bytes: actual, mandatory: action.mandatory });
+  const operations = fc.array(
+    fc.record({
+      actor: fc.integer({ min: 1, max: 2 }),
+      mandatory: fc.boolean(),
+      bytes: fc.integer({ min: 12, max: 8192 }),
+      shrink: fc.boolean(),
+    }),
+    { minLength: 1, maxLength: 32 },
+  );
+  fc.assert(
+    fc.property(operations, fc.boolean(), (steps, ingress) => {
+      const q = capacityFixture(ingress ? 'ingress' : 'outbound');
+      const cap = ingress ? 131072 : 262144;
+      const ordinaryCap = ingress ? 114688 : 229376;
+      const records = [];
+      let fault = false;
+      for (let i = 0; i < steps.length; i++) {
+        const action = steps[i];
+        const charge = action.bytes;
+        const total = records.reduce((n, e) => n + e.bytes, 0);
+        const ordinary = records.filter((e) => !e.mandatory).reduce((n, e) => n + e.bytes, 0);
+        const fits =
+          total + charge <= cap && (action.mandatory || ordinary + charge <= ordinaryCap);
+        const input = capacityRequest(
+          action.actor,
+          action.mandatory ? 'committedResult' : 'ordinary',
+          i + 1,
+          charge,
+        );
+        const result = q.reserve(input);
+        if (fault || (!fits && action.mandatory)) {
+          fault = true;
+          equal(result, heldRoute('receiptCapacity'));
+        } else if (!fits) equal(result, deniedRoute('capacity'));
+        else {
+          const id = records.length + 1;
+          equal(result, { kind: 'reserved', id });
+          const actual = action.shrink ? 12 : charge;
+          equal(q.prepare(id, actual), { kind: 'prepared', id });
+          records.push({ bytes: actual, mandatory: action.mandatory });
+        }
+        const optional = records.filter((e) => !e.mandatory);
+        capacityTotals(q, [
+          records.reduce((n, e) => n + e.bytes, 0),
+          records.length,
+          optional.reduce((n, e) => n + e.bytes, 0),
+          optional.length,
+        ]);
+        equal(q.snapshot().fault, fault ? 'receiptCapacity' : null);
       }
-      const optional = records.filter((e) => !e.mandatory);
-      capacityTotals(q, [
-        records.reduce((n, e) => n + e.bytes, 0), records.length,
-        optional.reduce((n, e) => n + e.bytes, 0), optional.length,
-      ]);
-      equal(q.snapshot().fault, fault ? 'receiptCapacity' : null);
-    }
-  }), { seed: 10402, numRuns: 100 });
+    }),
+    { seed: 10402, numRuns: 100 },
+  );
 });
 
 scenario('M095', 'Property observation model seed10403', () => {
-  const operations = fc.array(fc.record({
-    delay: fc.integer({ min: 0, max: 350 }),
-    mode: fc.constantFrom('verified', 'unknown', 'denied', 'missing', 'unverified'),
-  }), { minLength: 1, maxLength: 32 });
-  fc.assert(fc.property(operations, (steps) => {
-    const o = observationFixture();
-    const counts = { pending: 0, observed: 0, unknown: 0, timeout: 0, denied: 0 };
-    const observedMs = [];
-    let lateObserved = 0;
-    let at = 1000;
-    for (let i = 0; i < steps.length; i++) {
-      const { delay, mode } = steps[i];
-      const id = i + 1;
-      equal(o.begin(id, observationStamp(at)), { kind: 'started', id });
-      if (mode === 'verified') {
-        const result = o.observe(id, observationStamp(at + delay), true);
-        if (delay < 250) {
-          equal(result, { kind: 'observed', milliseconds: delay });
-          counts.observed++;
-          observedMs.push(delay);
+  const operations = fc.array(
+    fc.record({
+      delay: fc.integer({ min: 0, max: 350 }),
+      mode: fc.constantFrom('verified', 'unknown', 'denied', 'missing', 'unverified'),
+    }),
+    { minLength: 1, maxLength: 32 },
+  );
+  fc.assert(
+    fc.property(operations, (steps) => {
+      const o = observationFixture();
+      const counts = { pending: 0, observed: 0, unknown: 0, timeout: 0, denied: 0 };
+      const observedMs = [];
+      let lateObserved = 0;
+      let at = 1000;
+      for (let i = 0; i < steps.length; i++) {
+        const { delay, mode } = steps[i];
+        const id = i + 1;
+        equal(o.begin(id, observationStamp(at)), { kind: 'started', id });
+        if (mode === 'verified') {
+          const result = o.observe(id, observationStamp(at + delay), true);
+          if (delay < 250) {
+            equal(result, { kind: 'observed', milliseconds: delay });
+            counts.observed++;
+            observedMs.push(delay);
+          } else {
+            equal(result, { kind: 'lateObserved' });
+            counts.timeout++;
+            lateObserved++;
+          }
+        } else if (mode === 'unknown' || mode === 'denied') {
+          equal(o.finish(id, mode), { kind: mode });
+          counts[mode]++;
         } else {
-          equal(result, { kind: 'lateObserved' });
+          if (mode === 'unverified')
+            equal(o.observe(id, observationStamp(at + delay), false), deniedRoute('evidence'));
+          equal(o.advance(observationStamp(at + 350)), { kind: 'advanced' });
           counts.timeout++;
-          lateObserved++;
         }
-      } else if (mode === 'unknown' || mode === 'denied') {
-        equal(o.finish(id, mode), { kind: mode });
-        counts[mode]++;
-      } else {
-        if (mode === 'unverified')
-          equal(o.observe(id, observationStamp(at + delay), false), deniedRoute('evidence'));
-        equal(o.advance(observationStamp(at + 350)), { kind: 'advanced' });
-        counts.timeout++;
+        equal(o.summary(), {
+          total: id,
+          counts,
+          observedDenominator: observedMs.length,
+          observedMs,
+          lateObserved,
+          physicalReleaseLatency: 'unknown',
+        });
+        at += 400;
       }
-      equal(o.summary(), {
-        total: id, counts, observedDenominator: observedMs.length, observedMs,
-        lateObserved, physicalReleaseLatency: 'unknown',
-      });
-      at += 400;
-    }
-  }), { seed: 10403, numRuns: 100 });
+    }),
+    { seed: 10403, numRuns: 100 },
+  );
 });
 
 scenario('M096', 'Property lease time seed10404', () => {
-  const operations = fc.array(fc.record({
-    advance: fc.integer({ min: 0, max: 90 }),
-    age: fc.integer({ min: 0, max: 120 }),
-    gap: fc.integer({ min: 0, max: 4 }),
-  }), { minLength: 1, maxLength: 32 });
-  fc.assert(fc.property(operations, (steps) => {
-    const f = leaseFixture();
-    try {
-      f.grant();
-      equal(f.send(1, 1000), ok('accepted'));
-      f.commit(1, 'drive', 1, 2);
-      let at = 1000;
-      let received = 1;
-      let lastReceipt = 1000;
-      let expired = false;
-      for (const action of steps) {
-        at += action.advance;
-        const revision = received + action.gap;
-        const receipt = at - action.age;
-        f.env.now = at;
-        let expected = denied('stale');
-        if (expired || at - lastReceipt >= 250) {
-          expired = true;
-          expected = denied('expired');
-        } else if (revision > received) {
-          received = revision;
-          if (receipt >= lastReceipt && action.age < 100) {
-            lastReceipt = receipt;
-            expected = ok('renewed');
+  const operations = fc.array(
+    fc.record({
+      advance: fc.integer({ min: 0, max: 90 }),
+      age: fc.integer({ min: 0, max: 120 }),
+      gap: fc.integer({ min: 0, max: 4 }),
+    }),
+    { minLength: 1, maxLength: 32 },
+  );
+  fc.assert(
+    fc.property(operations, (steps) => {
+      const f = leaseFixture();
+      try {
+        f.grant();
+        equal(f.send(1, 1000), ok('accepted'));
+        f.commit(1, 'drive', 1, 2);
+        let at = 1000;
+        let received = 1;
+        let lastReceipt = 1000;
+        let expired = false;
+        for (const action of steps) {
+          at += action.advance;
+          const revision = received + action.gap;
+          const receipt = at - action.age;
+          f.env.now = at;
+          let expected = denied('stale');
+          if (expired || at - lastReceipt >= 250) {
+            expired = true;
+            expected = denied('expired');
+          } else if (revision > received) {
+            received = revision;
+            if (receipt >= lastReceipt && action.age < 100) {
+              lastReceipt = receipt;
+              expected = ok('renewed');
+            }
           }
+          equal(f.send(revision, receipt), expected);
+          equal(leaseMarkers(f), [received, 1, marker(1, 1, 1, 2)]);
+          equal(f.slot().lastReceipt, lastReceipt);
+          equal(f.slot().deadline, expired ? null : lastReceipt + 250);
+          equal(f.slot().phase, expired ? 'fenced' : 'possibleActive');
+          equal(f.calls.length, 1);
         }
-        equal(f.send(revision, receipt), expected);
-        equal(leaseMarkers(f), [received, 1, marker(1, 1, 1, 2)]);
-        equal(f.slot().lastReceipt, lastReceipt);
-        equal(f.slot().deadline, expired ? null : lastReceipt + 250);
-        equal(f.slot().phase, expired ? 'fenced' : 'possibleActive');
-        equal(f.calls.length, 1);
+      } finally {
+        f.controller.dispose();
       }
-    } finally {
-      f.controller.dispose();
-    }
-  }), { seed: 10404, numRuns: 100 });
+    }),
+    { seed: 10404, numRuns: 100 },
+  );
 });
 
 // Exact register size is mandatory. Hosts independently verify names/order.
@@ -1493,6 +1659,9 @@ export function run() {
     cases.push({ id, name, pass: errors.length === 0 });
     if (errors.length) failures.push({ id, message: errors.join('; ') });
   }
-  check(cases.length === 96 && new Set(cases.map((item) => item.id)).size === 96, 'case register incomplete');
+  check(
+    cases.length === 96 && new Set(cases.map((item) => item.id)).size === 96,
+    'case register incomplete',
+  );
   return { cases, failures };
 }
