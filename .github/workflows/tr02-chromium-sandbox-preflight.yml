@@ -1,0 +1,341 @@
+name: TR02 isolated Chromium sandbox preflight (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-chromium-sandbox-preflight-v1
+    paths:
+      - .github/workflows/tr02-chromium-sandbox-preflight.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Isolated launcher and two sandboxed browsers without SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          sudo -n true
+          for cmd in ip nft unshare mount chroot setpriv; do command -v "$cmd"; done
+          scratch="$(mktemp -d)"
+          ns="rp-tr02-$GITHUB_RUN_ID"
+          root="$scratch/root"
+          parent="$(readlink /proc/self/ns/net)"
+          parent_mount="$(readlink /proc/self/ns/mnt)"
+          parent_pid="$(readlink /proc/self/ns/pid)"
+          created=0
+          cleanup() {
+            rc=$?
+            set +e
+            clean=0
+            if test "$created" = 1; then
+              pids="$(sudo ip netns pids "$ns")"
+              if test -n "$pids"; then
+                clean=1
+                for pid in $pids; do sudo kill -KILL "$pid" 2>/dev/null; done
+              fi
+              sudo ip netns del "$ns" || clean=1
+              test ! -e "/run/netns/$ns" || clean=1
+            fi
+            sudo rm -rf -- "$scratch" || clean=1
+            echo "TR02_LAUNCHER_CLEANUP $clean"
+            if test "$rc" != 0; then exit "$rc"; fi
+            exit "$clean"
+          }
+          trap cleanup EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          # Artifact acquisition only, before runtime namespace; no browser launch.
+          export PLAYWRIGHT_BROWSERS_PATH="$scratch/browsers"
+          export PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=30000
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          assert.equal(JSON.parse(readFileSync('node_modules/playwright/package.json')).version,'1.65.2');
+          assert.equal(JSON.parse(readFileSync('node_modules/playwright-core/package.json')).version,'1.65.2');
+          const records=JSON.parse(readFileSync('node_modules/playwright-core/browsers.json')).browsers;
+          const shell=records.find(x=>x.name==='chromium-headless-shell');
+          assert.equal(shell.revision,'1255');
+          assert.equal(shell.browserVersion,'159.0.8154.6');
+          JS
+          node node_modules/playwright/cli.js install chromium
+          echo "24eb0a14de64ab0c9c2e283a5512ca817db64af8fd853cdb4d818f19a8e23b9b  $scratch/browsers/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell" | sha256sum -c -
+          echo "045558b2f167db04624e36d952496705418a85d87ff9b5fb55a8c40cc59201ae  $scratch/browsers/chromium-1255/chrome-linux64/chrome" | sha256sum -c -
+          echo TR02_SANDBOX_ARTIFACT_PASS
+          sudo ip netns add "$ns"
+          created=1
+          sudo ip -n "$ns" link set lo up
+          sudo ip -n "$ns" link add lab0 type dummy
+          # V3: all five dropped packets were ICMPv6 multicast; no IPv4 or
+          # IPv6 unicast drops. New hypothesis: automatic dummy IPv6 activity.
+          # Narrow the synthetic interface before bringing it up, only within
+          # the new namespace. Leave IPv6 loopback and denial controls intact.
+          sudo ip netns exec "$ns" /usr/sbin/sysctl -w net.ipv6.conf.lab0.disable_ipv6=1
+          test "$(sudo ip netns exec "$ns" /usr/sbin/sysctl -n net.ipv6.conf.lab0.disable_ipv6)" = 1
+          test "$(sudo ip netns exec "$ns" /usr/sbin/sysctl -n net.ipv6.conf.lo.disable_ipv6)" = 0
+          sudo ip -n "$ns" addr add 192.0.2.1/32 dev lab0
+          sudo ip -n "$ns" link set lab0 up
+          sudo ip -n "$ns" -j address show > "$scratch/links.json"
+          python3 - "$scratch/links.json" <<'PY'
+          import json,sys
+          links={x["ifname"]:x for x in json.load(open(sys.argv[1]))}
+          assert set(links)=={"lo","lab0"}
+          assert all(x["family"]!="inet6" for x in links["lab0"]["addr_info"])
+          assert any(x["family"]=="inet6" and x["local"]=="::1" for x in links["lo"]["addr_info"])
+          print("TR02_LAUNCHER_IPV4_DUMMY_PASS "+json.dumps({"labIPv6":False,"loopbackIPv6":True,"hostSysctlChanged":False}),flush=True)
+          PY
+          sudo ip netns exec "$ns" nft -f - <<'NFT'
+          table inet rp_lab {
+            counter local_output {}
+            counter denied {}
+            counter denied_icmpv6_multicast {}
+            counter denied_other_ipv6 {}
+            counter denied_ipv4 {}
+            chain output {
+              type filter hook output priority 0; policy drop;
+              oifname "lo" ip daddr { 127.0.0.0/8, 192.0.2.1 } counter name local_output accept
+              oifname "lo" ip6 daddr ::1 counter name local_output accept
+              oifname "lab0" ip daddr 192.0.2.1 counter name local_output accept
+              ip6 daddr ff00::/8 meta l4proto ipv6-icmp counter name denied_icmpv6_multicast
+              meta nfproto ipv6 ip6 daddr != ff00::/8 counter name denied_other_ipv6
+              meta nfproto ipv4 counter name denied_ipv4
+              counter name denied drop
+            }
+          }
+          NFT
+          sudo ip netns exec "$ns" nft -j list table inet rp_lab > "$scratch/filter-start.json"
+          expected="$(sudo ip netns exec "$ns" readlink /proc/self/ns/net)"
+          test "$expected" != "$parent"
+          sudo mkdir -p "$root"/{usr,proc,dev,etc,run,tmp,work,home,sys,var}
+          sudo chmod 755 "$root" "$root"/{usr,proc,dev,etc,run,work,home,sys,var}
+          sudo chmod 1777 "$root/tmp"
+          for name in bin sbin lib lib64; do
+            test -L "/$name"
+            sudo ln -s "$(readlink "/$name")" "$root/$name"
+          done
+          sudo install -m 755 "$(command -v node)" "$root/work/node"
+          sudo install -m 644 apps/client/tests/qualification/tr02LabIsolation.mjs "$root/work/tr02LabIsolation.mjs"
+          sudo mkdir -p "$root/work/node_modules" "$root/work/browsers"
+          sudo cp -a node_modules/playwright node_modules/playwright-core "$root/work/node_modules/"
+          sudo cp -a "$scratch/browsers/." "$root/work/browsers/"
+          sudo chown -R root:root "$root/work"
+          sudo chmod -R go-w "$root/work"
+          sudo test -z "$(sudo find "$root/work" -type s -print -quit)"
+          sudo tee "$root/work/sandbox.mjs" >/dev/null <<'JS'
+          import assert from 'node:assert/strict';
+          import {createServer} from 'node:http';
+          import {once} from 'node:events';
+          import {readdirSync,readFileSync} from 'node:fs';
+          import {setTimeout as delay} from 'node:timers/promises';
+          import {assertLabRuntimeIsolation} from './tr02LabIsolation.mjs';
+          assertLabRuntimeIsolation({parentNamespace:process.env.PARENT_NS,expectedNamespace:process.env.EXPECTED_NS});
+          const {chromium}=await import('playwright');
+          const browsers=[];
+          const server=createServer((req,res)=>{
+            if(req.url!=='/fixture'||req.method!=='GET'){res.writeHead(404);res.end();return}
+            res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});
+            res.end('<!doctype html><meta charset="utf-8"><title>TR02 sandbox</title>');
+          });
+          function inventory(){
+            const parents=[],renderers=[];
+            for(const pid of readdirSync('/proc').filter(x=>/^\d+$/.test(x))){
+              try{
+                const args=readFileSync('/proc/'+pid+'/cmdline','utf8').split('\0').filter(Boolean);
+                if(!args[0]?.endsWith('/chrome-headless-shell'))continue;
+                assert.ok(!args.some(x=>x==='--no-sandbox'||x==='--disable-seccomp-filter-sandbox'||x==='--disable-namespace-sandbox'));
+                const type=args.find(x=>x.startsWith('--type='));
+                if(!type){
+                  const profile=args.find(x=>x.startsWith('--user-data-dir='));
+                  assert.ok(profile);
+                  parents.push({pid,profile});
+                }
+                if(type==='--type=renderer'){
+                  const status=readFileSync('/proc/'+pid+'/status','utf8');
+                  renderers.push({seccomp:/^Seccomp:\s+2$/m.test(status),noNewPrivs:/^NoNewPrivs:\s+1$/m.test(status)});
+                }
+              }catch(e){if(!['ENOENT','ESRCH'].includes(e?.code))throw e}
+            }
+            return {parents,renderers};
+          }
+          let observed=false;
+          let unexpectedHttp=0;
+          try{
+            server.listen(0,'127.0.0.1');await once(server,'listening');
+            const url='http://127.0.0.1:'+server.address().port+'/fixture';
+            for(let i=0;i<2;i++){
+              const browser=await chromium.launch({headless:true,chromiumSandbox:true,timeout:15000});
+              browsers.push(browser);
+              assert.equal(browser.version(),'159.0.8154.6');
+              const context=await browser.newContext({serviceWorkers:'block'});
+              await context.route('**/*',route=>{
+                if(route.request().url()!==url){unexpectedHttp++;return route.abort()}
+                return route.continue();
+              });
+              const page=await context.newPage();
+              const response=await page.goto(url,{waitUntil:'load',timeout:5000});
+              assert.equal(response.status(),200);
+              assert.equal(await page.title(),'TR02 sandbox');
+              assert.equal(await page.evaluate(()=>globalThis.isSecureContext),true);
+              assert.equal(await page.evaluate(()=>typeof RTCPeerConnection),'function');
+            }
+            const result=inventory();
+            assert.equal(result.parents.length,2);
+            assert.equal(new Set(result.parents.map(x=>x.pid)).size,2);
+            assert.equal(new Set(result.parents.map(x=>x.profile)).size,2);
+            assert.ok(result.renderers.length>=2);
+            assert.ok(result.renderers.every(x=>x.seccomp&&x.noNewPrivs));
+            assert.equal(unexpectedHttp,0);
+            console.log('TR02_SANDBOX_BROWSER_OBSERVED '+JSON.stringify({browserProcesses:2,distinctProfiles:2,renderers:result.renderers.length,rendererSeccomp:true,rendererNoNewPrivs:true,secureLoopback:true,rtcAvailable:true,unexpectedHttp,sdkImport:false}));
+            observed=true;
+          }catch(error){
+            const message=String(error?.message??'');
+            const category=/sandbox|zygote|apparmor|namespace/i.test(message)?'SANDBOX_OR_NAMESPACE':/timeout/i.test(message)?'TIMEOUT':'BROWSER_OR_ASSERTION';
+            console.log('TR02_SANDBOX_FAILURE '+JSON.stringify({category,browsersStarted:browsers.length,sdkImport:false}));
+            process.exitCode=1;
+          }finally{
+            const closed=await Promise.allSettled(browsers.map(b=>b.close()));
+            server.closeAllConnections();
+            if(server.listening)await new Promise(resolve=>server.close(resolve));
+            let remaining=inventory();
+            const end=performance.now()+5000;
+            while((remaining.parents.length||remaining.renderers.length)&&performance.now()<end){
+              await delay(50);remaining=inventory();
+            }
+            const clean=closed.every(x=>x.status==='fulfilled')&&remaining.parents.length===0&&remaining.renderers.length===0;
+            console.log('TR02_SANDBOX_CLEANUP '+JSON.stringify({clean,remainingBrowserProcesses:remaining.parents.length,remainingRenderers:remaining.renderers.length,observed}));
+            if(!clean||!observed)process.exitCode=1;
+          }
+          JS
+          printf 'lab:x:29991:29991:TR02 lab:/tmp:/usr/sbin/nologin\n' | sudo tee "$root/etc/passwd" >/dev/null
+          printf 'lab:x:29991:\n' | sudo tee "$root/etc/group" >/dev/null
+          printf 'passwd: files\ngroup: files\nhosts: files\n' | sudo tee "$root/etc/nsswitch.conf" >/dev/null
+          printf '127.0.0.1 localhost\n::1 localhost\n' | sudo tee "$root/etc/hosts" >/dev/null
+          sudo tee "$root/work/control.mjs" >/dev/null <<'JS'
+          import assert from 'node:assert/strict';
+          import {readlinkSync,existsSync,readdirSync} from 'node:fs';
+          import {assertLabRuntimeIsolation} from './tr02LabIsolation.mjs';
+          assert.equal(process.version,'v24.23.0');
+          const facts=assertLabRuntimeIsolation({parentNamespace:process.env.PARENT_NS,expectedNamespace:process.env.EXPECTED_NS});
+          assert.notEqual(readlinkSync('/proc/self/ns/mnt'),process.env.PARENT_MNT);
+          assert.notEqual(readlinkSync('/proc/self/ns/pid'),process.env.PARENT_PID);
+          assert.equal(existsSync('/etc/resolv.conf'),false);
+          assert.equal(existsSync('/run/dbus/system_bus_socket'),false);
+          assert.equal(existsSync('/var/run/docker.sock'),false);
+          assert.deepEqual(readdirSync('/home'),[]);
+          assert.deepEqual(readdirSync('/run'),[]);
+          console.log('TR02_LAUNCHER_GUARD '+JSON.stringify({...facts,mountDistinct:true,pidDistinct:true,dnsConfig:false,hostRunMounted:false,sdkImport:false,browserLaunch:false}));
+          JS
+          sudo tee "$root/work/control.py" >/dev/null <<'PY'
+          import errno,socket,json
+          with socket.socket() as server:
+              server.bind(("127.0.0.1",0));server.listen(1);server.settimeout(2)
+              with socket.create_connection(server.getsockname(),timeout=2) as client:
+                  with server.accept()[0] as peer:
+                      client.sendall(b"tr02");assert peer.recv(4)==b"tr02"
+                      peer.sendall(b"ack");assert client.recv(3)==b"ack"
+          with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as receiver:
+              receiver.bind(("127.0.0.1",0));receiver.settimeout(2)
+              with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sender:
+                  sender.sendto(b"tr02",receiver.getsockname())
+                  assert receiver.recv(4)==b"tr02"
+          # IPv6 remains operational on loopback; verify actual local delivery.
+          with socket.socket(socket.AF_INET6,socket.SOCK_DGRAM) as receiver:
+              receiver.bind(("::1",0));receiver.settimeout(2)
+              with socket.socket(socket.AF_INET6,socket.SOCK_DGRAM) as sender:
+                  sender.sendto(b"v6",receiver.getsockname())
+                  assert receiver.recv(2)==b"v6"
+          denied=[]
+          for family,dest in [(socket.AF_INET,("198.51.100.1",9)),(socket.AF_INET6,("2001:db8::1",9))]:
+              with socket.socket(family,socket.SOCK_DGRAM) as s:
+                  try: s.connect(dest)
+                  except OSError as e: assert e.errno==errno.ENETUNREACH;denied.append(e.errno)
+                  else: raise AssertionError("unexpected route")
+          print("TR02_LAUNCHER_NETWORK "+json.dumps({"tcp":True,"udp":True,"ipv6Loopback":True,"reservedDenied":denied,"publicProbe":False}),flush=True)
+          PY
+          cat > "$scratch/mount-launch.sh" <<'SH'
+          set -euo pipefail
+          root="$1"; shift
+          mount --make-rprivate /
+          mount --bind /usr "$root/usr"
+          mount -o remount,bind,ro,nosuid,nodev "$root/usr"
+          echo TR02_LAUNCHER_USR_SCAN_START
+          test -z "$(find "$root/usr" -xdev -type s -print -quit)"
+          echo TR02_LAUNCHER_USR_SCAN_PASS
+          mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
+          mount -t tmpfs -o nosuid,size=32m tmpfs "$root/dev"
+          for device in null zero random urandom; do
+            touch "$root/dev/$device"
+            mount --bind "/dev/$device" "$root/dev/$device"
+          done
+          mkdir -m 1777 "$root/dev/shm"
+          mount -t tmpfs -o nosuid,nodev,size=64m tmpfs "$root/dev/shm"
+          run_lab() {
+            chroot "$root" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/bin HOME=/tmp LANG=C \
+              PARENT_NS="$1" EXPECTED_NS="$2" PARENT_MNT="$3" PARENT_PID="$4" PLAYWRIGHT_BROWSERS_PATH=/work/browsers \
+              /usr/bin/setpriv --reuid=29991 --regid=29991 --clear-groups \
+              --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs \
+              "$5" "$6"
+          }
+          echo TR02_LAUNCHER_UNPRIVILEGED_START
+          run_lab "$1" "$2" "$3" "$4" /work/node /work/control.mjs
+          run_lab "$1" "$2" "$3" "$4" /usr/bin/python3 /work/control.py
+          echo TR02_LAUNCHER_CHILD_CONTROLS_PASS
+          # Actual same-namespace firewall readback immediately before browser.
+          /usr/sbin/nft -j list table inet rp_lab | /usr/bin/python3 -c '
+          import json,sys
+          objects=json.load(sys.stdin)["nftables"]
+          chains=[x["chain"] for x in objects if "chain" in x]
+          counters={x["counter"]["name"]:x["counter"] for x in objects if "counter" in x}
+          assert len(chains)==1 and chains[0]["hook"]=="output" and chains[0]["policy"]=="drop"
+          assert counters["local_output"]["packets"]>0 and counters["denied"]["packets"]==0
+          print("TR02_SANDBOX_RUNTIME_GATE_PASS",flush=True)
+          '
+          run_lab "$1" "$2" "$3" "$4" /work/node /work/sandbox.mjs
+          echo TR02_SANDBOX_CHILD_PASS
+          SH
+          # Independent synthetic eBPF capability passed in two separate jobs.
+          # Do not run ptrace over the mount setup or browser path.
+          # Preserve counter readback even if the bounded child fails.
+          launcher_rc=0
+          sudo timeout --signal=TERM --kill-after=5s 360s ip netns exec "$ns" env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+            unshare --mount --pid --fork --kill-child --propagation private \
+            /bin/bash "$scratch/mount-launch.sh" "$root" "$parent" "$expected" "$parent_mount" "$parent_pid" || launcher_rc=$?
+          echo "TR02_LAUNCHER_CHILD_EXIT $launcher_rc"
+          sudo ip netns exec "$ns" nft -j list table inet rp_lab > "$scratch/filter.json"
+          python3 - "$scratch/filter-start.json" "$scratch/filter.json" <<'PY'
+          import json,sys
+          def read(path):
+              objects=json.load(open(path))["nftables"]
+              chains=[x["chain"] for x in objects if "chain" in x]
+              counters={x["counter"]["name"]:x["counter"] for x in objects if "counter" in x}
+              return chains,{key:{"packets":value["packets"],"bytes":value["bytes"]} for key,value in counters.items()}
+          before_chain,before=read(sys.argv[1])
+          after_chain,after=read(sys.argv[2])
+          delta={key:{metric:after[key][metric]-before[key][metric] for metric in ("packets","bytes")} for key in after}
+          print("TR02_LAUNCHER_FILTER_DIAGNOSTIC "+json.dumps({"before":before,"after":after,"delta":delta,"actualBrowserObservation":False},sort_keys=True),flush=True)
+          for chains in (before_chain,after_chain):
+              assert len(chains)==1 and chains[0]["hook"]=="output" and chains[0]["policy"]=="drop"
+          assert after["local_output"]["packets"]>0, "NO_LOCAL_PACKETS"
+          assert after["denied"]["packets"]==0, "NONZERO_DENIED_PACKETS"
+          print("TR02_LAUNCHER_FILTER "+json.dumps({"defaultDrop":True,"localPackets":after["local_output"]["packets"],"deniedPackets":after["denied"]["packets"],"actualBrowserObservation":False}),flush=True)
+          PY
+          test "$launcher_rc" = 0
+          test "$(sudo ip netns exec "$ns" /usr/sbin/sysctl -n net.ipv6.conf.lab0.disable_ipv6)" = 1
+          test "$(sudo ip netns exec "$ns" /usr/sbin/sysctl -n net.ipv6.conf.lo.disable_ipv6)" = 0
+          test -z "$(sudo ip netns pids "$ns")"
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_SANDBOX_PREFLIGHT_PASS
