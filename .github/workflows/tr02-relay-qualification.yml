@@ -1,0 +1,59 @@
+name: TR02 Relay qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-relay-hosted-verification-v2
+    paths:
+      - .github/workflows/tr02-relay-qualification.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: f9f6a0c54dec5b642eacc2b44b7355140a14c0d6
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact standalone Relay controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "f9f6a0c54dec5b642eacc2b44b7355140a14c0d6"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --test --test-reporter=tap apps/client/tests/qualification/tr02LabRelay.test.mjs | tee "$scratch/relay.tap"
+          python3 - "$scratch/relay.tap" <<'PY'
+          import json,re,sys
+          s=open(sys.argv[1]).read()
+          expected=["R%02d"%i for i in range(1,22)]
+          actual=re.findall(r"^ok \d+ - (R\d\d) ",s,re.M)
+          assert actual==expected,(actual,expected)
+          assert re.search(r"^# tests 21$",s,re.M)
+          assert re.search(r"^# pass 21$",s,re.M)
+          assert re.search(r"^# fail 0$",s,re.M)
+          print("TR02_RELAY_PASS "+json.dumps({"cases":21,"ids":actual,"sdkImport":False,"publicProbe":False}))
+          PY
+          node node_modules/eslint/bin/eslint.js apps/client/tests/qualification/tr02LabRelay.mjs apps/client/tests/qualification/tr02LabRelay.test.mjs --max-warnings 0
+          echo TR02_RELAY_LINT_PASS
+          if ! node node_modules/prettier/bin/prettier.cjs --check apps/client/tests/qualification/tr02LabRelay.mjs apps/client/tests/qualification/tr02LabRelay.test.mjs; then
+            for file in apps/client/tests/qualification/tr02LabRelay.mjs apps/client/tests/qualification/tr02LabRelay.test.mjs; do
+              node node_modules/prettier/bin/prettier.cjs "$file" > "$scratch/formatted.mjs"
+              diff -u "$file" "$scratch/formatted.mjs" || true
+            done
+            exit 1
+          fi
+          echo TR02_RELAY_FORMAT_PASS
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_RELAY_CLEAN_PASS
