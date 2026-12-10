@@ -1,0 +1,67 @@
+name: TR02 browser static qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-browser-static-verification-v4
+    paths:
+      - .github/workflows/tr02-browser-static.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Static syntax, fail-closed negative, lint and format only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --check apps/client/tests/qualification/tr02LabIsolation.mjs
+          node --check apps/client/tests/qualification/tr02LabBrowser.mjs
+          node --check apps/client/tests/qualification/tr02LabHost.mjs
+          node --input-type=module - "$scratch/entry.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import { writeFileSync } from 'node:fs';
+          import { assertLabRuntimeIsolation, namespaceIdentity } from './apps/client/tests/qualification/tr02LabIsolation.mjs';
+          import { labBrowserSource } from './apps/client/tests/qualification/tr02LabBrowser.mjs';
+          import { runLabHost } from './apps/client/tests/qualification/tr02LabHost.mjs';
+          const current = namespaceIdentity();
+          assert.throws(() => assertLabRuntimeIsolation({ parentNamespace: current, expectedNamespace: current }), {message: 'TR02_ISOLATION_NAMESPACE_MISMATCH'});
+          await assert.rejects(runLabHost({ isolation: { parentNamespace: current, expectedNamespace: current } }), {message: 'TR02_ISOLATION_NAMESPACE_MISMATCH'});
+          const source = labBrowserSource();
+          assert.ok(source.indexOf('validateLabProfile(input.profile, port)') < source.indexOf('import("trystero")'));
+          assert.equal(source.match(/import\("trystero"\)/g)?.length, 1);
+          writeFileSync(process.argv[2], source, { flag: 'wx' });
+          console.log('TR02_BROWSER_STATIC_NEGATIVE_PASS');
+          JS
+          node --check "$scratch/entry.mjs"
+          echo TR02_BROWSER_GENERATED_SYNTAX_PASS
+          node node_modules/eslint/bin/eslint.js apps/client/tests/qualification/tr02LabBrowser.mjs apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabHost.mjs --max-warnings 0
+          echo TR02_BROWSER_STATIC_LINT_PASS
+          if ! node node_modules/prettier/bin/prettier.cjs --check apps/client/tests/qualification/tr02LabBrowser.mjs apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabHost.mjs; then
+            for file in apps/client/tests/qualification/tr02LabBrowser.mjs apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabHost.mjs; do
+              node node_modules/prettier/bin/prettier.cjs "$file" > "$scratch/formatted.mjs"
+              diff -u "$file" "$scratch/formatted.mjs" || true
+            done
+            exit 1
+          fi
+          echo TR02_BROWSER_STATIC_FORMAT_PASS
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_BROWSER_STATIC_CLEAN_PASS
