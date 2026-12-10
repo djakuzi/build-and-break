@@ -1,0 +1,137 @@
+name: TR02 isolated host preflight (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-preflight-hosted-verification-v2
+    paths:
+      - .github/workflows/tr02-host-preflight.yml
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 4c517050b815e43950f1f9a9004d7729286c0627
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Pinned relay text and isolated network capability
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "4c517050b815e43950f1f9a9004d7729286c0627"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          ns="rp-tr02-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          created=0
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            if [ "$created" = 1 ]; then
+              if sudo ip netns pids "$ns" | grep -q '[0-9]'; then rc=1; fi
+              sudo ip netns del "$ns" || rc=1
+              if sudo ip netns list | awk '{print $1}' | grep -Fxq "$ns"; then rc=1; fi
+            fi
+            rm -rf -- "$scratch"
+            echo "TR02_PREFLIGHT_CLEANUP $rc"
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          python3 - "$scratch" <<'PY'
+          import hashlib, json, pathlib, subprocess, sys, tarfile
+          root=pathlib.Path(sys.argv[1])
+          pins=[
+          ("nostr","https://registry.npmjs.org/@trystero-p2p/nostr/-/nostr-0.27.0.tgz","92949b08f8edfd018a6643a1165116ff71b7f5b2eabb28cd1deda3cdb645f7d4",{"package/dist/index.mjs":"013277d10dcb222bb77f37b9a81db2b12ce6d3b10bb7703ca7f68fff4efeab4b","package/dist/protocol.mjs":"a8372626da28e449d6c99198650138ee416949d7f532dca7b3902ad1469fa4c6"}),
+          ("core","https://registry.npmjs.org/@trystero-p2p/core/-/core-0.27.0.tgz","ee1e7587af570ec11b62722b22bc57dc3cb5b2a546ca2b238129d83910fe6de4",{"package/dist/relay-manager.mjs":"aac6442e4411dad6d86879c47e7461ec99125bfaeafb234a693d2b5fe387d94e"})]
+          for name,url,sha,files in pins:
+              dest=root/(name+".tgz")
+              subprocess.run(["curl","--fail","--silent","--show-error","--proto","=https","--connect-timeout","10","--max-time","45","--max-filesize","8388608","--output",str(dest),url],check=True)
+              data=dest.read_bytes()
+              assert 0<len(data)<=8388608 and hashlib.sha256(data).hexdigest()==sha
+              with tarfile.open(dest,"r:gz") as t:
+                  for path,h in files.items():
+                      matches=[m for m in t.getmembers() if m.name==path]
+                      assert len(matches)==1 and matches[0].isfile() and 0<matches[0].size<=1048576
+                      blob=t.extractfile(matches[0]).read()
+                      assert hashlib.sha256(blob).hexdigest()==h
+                      print("TR02_PINNED_RELAY_TEXT "+json.dumps({"package":name,"path":path,"sha256":h,"bytes":len(blob),"text":blob.decode("utf-8")},separators=(",",":")),flush=True)
+          print("TR02_PINNED_RELAY_PASS",flush=True)
+          PY
+          command -v ip
+          command -v nft
+          sudo -n true
+          parent="$(readlink /proc/self/ns/net)"
+          sudo ip netns add "$ns"
+          created=1
+          sudo ip -n "$ns" link set lo up
+          sudo ip -n "$ns" link add lab0 type dummy
+          sudo ip -n "$ns" addr add 192.0.2.1/32 dev lab0
+          sudo ip -n "$ns" link set lab0 up
+          sudo ip netns exec "$ns" nft -f - <<'NFT'
+          table inet rp_lab {
+            counter denied {}
+            chain output {
+              type filter hook output priority 0; policy drop;
+              oifname "lo" ip daddr 127.0.0.0/8 accept
+              oifname "lo" ip6 daddr ::1 accept
+              oifname "lab0" ip daddr 192.0.2.1 accept
+              counter name denied drop
+            }
+          }
+          NFT
+          sudo ip netns exec "$ns" env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin PARENT_NS="$parent" python3 - <<'PY'
+          import errno,json,os,socket,subprocess
+          def run(*a):
+              return json.loads(subprocess.check_output(a,text=True))
+          def mark(k,v):
+              print("TR02_"+k+" "+json.dumps(v,sort_keys=True,separators=(",",":")),flush=True)
+          assert os.readlink("/proc/self/ns/net")!=os.environ["PARENT_NS"]
+          links=run("ip","-j","link","show")
+          assert {x["ifname"] for x in links}=={"lo","lab0"}
+          assert all("UP" in x["flags"] for x in links)
+          r4=run("ip","-j","-4","route","show","table","all")
+          r6=run("ip","-j","-6","route","show","table","all")
+          assert all(x.get("dev") in {"lo","lab0"} and x.get("dst")!="default" and not x.get("gateway") for x in r4+r6)
+          assert not any("proxy" in k.lower() for k in os.environ)
+          mark("NAMESPACE",{"distinct":True,"links":["lab0","lo"],"routeCounts":[len(r4),len(r6)],"defaultRoute":False,"gateway":False,"proxyEnv":False})
+          with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as server:
+              server.settimeout(2)
+              server.bind(("127.0.0.1",0));server.listen(1)
+              with socket.create_connection(server.getsockname(),timeout=2) as client:
+                  with server.accept()[0] as peer:
+                      peer.settimeout(2);client.sendall(b"tr02-tcp")
+                      assert peer.recv(64)==b"tr02-tcp"
+                      peer.sendall(b"ack");assert client.recv(64)==b"ack"
+          with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as receiver, socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sender:
+              receiver.settimeout(2);receiver.bind(("127.0.0.1",0))
+              sender.sendto(b"tr02-udp",receiver.getsockname())
+              assert receiver.recvfrom(64)[0]==b"tr02-udp"
+          mark("LOOPBACK",{"tcp":True,"udp":True})
+          for family,target in [(socket.AF_INET,("198.51.100.1",9)),(socket.AF_INET6,("2001:db8::1",9,0,0))]:
+              with socket.socket(family,socket.SOCK_DGRAM) as s:
+                  s.settimeout(2)
+                  try:
+                      s.connect(target)
+                  except OSError as e:
+                      assert e.errno in {errno.ENETUNREACH,errno.EHOSTUNREACH,errno.EACCES,errno.EPERM,errno.EADDRNOTAVAIL},e
+                      mark("RESERVED_DENY",{"family":4 if family==socket.AF_INET else 6,"errno":e.errno})
+                  else: raise AssertionError("reserved address has route")
+          rules=run("/usr/sbin/nft","-j","list","table","inet","rp_lab")["nftables"]
+          chain=[x["chain"] for x in rules if "chain" in x]
+          assert len(chain)==1 and chain[0]["hook"]=="output" and chain[0]["policy"]=="drop"
+          counter=[x["counter"] for x in rules if "counter" in x]
+          assert len(counter)==1 and counter[0]["name"]=="denied"
+          mark("FILTER",{"outputDefaultDrop":True,"deniedPackets":counter[0]["packets"],"deniedBytes":counter[0]["bytes"],"outsideRoute":False})
+          mark("PREFLIGHT",{"status":"PASS","sdkImport":False,"browser":False,"publicProbe":False})
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_PREFLIGHT_PASS
