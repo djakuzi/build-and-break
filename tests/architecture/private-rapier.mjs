@@ -125,6 +125,7 @@ function inspectPublicSeam(root, issue) {
     'createPhysicsWorld',
     'createPhysicsGeometryWorld',
     'createPhysicsSimulationWorld',
+    'createPhysicsPassiveJointWorld',
     'restorePhysicsWorld',
   ];
   const types = [
@@ -162,6 +163,16 @@ function inspectPublicSeam(root, issue) {
     'iSimulationManifoldObservation',
     'iSimulationStepObservation',
     'iPhysicsSimulationWorld',
+    'iPassiveJointConfig',
+    'iPassiveBodyRef',
+    'iPassiveColliderRef',
+    'iPassiveJointRef',
+    'iPassiveBodyDescriptor',
+    'iPassiveJointDescriptor',
+    'iPassiveBodyState',
+    'iPassiveJointState',
+    'iPassiveStepObservation',
+    'iPhysicsPassiveJointWorld',
   ];
   const paths = [
     publicPhysicsConsumer,
@@ -203,6 +214,7 @@ function inspectPublicSeam(root, issue) {
       'createOwnedWorld',
       'createOwnedGeometryWorld',
       'createOwnedSimulationWorld',
+      'createOwnedPassiveJointWorld',
       'getRuntimeStatus',
       'prepareRuntime',
       'restoreOwnedWorld',
@@ -213,6 +225,8 @@ function inspectPublicSeam(root, issue) {
       'iPhysicsRestoredWorld',
       'iPhysicsGeometryWorld',
       'iPhysicsSimulationWorld',
+      'iPassiveJointConfig',
+      'iPhysicsPassiveJointWorld',
       'iSimulationConfig',
       'iPhysicsSnapshot',
       'iPhysicsWorld',
@@ -227,6 +241,7 @@ function inspectPublicSeam(root, issue) {
     createPhysicsWorld: 'iPhysicsWorld',
     createPhysicsGeometryWorld: 'iPhysicsGeometryWorld',
     createPhysicsSimulationWorld: 'iPhysicsSimulationWorld',
+    createPhysicsPassiveJointWorld: 'iPhysicsPassiveJointWorld',
     restorePhysicsWorld: 'iPhysicsRestoredWorld',
   };
   const exported = [];
