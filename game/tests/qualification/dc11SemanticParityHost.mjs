@@ -268,7 +268,9 @@ try {
   );
   writeFileSync(
     join(scratch, 'browser.mjs'),
-    "import {run} from './" + suite + "';run().then(result=>{window.result=result},error=>{window.failure=String(error)});",
+    "import {run} from './" +
+      suite +
+      "';run().then(result=>{window.result=result},error=>{window.failure=String(error)});",
   );
   await build({
     root: scratch,
