@@ -323,10 +323,20 @@ export function interruptSharedRun(
     if (!recoveryPositive(request) || !nextReason) return rejected('invalidInput');
     if (request !== generation) return rejected('stale');
     if (busy) {
-      if (terminal(nextReason)) endLatched = true;
+      if (terminal(nextReason) && !endLatched) {
+        endLatched = true;
+        if (!terminal(reason)) reason = nextReason;
+      }
       return rejected('busy');
     }
     if (status !== 'active') {
+      if (terminal(nextReason) && status === 'stopping') {
+        // Preserve the first terminal intent until the existing owner call settles.
+        if (endLatched) return Object.freeze({ kind: 'unchanged' });
+        endLatched = true;
+        if (!terminal(reason)) reason = nextReason;
+        return result();
+      }
       if (terminal(nextReason) && status === 'interrupted') {
         reason = nextReason;
         end();

@@ -152,6 +152,32 @@ export function run() {
       ['stop', 1],
     ]);
     f.assertNoSteps();
+
+    // A terminal request arriving between a latched stop and settlement must
+    // not reopen recovery, repeat stop, or read safety before idle evidence.
+    const delayed = interruptFixture();
+    delayed.env.stopHook = () => ({ kind: 'latched' });
+    equal(ok(delayed.stop()).status, 'stopping');
+    const before = delayed.calls.slice();
+    const latched = ok(delayed.controller.requestStop(2, 'explicitEnd'));
+    equal(latched.status, 'stopping');
+    equal(latched.reason, 'explicitEnd');
+    equal(latched.decision, null);
+    equal(delayed.controller.requestStop(2, 'terminalResult'), unchanged);
+    equal(delayed.controller.requestStop(1, 'terminalResult'), denied('stale'));
+    equal(delayed.calls, before);
+    delayed.env.settlementHook = () => ({
+      kind: 'stopped',
+      generation: 2,
+      boundary: known(),
+    });
+    const final = ok(delayed.controller.observeSettlement(2));
+    equal(final.status, 'ending');
+    equal(final.reason, 'explicitEnd');
+    equal(final.decision, 'end');
+    equal(delayed.calls, [...before, ['settlement']]);
+    equal(delayed.controller.assess(2), denied('wrongPhase'));
+    delayed.assertNoSteps();
   });
   test('R009', 'First route fence fault still fences other', () => {
     const f = interruptFixture();
