@@ -2359,3 +2359,255 @@ function passiveReadJoint(
     relativeAnchorRateMetersPerSecond,
   });
 }
+
+// PH04 private registry. The owning world must wrap integrity operations in a
+// terminal-fault boundary. No native object or map is returned to public callers.
+interface iPassiveBodyEntry {
+  readonly native: RAPIER.RigidBody;
+  readonly handle: number;
+  readonly descriptor: iPassiveBodyDescriptor;
+  readonly collider: iPassiveColliderRef | null;
+}
+
+interface iPassiveColliderEntry {
+  readonly native: RAPIER.Collider;
+  readonly handle: number;
+  readonly body: iPassiveBodyRef;
+}
+
+interface iPassiveJointEntry {
+  readonly native: tPassiveNativeJoint;
+  readonly handle: number;
+  readonly descriptor: iPassiveJointDescriptor;
+}
+
+function passiveVerifyMembership<T>(expected: ReadonlyMap<number, T>, actual: readonly number[]): void {
+  if (
+    actual.length !== expected.size ||
+    new Set(actual).size !== actual.length ||
+    actual.some((handle) => !Number.isFinite(handle) || !expected.has(handle))
+  )
+    throw Error('Native passive enumeration mismatch');
+}
+
+function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJointConfig) {
+  const bodies = new Map<iPassiveBodyRef, iPassiveBodyEntry>();
+  const colliders = new Map<iPassiveColliderRef, iPassiveColliderEntry>();
+  const joints = new Map<iPassiveJointRef, iPassiveJointEntry>();
+  const bodyHandles = new Map<number, iPassiveBodyRef>();
+  const colliderHandles = new Map<number, iPassiveColliderRef>();
+  const jointHandles = new Map<number, iPassiveJointRef>();
+
+  function bodyEntry(ref: iPassiveBodyRef): iPassiveBodyEntry {
+    const entry = bodies.get(ref);
+    if (!entry) throw Error('Invalid passive body reference');
+    return entry;
+  }
+
+  function jointEntry(ref: iPassiveJointRef): iPassiveJointEntry {
+    const entry = joints.get(ref);
+    if (!entry) throw Error('Invalid passive joint reference');
+    return entry;
+  }
+
+  function counts() {
+    return Object.freeze({ bodies: bodies.size, colliders: colliders.size, joints: joints.size });
+  }
+
+  function hasPair(a: iPassiveBodyRef, b: iPassiveBodyRef): boolean {
+    for (const { descriptor } of joints.values()) {
+      if (
+        (descriptor.bodyA === a && descriptor.bodyB === b) ||
+        (descriptor.bodyA === b && descriptor.bodyB === a)
+      )
+        return true;
+    }
+    return false;
+  }
+
+  function readBody(entry: iPassiveBodyEntry): iPassiveBodyState {
+    return passiveReadBody(entry.native, entry.descriptor.kind);
+  }
+
+  function readJoint(entry: iPassiveJointEntry): iPassiveJointState {
+    const a = bodyEntry(entry.descriptor.bodyA);
+    const b = bodyEntry(entry.descriptor.bodyB);
+    return passiveReadJoint(entry.native, entry.descriptor, a.native, b.native, readBody(a), readBody(b));
+  }
+
+  function verify(): void {
+    passiveVerifyConfig(passiveWorld, config);
+    if (
+      passiveWorld.bodies.len() !== bodies.size ||
+      passiveWorld.colliders.len() !== colliders.size ||
+      passiveWorld.impulseJoints.len() !== joints.size ||
+      passiveWorld.multibodyJoints.len() !== 0 ||
+      bodyHandles.size !== bodies.size ||
+      colliderHandles.size !== colliders.size ||
+      jointHandles.size !== joints.size ||
+      bodies.size > 32 ||
+      colliders.size > 32 ||
+      joints.size > 32
+    )
+      throw Error('Native passive registry count mismatch');
+    const actualBodies: number[] = [];
+    const actualColliders: number[] = [];
+    const actualJoints: number[] = [];
+    passiveWorld.bodies.forEach((item) => { actualBodies.push(item.handle); });
+    passiveWorld.colliders.forEach((item) => { actualColliders.push(item.handle); });
+    passiveWorld.impulseJoints.forEach((item) => { actualJoints.push(item.handle); });
+    passiveVerifyMembership(bodyHandles, actualBodies);
+    passiveVerifyMembership(colliderHandles, actualColliders);
+    passiveVerifyMembership(jointHandles, actualJoints);
+    for (const [ref, entry] of bodies) {
+      const dynamic = entry.descriptor.kind === 'dynamic';
+      if (
+        bodyHandles.get(entry.handle) !== ref ||
+        entry.native.handle !== entry.handle ||
+        !entry.native.isValid() ||
+        (dynamic
+          ? entry.collider === null || colliders.get(entry.collider)?.body !== ref
+          : entry.collider !== null)
+      )
+        throw Error('Native passive body association mismatch');
+      readBody(entry);
+    }
+    for (const [ref, entry] of colliders) {
+      const owner = bodies.get(entry.body);
+      if (
+        !owner ||
+        owner.collider !== ref ||
+        owner.descriptor.kind !== 'dynamic' ||
+        colliderHandles.get(entry.handle) !== ref ||
+        entry.native.handle !== entry.handle ||
+        !entry.native.isValid() ||
+        entry.native.parent()?.handle !== owner.handle ||
+        entry.native.isSensor()
+      )
+        throw Error('Native passive collider association mismatch');
+    }
+    const pairs = new Map<iPassiveBodyRef, Set<iPassiveBodyRef>>();
+    for (const [ref, entry] of joints) {
+      const { bodyA, bodyB } = entry.descriptor;
+      if (
+        jointHandles.get(entry.handle) !== ref ||
+        entry.native.handle !== entry.handle ||
+        !entry.native.isValid() ||
+        bodyA === bodyB ||
+        (bodyEntry(bodyA).descriptor.kind === 'fixed' && bodyEntry(bodyB).descriptor.kind === 'fixed') ||
+        pairs.get(bodyA)?.has(bodyB) ||
+        pairs.get(bodyB)?.has(bodyA)
+      )
+        throw Error('Native passive joint association mismatch');
+      let neighbors = pairs.get(bodyA);
+      if (!neighbors) {
+        neighbors = new Set<iPassiveBodyRef>();
+        pairs.set(bodyA, neighbors);
+      }
+      neighbors.add(bodyB);
+      readJoint(entry);
+    }
+  }
+
+  function addBody(
+    descriptor: iPassiveBodyDescriptor,
+    body: RAPIER.RigidBody,
+    collider: RAPIER.Collider | null,
+  ): { readonly body: iPassiveBodyRef; readonly collider: iPassiveColliderRef | null } {
+    const bodyHandle = body.handle;
+    if (
+      !Number.isFinite(bodyHandle) ||
+      bodyHandles.has(bodyHandle) ||
+      (descriptor.kind === 'dynamic') !== (collider !== null)
+    )
+      throw Error('Native passive body registration mismatch');
+    const ref: iPassiveBodyRef = Object.freeze({ kind: 'passive-body' });
+    let colliderRef: iPassiveColliderRef | null = null;
+    if (collider !== null) {
+      const colliderHandle = collider.handle;
+      if (!Number.isFinite(colliderHandle) || colliderHandles.has(colliderHandle))
+        throw Error('Native passive collider registration mismatch');
+      colliderRef = Object.freeze({ kind: 'passive-collider' });
+      colliders.set(colliderRef, { native: collider, handle: colliderHandle, body: ref });
+      colliderHandles.set(colliderHandle, colliderRef);
+    }
+    const entry = { native: body, handle: bodyHandle, descriptor, collider: colliderRef };
+    bodies.set(ref, entry);
+    bodyHandles.set(bodyHandle, ref);
+    verify();
+    const observed = readBody(entry);
+    if (
+      simulationNorm(passiveSubtract(observed.pose.position, descriptor.pose.position)) > 1e-6 ||
+      passiveQuaternionChord(observed.pose.rotation, descriptor.pose.rotation) > 0.00049 ||
+      simulationNorm(passiveSubtract(observed.linearVelocityMetersPerSecond, descriptor.linearVelocityMetersPerSecond)) > 1e-7 ||
+      simulationNorm(passiveSubtract(observed.angularVelocityRadiansPerSecond, descriptor.angularVelocityRadiansPerSecond)) > 1e-7
+    )
+      throw Error('Native passive initial body mismatch');
+    return Object.freeze({ body: ref, collider: colliderRef });
+  }
+
+  function addJoint(descriptor: iPassiveJointDescriptor, nativeJoint: tPassiveNativeJoint): iPassiveJointRef {
+    const jointHandle = nativeJoint.handle;
+    if (
+      !Number.isFinite(jointHandle) ||
+      jointHandles.has(jointHandle) ||
+      hasPair(descriptor.bodyA, descriptor.bodyB)
+    )
+      throw Error('Native passive joint registration mismatch');
+    const ref: iPassiveJointRef = Object.freeze({ kind: 'passive-joint' });
+    const entry = { native: nativeJoint, handle: jointHandle, descriptor };
+    joints.set(ref, entry);
+    jointHandles.set(jointHandle, ref);
+    verify();
+    const observed = readJoint(entry);
+    if (!passiveFrameCompatible(observed.worldFromJointA, observed.worldFromJointB))
+      throw Error('Native passive initial frame mismatch');
+    return ref;
+  }
+
+  function retireJoint(ref: iPassiveJointRef, entry: iPassiveJointEntry): void {
+    if (entry.native.isValid()) throw Error('Native passive joint retirement mismatch');
+    joints.delete(ref);
+    jointHandles.delete(entry.handle);
+  }
+
+  function removeJoint(ref: iPassiveJointRef): void {
+    const entry = jointEntry(ref);
+    verify();
+    passiveWorld.removeImpulseJoint(entry.native, true);
+    retireJoint(ref, entry);
+    verify();
+  }
+
+  function removeBody(ref: iPassiveBodyRef): void {
+    const entry = bodyEntry(ref);
+    verify();
+    const incident = [...joints].filter(([, j]) => j.descriptor.bodyA === ref || j.descriptor.bodyB === ref);
+    const owned = [...colliders].filter(([, c]) => c.body === ref);
+    passiveWorld.removeRigidBody(entry.native);
+    if (entry.native.isValid()) throw Error('Native passive body retirement mismatch');
+    for (const [jointRef, joint] of incident) retireJoint(jointRef, joint);
+    for (const [colliderRef, collider] of owned) {
+      if (collider.native.isValid()) throw Error('Native passive collider retirement mismatch');
+      colliders.delete(colliderRef);
+      colliderHandles.delete(collider.handle);
+    }
+    bodies.delete(ref);
+    bodyHandles.delete(entry.handle);
+    verify();
+  }
+
+  function clear(): void {
+    joints.clear();
+    colliders.clear();
+    bodies.clear();
+    jointHandles.clear();
+    colliderHandles.clear();
+    bodyHandles.clear();
+  }
+
+  return {
+    bodyEntry, jointEntry, counts, hasPair, readBody, readJoint, verify,
+    addBody, addJoint, removeJoint, removeBody, clear,
+  };
+}
