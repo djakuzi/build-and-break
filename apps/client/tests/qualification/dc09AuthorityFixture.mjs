@@ -3,6 +3,8 @@
 import { createInputLeaseController } from '../../src/match/authority/input/createInputLeaseController.ts';
 import { createCommandScheduler } from '../../src/match/authority/commands/scheduleCommandBatch.ts';
 
+import { createCommandLedger } from '../../src/match/authority/commands/createCommandLedger.ts';
+
 export const MAX = 9007199254740991;
 export function check(condition, message = 'assertion failed') {
   if (!condition) throw new Error(message);
@@ -180,4 +182,118 @@ export function schedulerFixture(participants = [1, 2]) {
   function end(id = 1) { equal(scheduler.endPump(id), ok('ended')); }
   function queued(seat = 0) { return scheduler.snapshot().seats[seat].queued; }
   return { scheduler, env, dispatches, retired, accepted, stage, begin, batch, end, queued };
+}
+
+ 
+// Discrete custody oracle. These controlled owner facts are independent of
+// the subject ledger. No status call invokes Game or a real wire codec.
+export const evidence = (fact) => ({ kind: 'ok', effect: 'evidence', fact });
+export const queuedFact = () => ({ kind: 'externalQueued' });
+export const acceptedFact = (earliestEligibleTick = 1) => ({ kind: 'gameAccepted', earliestEligibleTick });
+export const terminalFact = (completedTick = 1, publicationEpoch = 1, outcome = 'applied') =>
+  ({ kind: 'committedOutcome', publicationEpoch, completedTick, outcome });
+export const unknownFact = () => ({ kind: 'authorityOutcomeUnknown' });
+export const retiredFact = () => ({ kind: 'retiredOutcomeUnavailable' });
+export const notRecordedFact = () => ({ kind: 'notRecordedAtObservation' });
+export const externalDenied = (reason) => ({ kind: 'externalRejected', reason });
+
+export function ledgerScope(participantId = 1, run = 1) {
+  return { runId: ref(run), participantId, streamRef: ref(50) };
+}
+export function ledgerAddress(ordinal, s = ledgerScope(), generation = 1, nonce = ordinal) {
+  return { scope: { ...s }, routeGeneration: generation,
+    ref: { operationOrdinal: ordinal, requestId: ref(nonce) } };
+}
+export function ledgerOffer(ordinal, s = ledgerScope(), at = 1000, payload = 'part21',
+  generation = 1, context = ref(2)) {
+  return { ...ledgerAddress(ordinal, s, generation), actionContextRef: context,
+    semantic: { kind: 'remove', payload }, receipt: clock(at) };
+}
+export function ledgerFixture(scopes = [ledgerScope()]) {
+  const env = {
+    now: 1000, generation: 1, eligible: true, mode: 'accepted', nextCorrelation: 1,
+    boundary: { incarnation: ref(3), timeline: 1, completedTick: 0, publicationEpoch: 1 },
+    submitHook: null, routeHook: null, commitHook: null, verify: true,
+  };
+  const routes = scopes.map((s) => ({ scope: { ...s }, generation: 1,
+    actionContextRef: ref(2), active: true, continuous: true, ownerDeadline: null }));
+  const calls = [];
+  const reads = [];
+  const commits = new Map();
+  const ledger = createCommandLedger({ clockGeneration: 1, scopes }, {
+    readClock() { reads.push(['clock']); return clock(env.now, env.generation); },
+    readRoute(s) {
+      reads.push(['route', s.participantId]);
+      const route = routes.find((r) => r.scope.participantId === s.participantId);
+      if (!route) return undefined;
+      const copy = { ...route, scope: { ...route.scope } };
+      return env.routeHook ? env.routeHook(copy) : copy;
+    },
+    readBoundary(actor) { reads.push(['boundary', actor]); return { ...env.boundary }; },
+    eligible(actor, semantic) { reads.push(['eligible', actor, semantic.kind]); return env.eligible; },
+    submit(actor, semantic) {
+      calls.push([actor, semantic]);
+      env.submitHook?.(actor, semantic);
+      if (env.mode === 'throw') throw new Error('injected unknown submission');
+      if (env.mode === 'malformed') return { kind: 'accepted' };
+      if (env.mode === 'rejected') return { kind: 'rejected' };
+      return { kind: 'accepted', correlationId: env.nextCorrelation++,
+        earliestEligibleTick: env.boundary.completedTick + 1 };
+    },
+    readCommit(actor, mapping) {
+      reads.push(['commit', actor, mapping.correlationId]);
+      const fact = commits.get(actor + ':' + mapping.correlationId);
+      return env.commitHook ? env.commitHook(fact) : fact;
+    },
+    verifyObserved(s, commandRef, fact) {
+      reads.push(['verify', s.participantId, commandRef.operationOrdinal, fact.kind]);
+      return env.verify;
+    },
+  });
+  const primary = scopes[0];
+  const address = (ordinal, generation = 1, nonce = ordinal) => ledgerAddress(ordinal, primary, generation, nonce);
+  const offer = (ordinal, at = 1000, payload = 'part21', generation = 1, context = ref(2)) =>
+    ledgerOffer(ordinal, primary, at, payload, generation, context);
+  const state = (index = 0) => ledger.snapshot().scopes[index];
+  function reserve(ordinal, at = 1000, payload = 'part21') {
+    equal(ledger.reserve(offer(ordinal, at, payload)), evidence(queuedFact()));
+  }
+  function dispatch(ordinal, tick = 1) {
+    equal(ledger.dispatch(address(ordinal)), evidence(acceptedFact(tick)));
+  }
+  function submit(ordinal, at = 1000, tick = 1) { reserve(ordinal, at); dispatch(ordinal, tick); }
+  function ownerCommit(correlationId, completedTick = 1, publicationEpoch = 1,
+    outcome = 'applied', actor = 1) {
+    // The test states the actual fixture event; no inference from subject state.
+    env.boundary = { incarnation: ref(3), timeline: 1, completedTick, publicationEpoch };
+    commits.set(actor + ':' + correlationId, { participantId: actor, incarnation: ref(3),
+      timeline: 1, correlationId, semanticKind: 'remove', publicationEpoch, completedTick, outcome });
+  }
+  function capture(ordinal, tick = 1, epoch = 1, outcome = 'applied') {
+    equal(ledger.captureCommitted(primary, address(ordinal).ref), evidence(terminalFact(tick, epoch, outcome)));
+  }
+  function observe(ordinal, at = 1000) {
+    equal(ledger.beginObservation(address(ordinal), clock(at)), ok('started'));
+  }
+  return { ledger, env, routes, calls, reads, commits, primary, address, offer, state,
+    reserve, dispatch, submit, ownerCommit, capture, observe };
+}
+
+// Independent literal accounting envelope for this frozen fixture shape.
+// The worst-case terminal plus observer metadata is reserved before submission.
+// The 64-byte margin belongs to the documented conservative local policy,
+// not to the wire schema or actual heap size.
+export function reservedTerminalBytes(payloadLength) {
+  const fact = terminalFact(MAX, MAX, 'executionRejected');
+  const envelope = {
+    ref: { operationOrdinal: 1, requestId: ref(1) },
+    actionContextRef: ref(2), semantic: { kind: 'remove', payload: 'x'.repeat(payloadLength) },
+    receiptAt: 1000, originGeneration: 1, fact, custody: 'terminal',
+    mapping: { incarnation: 'AAAAAAAAAAAAAAAAAAAAAA', timeline: MAX,
+      correlationId: MAX, earliestEligibleTick: MAX },
+    terminalAt: MAX,
+    observation: { fact, unknown: false, firstOfferAt: MAX, deadline: MAX,
+      routeGeneration: MAX, attempts: 3, lastAttemptAt: MAX, terminalReactions: 1 },
+  };
+  return JSON.stringify(envelope).length + 64;
 }
