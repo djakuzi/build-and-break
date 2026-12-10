@@ -238,15 +238,10 @@ export function runSemanticSchedule(f) {
   f.assertScoped(one, [
     {
       completedTick: 1,
-      facts: [
-        scopedOutcome(1, 'setHeldLevel'),
-        scopedOutcome(2, 'neutralizeHeld'),
-      ],
+      facts: [scopedOutcome(1, 'setHeldLevel'), scopedOutcome(2, 'neutralizeHeld')],
     },
   ]);
-  f.assertScoped(two, [
-    { completedTick: 1, facts: [scopedOutcome(1, 'setHeldLevel')] },
-  ]);
+  f.assertScoped(two, [{ completedTick: 1, facts: [scopedOutcome(1, 'setHeldLevel')] }]);
   return freeze({
     root: pendingRoot(f),
     owner: ownerState(f),
