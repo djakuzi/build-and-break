@@ -73,3 +73,24 @@ At exact baseline 017a647a7964ad77b589b6c04957cc3269b355ac, read PH01/02/03 publ
 Actual string-count experiment on baseline generated JS blob 306399c17c8888a6f0a3868daa04032a023195da, comparing original text to original plus a synthetic string containing function passiveExample(world,native) { const handle = native.handle; world.step(); world.free(); }. The appended string was never written to a file, compiled or executed. This demonstrates anchor collisions, not a candidate regression result or evidence of any physical effect.
 
 Proposed review disposition: preserve existing legacy function bodies and exact test anchors; separate passive resource/registry identifiers for semantic clarity and independently scoped fault instrumentation. Do not select cosmetic code spelling merely to bypass a test or redefine its oracle; verify exact anchor cardinalities and full retained gates against compiler output. If a necessary implementation genuinely requires modifying legacy instrumentation scope, stop and request a separately reviewed path/fixture amendment with equivalent independent controls, never silently change tests. PH01–03 public runners each require four public declaration files, no native/private leakage, exact wrong-ref/profile and hidden-import diagnostic codes; preserve those requirements and original runners. No claim that all 73 enumerated architecture/Engine/Foundation/selected Game test files were read; this was targeted anchor review. New C2 remains BLOCKED/NOT_RUN; no material approval or source mutation.
+
+## 7. Derived main-matrix denominators (static arithmetic only)
+
+From exact historical specification section 5 and the reviewed pre-step AB/BC/B reconstruction fixture: enumerate N=1/2/4 × revolute/prismatic × supported/free × sign +/-; 24 unique scenario identities, eight at each N. Each scenario creates A,B,C,D, then replacement B; creates AB,BC, replacement AB, then reconstructed AB,BC; removes AB once, B once, cascading two incident joints and B collider. Supported A is fixed/colliderless, free A dynamic. The proposed public fixture authors initial rates through descriptors, not historical post-creation setters.
+
+| Planned main-matrix metric | Per runtime | Node + Chromium if both execute |
+| --- | ---: | ---: |
+| Worlds | 24 | 48 |
+| Explicit steps N=1 / 2 / 4 | 240 / 480 / 960 | 480 / 960 / 1920 |
+| Explicit steps total | 1680 | 3360 |
+| Body / collider / joint creations | 120 / 108 / 120 | 240 / 216 / 240 |
+| Explicit joint / body removals | 24 / 24 | 48 / 48 |
+| Cascaded joint / collider removals | 48 / 24 | 96 / 48 |
+| Live body / collider / joint entries before final disposals, summed across worlds | 96 / 84 / 48 | 192 / 168 / 96 |
+| Minimum post-step observations: step / two joints / four bodies | 1680 / 3360 / 6720 | 3360 / 6720 / 13440 |
+
+Actual static JS enumeration verified unique scenario IDs and balances: 120-24=96 bodies, 108-24=84 colliders, 120-24-48=48 joints. These are expected logical operation/read counts for the selected main fixture only, not named assertion counts, allocation-attempt counts, native setter/getter counters, measured solver results or proof of leak-free disposal. Extra pre-step reads, negative/fault cases, independent native predecessor regressions and supplemental limit scenarios excluded.
+
+Capacity combinatorics: labels 0..31, star pairs (0,1)..(0,31) plus (1,2) give 32 distinct unordered non-self pairs. Pair (1,3) is a distinct 33rd candidate. Actual static enumeration confirmed all endpoints within range and unique pairs. The capacity fixture requires compatible admitted body/joint descriptors, before-step only; the graph count alone does not establish native admission or motion. No capacity thresholds changed. Body and collider capacity failures must distinguish applicable reachable conditions; with one collider per dynamic body and max32 bodies, an independent collider-only overflow with body capacity still available is not reachable under this proposed profile. Do not invent a successful standalone collider allocation API or mislabel the combined 33rd dynamic-body rejection. Preserve the joint-only overflow control separately.
+
+The existing six negative groups and F01–F10 plus supplemental disposal-attempt/completed-release controls are retained. No exact native injection anchors or final per-case test denominators claimed before candidate source exists. No extra contract, fixture implementation, approval, test execution or independent reviewer claim. This arithmetic section does not alter the previous READY boundary. All new runtime evidence remains NOT_RUN.
