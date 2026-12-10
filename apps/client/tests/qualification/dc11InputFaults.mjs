@@ -1,4 +1,4 @@
-// DC11.5E1 — first frozen Match oracle family M001–M032.
+// DC11.5E1–E2 — frozen Match oracle families M001–M056.
 // Conditional route fixture and actual private Match/codec methods only.
 // Remaining frozen cases are added in separate packets before qualification.
 import {
@@ -17,6 +17,14 @@ import {
   ok,
   routeEnvelope,
   routeFixture,
+  leaseFixture,
+  boundary,
+  release,
+  denied,
+  retiredFact,
+  reservedTerminalBytes,
+  capacityFixture,
+  capacityRequest,
 } from './dc11InputFaultsFixture.mjs';
 import { decodeFrame } from '../../src/match/protocol/codec/decodeFrame.ts';
 import { encodeFrame } from '../../src/match/protocol/codec/encodeFrame.ts';
@@ -415,8 +423,345 @@ scenario('M032', 'Actual input reservations remain disabled', () => {
   }
 });
 
+// DC11.5E2 — exact private owner markers and independent mandatory evidence.
+const leaseMarkers = (f, index = 0) => {
+  const slot = f.slot(index);
+  return [slot.receivedRevision, slot.admittedRevision, slot.committed];
+};
+const marker = (revision, correlationId, tick, continuationRevision, outcome = 'applied') => ({
+  revision, correlationId, boundary: boundary(tick, continuationRevision), outcome,
+});
+function commitFact(f, correlationId, tick, revision, patch = {}) {
+  const fact = {
+    binding: semanticBinding(f.primary),
+    boundary: boundary(tick, revision),
+    correlationId,
+    outcome: 'applied',
+    ...patch,
+  };
+  f.commits.set(f.primary.participantId + ':' + correlationId, fact);
+}
+function activeLease(owners) {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  f.commit(1, 'drive', 1, 2);
+  return f;
+}
+
+scenario('M033', 'Grant revision zero not commit', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(leaseMarkers(f), [0, 0, null]);
+  equal([f.slot().phase, f.slot().deadline, f.slot().possibleActive], ['offeredNeutral', null, false]);
+  equal(f.slot().pending, []);
+  equal(f.calls, []);
+});
+scenario('M034', 'First revision must be one', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(2, 1000), denied('stale'));
+  equal(leaseMarkers(f), [0, 0, null]);
+  equal(f.calls, []);
+  equal(f.send(1, 1000), ok('accepted'));
+  equal(leaseMarkers(f), [1, 1, null]);
+});
+scenario('M035', 'Later revision gap not cumulative', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  f.env.now = 1050;
+  equal(f.send(4, 1050, 'brake'), ok('accepted'));
+  equal(f.slot().pending.map((e) => [e.revision, e.correlationId]), [[1, 1], [4, 2]]);
+  equal(leaseMarkers(f), [4, 4, null]);
+  equal(f.send(3, 1050), denied('stale'));
+  equal(f.send(2, 1050), denied('stale'));
+  f.commit(1, 'drive', 1, 3);
+  equal(leaseMarkers(f), [4, 4, marker(1, 1, 1, 3)]);
+  f.commit(2, 'brake', 1, 3);
+  equal(leaseMarkers(f), [4, 4, marker(4, 2, 1, 3)]);
+  equal(f.calls.length, 2);
+});
+scenario('M036', 'Stale received marker not admitted', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  f.env.now = 1100;
+  equal(f.send(1, 1000), denied('stale'));
+  equal(leaseMarkers(f), [1, 0, null]);
+  equal(f.slot().pending, []);
+  equal(f.slot().deadline, null);
+  equal(f.calls, []);
+  equal(f.send(1, 1100), denied('stale'));
+  equal(f.send(2, 1100), ok('accepted'));
+  equal(leaseMarkers(f), [2, 2, null]);
+});
+scenario('M037', 'Accepted marker not committed', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  equal(leaseMarkers(f), [1, 1, null]);
+  equal(f.slot().pending.map((e) => [e.revision, e.correlationId, e.earliestEligibleTick]), [[1, 1, 1]]);
+  equal(f.controller.observeCommitted(f.primary, 1), { kind: 'held', reason: 'safety' });
+  equal(leaseMarkers(f), [1, 1, null]);
+  equal(f.env.boundary.completedTick, 0);
+});
+scenario('M038', 'Exact FIFO head commit required', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  equal(f.send(2, 1000, 'brake'), ok('accepted'));
+  f.env.boundary = boundary(1, 3);
+  commitFact(f, 2, 1, 3);
+  const before = f.slot();
+  equal(f.controller.observeCommitted(f.primary, 2), denied('stale'));
+  equal(f.slot(), before);
+  f.commit(1, 'drive', 1, 3);
+  equal(f.slot().pending.map((e) => e.revision), [2]);
+  f.commit(2, 'brake', 1, 3);
+  equal(leaseMarkers(f), [2, 2, marker(2, 2, 1, 3)]);
+});
+scenario('M039', 'Wrong correlation no commit', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  f.env.boundary = boundary(1, 2);
+  commitFact(f, 1, 1, 2, { correlationId: 99 });
+  const before = f.slot();
+  equal(f.controller.observeCommitted(f.primary, 99), denied('stale'));
+  equal(f.controller.observeCommitted(f.primary, 1), { kind: 'held', reason: 'safety' });
+  equal(f.slot(), before);
+  f.commit(1, 'drive', 1, 2);
+  equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
+});
+scenario('M040', 'Wrong binding no commit', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  f.env.boundary = boundary(1, 2);
+  for (const patch of [{ participantId: 2 }, { targetId: 99 }, { bindingRevision: 3 }]) {
+    commitFact(f, 1, 1, 2, { binding: { ...semanticBinding(f.primary), ...patch } });
+    equal(f.controller.observeCommitted(f.primary, 1), { kind: 'held', reason: 'safety' });
+    equal(leaseMarkers(f), [1, 1, null]);
+    equal(f.slot().pending.length, 1);
+  }
+  f.commit(1, 'drive', 1, 2);
+  equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
+});
+scenario('M041', 'Wrong owner boundary no commit', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  f.env.boundary = boundary(1, 2);
+  for (const bad of [
+    { ...boundary(1, 2), incarnation: ref(99) },
+    { ...boundary(1, 2), timeline: 2 },
+    boundary(2, 2),
+    boundary(1, 3),
+  ]) {
+    commitFact(f, 1, 1, 2, { boundary: bad });
+    equal(f.controller.observeCommitted(f.primary, 1), { kind: 'held', reason: 'safety' });
+    equal(leaseMarkers(f), [1, 1, null]);
+    equal(f.slot().pending.length, 1);
+  }
+  f.commit(1, 'drive', 1, 2);
+  equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
+});
+scenario('M042', 'Exact commit original revision', (_route, owners) => {
+  const f = activeLease(owners);
+  f.env.now = 1050;
+  equal(f.send(7, 1050, 'brake'), ok('accepted'));
+  f.commit(2, 'brake', 2, 4);
+  equal(leaseMarkers(f), [7, 7, marker(7, 2, 2, 4)]);
+  check(frozen(f.slot().committed), 'mutable exact marker');
+  equal(f.slot().pending, []);
+});
+scenario('M043', 'Execution rejected not neutral', (_route, owners) => {
+  const f = activeLease(owners);
+  equal(f.controller.release(release(f.primary, ref(100), 2)), ok('accepted'));
+  f.commit(2, 'drive', 2, 4, f.primary, 'executionRejected');
+  equal(leaseMarkers(f), [2, 2, marker(2, 2, 2, 4, 'executionRejected')]);
+  equal([f.slot().phase, f.slot().possibleActive], ['fenced', true]);
+  equal(f.controller.checkExpiry(), { kind: 'held', reason: 'safety' });
+});
+scenario('M044', 'Equivalent refresh no new admission', (_route, owners) => {
+  const f = activeLease(owners);
+  f.env.now = 1050;
+  equal(f.send(2, 1050), ok('renewed'));
+  equal(leaseMarkers(f), [2, 1, marker(1, 1, 1, 2)]);
+  equal(f.slot().deadline, 1300);
+  equal(f.calls.length, 1);
+  equal(f.slot().pending, []);
+});
+scenario('M045', 'Equivalent refresh no new commit', (_route, owners) => {
+  const f = activeLease(owners);
+  const committed = f.slot().committed;
+  for (const [revision, at] of [[4, 1050], [8, 1100]]) {
+    f.env.now = at;
+    equal(f.send(revision, at), ok('renewed'));
+    equal(leaseMarkers(f), [revision, 1, marker(1, 1, 1, 2)]);
+    check(f.slot().committed === committed, 'refresh replaced exact commit');
+  }
+  equal(f.controller.observeCommitted(f.primary, 1), denied('stale'));
+  equal(f.calls.length, 1);
+  equal(f.env.boundary.completedTick, 1);
+});
+scenario('M046', 'Release acceptance not neutral proof', (_route, owners) => {
+  const f = activeLease(owners);
+  equal(f.controller.release(release(f.primary, ref(100), 2)), ok('accepted'));
+  equal(leaseMarkers(f), [2, 2, marker(1, 1, 1, 2)]);
+  equal(f.slot().pending.map((e) => [e.revision, e.correlationId, e.command.kind]), [[2, 2, 'release']]);
+  equal([f.slot().phase, f.slot().possibleActive], ['fenced', true]);
+  equal(f.controller.checkExpiry(), { kind: 'held', reason: 'safety' });
+  f.commit(2, 'coast', 2, 4);
+  equal(leaseMarkers(f), [2, 2, marker(2, 2, 2, 4)]);
+  equal(f.slot().possibleActive, false);
+});
+scenario('M047', 'Revocation fence not neutral proof', (_route, owners) => {
+  const f = activeLease(owners);
+  equal(f.controller.fence(f.primary, 'revoked'), ok('fenced'));
+  equal([f.slot().phase, f.slot().fenceReason, f.slot().possibleActive], ['fenced', 'revoked', true]);
+  equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
+  equal(f.controller.checkExpiry(), { kind: 'held', reason: 'safety' });
+  equal(f.controller.grant(f.primary), { kind: 'held', reason: 'safety' });
+  equal(f.calls.length, 1);
+});
+scenario('M048', 'Old lease cannot reactivate', (_route, owners) => {
+  const f = activeLease(owners);
+  equal(f.controller.release(release(f.primary, ref(100), 2)), ok('accepted'));
+  f.commit(2, 'coast', 2, 4);
+  f.grant(f.primary, ref(101));
+  equal(f.send(3, 1000), denied('stale'));
+  equal(leaseMarkers(f), [0, 0, null]);
+  equal(f.slot().leaseRef, ref(101));
+  equal(f.send(1, 1000, 'drive', f.primary, ref(101)), ok('accepted'));
+  equal(f.slot().pending.map((e) => [e.leaseRef, e.revision, e.correlationId]), [[ref(101), 1, 3]]);
+});
+scenario('M049', 'Missing later observation retains commit', (_route, owners) => {
+  const f = activeLease(owners);
+  const prior = f.slot().committed;
+  f.env.now = 1050;
+  equal(f.send(2, 1050, 'brake'), ok('accepted'));
+  equal(f.controller.observeCommitted(f.primary, 2), { kind: 'held', reason: 'safety' });
+  equal(leaseMarkers(f), [2, 2, marker(1, 1, 1, 2)]);
+  check(f.slot().committed === prior, 'lost known commit');
+  equal(f.slot().pending.map((e) => [e.revision, e.correlationId]), [[2, 2]]);
+});
+scenario('M050', 'Foreign scope marker isolated', (_route, owners) => {
+  const a = scope(1, 1);
+  const b = scope(2, 2);
+  const f = owners.lease([a, b]);
+  f.grant(a, ref(100));
+  f.grant(b, ref(101));
+  equal(f.send(1, 1000), ok('accepted'));
+  const other = f.slot(1);
+  equal(f.controller.observeCommitted(b, 1), denied('stale'));
+  equal(f.controller.observeCommitted({ ...a, bindingRevision: 9 }, 1), denied('unknownScope'));
+  f.commit(1, 'drive', 1, 2);
+  equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
+  equal(f.slot(1), other);
+  equal(leaseMarkers(f, 1), [0, 0, null]);
+});
+scenario('M051', 'Discrete receipt capacity before submit', (_route, owners) => {
+  const f = owners.ledger();
+  const g = owners.ledger();
+  const n = 2048 - reservedTerminalBytes(0);
+  check(n > 0 && n < 2048, 'bad independent terminal size');
+  equal(reservedTerminalBytes(n), 2048);
+  f.reserve(1, 1000, 'x'.repeat(n));
+  f.dispatch(1);
+  equal(f.calls.length, 1);
+  g.reserve(1, 1000, 'x'.repeat(n + 1));
+  const pending = g.state().pending[0];
+  equal(g.ledger.dispatch(g.address(1)), { kind: 'held', reason: 'receiptCapacity' });
+  equal(g.calls, []);
+  equal(g.state().unresolvedRef, g.address(1).ref);
+  check(g.state().pending[0] === pending, 'pre-effect custody replaced');
+  equal(g.state().terminal, []);
+  equal(g.state().fenced, true);
+});
+scenario('M052', 'Discrete unknown admission retains custody', (_route, owners) => {
+  for (const mode of ['throw', 'malformed']) {
+    const f = owners.ledger();
+    f.reserve(1);
+    f.env.mode = mode;
+    equal(f.ledger.dispatch(f.address(1)), { kind: 'held', reason: 'unknownAdmission' });
+    const retained = f.state().pending[0];
+    equal([retained.custody, retained.mapping], ['unknown', null]);
+    equal(f.ledger.status(f.address(1)), evidence(unknownFact()));
+    equal(f.ledger.dispatch(f.address(1)), evidence(unknownFact()));
+    check(f.state().pending[0] === retained, 'unknown custody replaced');
+    equal(f.calls.length, 1);
+  }
+});
+scenario('M053', 'Duplicate status no owner submit', (_route, owners) => {
+  const f = owners.ledger();
+  f.submit(1);
+  f.ownerCommit(1);
+  f.capture(1);
+  equal(f.ledger.mergeObserved(f.address(1), terminalFact()), ok('terminalReaction'));
+  for (let i = 0; i < 3; i++) {
+    equal(f.ledger.status(f.address(1)), evidence(terminalFact()));
+    equal(f.ledger.mergeObserved(f.address(1), terminalFact()), ok('unchanged'));
+  }
+  equal(f.ledger.mergeObserved(f.address(1), unknownFact()), ok('unchanged'));
+  equal(f.state().terminal[0].observation.terminalReactions, 1);
+  equal(f.calls.length, 1);
+});
+scenario('M054', 'Retired detail not retry permission', (_route, owners) => {
+  const f = owners.ledger();
+  f.submit(1);
+  f.ownerCommit(1);
+  f.capture(1);
+  f.env.now = 121000;
+  equal(f.ledger.maintenance(), ok('unchanged'));
+  equal(f.state().terminal, []);
+  equal(f.state().highWater, 1);
+  equal(f.ledger.status(f.address(1)), evidence(retiredFact()));
+  equal(f.ledger.reserve(f.offer(1)), evidence(retiredFact()));
+  equal(f.ledger.dispatch(f.address(1)), evidence(retiredFact()));
+  equal(f.calls.length, 1);
+});
+scenario('M055', 'Accepted custody survives fence', (_route, owners) => {
+  const f = owners.lease();
+  f.grant();
+  equal(f.send(1, 1000), ok('accepted'));
+  const accepted = f.slot().pending[0];
+  equal(f.controller.fence(f.primary, 'interrupted'), ok('fenced'));
+  equal(f.slot().phase, 'fenced');
+  equal(f.slot().possibleActive, true);
+  check(f.slot().pending[0] === accepted, 'accepted custody discarded');
+  equal(f.send(2, 1000), denied('stale'));
+  equal(leaseMarkers(f), [1, 1, null]);
+  f.commit(1, 'drive', 1, 2);
+  equal(leaseMarkers(f), [1, 1, marker(1, 1, 1, 2)]);
+  equal(f.slot().phase, 'fenced');
+  equal(f.calls.length, 1);
+});
+scenario('M056', 'Mandatory evidence distinct from ledger eviction', (_route, owners) => {
+  const f = owners.ledger();
+  const q = capacityFixture();
+  f.submit(1);
+  f.ownerCommit(1);
+  f.capture(1);
+  equal(q.retainCommit(1, { revision: 1, tick: 1, outcome: 'applied' }), { kind: 'retained' });
+  equal(q.reserve(capacityRequest(1, 'committedResult', 1, 512)), { kind: 'reserved', id: 1 });
+  equal(q.prepare(1, 512), { kind: 'prepared', id: 1 });
+  equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
+  equal(q.unresolved(1), { kind: 'unresolved', id: 1 });
+  const before = q.snapshot();
+  f.env.now = 121000;
+  equal(f.ledger.maintenance(), ok('unchanged'));
+  equal(f.state().terminal, []);
+  equal(f.ledger.status(f.address(1)), evidence(retiredFact()));
+  equal(q.snapshot(), before);
+  equal([before.bytes, before.units, before.entries[0].state], [512, 1, 'unresolved']);
+  equal(q.settle(1, 1, 1), { kind: 'settled', id: 1 });
+  equal([q.snapshot().bytes, q.snapshot().units], [0, 0]);
+  equal(q.snapshot().committed[0], { revision: 1, tick: 1, outcome: 'applied' });
+});
+
 // Partial register intentionally fails the final expected-count gate until
-// M033–M096 are present. No qualification host is introduced in this packet.
+// M057–M096 are present. No qualification host is introduced in this packet.
 export function run() {
   const cases = [];
   const failures = [];
@@ -427,9 +772,21 @@ export function run() {
       cleanups.push(f.cleanup);
       return f;
     }
+    const owners = {
+      lease(scopes) {
+        const f = leaseFixture(scopes);
+        cleanups.push(() => f.controller.dispose());
+        return f;
+      },
+      ledger(scopes) {
+        const f = ledgerFixture(scopes);
+        cleanups.push(() => f.ledger.dispose());
+        return f;
+      },
+    };
     const errors = [];
     try {
-      action(route);
+      action(route, owners);
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     } finally {
