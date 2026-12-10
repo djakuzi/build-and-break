@@ -486,3 +486,364 @@ export function routeFixture(swapped = false) {
     receive, offer, endpointFor, begin, batch, end, pump, observeBoundary, snapshot, cleanup,
   };
 }
+
+// DC11.5D — separate technical capacity model, never a transport queue.
+// Full encoded byte charges, including header. Optional 605 evidence is
+// conservatively charged outside the mandatory reserve in this test model.
+export const queueLimits = Object.freeze({
+  outbound: Object.freeze({ bytes: 262144, units: 256, reserveBytes: 32768, reserveUnits: 32 }),
+  ingress: Object.freeze({ bytes: 131072, units: 128, reserveBytes: 16384, reserveUnits: 16 }),
+});
+
+const receiptKinds = Object.freeze({
+  ordinary: Object.freeze({ mandatory: false, cap: 8192 }),
+  bulk: Object.freeze({ mandatory: false, cap: 4096 }),
+  optionalStatus: Object.freeze({ mandatory: false, cap: 2048 }),
+  grant: Object.freeze({ mandatory: true, cap: 2048 }),
+  revoke: Object.freeze({ mandatory: true, cap: 2048 }),
+  releaseOutcome: Object.freeze({ mandatory: true, cap: 2048 }),
+  committedResult: Object.freeze({ mandatory: true, cap: 8192 }),
+});
+
+export function capacityRequest(actor, kind, revision, bytes = null, at = 1000) {
+  return { actor, kind, revision, bytes, at };
+}
+
+function readCapacityRequest(input) {
+  const d = record(input, ['actor', 'kind', 'revision', 'bytes', 'at']);
+  if (!d || !participants.includes(d.actor) || typeof d.kind !== 'string' ||
+    !Object.hasOwn(receiptKinds, d.kind) || !positive(d.revision) || !instant(d.at))
+    return undefined;
+  const descriptor = receiptKinds[d.kind];
+  if (d.bytes !== null && (!Number.isSafeInteger(d.bytes) || d.bytes < 12 ||
+    d.bytes > descriptor.cap)) return undefined;
+  return { ...d, mandatory: descriptor.mandatory, charge: d.bytes ?? descriptor.cap };
+}
+
+function exactCommit(input) {
+  const d = record(input, ['revision', 'tick', 'outcome']);
+  if (!d || !positive(d.revision) || !Number.isSafeInteger(d.tick) || d.tick < 0 ||
+    (d.outcome !== 'applied' && d.outcome !== 'executionRejected')) return undefined;
+  return Object.freeze(d);
+}
+
+export function capacityFixture(direction = 'outbound') {
+  check(Object.hasOwn(queueLimits, direction), 'unknown modeled queue direction');
+  const limits = queueLimits[direction];
+  const entries = [];
+  const committed = [null, null];
+  const sequence = [1, 1];
+  let lastId = 0;
+  let fault = null;
+  let lastClock = null;
+  let effects = 0;
+  let copies = 0;
+
+  // Separate counters are the subject; tests independently sum literal records.
+  let bytes = 0;
+  let ordinaryBytes = 0;
+  let ordinaryUnits = 0;
+
+  function fail(reason) {
+    fault ??= reason;
+    return Object.freeze({ kind: 'held', reason: fault });
+  }
+
+  function adjust(entry, sign) {
+    bytes += sign * entry.charge;
+    if (!entry.mandatory) {
+      ordinaryBytes += sign * entry.charge;
+      ordinaryUnits += sign;
+    }
+  }
+
+  function fits(charge, mandatory, old = null) {
+    const total = bytes - (old?.charge ?? 0) + charge;
+    const count = entries.length + (old ? 0 : 1);
+    const ordinary = ordinaryBytes - (old && !old.mandatory ? old.charge : 0) +
+      (mandatory ? 0 : charge);
+    const ordinaryCount = ordinaryUnits - (old && !old.mandatory ? 1 : 0) +
+      (mandatory ? 0 : 1);
+    return total <= limits.bytes && count <= limits.units &&
+      ordinary <= limits.bytes - limits.reserveBytes &&
+      ordinaryCount <= limits.units - limits.reserveUnits;
+  }
+
+  function reserve(input) {
+    if (fault !== null) return fail(fault);
+    let d;
+    try {
+      d = readCapacityRequest(input);
+    } catch {
+      return routeDenied('shape');
+    }
+    if (!d) return routeDenied('shape');
+    if (lastClock !== null && d.at < lastClock) return fail('clock');
+    lastClock = d.at;
+    if (entries.some((entry) => entry.actor === d.actor &&
+      entry.kind === d.kind && entry.revision === d.revision))
+      return routeDenied('duplicate');
+    if (!fits(d.charge, d.mandatory))
+      return d.mandatory ? fail('receiptCapacity') : routeDenied('capacity');
+    if (lastId === MAX) return fail('exhausted');
+    const entry = {
+      id: ++lastId, actor: d.actor, kind: d.kind, revision: d.revision,
+      mandatory: d.mandatory, charge: d.charge, at: d.at,
+      state: 'reserved', sequence: null,
+    };
+    entries.push(entry);
+    adjust(entry, 1);
+    return Object.freeze({ kind: 'reserved', id: entry.id });
+  }
+
+  function prepare(id, actualBytes) {
+    if (fault !== null) return fail(fault);
+    const entry = entries.find((item) => item.id === id);
+    if (!entry || entry.state !== 'reserved') return routeDenied('state');
+    if (!Number.isSafeInteger(actualBytes) || actualBytes < 12 || actualBytes > entry.charge)
+      return entry.mandatory ? fail('receiptCapacity') : routeDenied('size');
+    adjust(entry, -1);
+    entry.charge = actualBytes;
+    entry.state = 'prepared';
+    adjust(entry, 1);
+    copies++;
+    return Object.freeze({ kind: 'prepared', id });
+  }
+
+  // This is a trusted test-owner approval, not a sender-provided flag.
+  // Optional status is independent only within the fixed actor/stream slot.
+  function coalesce(id, revision, actualBytes, ownerApproved = false) {
+    if (fault !== null) return fail(fault);
+    const entry = entries.find((item) => item.id === id);
+    if (!entry || entry.kind !== 'optionalStatus' || entry.mandatory ||
+      entry.state !== 'prepared' || entry.sequence !== null || ownerApproved !== true ||
+      !positive(revision) || revision <= entry.revision ||
+      !Number.isSafeInteger(actualBytes) || actualBytes < 12 || actualBytes > 2048 ||
+      entries.some((item) => item !== entry && item.actor === entry.actor &&
+        item.kind === entry.kind && item.revision === revision))
+      return routeDenied('replacement');
+    if (!fits(actualBytes, false, entry)) return routeDenied('capacity');
+    adjust(entry, -1);
+    entry.revision = revision;
+    entry.charge = actualBytes;
+    adjust(entry, 1);
+    copies++;
+    return Object.freeze({ kind: 'coalesced', id });
+  }
+
+  function offer(id) {
+    if (fault !== null) return fail(fault);
+    const entry = entries.find((item) => item.id === id);
+    if (!entry || entry.state !== 'prepared') return routeDenied('state');
+    // Preserve actor-local causal order. A previous unresolved offer blocks
+    // this actor but never releases the charge or grants a second offer.
+    if (entries.find((item) => item.actor === entry.actor) !== entry)
+      return routeDenied('causalHead');
+    const i = entry.actor - 1;
+    if (sequence[i] === MAX) return fail('exhausted');
+    entry.sequence = sequence[i]++;
+    entry.state = 'offered';
+    return Object.freeze({ kind: 'offered', id, sequence: entry.sequence });
+  }
+
+  function unresolved(id) {
+    const entry = entries.find((item) => item.id === id);
+    if (!entry || (entry.state !== 'offered' && entry.state !== 'unresolved'))
+      return routeDenied('state');
+    entry.state = 'unresolved';
+    return Object.freeze({ kind: 'unresolved', id });
+  }
+
+  function settle(id, actor, offeredSequence) {
+    const index = entries.findIndex((entry) => entry.id === id);
+    const entry = entries[index];
+    if (!entry || entry.actor !== actor || entry.sequence !== offeredSequence ||
+      (entry.state !== 'offered' && entry.state !== 'unresolved'))
+      return routeDenied('settlement');
+    adjust(entry, -1);
+    entries.splice(index, 1);
+    return Object.freeze({ kind: 'settled', id });
+  }
+
+  function checkAge(at) {
+    if (!instant(at) || (lastClock !== null && at < lastClock)) return fail('clock');
+    lastClock = at;
+    if (entries.some((entry) => entry.mandatory && at - entry.at >= 250))
+      return fail('mandatoryAge');
+    return fault === null ? Object.freeze({ kind: 'unchanged' }) : fail(fault);
+  }
+
+  function beforeEffect(input, effect) {
+    // Check classification before reserving; an optional slot cannot be used
+    // as a substitute for mandatory pre-effect evidence capacity.
+    let d;
+    try {
+      d = readCapacityRequest(input);
+    } catch {
+      return routeDenied('shape');
+    }
+    if (!d || !d.mandatory || typeof effect !== 'function') return routeDenied('shape');
+    const reserved = reserve(input);
+    if (reserved.kind !== 'reserved') return reserved;
+    effects++;
+    try {
+      effect();
+    } catch {
+      // The callback may already have effected a change. Retain the charge;
+      // never retry or manufacture a negative outcome.
+      return fail('unknownEffect');
+    }
+    return reserved;
+  }
+
+  function retainCommit(actor, input) {
+    if (!participants.includes(actor)) return routeDenied('actor');
+    let fact;
+    try {
+      fact = exactCommit(input);
+    } catch {
+      return routeDenied('shape');
+    }
+    if (!fact) return routeDenied('shape');
+    const i = actor - 1;
+    const prior = committed[i];
+    // One independently supplied known commit per fixed fixture slot.
+    // This is not a result ledger or permission to replace mandatory receipts.
+    if (prior) {
+      if (prior.revision !== fact.revision || prior.tick !== fact.tick ||
+        prior.outcome !== fact.outcome) return fail('commitConflict');
+      return Object.freeze({ kind: 'unchanged' });
+    }
+    committed[i] = fact;
+    return Object.freeze({ kind: 'retained' });
+  }
+
+  function snapshot() {
+    return Object.freeze({
+      direction, fault, lastClock, bytes, units: entries.length,
+      ordinaryBytes, ordinaryUnits, effects, copies,
+      committed: Object.freeze([...committed]),
+      entries: Object.freeze(entries.map((entry) => Object.freeze({ ...entry }))),
+    });
+  }
+
+  return { reserve, prepare, coalesce, offer, unresolved, settle, checkAge,
+    beforeEffect, retainCommit, snapshot };
+}
+
+// Synthetic observation clock domain. No RTT/2, unsynchronized subtraction,
+// wall clock, physical event or actual remote application observation.
+export function observationStamp(now, generation = 1, domain = 'authority') {
+  return { domain, generation, now };
+}
+
+function readStamp(input) {
+  const d = record(input, ['domain', 'generation', 'now']);
+  if (!d || (d.domain !== 'authority' && d.domain !== 'player') ||
+    !positive(d.generation) || !instant(d.now)) return undefined;
+  return Object.freeze(d);
+}
+
+export function localElapsed(start, end) {
+  const a = readStamp(start);
+  const b = readStamp(end);
+  if (!a || !b || a.domain !== b.domain || a.generation !== b.generation || b.now < a.now)
+    return Object.freeze({ kind: 'unknown' });
+  return Object.freeze({ kind: 'observed', milliseconds: b.now - a.now });
+}
+
+export function observationFixture(domain = 'authority', generation = 1) {
+  check((domain === 'authority' || domain === 'player') && positive(generation),
+    'invalid fixture clock');
+  const attempts = [];
+  let last = null;
+  let lastId = 0;
+
+  function clockAt(input) {
+    let d;
+    try {
+      d = readStamp(input);
+    } catch {
+      return undefined;
+    }
+    if (!d || d.domain !== domain || d.generation !== generation ||
+      (last !== null && d.now < last)) return undefined;
+    last = d.now;
+    return d;
+  }
+
+  function begin(id, start, timeoutMs = 250) {
+    if (!positive(id) || id <= lastId || attempts.length >= 32 ||
+      !positive(timeoutMs) || timeoutMs > 10000) return routeDenied('attempt');
+    const d = clockAt(start);
+    if (!d || !instant(d.now + timeoutMs) || d.now + timeoutMs <= d.now)
+      return routeDenied('clock');
+    lastId = id;
+    attempts.push({ id, start: d, deadline: d.now + timeoutMs, status: 'pending',
+      milliseconds: null, lateObserved: false });
+    return Object.freeze({ kind: 'started', id });
+  }
+
+  function observe(id, stamp, independentlyVerified = false) {
+    const attempt = attempts.find((item) => item.id === id);
+    if (!attempt || independentlyVerified !== true) return routeDenied('evidence');
+    if (attempt.status !== 'pending' && attempt.status !== 'timeout')
+      return routeDenied('state');
+    const d = clockAt(stamp);
+    if (!d || d.now < attempt.start.now) return routeDenied('clock');
+    if (attempt.status === 'timeout' || d.now >= attempt.deadline) {
+      attempt.status = 'timeout';
+      attempt.lateObserved = true;
+      return Object.freeze({ kind: 'lateObserved' });
+    }
+    attempt.status = 'observed';
+    attempt.milliseconds = d.now - attempt.start.now;
+    return Object.freeze({ kind: 'observed', milliseconds: attempt.milliseconds });
+  }
+
+  function finish(id, status) {
+    const attempt = attempts.find((item) => item.id === id);
+    if (!attempt || attempt.status !== 'pending' ||
+      (status !== 'unknown' && status !== 'denied')) return routeDenied('state');
+    attempt.status = status;
+    return Object.freeze({ kind: status });
+  }
+
+  function advance(stamp) {
+    const d = clockAt(stamp);
+    if (!d) return routeDenied('clock');
+    for (const attempt of attempts)
+      if (attempt.status === 'pending' && d.now >= attempt.deadline)
+        attempt.status = 'timeout';
+    return Object.freeze({ kind: 'advanced' });
+  }
+
+  function summary() {
+    const counts = { pending: 0, observed: 0, unknown: 0, timeout: 0, denied: 0 };
+    const observedMs = [];
+    let lateObserved = 0;
+    for (const attempt of attempts) {
+      counts[attempt.status]++;
+      if (attempt.status === 'observed') observedMs.push(attempt.milliseconds);
+      if (attempt.lateObserved) lateObserved++;
+    }
+    return Object.freeze({
+      total: attempts.length,
+      counts: Object.freeze(counts),
+      observedDenominator: observedMs.length,
+      observedMs: Object.freeze(observedMs),
+      lateObserved,
+      physicalReleaseLatency: 'unknown',
+    });
+  }
+
+  function snapshot() {
+    return Object.freeze({
+      domain, generation, last,
+      attempts: Object.freeze(attempts.map((attempt) => Object.freeze({ ...attempt }))),
+      summary: summary(),
+    });
+  }
+
+  return { begin, observe, finish, advance, summary, snapshot };
+}
