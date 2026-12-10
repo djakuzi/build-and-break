@@ -41,11 +41,15 @@ function checkRuntimePrivilege() {
   }
   requireFact(statusField(status, 'NoNewPrivs') === '1', 'NO_NEW_PRIVS');
   requireFact(
-    statusField(status, 'Uid').split(/\s+/).every((value) => Number(value) === process.getuid()),
+    statusField(status, 'Uid')
+      .split(/\s+/)
+      .every((value) => Number(value) === process.getuid()),
     'UID',
   );
   requireFact(
-    statusField(status, 'Gid').split(/\s+/).every((value) => Number(value) === process.getgid()),
+    statusField(status, 'Gid')
+      .split(/\s+/)
+      .every((value) => Number(value) === process.getgid()),
     'GID',
   );
 }
@@ -80,8 +84,7 @@ function checkAddresses(links) {
   requireFact(
     addresses.filter((entry) => entry.family === 'inet').length === 1 &&
       addresses.some(
-        (entry) =>
-          entry.family === 'inet' && entry.local === labAddress && entry.prefixlen === 32,
+        (entry) => entry.family === 'inet' && entry.local === labAddress && entry.prefixlen === 32,
       ),
     'LAB_ADDRESS',
   );
@@ -109,9 +112,7 @@ function checkRoutes(routes, family) {
     requireFact(typeof dst === 'string', 'ROUTE_DESTINATION');
     const allowed =
       family === 4
-        ? /^(127\.0\.0\.(0|1|255)(\/8|\/32)?|127\.255\.255\.255|192\.0\.2\.1(\/32)?)$/.test(
-            dst,
-          )
+        ? /^(127\.0\.0\.(0|1|255)(\/8|\/32)?|127\.255\.255\.255|192\.0\.2\.1(\/32)?)$/.test(dst)
         : /^(::1(\/128)?|fe80:[0-9a-f:]+(\/64|\/128)?|ff00::\/8)$/.test(dst);
     requireFact(allowed, 'ROUTE_DESTINATION');
   }
@@ -130,7 +131,9 @@ export function assertLabRuntimeIsolation({ parentNamespace, expectedNamespace }
   );
   checkRuntimePrivilege();
   requireFact(
-    !Object.keys(process.env).some((key) => /proxy|DBUS_SESSION_BUS_ADDRESS|DISPLAY|WAYLAND/i.test(key)),
+    !Object.keys(process.env).some((key) =>
+      /proxy|DBUS_SESSION_BUS_ADDRESS|DISPLAY|WAYLAND/i.test(key),
+    ),
     'PROXY_ENV',
   );
   checkInheritedDescriptors();
