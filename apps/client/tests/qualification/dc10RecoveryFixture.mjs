@@ -1,6 +1,7 @@
 // DC10.6G — independent owner-local capabilities and literal fixture facts.
 // No real network, Game adapter, native teardown or hardware attestation.
 import { interruptSharedRun } from '../../src/match/lifecycle/interruptSharedRun.ts';
+import { createRecoveryController } from '../../src/match/session/recovery/createRecoveryController.ts';
 import { endSharedRun } from '../../src/match/lifecycle/endSharedRun.ts';
 import {
   check, equal, frozen, ref, runnerFixture,
@@ -165,4 +166,120 @@ export function endFixture(options = {}) {
   const releases = () => calls.filter((entry) => entry[0] === 'release').map((entry) => entry[1]);
   const slot = (name) => controller.snapshot().cleanup.find((entry) => entry.slot === name).status;
   return { controller, env, calls, generation, request, begin, notify, close, releases, slot };
+}
+
+export function incidentFixture(options = {}) {
+  const calls = [];
+  const originalRoutes = [route(0), { ...route(1), ...options.guestRoute }];
+  const env = {
+    now: 0, clockGeneration: 1, sameEligible: true, acquireEligible: true,
+    acquired: true, abortEligible: true, qEligible: true, ordinalEligible: true,
+    activationEligible: true, queryKind: 'unknown', commitHook: null,
+    observation: {
+      incidentRef: ref(601), boundary: boundary(), observedAt: 0,
+      custody: options.custody ?? custody(), eligibility: 'conditional',
+    },
+  };
+  const controller = createRecoveryController({
+    identity: identity(), routes: originalRoutes, clockGeneration: 1,
+    ownerDeadline: options.ownerDeadline ?? null,
+  }, {
+    readClock() { return { generation: env.clockGeneration, now: env.now }; },
+    readStopped() { calls.push(['stopped']); return env.observation; },
+    verifySameRoute(old, txnRef) {
+      calls.push(['same', old.endpointRef, txnRef]);
+      return env.sameEligible;
+    },
+    canAcquire(old, endpointRef) {
+      calls.push(['canAcquire', old.endpointRef, endpointRef]);
+      return env.acquireEligible;
+    },
+    acquire(txn) { calls.push(['acquire', txn.txnRef]); return env.acquired; },
+    verifyQ(txn, stage) { calls.push(['q', txn.txnRef, stage]); return env.qEligible; },
+    commit(txn, generation) {
+      calls.push(['commit', txn.txnRef, generation]);
+      if (env.commitHook) return env.commitHook(txn, generation);
+      return {
+        transaction: txn,
+        route: {
+          recipient: recipient(1), endpointRef: txn.endpointRef, generation,
+          nextSend: 1, nextReceive: 1, proofVersion: originalRoutes[1].proofVersion + 1,
+        },
+      };
+    },
+    abort(txn) { calls.push(['abort', txn.txnRef]); return env.abortEligible; },
+    query(txn, stage) {
+      calls.push(['query', txn.txnRef, stage]);
+      return { kind: env.queryKind };
+    },
+    verifyRefreshOrdinal(who, txnRef, highWater) {
+      calls.push(['ordinal', who.seat, txnRef, highWater]);
+      return env.ordinalEligible;
+    },
+    verifyActivated(txnRef, at) {
+      calls.push(['activated', txnRef, at.completedTick]);
+      return env.activationEligible;
+    },
+    fence() { calls.push(['fence']); return true; },
+  });
+  const startRequest = () => ({
+    incidentRef: env.observation.incidentRef,
+    boundary: env.observation.boundary, observedAt: env.observation.observedAt,
+  });
+  const start = () => controller.start(startRequest());
+  function newIncident(n, at) {
+    env.now = at;
+    env.observation = { ...env.observation, incidentRef: ref(n), observedAt: at };
+    return start();
+  }
+  const wake = () => controller.wake(env.observation.incidentRef);
+  function sameRequest(txnRef = ref(701)) {
+    return { incidentRef: env.observation.incidentRef, txnRef, route: originalRoutes[1] };
+  }
+  const same = (txnRef) => controller.sameRoute(sameRequest(txnRef));
+  function transaction(n = 702, endpoint = 801) {
+    return {
+      identity: identity(), txnRef: ref(n), endpointRef: ref(endpoint),
+      recipient: recipient(1), priorGeneration: originalRoutes[1].generation,
+    };
+  }
+  function q(txn, stage, proposedGeneration = null) {
+    return controller.advanceQ({ transaction: txn, stage, proposedGeneration });
+  }
+  function retire() {
+    env.now = env.observation.observedAt + 5000;
+    equal(wake(), denied('deadline'));
+  }
+  function handshake(txn = transaction()) {
+    ok(controller.replace(txn));
+    ok(controller.acquired(txn));
+    return txn;
+  }
+  function prepare(txn = handshake()) {
+    ok(q(txn, 'challenged'));
+    ok(q(txn, 'proved'));
+    ok(q(txn, 'prepared', txn.priorGeneration + 1));
+    return txn;
+  }
+  function rebind(txn = prepare()) {
+    ok(q(txn, 'accepted', txn.priorGeneration + 1));
+    ok(q(txn, 'committed', txn.priorGeneration + 1));
+    ok(q(txn, 'observed', txn.priorGeneration + 1));
+    return txn;
+  }
+  const refresh = (txnRef = ref(701)) => controller.refresh(txnRef);
+  const reconcile = (i, highWater, txnRef = ref(701)) =>
+    controller.reconcile({ txnRef, recipient: recipient(i), highWater });
+  function completeSame(txnRef = ref(701)) {
+    ok(same(txnRef));
+    ok(refresh(txnRef));
+    ok(reconcile(0, env.observation.custody.ledgers[0].highWater, txnRef));
+    ok(reconcile(1, env.observation.custody.ledgers[1].highWater, txnRef));
+    ok(controller.arm(txnRef));
+    ok(controller.activated(txnRef));
+  }
+  const count = (kind) => calls.filter((entry) => entry[0] === kind).length;
+  return { controller, env, calls, originalRoutes, startRequest, start, newIncident, wake,
+    sameRequest, same, transaction, q, retire, handshake, prepare, rebind, refresh,
+    reconcile, completeSame, count };
 }
