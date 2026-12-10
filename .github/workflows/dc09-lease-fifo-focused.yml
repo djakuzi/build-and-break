@@ -1,0 +1,73 @@
+name: DC09 Lease FIFO focused qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/dc09-lease-fifo-hosted-verification-v1
+    paths:
+      - .github/workflows/dc09-lease-fifo-focused.yml
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 9643cba14b126b7cd1c6349063c88651959c4291
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Pinned checkout and environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9643cba14b126b7cd1c6349063c88651959c4291"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          printf '%s  %s\n' efa09cbb876ddc97635712cc82ec48b9a22ee3b2ba58f64b04e8436a0516485d package-lock.json | sha256sum -c -
+          sha256sum package.json package-lock.json .npmrc > "$RUNNER_TEMP/dc09-before.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+      - name: Focused gates and nonmutating format projections
+        shell: bash
+        run: |
+          set -uo pipefail
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'DC09_GATE %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          run dc09-game-fifo node game/tests/qualification/dc09LeaseFifoHost.mjs
+          run dc09-match-authority node apps/client/tests/qualification/dc09AuthorityHost.mjs
+          run typecheck-game npm run typecheck:game
+          run typecheck-client npm run typecheck:client
+          run typecheck-tests npm run typecheck:tests
+          run architecture-foundation npm run architecture:check
+          run architecture-actual npm run architecture:check:actual
+          run lint npm run lint
+          run format npm run format:check
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import prettier from 'prettier';
+          const paths = ["apps/client/src/match/authority/commands/commandLedger.types.ts","apps/client/src/match/authority/commands/createCommandLedger.ts","apps/client/src/match/authority/commands/scheduleCommandBatch.ts","apps/client/src/match/authority/input/createInputLeaseController.ts","apps/client/src/match/authority/input/evaluateInputSafety.ts","apps/client/src/match/authority/input/inputLease.types.ts","apps/client/src/match/runner/accumulator.ts","apps/client/src/match/runner/runner.types.ts","apps/client/src/match/runner/simulationRunner.ts","apps/client/tests/qualification/dc09Authority.mjs","apps/client/tests/qualification/dc09AuthorityFixture.mjs","apps/client/tests/qualification/dc09AuthorityHost.mjs","game/tests/qualification/dc09LeaseFifo.mjs","game/tests/qualification/dc09LeaseFifoFixture.mjs","game/tests/qualification/dc09LeaseFifoHost.mjs"];
+          for (const path of paths) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('DC09_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          projection_code=$?
+          printf 'DC09_GATE format-projections %s\n' "$projection_code"
+          if [ "$projection_code" -ne 0 ]; then fail=1; fi
+          sha256sum -c "$RUNNER_TEMP/dc09-before.sha" || exit 1
+          git diff --exit-code || exit 1
+          test -z "$(git status --porcelain=v1)" || exit 1
+          exit "$fail"
