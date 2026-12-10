@@ -153,3 +153,122 @@ export function assertLabRuntimeIsolation({ parentNamespace, expectedNamespace }
     defaultRoute: false,
   });
 }
+
+// Pure normalized-snapshot policy only. The trusted kernel collector and
+// launcher must prove provenance before this can be used for runtime admission.
+const identityKeys = ['device', 'inode', 'mount'];
+const descriptorKeys = ['fd', 'kind', 'mode', ...identityKeys];
+
+function closedRecord(value, keys, code) {
+  requireFact(
+    value !== null &&
+      typeof value === 'object' &&
+      Object.getPrototypeOf(value) === Object.prototype,
+    code,
+  );
+  const properties = Object.getOwnPropertyDescriptors(value);
+  const own = Reflect.ownKeys(properties);
+  requireFact(
+    own.length === keys.length &&
+      keys.every((key) => Object.hasOwn(properties, key) && 'value' in properties[key]),
+    code,
+  );
+}
+
+function denseArray(value, min, max, code) {
+  requireFact(Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype, code);
+  requireFact(value.length >= min && value.length <= max, code);
+  requireFact(Reflect.ownKeys(value).length === value.length + 1, code);
+  for (let i = 0; i < value.length; i++) {
+    const entry = Object.getOwnPropertyDescriptor(value, String(i));
+    requireFact(entry && 'value' in entry, code);
+  }
+}
+
+function identityFields(value) {
+  for (const key of identityKeys) {
+    const field = value[key];
+    requireFact(
+      typeof field === 'string' &&
+        /^(0|[1-9][0-9]*)$/.test(field) &&
+        (key === 'device' || field !== '0'),
+      'FD_IDENTITY',
+    );
+  }
+}
+
+function sameIdentity(a, b) {
+  return identityKeys.every((key) => a[key] === b[key]);
+}
+
+function descriptorShape(value) {
+  closedRecord(value, descriptorKeys, 'FD_SHAPE');
+  requireFact(
+    Number.isInteger(value.fd) && value.fd >= 0 && value.fd <= 1023,
+    'FD_RANGE',
+  );
+  identityFields(value);
+  requireFact(typeof value.kind === 'string', 'FD_KIND');
+  requireFact(['r', 'w', 'rw'].includes(value.mode), 'FD_MODE');
+}
+
+function checkStandardStream(value, localNull) {
+  requireFact(['pipe', 'devnull'].includes(value.kind), 'STDIO_KIND');
+  requireFact(value.mode === (value.fd === 0 ? 'r' : 'w'), 'STDIO_MODE');
+  if (value.kind === 'devnull')
+    requireFact(sameIdentity(value, localNull), 'DEVNULL_IDENTITY');
+}
+
+export function validateDescriptorSnapshot(snapshot, expected) {
+  closedRecord(snapshot, ['root', 'cwd', 'descriptors'], 'SNAPSHOT_SHAPE');
+  closedRecord(expected, ['root', 'cwd', 'stdio', 'devnull'], 'SNAPSHOT_SHAPE');
+  for (const value of [
+    snapshot.root,
+    snapshot.cwd,
+    expected.root,
+    expected.cwd,
+    expected.devnull,
+  ]) {
+    closedRecord(value, identityKeys, 'FD_IDENTITY');
+    identityFields(value);
+  }
+  requireFact(sameIdentity(snapshot.root, expected.root), 'ROOT_IDENTITY');
+  requireFact(sameIdentity(snapshot.cwd, expected.cwd), 'CWD_IDENTITY');
+  denseArray(expected.stdio, 3, 3, 'STDIO_MANIFEST');
+  for (let fd = 0; fd < 3; fd++) {
+    const value = expected.stdio[fd];
+    descriptorShape(value);
+    requireFact(value.fd === fd, 'STDIO_MANIFEST');
+    checkStandardStream(value, expected.devnull);
+  }
+  denseArray(snapshot.descriptors, 3, 64, 'FD_COUNT');
+  const seen = new Set();
+  for (const value of snapshot.descriptors) {
+    descriptorShape(value);
+    requireFact(!seen.has(value.fd), 'FD_DUPLICATE');
+    seen.add(value.fd);
+    if (value.fd < 3) {
+      checkStandardStream(value, expected.devnull);
+      const reference = expected.stdio[value.fd];
+      requireFact(
+        sameIdentity(value, reference) &&
+          value.kind === reference.kind &&
+          value.mode === reference.mode,
+        'STDIO_IDENTITY',
+      );
+      continue;
+    }
+    requireFact(['pipe', 'eventfd', 'eventpoll', 'devnull'].includes(value.kind), 'FD_KIND');
+    if (value.kind === 'eventfd' || value.kind === 'eventpoll')
+      requireFact(value.mode === 'rw', 'FD_MODE');
+    if (value.kind === 'devnull')
+      requireFact(sameIdentity(value, expected.devnull), 'DEVNULL_IDENTITY');
+  }
+  requireFact([0, 1, 2].every((fd) => seen.has(fd)), 'STDIO_MISSING');
+  return Object.freeze({
+    scope: 'normalized-snapshot',
+    descriptorCount: seen.size,
+    rootMatched: true,
+    cwdMatched: true,
+  });
+}
