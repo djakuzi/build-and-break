@@ -177,7 +177,10 @@ export async function run() {
       equal(game.step(), { status: 'completed', completedTick: tick });
     assertPublicState(game, 4, [1, 2], 30);
     assertPublicHistory(game, [2, 3, 4], [1, 2], 30);
-    equal(old.entries.map((entry) => entry.completedTick), [0]);
+    equal(
+      old.entries.map((entry) => entry.completedTick),
+      [0],
+    );
     equal(old.entries[0].participantIds, [1, 2]);
     check(frozen(old), 'old history mutable');
   });
@@ -294,8 +297,16 @@ export async function run() {
     ]);
     const result = f.prepare();
     equal(
-      result.artifacts.results.map((item) => [item.commandId, item.participantId, item.correlationId]),
-      [[1, 2, 1], [2, 1, 1], [3, 2, 2]],
+      result.artifacts.results.map((item) => [
+        item.commandId,
+        item.participantId,
+        item.correlationId,
+      ]),
+      [
+        [1, 2, 1],
+        [2, 1, 1],
+        [3, 2, 2],
+      ],
     );
     f.step();
     equal(ownerLevel(f, 1), drive());
@@ -328,10 +339,15 @@ export async function run() {
         facts: [scopedOutcome(1, 'setHeldLevel'), scopedOutcome(2, 'neutralizeHeld')],
       },
     ]);
-    equal(sub.batches[0].items.filter((item) => item.fact.kind === 'heldLevelChanged').map((item) => item.fact.level), [
-      { kind: 'drive', mode: 'drive', throttle: 1, steer: 0 },
-      { kind: 'drive', mode: 'coast' },
-    ]);
+    equal(
+      sub.batches[0].items
+        .filter((item) => item.fact.kind === 'heldLevelChanged')
+        .map((item) => item.fact.level),
+      [
+        { kind: 'drive', mode: 'drive', throttle: 1, steer: 0 },
+        { kind: 'drive', mode: 'coast' },
+      ],
+    );
   });
   await test('G024', 'Private remove before held revalidation', (_direct, semantic) => {
     const f = semantic({ ids: [1] });
@@ -427,7 +443,10 @@ export async function run() {
     equal(observed, [1]);
     f.assertScoped(good, [{ completedTick: 1, facts: [scopedOutcome(1, 'setHeldLevel')] }]);
     equal(f.game.inspect().delivery, { attempted: 2, delivered: 1, failed: 1, skipped: 0 });
-    f.assertCommitRoot(1, 2, 1, [[1, 1], [2, 0]]);
+    f.assertCommitRoot(1, 2, 1, [
+      [1, 1],
+      [2, 0],
+    ]);
     equal(ownerLevel(f), drive());
   });
   await test('G030', 'Private reentrant execution denied', (_direct, semantic) => {
@@ -445,8 +464,14 @@ export async function run() {
       { kind: 'rejected', reason: 'notPermitted' },
       false,
     ]);
-    equal(f.trace.filter((item) => item[0] === 'before'), [['before', 1]]);
-    f.assertCommitRoot(1, 2, 1, [[1, 1], [2, 0]]);
+    equal(
+      f.trace.filter((item) => item[0] === 'before'),
+      [['before', 1]],
+    );
+    f.assertCommitRoot(1, 2, 1, [
+      [1, 1],
+      [2, 0],
+    ]);
   });
   await test('G031', 'Private paused custody preserved', (_direct, semantic) => {
     const f = semantic();
