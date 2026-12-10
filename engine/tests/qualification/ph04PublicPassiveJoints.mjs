@@ -70,6 +70,7 @@ function compile(path, emitDeclarations = false) {
 // No production instrumentation, native mock, or changes to the old profiles.
 function instrumentPassive(projection) {
   const source = ts.createSourceFile('projection.js', projection, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  assert.deepEqual(source.parseDiagnostics, [], 'Invalid PH04 projection syntax');
   const start = projection.indexOf('function createPassiveRegistry(');
   assert.ok(start > 0);
   assert.equal(projection.split('function createPassiveRegistry(').length, 2);
@@ -91,18 +92,41 @@ function instrumentPassive(projection) {
     ['acquired.timestep =', 'dt'],
     ['acquired.numSolverIterations =', 'solver'],
     ['acquired.maxCcdSubsteps =', 'ccd'],
+    // Separate logical publication marker, not a native mutator.
+    ['stepIndex =', 'publishStep'],
   ]);
   const found = new Map();
+  function expressionSite(expression) {
+    if (ts.isCallExpression(expression))
+      return expression.expression.getText(source);
+    if (
+      ts.isBinaryExpression(expression) &&
+      expression.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    ) {
+      const target = expression.left.getText(source);
+      if (target === 'acquired' && ts.isNewExpression(expression.right) &&
+          expression.right.expression.getText(source) === 'RAPIER.World')
+        return 'new RAPIER.World';
+      if (target === 'stepIndex' && expression.right.getText(source) !== 'next')
+        return null;
+      if (ts.isCallExpression(expression.right))
+        return expression.right.expression.getText(source);
+      return target + ' =';
+    }
+    return null;
+  }
   function visit(node) {
-    if (node.getStart(source) >= start && (ts.isVariableStatement(node) || ts.isExpressionStatement(node))) {
-      const statement = node.getText(source);
-      for (const [pattern, name] of sites) {
-        const match = pattern.endsWith(' =') ? statement.startsWith(pattern) :
-          statement.includes(pattern + '(');
-        if (!match) continue;
+    if (node.getStart(source) >= start) {
+      let expression;
+      if (ts.isExpressionStatement(node)) expression = node.expression;
+      else if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1)
+        expression = node.declarationList.declarations[0].initializer;
+      const pattern = expression ? expressionSite(expression) : null;
+      const name = pattern === null ? undefined : sites.get(pattern);
+      if (name !== undefined) {
         assert.ok(!found.has(name), 'Ambiguous PH04 site ' + name);
         assert.ok(ts.isBlock(node.parent), 'PH04 site must be a block statement: ' + name);
-        found.set(name, { start: node.getStart(source), end: node.end, statement });
+        found.set(name, { start: node.getStart(source), end: node.end, statement: node.getText(source) });
       }
     }
     ts.forEachChild(node, visit);
@@ -111,7 +135,10 @@ function instrumentPassive(projection) {
   assert.equal(found.size, sites.size, 'Missing PH04 instrumentation site');
   let result = projection;
   const edits = [...found].sort((a,b) => b[1].start - a[1].start);
+  let previousStart = projection.length;
   for (const [name, site] of edits) {
+    assert.ok(site.end <= previousStart, 'Overlapping PH04 instrumentation sites');
+    previousStart = site.start;
     result = result.slice(0,site.start) + 'ph04Before(' + JSON.stringify(name) + ');\n' +
       site.statement + '\nph04After(' + JSON.stringify(name) + ');' + result.slice(site.end);
   }
@@ -201,10 +228,14 @@ try {
       }
       assert.ok(site && op);
       const a=count('attempt',site),c=count('complete',site);
+      const publicationAttempts=count('attempt','publishStep');
+      const publications=count('complete','publishStep');
       mod.ph04Arm(site,'after');
       reject(op,'Passive world integrity fault');
       assert.equal(count('attempt',site),a+1);
       assert.equal(count('complete',site),c+1);
+      assert.equal(count('attempt','publishStep'),publicationAttempts);
+      assert.equal(count('complete','publishStep'),publications);
       assert.equal(target.status(),'faulted');
       closed(target);
       const free=count('complete','disposeFree');
@@ -215,7 +246,9 @@ try {
   }
   assert.equal(survivor.status(),'ready');
   assert.deepEqual(survivor.readBodyState(s),survivorState);
+  const beforePublish=count('complete','publishStep');
   assert.equal(survivor.step().stepIndex,1);
+  assert.equal(count('complete','publishStep'),beforePublish+1);
 } finally {
   if(target) target.dispose();
   survivor.dispose();
@@ -301,13 +334,13 @@ async function qualifyAdmissionCounters(reference) {
     acquire:75,dt:75,solver:75,ccd:75,
     body:255,collider:203,mass:203,
     joint:204,frame1:204,frame2:204,contacts:204,limits:204,
-    removeJoint:26,removeBody:26,step:11763,disposeFree:75,
+    removeJoint:26,removeBody:26,step:11763,publishStep:11763,disposeFree:75,
   };
   // Do not assume counters from plan arithmetic alone: fail on any difference.
   assert.deepEqual(counters.attempts, counters.completed);
   assert.deepEqual(counters.completed, expected);
   emit('ADMISSION_COUNTERS',{
-    status:'PASS',scope:'INSTRUMENTED_NODE_PH04_CALL_SITES_ONLY',
+    status:'PASS',scope:'INSTRUMENTED_NODE_PH04_NATIVE_CALL_AND_PUBLICATION_SITES_ONLY',
     sites:instrumented.sites,denials:result.mutationDenials,counters,
   });
 }
