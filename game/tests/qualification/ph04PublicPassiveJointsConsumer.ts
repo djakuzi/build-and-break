@@ -327,6 +327,18 @@ export async function runPublicPassiveJoints(readMutationCounters?: () => unknow
     invalidJoint('anchor norm', { ...desc, bodyFromJointA: { position: v(4,4), rotation: q() } });
     invalidJoint('frame gap', { ...desc, bodyB: secondFixed, bodyA: body,
       bodyFromJointA: { position: v(0), rotation: q() }, bodyFromJointB: { position: v(0), rotation: q() } });
+    // A nonduplicate pair with coincident world anchors isolates the norm guard.
+    // sqrt(25.000000000000004) rounds to 5; the squared norm exceeds 25.
+    const nearBoundary = jointDescriptor('prismatic', body, secondFixed, poseB, poseC, v(7, 5e-8));
+    check('admission/anchor rounding counterexample',
+      dot(nearBoundary.bodyFromJointA.position, nearBoundary.bodyFromJointA.position) > 25 &&
+      Math.sqrt(dot(nearBoundary.bodyFromJointA.position, nearBoundary.bodyFromJointA.position)) === 5);
+    invalidJoint('anchor squared boundary', nearBoundary);
+    const misaligned = jointDescriptor('prismatic', body, secondFixed, poseB, poseC, v(3));
+    invalidJoint('frame orientation mismatch', {
+      ...misaligned,
+      bodyFromJointB: { ...misaligned.bodyFromJointB, rotation: q(0, 0, 1, 0) },
+    });
     invalidJoint('same body', { ...desc, bodyB: fixed });
     invalidJoint('fixed fixed', { ...desc, bodyB: secondFixed });
     invalidJoint('duplicate pair', desc);
@@ -347,17 +359,27 @@ export async function runPublicPassiveJoints(readMutationCounters?: () => unknow
     world.removeBody(retired);
     unchanged('retired body', 'Invalid passive body reference', () => world.readBodyState(retired));
     // Sign-equivalent local frames must be accepted in a new, nonduplicate pair.
-    const extra = jointDescriptor('revolute', body, secondFixed, poseB, poseC, v(3));
+    const extra = jointDescriptor('revolute', body, secondFixed, poseB, poseC, v(5, 4));
+    check('admission/exact anchor boundary', dot(extra.bodyFromJointA.position, extra.bodyFromJointA.position) === 25);
     const signed = { ...extra, bodyFromJointA: { ...extra.bodyFromJointA, rotation: q(0,0,0,-1) } };
     const temporary = world.createJoint(signed);
     check('admission/quaternion sign', world.readJointState(temporary).descriptor.bodyA === body);
     world.removeJoint(temporary);
     unchanged('retired joint', 'Invalid passive joint reference', () => world.readJointState(temporary));
     // Caller-side mutation cannot affect the copied values.
-    const position = { x: 0, y: 6, z: 0 };
-    const copied = world.createBody(bodyDescriptor('dynamic', { position, rotation: q() }, 'prismatic')).body;
+    const position = { x: 10, y: 6, z: 0 };
+    const copied = world.createBody({
+      ...bodyDescriptor('dynamic', { position, rotation: q(0, 0, 0, 1.0000005) }, 'prismatic'),
+      linearVelocityMetersPerSecond: v(0.12, 0.16),
+      angularVelocityRadiansPerSecond: v(0, 0, -0.2),
+    }).body;
     position.y = 7;
-    check('admission/copied pose', world.readBodyState(copied).pose.position.y === 6);
+    const copiedState = world.readBodyState(copied);
+    check('admission/copied pose', copiedState.pose.position.x === 10 && copiedState.pose.position.y === 6);
+    check('admission/accepted boundary rates and normalized rotation',
+      near(copiedState.linearVelocityMetersPerSecond, v(0.12, 0.16), 1e-7) &&
+      near(copiedState.angularVelocityRadiansPerSecond, v(0, 0, -0.2), 1e-7) &&
+      chord(copiedState.pose.rotation, q()) <= 1e-6);
     world.removeBody(copied);
     const first = world.step();
     admissionSteps++;

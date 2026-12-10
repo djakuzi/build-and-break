@@ -2078,8 +2078,9 @@ function passiveBody(value: iPassiveBodyDescriptor): iPassiveBodyDescriptor {
     if (kind !== 'fixed' && kind !== 'dynamic') throw Error('Invalid passive body kind');
     const linear = passiveVector(linearVelocityMetersPerSecond, 0.2);
     const angular = passiveVector(angularVelocityRadiansPerSecond, 0.2);
-    // Compare norms without coercion or a relaxed admission epsilon.
-    if (simulationNorm(linear) > 0.2 || simulationNorm(angular) > 0.2)
+    // Compare squared norms directly; a square root can round an excess down.
+    const rateSquaredLimit = 0.2 * 0.2;
+    if (passiveDot(linear, linear) > rateSquaredLimit || passiveDot(angular, angular) > rateSquaredLimit)
       throw Error('Invalid passive initial rate');
     if (kind === 'fixed' && (!simulationMatches(linear, 0, 0, 0) || !simulationMatches(angular, 0, 0, 0)))
       throw Error('Invalid passive fixed rate');
@@ -2101,7 +2102,7 @@ function passiveJoint(value: iPassiveJointDescriptor): iPassiveJointDescriptor {
     if (contactsEnabled !== false) throw Error('Invalid passive contacts');
     const a = passivePose(bodyFromJointA, 10);
     const b = passivePose(bodyFromJointB, 10);
-    if (simulationNorm(a.position) > 5 || simulationNorm(b.position) > 5)
+    if (passiveDot(a.position, a.position) > 25 || passiveDot(b.position, b.position) > 25)
       throw Error('Invalid passive anchor');
     const shared = { bodyA, bodyB, bodyFromJointA: a, bodyFromJointB: b, contactsEnabled };
     if (kind === 'revolute') {

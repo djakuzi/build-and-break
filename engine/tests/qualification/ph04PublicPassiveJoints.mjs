@@ -320,11 +320,11 @@ async function qualifyAdmissionCounters(reference) {
   assert.equal(result.controlWorlds, reference.controlWorlds);
   assert.equal(result.controlSteps, reference.controlSteps);
   assert.equal(result.controlObservations.length, 48);
-  assert.equal(result.denials, 52);
-  // 5 motion denials in each of 24 worlds, plus 52 supplemental denials.
-  assert.equal(result.mutationDenials.length, 172);
-  assert.equal(new Set(result.mutationDenials).size, 172);
-  assert.equal(result.mutationDenials.filter(x=>x.startsWith('admission/')).length, 52);
+  assert.equal(result.denials, 54);
+  // 5 motion denials in each of 24 worlds, plus 54 supplemental denials.
+  assert.equal(result.mutationDenials.length, 174);
+  assert.equal(new Set(result.mutationDenials).size, 174);
+  assert.equal(result.mutationDenials.filter(x=>x.startsWith('admission/')).length, 54);
   assert.deepEqual(result.checks.filter(x=>!x.endsWith('/no native mutation')), reference.checks);
   assert.deepEqual(result.checks.filter(x=>x.endsWith('/no native mutation')),
     result.mutationDenials.map(x=>x+'/no native mutation'));
@@ -483,7 +483,7 @@ try {
     assert.equal(report.controlWorlds, 48, label + ' single-joint worlds');
     assert.equal(report.controlSteps, 10080, label + ' single-joint steps');
     assert.equal(report.controlObservations.length, 48, label + ' control observations');
-    assert.equal(report.denials, 52, label + ' supplemental denials');
+    assert.equal(report.denials, 54, label + ' supplemental denials');
     assert.deepEqual(report.mutationDenials, [], label + ' uninstrumented fixture');
     assert.equal(report.observations.length, 24, label + ' motion observations');
     assert.equal(new Set(report.checks).size, report.checks.length, label + ' unique check names');
