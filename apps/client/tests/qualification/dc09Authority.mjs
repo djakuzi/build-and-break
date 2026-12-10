@@ -1,12 +1,17 @@
-// DC09.7H3 — A001–A096 of the frozen Match oracle register.
-// This partial register is intentionally NOT the final 128-case suite.
+// DC09.7H — complete A001–A128 register, qualification-only Match.
+// Runtime and exact source-closure evidence are collected by the host.
+import * as fc from 'fast-check';
+import { evaluateInputSafety } from '../../src/match/authority/input/evaluateInputSafety.ts';
+import { createAccumulator, admitElapsed, hasDueStep, accountCompletedStep,
+  runnerDtSeconds } from '../../src/match/runner/accumulator.ts';
 import { createInputLeaseController } from '../../src/match/authority/input/createInputLeaseController.ts';
 import {
   MAX, check, equal, frozen, throws, ok, denied, held, ref, scope, clock,
   sample, release, semanticBinding, leaseFixture, heldIntent, releaseIntent,
   schedulerFixture, discreteIntent, ledgerFixture, ledgerScope, ledgerAddress, ledgerOffer,
   evidence, queuedFact, acceptedFact, terminalFact, unknownFact, retiredFact,
-  notRecordedFact, externalDenied, reservedTerminalBytes,
+  notRecordedFact, externalDenied, reservedTerminalBytes, boundary,
+  safetyStamp, safetyEvidence, safetyGates, safetyWork, closeNumber, assertAccounting, runnerFixture,
 } from './dc09AuthorityFixture.mjs';
 
 export function run() {
@@ -1325,6 +1330,517 @@ export function run() {
     }
   });
 
-  check(cases.length === 96 && new Set(cases.map((item) => item.id)).size === 96, 'partial register');
+
+  test('A097', 'Neutral no conflict eligible', () => {
+    const stamp = safetyStamp();
+    const proof = safetyEvidence(stamp, 'neutral', [safetyWork(1, 'discrete', 'nonconflicting')]);
+    const original = JSON.stringify(proof);
+    equal(evaluateInputSafety(stamp, proof, safetyGates()), { kind: 'eligible', mode: 'affectedNeutral' });
+    equal(JSON.stringify(proof), original);
+    for (const gate of Object.keys(safetyGates()))
+      equal(evaluateInputSafety(stamp, proof, { ...safetyGates(), [gate]: false }), held('gateDenied'));
+  });
+  test('A098', 'Neutral accepted activation HOLD', () => {
+    const stamp = safetyStamp();
+    const pending = [safetyWork(1, 'set'), safetyWork(2, 'release')];
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', pending), safetyGates()),
+      held('conflictingPending'));
+    const f = runnerFixture();
+    f.activate();
+    f.env.fenced = true;
+    f.env.pending = pending;
+    const result = f.pump(20);
+    equal([result.kind, result.reason, result.attempted], ['interrupted', 'safetyHeld', 0]);
+    equal(f.stepCalls, []);
+    equal(f.env.pending, pending);
+    equal(f.count('admit'), 0);
+  });
+  test('A099', 'Active accepted release HOLD', () => {
+    const stamp = safetyStamp(), pending = [safetyWork(1, 'release')];
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'active', pending), safetyGates()), held('activeRisk'));
+    const f = runnerFixture();
+    f.activate();
+    f.env.fenced = true;
+    f.env.observation = 'active';
+    f.env.pending = pending;
+    equal(f.pump(100).reason, 'safetyHeld');
+    equal(f.stepCalls, []);
+    equal(f.discreteCommits, []);
+    equal(f.env.pending, pending);
+  });
+  test('A100', 'Unavailable empty list HOLD', () => {
+    const stamp = safetyStamp();
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'unavailable'), safetyGates()), held('unavailable'));
+    equal(evaluateInputSafety(stamp, undefined, safetyGates()), held('missingEvidence'));
+    equal(evaluateInputSafety(stamp, null, safetyGates()), held('missingEvidence'));
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', [], false), safetyGates()),
+      held('incompleteCustody'));
+  });
+  test('A101', 'Exact revoked proof eligible', () => {
+    const stamp = safetyStamp();
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'revoked'), safetyGates()),
+      { kind: 'eligible', mode: 'affectedRevoked' });
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'revoked', [safetyWork()]), safetyGates()),
+      held('conflictingPending'));
+    equal(evaluateInputSafety(safetyStamp(false), safetyEvidence(safetyStamp(false), 'revoked'), safetyGates()),
+      held('staleEvidence'));
+  });
+  test('A102', 'Stale boundary stamp HOLD', () => {
+    const stamp = safetyStamp(), proof = safetyEvidence(stamp);
+    for (const current of [
+      safetyStamp(true, boundary(1, 0)), safetyStamp(true, boundary(0, 1)),
+      { ...stamp, boundary: { ...stamp.boundary, incarnation: ref(99) } },
+      { ...stamp, boundary: { ...stamp.boundary, timeline: 2 } },
+      { ...stamp, scope: { ...stamp.scope, bindingRevision: 3 } },
+      { ...stamp, scope: { ...stamp.scope, participantId: 2 } },
+      { ...stamp, scope: { ...stamp.scope, bindingGeneration: 2 } },
+      { ...stamp, clockGeneration: 2 }, { ...stamp, leaseRef: ref(101) }, { ...stamp, fenced: false },
+    ]) equal(evaluateInputSafety(current, proof, safetyGates()), held('staleEvidence'));
+  });
+  test('A103', 'Unknown pending custody HOLD', () => {
+    const stamp = safetyStamp();
+    for (const work of [safetyWork(1, 'set', 'nonconflicting', 'unknown'), safetyWork(1, 'discrete', 'unknown')])
+      equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', [work]), safetyGates()),
+        held('unknownAdmission'));
+    let reads = 0;
+    const accessor = { ...safetyWork(), get risk() { reads++; return 'nonconflicting'; } };
+    for (const pending of [[accessor], [safetyWork(2), safetyWork(1)], [safetyWork(1), safetyWork(1)],
+      Array(1), Array.from({ length: 81 }, (_, i) => safetyWork(i + 1))])
+      equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', pending), safetyGates()),
+        { kind: 'faulted', reason: 'invalidEvidence' });
+    equal(reads, 0);
+  });
+  test('A104', 'Ordinary valid active eligible', () => {
+    const stamp = safetyStamp(false);
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'active', [safetyWork()]), safetyGates()),
+      { kind: 'eligible', mode: 'ordinary' });
+    const f = runnerFixture();
+    f.env.observation = 'active';
+    f.env.pending = [safetyWork()];
+    f.activate();
+    const result = f.pump(20);
+    equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 1, 1]);
+    equal(f.stepCalls, [1]);
+  });
+  test('A105', 'Activate zero baseline', () => {
+    const f = runnerFixture({ now: 1000 });
+    equal(f.runner.pump(1), denied('stale'));
+    equal(f.calls, []);
+    f.activate();
+    equal(f.runner.snapshot().lastPumpAt, 1000);
+    const result = f.pump(1000);
+    equal([result.kind, result.attempted, result.completed], ['completed', 0, 0]);
+    equal(result.accumulator, createAccumulator());
+    equal(f.count('begin'), 1);
+    equal(f.count('end'), 1);
+    equal(f.stepCalls, []);
+    equal(f.runner.activate(), denied('notEligible'));
+  });
+  test('A106', 'Pump10 zero', () => {
+    const f = runnerFixture();
+    f.activate();
+    const result = f.pump(10);
+    equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 0, 0]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.01, processedSeconds: 0, debtSeconds: 0.01,
+      discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 0 });
+    equal(f.count('admit'), 0);
+    equal(f.stepCalls, []);
+  });
+  test('A107', 'Pump20 one', () => {
+    const f = runnerFixture();
+    f.activate();
+    const result = f.pump(20);
+    equal([result.kind, result.attempted, result.completed, result.lastConfirmed.completedTick], ['completed', 1, 1, 1]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.02, processedSeconds: 1 / 60,
+      debtSeconds: 0.003333333333333333, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 1 });
+    equal(f.calls.filter((entry) => ['begin', 'admit', 'step', 'publish', 'end'].includes(entry[0])),
+      [['begin', 20], ['admit', 1, 1, 20], ['step', 1], ['publish', 1], ['end', 1]]);
+    equal(f.calls.filter((entry) => entry[0] === 'safety').length, 4);
+  });
+  test('A108', 'Pump50 three', () => {
+    const f = runnerFixture();
+    f.activate();
+    const result = f.pump(50);
+    equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 3, 3]);
+    equal(f.stepCalls, [1, 2, 3]);
+    equal(f.published.map((entry) => entry.completedTick), [1, 2, 3]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.05, processedSeconds: 0.05,
+      debtSeconds: 0, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 3 });
+    equal(f.count('begin'), 1);
+    equal(f.count('end'), 1);
+  });
+  test('A109', 'Pump100 four retain debt', () => {
+    const f = runnerFixture();
+    f.activate();
+    const result = f.pump(100);
+    equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 4, 4]);
+    equal(f.stepCalls, [1, 2, 3, 4]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 4 / 60,
+      debtSeconds: 0.033333333333333354, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 4 });
+    equal(f.fences, []);
+  });
+  test('A110', 'Same-time next pump two', () => {
+    const f = runnerFixture();
+    f.activate();
+    equal(f.pump(100).completed, 4);
+    const result = f.pump(100);
+    equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 2, 6]);
+    equal(f.stepCalls, [1, 2, 3, 4, 5, 6]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 0.1,
+      debtSeconds: 2.0816681711721685e-17, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 6 });
+    equal(f.count('begin'), 2);
+    equal(f.count('end'), 2);
+  });
+  test('A111', 'Delta101 interrupt', () => {
+    const f = runnerFixture();
+    f.activate();
+    const result = f.pump(101);
+    equal([result.kind, result.reason, result.completed], ['interrupted', 'elapsedLimit', 0]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0, processedSeconds: 0, debtSeconds: 0,
+      discardedSeconds: 0, rejectedSeconds: 0.101, completedSteps: 0 });
+    equal(f.count('begin'), 0);
+    equal(f.count('admit'), 0);
+    equal(f.stepCalls, []);
+    equal(f.fences, ['elapsedLimit']);
+  });
+  test('A112', 'Prospective debt>100 interrupt', () => {
+    const f = runnerFixture();
+    f.activate();
+    equal(f.pump(100).completed, 4);
+    const result = f.pump(170);
+    equal([result.kind, result.reason, result.completed], ['interrupted', 'debtLimit', 0]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 4 / 60,
+      debtSeconds: 0, discardedSeconds: 0.033333333333333354, rejectedSeconds: 0.07, completedSteps: 4 });
+    closeNumber(f.runner.snapshot().preDiscardDebtSeconds, 0.033333333333333354);
+    equal(f.stepCalls, [1, 2, 3, 4]);
+    equal(f.count('begin'), 1);
+    equal(f.fences, ['debtLimit']);
+  });
+  test('A113', 'Exact dt and adjacent below/above', () => {
+    const dt = 0.016666666666666666;
+    const below = 0.016666666666666663;
+    const above = 0.01666666666666667;
+    check(below < dt && above > dt, 'literal represented boundaries');
+    equal(runnerDtSeconds, dt);
+    for (const [debt, due] of [[below, false], [dt, true], [above, true]]) {
+      const state = { ...createAccumulator(), admittedSeconds: debt, debtSeconds: debt };
+      equal(hasDueStep(state), due);
+      const next = accountCompletedStep(state);
+      if (!due) equal(next, denied('notDue'));
+      else {
+        equal(next.kind, 'ok');
+        equal(next.state.completedSteps, 1);
+        equal(next.state.debtSeconds, debt - dt);
+        equal(next.state.processedSeconds, dt);
+      }
+    }
+    const original = createAccumulator();
+    for (const value of [-1, -0, NaN, Infinity, '10'])
+      equal(admitElapsed(original, value), denied('invalidElapsed'));
+    equal(original.completedSteps, 0);
+  });
+  test('A114', 'Invalid clock no step', () => {
+    for (const value of [999, NaN, Infinity, -1]) {
+      const f = runnerFixture({ now: 1000 });
+      f.activate();
+      const result = f.pump(value);
+      equal([result.kind, result.reason, result.attempted], ['faulted', 'invalidClock', 0]);
+      equal(f.count('begin'), 0);
+      equal(f.stepCalls, []);
+    }
+    const f = runnerFixture();
+    f.activate();
+    f.env.generation = 2;
+    equal(f.pump(20).reason, 'invalidClock');
+    equal(f.stepCalls, []);
+  });
+  test('A115', 'Stale generation no ports', () => {
+    const f = runnerFixture();
+    f.activate();
+    const before = f.calls.length;
+    equal(f.runner.pump(2), denied('stale'));
+    equal(f.runner.stop(2), denied('stale'));
+    equal(f.runner.pump(0), denied('invalidInput'));
+    equal(f.calls.length, before);
+    equal(f.runner.stop(1), ok('stopped'));
+    const stopped = f.calls.length;
+    equal(f.runner.pump(1), denied('stale'));
+    equal(f.calls.length, stopped);
+  });
+  test('A116', 'Expiry no due tick', () => {
+    const f = runnerFixture({ now: 1000 });
+    f.env.observation = 'active';
+    f.env.deadline = 1000;
+    // Establish an eligible baseline before the exact deadline.
+    f.env.deadline = 1001;
+    f.activate();
+    const result = f.pump(1001);
+    equal([result.kind, result.reason, result.completed], ['interrupted', 'safetyHeld', 0]);
+    equal(f.env.fenced, true);
+    equal(f.count('begin'), 0);
+    equal(f.count('admit'), 0);
+    equal(f.stepCalls, []);
+  });
+  test('A117', 'Expiry between due ticks', () => {
+    const f = runnerFixture();
+    f.env.observation = 'active';
+    f.env.deadline = 51;
+    f.activate();
+    f.env.stepHook = () => { f.env.now = 51; };
+    const result = f.pump(50);
+    equal([result.kind, result.reason, result.attempted, result.completed], ['interrupted', 'safetyHeld', 1, 1]);
+    equal(f.stepCalls, [1]);
+    equal(f.published.map((entry) => entry.completedTick), [1]);
+    assertAccounting(result.accumulator, { admittedSeconds: 0.05, processedSeconds: 1 / 60,
+      debtSeconds: 0, discardedSeconds: 0.03333333333333333, rejectedSeconds: 0, completedSteps: 1 });
+    equal(f.count('end'), 1);
+  });
+  test('A118', 'Post-admission proof invalidation', () => {
+    const f = runnerFixture();
+    f.env.fenced = true;
+    f.activate();
+    const accepted = safetyWork();
+    f.env.admitHook = () => {
+      f.env.pending.push(accepted);
+      f.env.boundary.continuationRevision++;
+      f.accepted.push(accepted);
+    };
+    const result = f.pump(20);
+    equal([result.kind, result.reason, result.attempted], ['interrupted', 'safetyHeld', 0]);
+    equal(f.count('admit'), 1);
+    equal(f.stepCalls, []);
+    equal(f.env.boundary.completedTick, 0);
+    check(f.env.pending[0] === accepted && f.accepted[0] === accepted, 'admitted custody removed');
+    equal(f.count('end'), 1);
+  });
+  test('A119', 'Ingress late same pump excluded', () => {
+    const s = schedulerFixture([1]);
+    s.stage(discreteIntent(1, 1, 'simple', 0), 1);
+    const f = runnerFixture({ scheduler: s });
+    f.activate();
+    f.env.stepHook = (commit) => {
+      if (commit.completedTick === 1) s.stage(discreteIntent(2, 1, 'simple', 50), 2);
+    };
+    equal(f.pump(50).completed, 3);
+    equal(s.dispatches, [[1, 1, 'discrete', 50]]);
+    equal(s.queued().map((entry) => entry.order), [2]);
+    equal(f.count('begin'), 1);
+    equal(f.pump(70).completed, 1);
+    equal(s.dispatches, [[1, 1, 'discrete', 50], [2, 1, 'discrete', 70]]);
+    equal(f.stepCalls, [1, 2, 3, 4]);
+  });
+  test('A120', 'Rejected/faulted/throw no consumption', () => {
+    for (const mode of ['rejected', 'faulted', 'throw']) {
+      const f = runnerFixture();
+      f.activate();
+      f.env.stepMode = mode;
+      const result = f.pump(50);
+      equal([result.kind, result.reason, result.attempted, result.completed],
+        mode === 'rejected' ? ['interrupted', 'stepRejected', 1, 0] : ['faulted', 'stepUncertain', 1, 0]);
+      equal(f.stepCalls, [1]);
+      equal(f.discreteCommits, []);
+      equal(f.published, []);
+      equal(f.count('recoverReceipt'), mode === 'rejected' ? 0 : 1);
+      assertAccounting(result.accumulator, { admittedSeconds: 0.05, processedSeconds: 0,
+        debtSeconds: 0, discardedSeconds: 0.05, rejectedSeconds: 0, completedSteps: 0 });
+      equal(f.runner.pump(1), denied('stale'));
+    }
+  });
+  test('A121', 'Confirmed tick postcommit fault charged once', () => {
+    for (const mode of ['deliveryFailed', 'commitThrow', 'afterThrow', 'afterFalse']) {
+      const f = runnerFixture();
+      f.activate();
+      f.env.stepMode = mode.startsWith('after') ? 'completed' : mode;
+      if (mode === 'afterThrow') f.env.afterHook = () => { throw new Error('injected publication'); };
+      if (mode === 'afterFalse') f.env.afterHook = () => false;
+      const result = f.pump(100);
+      equal([result.kind, result.reason, result.attempted, result.completed, result.lastConfirmed.completedTick],
+        ['faulted', 'postcommitFailure', 1, 1, 1]);
+      equal(f.stepCalls, [1]);
+      equal(f.discreteCommits, [1]);
+      equal(f.count('recoverReceipt'), mode === 'commitThrow' ? 1 : 0);
+      equal(f.count('publish'), mode.startsWith('after') ? 1 : 0);
+      assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 1 / 60,
+        debtSeconds: 0, discardedSeconds: 0.08333333333333334, rejectedSeconds: 0, completedSteps: 1 });
+      equal(f.count('end'), 1);
+      equal(f.runner.pump(1), denied('stale'));
+    }
+  });
+  test('A122', 'Duplicate/skipped/unsafe tick fault', () => {
+    for (const bad of [boundary(0, 1), boundary(2, 1), boundary(MAX + 1, 1),
+      boundary(1, 0), { ...boundary(1, 1), timeline: 2 }]) {
+      const f = runnerFixture();
+      f.activate();
+      f.env.stepMode = 'invalid';
+      f.env.commitHook = () => bad;
+      const result = f.pump(20);
+      equal([result.kind, result.reason, result.completed, result.lastConfirmed.completedTick],
+        ['faulted', 'stepUncertain', 0, 0]);
+      equal(result.accumulator.processedSeconds, 0);
+      equal(f.stepCalls, [1]);
+      equal(f.count('recoverReceipt'), 0);
+      equal(f.published, []);
+    }
+    const f = runnerFixture();
+    f.env.boundary.completedTick = MAX;
+    equal(f.runner.activate(), denied('faulted'));
+    equal(f.stepCalls, []);
+  });
+  test('A123', 'Nested pump and stop in call', () => {
+    const f = runnerFixture();
+    f.activate();
+    let nested;
+    f.env.stepHook = () => {
+      nested = [f.runner.pump(1), f.runner.stop(1)];
+    };
+    const result = f.pump(100);
+    equal(nested, [denied('busy'), ok('latched')]);
+    equal([result.kind, result.reason, result.attempted, result.completed], ['interrupted', 'requested', 1, 1]);
+    equal(f.stepCalls, [1]);
+    equal(f.published.map((entry) => entry.completedTick), [1]);
+    equal(f.calls.filter((entry) => ['step', 'publish', 'end', 'fence'].includes(entry[0])),
+      [['step', 1], ['publish', 1], ['end', 1], ['fence', 'requested']]);
+    equal(f.runner.activate(), denied('notEligible'));
+  });
+  test('A124', 'N1/2/4 one logical step', () => {
+    for (const n of [1, 2, 4]) {
+      const f = runnerFixture({ substeps: n });
+      f.activate();
+      const result = f.pump(20);
+      equal([result.completed, result.lastConfirmed.completedTick], [1, 1]);
+      equal(f.stepCalls, [1]);
+      equal(f.discreteCommits, [1]);
+      equal(f.substepTrace, Array.from({ length: n }, (_, i) => [1, i + 1]));
+      equal(result.accumulator.completedSteps, 1);
+      closeNumber(result.accumulator.processedSeconds, 1 / 60);
+    }
+  });
+  test('A125', 'Dispose and no auto resume', () => {
+    const f = runnerFixture();
+    f.activate();
+    equal(f.pump(10).completed, 0);
+    equal(f.runner.dispose(), ok('stopped'));
+    const before = f.calls.length;
+    equal(f.runner.snapshot().status, 'disposed');
+    closeNumber(f.runner.snapshot().accumulator.discardedSeconds, 0.01);
+    equal(f.runner.dispose(), ok('unchanged'));
+    equal(f.runner.activate(), denied('disposed'));
+    equal(f.runner.pump(1), denied('stale'));
+    equal(f.calls.length, before);
+    equal(f.stepCalls, []);
+    const g = runnerFixture();
+    g.activate();
+    g.env.stepHook = () => equal(g.runner.dispose(), ok('latched'));
+    const result = g.pump(50);
+    equal([result.kind, result.completed], ['disposed', 1]);
+    equal(g.stepCalls, [1]);
+    equal(g.fences, ['disposed']);
+  });
+  test('A126', 'Property lease/revision seed93101', () => {
+    const actions = fc.array(fc.record({ advance: fc.integer({ min: 0, max: 60 }),
+      newer: fc.boolean(), age: fc.integer({ min: 0, max: 110 }) }), { minLength: 1, maxLength: 32 });
+    fc.assert(fc.property(actions, (steps) => {
+      const f = leaseFixture();
+      f.grant();
+      equal(f.send(1, 1000), ok('accepted'));
+      f.commit(1, 'drive', 1, 2);
+      let at = 1000, received = 1, last = 1000, deadline = 1250, expired = false;
+      for (const action of steps) {
+        at += action.advance;
+        const rev = action.newer ? received + 1 : received;
+        const receipt = at - action.age;
+        f.env.now = at;
+        let expected;
+        if (expired || at >= deadline) {
+          expired = true;
+          expected = denied('expired');
+        } else if (rev <= received) expected = denied('stale');
+        else {
+          received = rev;
+          if (action.age >= 100 || receipt < last) expected = denied('stale');
+          else {
+            last = receipt;
+            deadline = receipt + 250;
+            expected = ok('renewed');
+          }
+        }
+        equal(f.send(rev, receipt), expected);
+        equal(f.slot().receivedRevision, received);
+        equal(f.slot().lastReceipt, last);
+        equal(f.slot().deadline, expired ? null : deadline);
+        equal(f.calls.length, 1);
+      }
+    }), { seed: 93101, numRuns: 100 });
+  });
+  test('A127', 'Property ledger replay seed93102', () => {
+    const actions = fc.array(fc.record({ fresh: fc.boolean(), gap: fc.integer({ min: 1, max: 3 }),
+      selector: fc.integer({ min: 0, max: 96 }) }), { minLength: 1, maxLength: 32 });
+    fc.assert(fc.property(actions, (steps) => {
+      const f = ledgerFixture();
+      let high = 0;
+      const accepted = new Set();
+      for (const action of steps) {
+        if (action.fresh || high === 0) {
+          high += action.gap;
+          accepted.add(high);
+          f.reserve(high);
+          f.dispatch(high);
+        } else {
+          const ordinal = 1 + action.selector % high;
+          const expected = accepted.has(ordinal) ? acceptedFact() : retiredFact();
+          equal(f.ledger.reserve(f.offer(ordinal)), evidence(expected));
+          equal(f.ledger.dispatch(f.address(ordinal)), evidence(expected));
+        }
+        equal(f.state().highWater, high);
+        equal(f.state().pending.map((entry) => entry.ref.operationOrdinal), [...accepted]);
+        equal(f.calls.length, accepted.size);
+        equal(f.ledger.status(f.address(high + 1)), evidence(notRecordedFact()));
+      }
+    }), { seed: 93102, numRuns: 100 });
+  });
+  test('A128', 'Property accumulator seed93103', () => {
+    const deltas = fc.array(fc.constantFrom(0, 1, 7, 10, 20, 40, 50, 100, 101),
+      { minLength: 1, maxLength: 32 });
+    fc.assert(fc.property(deltas, (steps) => {
+      const f = runnerFixture();
+      f.activate();
+      const quantum = 0.016666666666666666;
+      let at = 0, retained = 0, admitted = 0, rejectedTime = 0, discarded = 0, total = 0;
+      for (const delta of steps) {
+        at += delta;
+        const seconds = delta / 1000;
+        const stop = delta > 100 || retained + seconds > 0.1;
+        let count = 0;
+        if (stop) {
+          rejectedTime += seconds;
+          discarded += retained;
+          retained = 0;
+        } else {
+          admitted += seconds;
+          retained += seconds;
+          // Literal fixed quantum and four slots: independent reference trace.
+          for (let i = 0; i < 4; i++) {
+            if (retained < quantum) break;
+            retained -= quantum;
+            count++;
+          }
+          total += count;
+        }
+        const result = f.pump(at);
+        equal([result.kind, result.completed], [stop ? 'interrupted' : 'completed', count]);
+        equal(f.stepCalls.length, total);
+        equal(result.lastConfirmed.completedTick, total);
+        assertAccounting(result.accumulator, { admittedSeconds: admitted,
+          processedSeconds: total * quantum, debtSeconds: retained, discardedSeconds: discarded,
+          rejectedSeconds: rejectedTime, completedSteps: total });
+        if (stop) {
+          equal(result.reason, delta > 100 ? 'elapsedLimit' : 'debtLimit');
+          break;
+        }
+      }
+    }), { seed: 93103, numRuns: 100 });
+  });
+
+  check(cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128, 'complete register');
   return { cases, failures };
 }

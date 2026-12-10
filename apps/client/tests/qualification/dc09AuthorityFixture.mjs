@@ -5,6 +5,9 @@ import { createCommandScheduler } from '../../src/match/authority/commands/sched
 
 import { createCommandLedger } from '../../src/match/authority/commands/createCommandLedger.ts';
 
+import { createSimulationRunner } from '../../src/match/runner/simulationRunner.ts';
+import { evaluateInputSafety } from '../../src/match/authority/input/evaluateInputSafety.ts';
+
 export const MAX = 9007199254740991;
 export function check(condition, message = 'assertion failed') {
   if (!condition) throw new Error(message);
@@ -296,4 +299,139 @@ export function reservedTerminalBytes(payloadLength) {
       routeGeneration: MAX, attempts: 3, lastAttemptAt: MAX, terminalReactions: 1 },
   };
   return JSON.stringify(envelope).length + 64;
+}
+
+
+// Closed proof fixture. Eligibility is assessed by the actual private Match
+// evaluator; the data itself is independently supplied, not a live proof.
+export function safetyStamp(fenced = true, at = boundary()) {
+  return { scope: scope(), boundary: { ...at }, clockGeneration: 1, leaseRef: ref(100), fenced };
+}
+export function safetyGates() {
+  return { active: true, route: true, clock: true, continuity: true,
+    ownerReady: true, safetyWorkResolved: true };
+}
+export function safetyEvidence(stamp = safetyStamp(), observation = 'neutral', pending = [], custodyComplete = true) {
+  return { stamp, observation, custodyComplete, pending };
+}
+export function safetyWork(order = 1, kind = 'set', risk = 'conflicting', admission = 'accepted') {
+  return { order, kind, admission, risk };
+}
+export function closeNumber(actual, expected, message = 'seconds accounting') {
+  check(Number.isFinite(actual) && Math.abs(actual - expected) <= 1e-12,
+    message + ': actual=' + actual + ' expected=' + expected);
+}
+export function assertAccounting(state, expected) {
+  for (const key of ['admittedSeconds', 'processedSeconds', 'debtSeconds', 'discardedSeconds', 'rejectedSeconds'])
+    closeNumber(state[key], expected[key], key);
+  equal(state.completedSteps, expected.completedSteps);
+  closeNumber(state.admittedSeconds, state.processedSeconds + state.debtSeconds + state.discardedSeconds,
+    'conservation of admitted time');
+}
+export function runnerFixture(options = {}) {
+  const env = {
+    now: options.now ?? 0, generation: 1, boundary: { ...boundary(), ready: true, coherent: true },
+    observation: 'neutral', fenced: false, pending: [], custodyComplete: true,
+    gates: safetyGates(), deadline: null, substeps: options.substeps ?? 1,
+    stepMode: 'completed', safetyHook: null, admitHook: null, stepHook: null,
+    commitHook: null, afterHook: null, clockHook: null, completedProof: undefined,
+  };
+  const calls = [];
+  const stepCalls = [];
+  const discreteCommits = [];
+  const substepTrace = [];
+  const accepted = [];
+  const published = [];
+  const fences = [];
+  let cutoff = 0;
+  let activeCutoff = null;
+  let runner;
+  const scheduler = options.scheduler ?? null;
+
+  function actualCommit() {
+    const next = { incarnation: env.boundary.incarnation, timeline: env.boundary.timeline,
+      completedTick: env.boundary.completedTick + 1,
+      continuationRevision: env.boundary.continuationRevision + 1 };
+    discreteCommits.push(next.completedTick);
+    for (let i = 1; i <= env.substeps; i++) substepTrace.push([next.completedTick, i]);
+    env.boundary = { ...next, ready: true, coherent: true };
+    env.completedProof = { ...next };
+    return next;
+  }
+  const ports = {
+    readClock() {
+      calls.push(['clock', env.now]);
+      return env.clockHook ? env.clockHook() : clock(env.now, env.generation);
+    },
+    readBoundary() { calls.push(['boundary', env.boundary.completedTick]); return { ...env.boundary }; },
+    evaluateSafety(current, at) {
+      calls.push(['safety', current.completedTick, current.continuationRevision, at.now]);
+      env.safetyHook?.(current, at);
+      if (env.deadline !== null && at.now >= env.deadline) env.fenced = true;
+      const stamp = safetyStamp(env.fenced, {
+        incarnation: current.incarnation, timeline: current.timeline,
+        completedTick: current.completedTick, continuationRevision: current.continuationRevision,
+      });
+      const result = evaluateInputSafety(stamp,
+        safetyEvidence(stamp, env.observation, env.pending, env.custodyComplete), env.gates);
+      // Narrow adapter strips diagnostic mode/reason without changing decision.
+      return { kind: result.kind };
+    },
+    beginPump(at) {
+      calls.push(['begin', at.now]);
+      if (scheduler) {
+        scheduler.env.now = at.now;
+        const id = scheduler.begin(++cutoff);
+        activeCutoff = id;
+      } else activeCutoff = ++cutoff;
+      return { kind: 'ok', effect: 'sealed', cutoff: activeCutoff };
+    },
+    admit(id, tick, at) {
+      calls.push(['admit', id, tick, at.now]);
+      check(id === activeCutoff, 'wrong cutoff');
+      if (scheduler) {
+        scheduler.env.now = at.now;
+        const result = scheduler.batch(tick, id);
+        if (result.kind !== 'completed') return { kind: result.kind };
+      }
+      const result = env.admitHook?.(id, tick, at);
+      return result ?? { kind: 'completed' };
+    },
+    endPump(id) {
+      calls.push(['end', id]);
+      check(activeCutoff === id, 'cleanup wrong cutoff');
+      if (scheduler) scheduler.end(id);
+      activeCutoff = null;
+      return ok('ended');
+    },
+    step() {
+      calls.push(['step', env.boundary.completedTick + 1]);
+      stepCalls.push(env.boundary.completedTick + 1);
+      env.completedProof = undefined;
+      if (env.stepMode === 'rejected') return { kind: 'rejected' };
+      if (env.stepMode === 'faulted') return { kind: 'faulted' };
+      if (env.stepMode === 'throw') throw new Error('injected precommit failure');
+      if (env.stepMode === 'invalid') return { kind: 'completed', delivery: 'ok', commit: env.commitHook() };
+      const commit = actualCommit();
+      env.stepHook?.(commit);
+      if (env.stepMode === 'commitThrow') throw new Error('injected lost actual receipt');
+      return { kind: 'completed', commit, delivery: env.stepMode === 'deliveryFailed' ? 'failed' : 'ok' };
+    },
+    readCompleted(previous) {
+      calls.push(['recoverReceipt', previous.completedTick]);
+      return env.completedProof;
+    },
+    afterCommit(commit) {
+      calls.push(['publish', commit.completedTick]);
+      published.push(commit);
+      return env.afterHook ? env.afterHook(commit) : true;
+    },
+    fence(reason) { calls.push(['fence', reason]); fences.push(reason); return true; },
+  };
+  runner = createSimulationRunner(ports);
+  function activate() { equal(runner.activate(), { kind: 'ok', effect: 'activated', generation: 1 }); }
+  function pump(at) { env.now = at; return runner.pump(1); }
+  function count(kind) { return calls.filter((entry) => entry[0] === kind).length; }
+  return { runner, env, calls, stepCalls, discreteCommits, substepTrace, accepted, published,
+    fences, activate, pump, count };
 }
