@@ -1,4 +1,4 @@
-// DC11.5E1–E2 — frozen Match oracle families M001–M056.
+// DC11.5E1–E3 — frozen Match oracle families M001–M080.
 // Conditional route fixture and actual private Match/codec methods only.
 // Remaining frozen cases are added in separate packets before qualification.
 import {
@@ -760,8 +760,351 @@ scenario('M056', 'Mandatory evidence distinct from ledger eviction', (_route, ow
   equal(q.snapshot().committed[0], { revision: 1, tick: 1, outcome: 'applied' });
 });
 
+// DC11.5E3 — independent literal capacity oracles; no live queue or wire claim.
+function reserveReceipt(q, actor, kind, revision, bytes, expectedId) {
+  equal(q.reserve(capacityRequest(actor, kind, revision, bytes)), { kind: 'reserved', id: expectedId });
+}
+function fillReceipts(q, kind, count, bytes, offset = 0, actor = 1) {
+  for (let i = 1; i <= count; i++)
+    reserveReceipt(q, actor, kind, i, bytes, offset + i);
+}
+function capacityTotals(q, expected) {
+  const s = q.snapshot();
+  equal([s.bytes, s.units, s.ordinaryBytes, s.ordinaryUnits], expected);
+  // Recount from retained records independently of the model's counters.
+  const optional = s.entries.filter((e) =>
+    ['ordinary', 'bulk', 'optionalStatus'].includes(e.kind),
+  );
+  equal([
+    s.entries.reduce((n, e) => n + e.charge, 0),
+    s.entries.length,
+    optional.reduce((n, e) => n + e.charge, 0),
+    optional.length,
+  ], expected);
+  check(frozen(s), 'mutable capacity snapshot');
+  equal(new Set(s.entries.map((e) => e.id)).size, s.entries.length);
+}
+function preparedReceipt(q, kind, bytes = 512, actor = 1, revision = 1, id = 1) {
+  reserveReceipt(q, actor, kind, revision, bytes, id);
+  equal(q.prepare(id, bytes), { kind: 'prepared', id });
+}
+function nonreplaceable(kind) {
+  const q = capacityFixture();
+  preparedReceipt(q, kind);
+  const prior = q.snapshot();
+  equal(q.coalesce(1, 2, 256, true), deniedRoute('replacement'));
+  equal(q.reserve(capacityRequest(1, kind, 1, 128)), deniedRoute('duplicate'));
+  equal(q.snapshot(), prior);
+  reserveReceipt(q, 1, kind, 2, 128, 2);
+  capacityTotals(q, [640, 2, 0, 0]);
+  equal(q.prepare(2, 128), { kind: 'prepared', id: 2 });
+  equal(q.offer(2), deniedRoute('causalHead'));
+  equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
+  equal(q.settle(1, 1, 1), { kind: 'settled', id: 1 });
+  equal(q.offer(2), { kind: 'offered', id: 2, sequence: 2 });
+  capacityTotals(q, [128, 1, 0, 0]);
+}
+scenario('M057', 'Outbound ordinary bytes exact cap', () => {
+  const q = capacityFixture('outbound');
+  fillReceipts(q, 'ordinary', 27, 8192);
+  reserveReceipt(q, 1, 'ordinary', 28, 8191, 28);
+  capacityTotals(q, [229375, 28, 229375, 28]);
+  const prior = q.snapshot();
+  equal(q.reserve(capacityRequest(1, 'ordinary', 29, 12)), deniedRoute('capacity'));
+  equal(q.snapshot(), prior);
+  const exact = capacityFixture('outbound');
+  fillReceipts(exact, 'ordinary', 28, 8192);
+  capacityTotals(exact, [229376, 28, 229376, 28]);
+  equal(exact.reserve(capacityRequest(1, 'ordinary', 29, 12)), deniedRoute('capacity'));
+  capacityTotals(exact, [229376, 28, 229376, 28]);
+});
+scenario('M058', 'Outbound ordinary count exact cap', () => {
+  const q = capacityFixture('outbound');
+  fillReceipts(q, 'ordinary', 224, 12);
+  capacityTotals(q, [2688, 224, 2688, 224]);
+  const prior = q.snapshot();
+  equal(q.reserve(capacityRequest(2, 'ordinary', 1, 12)), deniedRoute('capacity'));
+  equal(q.snapshot(), prior);
+  reserveReceipt(q, 2, 'grant', 1, 12, 225);
+  capacityTotals(q, [2700, 225, 2688, 224]);
+});
+scenario('M059', 'Ingress ordinary bytes exact cap', () => {
+  const q = capacityFixture('ingress');
+  fillReceipts(q, 'ordinary', 14, 8192);
+  capacityTotals(q, [114688, 14, 114688, 14]);
+  const prior = q.snapshot();
+  equal(q.reserve(capacityRequest(2, 'ordinary', 1, 12)), deniedRoute('capacity'));
+  equal(q.snapshot(), prior);
+  reserveReceipt(q, 2, 'grant', 1, 12, 15);
+  capacityTotals(q, [114700, 15, 114688, 14]);
+});
+scenario('M060', 'Ingress ordinary count exact cap', () => {
+  const q = capacityFixture('ingress');
+  fillReceipts(q, 'ordinary', 112, 12);
+  capacityTotals(q, [1344, 112, 1344, 112]);
+  equal(q.reserve(capacityRequest(2, 'ordinary', 1, 12)), deniedRoute('capacity'));
+  reserveReceipt(q, 2, 'grant', 1, 12, 113);
+  capacityTotals(q, [1356, 113, 1344, 112]);
+});
+scenario('M061', 'Outbound mandatory reserve inside total', () => {
+  const bytes = capacityFixture('outbound');
+  fillReceipts(bytes, 'ordinary', 28, 8192);
+  fillReceipts(bytes, 'grant', 16, 2048, 28);
+  capacityTotals(bytes, [262144, 44, 229376, 28]);
+  equal(bytes.reserve(capacityRequest(2, 'revoke', 1, 12)), heldRoute('receiptCapacity'));
+  capacityTotals(bytes, [262144, 44, 229376, 28]);
+  const units = capacityFixture('outbound');
+  fillReceipts(units, 'ordinary', 224, 12);
+  fillReceipts(units, 'grant', 32, 12, 224);
+  capacityTotals(units, [3072, 256, 2688, 224]);
+  equal(units.reserve(capacityRequest(2, 'revoke', 1, 12)), heldRoute('receiptCapacity'));
+  capacityTotals(units, [3072, 256, 2688, 224]);
+});
+scenario('M062', 'Ingress mandatory reserve inside total', () => {
+  const bytes = capacityFixture('ingress');
+  fillReceipts(bytes, 'ordinary', 14, 8192);
+  fillReceipts(bytes, 'revoke', 8, 2048, 14);
+  capacityTotals(bytes, [131072, 22, 114688, 14]);
+  equal(bytes.reserve(capacityRequest(2, 'grant', 1, 12)), heldRoute('receiptCapacity'));
+  capacityTotals(bytes, [131072, 22, 114688, 14]);
+  const units = capacityFixture('ingress');
+  fillReceipts(units, 'ordinary', 112, 12);
+  fillReceipts(units, 'revoke', 16, 12, 112);
+  capacityTotals(units, [1536, 128, 1344, 112]);
+  equal(units.reserve(capacityRequest(2, 'grant', 1, 12)), heldRoute('receiptCapacity'));
+  capacityTotals(units, [1536, 128, 1344, 112]);
+});
+scenario('M063', 'Mandatory may use spare ordinary capacity', () => {
+  const q = capacityFixture('outbound');
+  fillReceipts(q, 'grant', 33, 2048);
+  capacityTotals(q, [67584, 33, 0, 0]);
+  fillReceipts(q, 'ordinary', 23, 8192, 33);
+  capacityTotals(q, [256000, 56, 188416, 23]);
+  equal(q.reserve(capacityRequest(1, 'ordinary', 24, 8192)), deniedRoute('capacity'));
+  reserveReceipt(q, 1, 'ordinary', 24, 6144, 57);
+  capacityTotals(q, [262144, 57, 194560, 24]);
+});
+scenario('M064', 'Mandatory total cap never exceeded', () => {
+  for (const [direction, byteCount, unitCount, total] of [
+    ['outbound', 32, 256, 262144],
+    ['ingress', 16, 128, 131072],
+  ]) {
+    const bytes = capacityFixture(direction);
+    fillReceipts(bytes, 'committedResult', byteCount, 8192);
+    equal(bytes.reserve(capacityRequest(2, 'releaseOutcome', 1, 12)), heldRoute('receiptCapacity'));
+    capacityTotals(bytes, [total, byteCount, 0, 0]);
+    const units = capacityFixture(direction);
+    fillReceipts(units, 'grant', unitCount, 12);
+    equal(units.reserve(capacityRequest(2, 'revoke', 1, 12)), heldRoute('receiptCapacity'));
+    capacityTotals(units, [unitCount * 12, unitCount, 0, 0]);
+  }
+});
+scenario('M065', 'Atomic byte and count reservation', () => {
+  const q = capacityFixture('ingress');
+  fillReceipts(q, 'ordinary', 13, 8192);
+  reserveReceipt(q, 1, 'ordinary', 14, 4096, 14);
+  const prior = q.snapshot();
+  equal(q.reserve(capacityRequest(2, 'ordinary', 1, 4097)), deniedRoute('capacity'));
+  equal(q.snapshot(), prior);
+  reserveReceipt(q, 2, 'ordinary', 1, 4096, 15);
+  capacityTotals(q, [114688, 15, 114688, 15]);
+  const count = capacityFixture('ingress');
+  fillReceipts(count, 'ordinary', 112, 12);
+  const before = count.snapshot();
+  equal(count.reserve(capacityRequest(2, 'ordinary', 1, 8192)), deniedRoute('capacity'));
+  equal(count.snapshot(), before);
+  reserveReceipt(count, 2, 'grant', 1, 2048, 113);
+  capacityTotals(count, [3392, 113, 1344, 112]);
+});
+scenario('M066', 'Unknown size reserve maximum', () => {
+  const q = capacityFixture();
+  reserveReceipt(q, 1, 'grant', 1, null, 1);
+  reserveReceipt(q, 1, 'optionalStatus', 1, null, 2);
+  reserveReceipt(q, 2, 'committedResult', 1, null, 3);
+  reserveReceipt(q, 2, 'bulk', 1, null, 4);
+  capacityTotals(q, [16384, 4, 6144, 2]);
+  equal(q.snapshot().entries.map((e) => [e.charge, e.state]), [
+    [2048, 'reserved'], [2048, 'reserved'], [8192, 'reserved'], [4096, 'reserved'],
+  ]);
+  equal(q.snapshot().copies, 0);
+});
+scenario('M067', 'Validated size shrink once', () => {
+  const q = capacityFixture();
+  reserveReceipt(q, 1, 'grant', 1, null, 1);
+  equal(q.prepare(1, 512), { kind: 'prepared', id: 1 });
+  capacityTotals(q, [512, 1, 0, 0]);
+  const prior = q.snapshot();
+  equal(q.prepare(1, 256), deniedRoute('state'));
+  equal(q.prepare(1, 2048), deniedRoute('state'));
+  equal(q.snapshot(), prior);
+  equal(prior.copies, 1);
+});
+scenario('M068', 'Declared oversize denied before copy', () => {
+  const q = capacityFixture();
+  const prior = q.snapshot();
+  for (const bytes of [2049, 11, 0, -1, 12.5, Infinity, NaN, Number.MAX_SAFE_INTEGER]) {
+    equal(q.reserve(capacityRequest(1, 'grant', 1, bytes)), deniedRoute('shape'));
+  }
+  equal(q.snapshot(), prior);
+  reserveReceipt(q, 1, 'grant', 1, null, 1);
+  equal(q.prepare(1, 2049), heldRoute('receiptCapacity'));
+  capacityTotals(q, [2048, 1, 0, 0]);
+  equal(q.snapshot().copies, 0);
+});
+scenario('M069', 'Untrusted priority cannot borrow reserve', () => {
+  const q = capacityFixture();
+  fillReceipts(q, 'ordinary', 28, 8192);
+  const before = q.snapshot();
+  equal(q.reserve({ ...capacityRequest(2, 'ordinary', 1, 12), mandatory: true }), deniedRoute('shape'));
+  equal(q.reserve({ ...capacityRequest(2, 'ordinary', 1, 12), priority: 'P0' }), deniedRoute('shape'));
+  equal(q.reserve(capacityRequest(2, 'P0', 1, 12)), deniedRoute('shape'));
+  equal(q.reserve(capacityRequest(2, 'optionalStatus', 1, 12)), deniedRoute('capacity'));
+  equal(q.snapshot(), before);
+  reserveReceipt(q, 2, 'grant', 1, 12, 29);
+  capacityTotals(q, [229388, 29, 229376, 28]);
+});
+scenario('M070', 'Mandatory grant nonreplaceable', () => {
+  nonreplaceable('grant');
+});
+scenario('M071', 'Mandatory revoke nonreplaceable', () => {
+  nonreplaceable('revoke');
+});
+scenario('M072', 'Required release outcome nonreplaceable', () => {
+  nonreplaceable('releaseOutcome');
+});
+scenario('M073', 'Optional unsent approved coalescing', () => {
+  const q = capacityFixture();
+  preparedReceipt(q, 'optionalStatus', 512);
+  const original = q.snapshot();
+  equal(q.coalesce(1, 2, 1024), deniedRoute('replacement'));
+  equal(q.coalesce(1, 1, 1024, true), deniedRoute('replacement'));
+  equal(q.snapshot(), original);
+  equal(q.coalesce(1, 3, 1024, true), { kind: 'coalesced', id: 1 });
+  capacityTotals(q, [1024, 1, 1024, 1]);
+  equal(q.snapshot().entries[0], {
+    id: 1, actor: 1, kind: 'optionalStatus', revision: 3, mandatory: false,
+    charge: 1024, at: 1000, state: 'prepared', sequence: null,
+  });
+  equal(original.entries[0].revision, 1);
+  equal(q.snapshot().copies, 2);
+  reserveReceipt(q, 1, 'optionalStatus', 5, 12, 2);
+  equal(q.coalesce(1, 5, 512, true), deniedRoute('replacement'));
+  capacityTotals(q, [1036, 2, 1036, 2]);
+});
+scenario('M074', 'Assigned sequence no replacement', () => {
+  const q = capacityFixture();
+  preparedReceipt(q, 'optionalStatus');
+  equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
+  const offered = q.snapshot();
+  equal(q.coalesce(1, 2, 128, true), deniedRoute('replacement'));
+  equal(q.snapshot(), offered);
+  equal(q.unresolved(1), { kind: 'unresolved', id: 1 });
+  const unresolved = q.snapshot();
+  equal(q.coalesce(1, 2, 128, true), deniedRoute('replacement'));
+  equal(q.snapshot(), unresolved);
+  capacityTotals(q, [512, 1, 512, 1]);
+});
+scenario('M075', 'Unresolved offer retains charge', () => {
+  const q = capacityFixture();
+  preparedReceipt(q, 'grant');
+  equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
+  equal(q.unresolved(1), { kind: 'unresolved', id: 1 });
+  preparedReceipt(q, 'revoke', 256, 1, 2, 2);
+  preparedReceipt(q, 'grant', 128, 2, 1, 3);
+  equal(q.offer(1), deniedRoute('state'));
+  equal(q.offer(2), deniedRoute('causalHead'));
+  equal(q.offer(3), { kind: 'offered', id: 3, sequence: 1 });
+  capacityTotals(q, [896, 3, 0, 0]);
+  equal(q.snapshot().entries.map((e) => e.state), ['unresolved', 'prepared', 'offered']);
+});
+scenario('M076', 'Timeout not actual release', () => {
+  const q = capacityFixture();
+  preparedReceipt(q, 'releaseOutcome');
+  equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
+  equal(q.unresolved(1), { kind: 'unresolved', id: 1 });
+  equal(q.checkAge(1249), { kind: 'unchanged' });
+  equal(q.checkAge(1250), heldRoute('mandatoryAge'));
+  capacityTotals(q, [512, 1, 0, 0]);
+  equal(q.snapshot().entries[0].state, 'unresolved');
+  equal(q.reserve(capacityRequest(1, 'grant', 2, 12, 1250)), heldRoute('mandatoryAge'));
+  equal(q.settle(1, 1, 1), { kind: 'settled', id: 1 });
+  capacityTotals(q, [0, 0, 0, 0]);
+  equal(q.snapshot().fault, 'mandatoryAge');
+});
+scenario('M077', 'Exact settlement releases once', () => {
+  const q = capacityFixture();
+  preparedReceipt(q, 'grant');
+  equal(q.settle(1, 1, 1), deniedRoute('settlement'));
+  equal(q.offer(1), { kind: 'offered', id: 1, sequence: 1 });
+  equal(q.unresolved(1), { kind: 'unresolved', id: 1 });
+  const before = q.snapshot();
+  for (const args of [[99, 1, 1], [1, 2, 1], [1, 1, 2]])
+    equal(q.settle(...args), deniedRoute('settlement'));
+  equal(q.snapshot(), before);
+  equal(q.settle(1, 1, 1), { kind: 'settled', id: 1 });
+  equal(q.settle(1, 1, 1), deniedRoute('settlement'));
+  capacityTotals(q, [0, 0, 0, 0]);
+  preparedReceipt(q, 'revoke', 128, 1, 2, 2);
+  equal(q.offer(2), { kind: 'offered', id: 2, sequence: 2 });
+  equal(q.settle(1, 1, 1), deniedRoute('settlement'));
+  capacityTotals(q, [128, 1, 0, 0]);
+});
+scenario('M078', 'Mandatory saturation faults before effect', () => {
+  const control = capacityFixture('ingress');
+  let effects = 0;
+  equal(control.beforeEffect(capacityRequest(1, 'grant', 1, 2048), () => effects++),
+    { kind: 'reserved', id: 1 });
+  equal(effects, 1);
+  equal(control.snapshot().effects, 1);
+  capacityTotals(control, [2048, 1, 0, 0]);
+  const q = capacityFixture('ingress');
+  fillReceipts(q, 'committedResult', 16, 8192);
+  equal(q.beforeEffect(capacityRequest(2, 'releaseOutcome', 1, 12), () => effects++),
+    heldRoute('receiptCapacity'));
+  equal(effects, 1);
+  equal(q.snapshot().effects, 0);
+  capacityTotals(q, [131072, 16, 0, 0]);
+});
+scenario('M079', 'Posteffect pressure preserves known result', () => {
+  const q = capacityFixture();
+  const fact = { revision: 7, tick: 3, outcome: 'applied' };
+  fillReceipts(q, 'committedResult', 32, 8192);
+  equal(q.retainCommit(2, fact), { kind: 'retained' });
+  fact.outcome = 'executionRejected';
+  equal(q.reserve(capacityRequest(2, 'releaseOutcome', 7, 12)), heldRoute('receiptCapacity'));
+  equal(q.snapshot().committed, [null, { revision: 7, tick: 3, outcome: 'applied' }]);
+  equal(q.retainCommit(2, { revision: 7, tick: 3, outcome: 'applied' }), { kind: 'unchanged' });
+  equal(q.retainCommit(2, { revision: 7, tick: 3, outcome: 'executionRejected' }), heldRoute('receiptCapacity'));
+  equal(q.snapshot().committed, [null, { revision: 7, tick: 3, outcome: 'applied' }]);
+  capacityTotals(q, [262144, 32, 0, 0]);
+  equal(q.snapshot().effects, 0);
+});
+scenario('M080', 'Aggregate reserve shared across roles', () => {
+  for (const [direction, ordinaryCount, reserveCount, total] of [
+    ['outbound', 224, 32, 256],
+    ['ingress', 112, 16, 128],
+  ]) {
+    const q = capacityFixture(direction);
+    let id = 0;
+    for (let i = 1; i <= ordinaryCount / 2; i++) {
+      reserveReceipt(q, 1, 'ordinary', i, 12, ++id);
+      reserveReceipt(q, 2, 'ordinary', i, 12, ++id);
+    }
+    for (const actor of [1, 2])
+      equal(q.reserve(capacityRequest(actor, 'ordinary', ordinaryCount, 12)), deniedRoute('capacity'));
+    for (let i = 1; i <= reserveCount / 2; i++) {
+      reserveReceipt(q, 1, 'grant', i, 12, ++id);
+      reserveReceipt(q, 2, 'revoke', i, 12, ++id);
+    }
+    capacityTotals(q, [total * 12, total, ordinaryCount * 12, ordinaryCount]);
+    equal(q.reserve(capacityRequest(2, 'releaseOutcome', 1, 12)), heldRoute('receiptCapacity'));
+    equal(q.reserve(capacityRequest(1, 'releaseOutcome', 1, 12)), heldRoute('receiptCapacity'));
+    capacityTotals(q, [total * 12, total, ordinaryCount * 12, ordinaryCount]);
+  }
+});
+
 // Partial register intentionally fails the final expected-count gate until
-// M057–M096 are present. No qualification host is introduced in this packet.
+// M081–M096 are present. No qualification host is introduced in this packet.
 export function run() {
   const cases = [];
   const failures = [];
