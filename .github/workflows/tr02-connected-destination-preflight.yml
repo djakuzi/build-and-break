@@ -1,0 +1,196 @@
+name: TR02 connected socket destination classification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-connected-destination-preflight-v1
+    paths:
+      - .github/workflows/tr02-connected-destination-preflight.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e
+          persist-credentials: false
+      - name: Cgroup-scoped connected TCP and UDP controls (no browser or SDK)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e"
+          test -z "$(git status --porcelain=v1)"
+          sudo -n true
+          test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+          command -v bpftrace
+          scratch="$(mktemp -d)"
+          ns="rp-observe-$GITHUB_RUN_ID"
+          cg="/sys/fs/cgroup/rp-observe-$GITHUB_RUN_ID"
+          ns_created=0
+          cg_created=0
+          cleanup() {
+            rc=$?
+            set +e
+            clean=0
+            if test "$cg_created" = 1; then
+              if test -n "$(sudo cat "$cg/cgroup.procs")"; then
+                clean=1
+                sudo sh -c 'echo 1 > "$1/cgroup.kill"' sh "$cg" || true
+              fi
+              sudo rmdir "$cg" || clean=1
+            fi
+            if test "$ns_created" = 1; then
+              test -z "$(sudo ip netns pids "$ns")" || clean=1
+              sudo ip netns del "$ns" || clean=1
+            fi
+            sudo rm -rf -- "$scratch" || clean=1
+            echo "TR02_CONNECTED_DESTINATION_CLEANUP $clean"
+            if test "$rc" != 0; then exit "$rc"; fi
+            exit "$clean"
+          }
+          trap cleanup EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          sudo ip netns add "$ns"
+          ns_created=1
+          sudo ip -n "$ns" link set lo up
+          sudo ip -n "$ns" link add lab0 type dummy
+          sudo ip netns exec "$ns" /usr/sbin/sysctl -w net.ipv6.conf.lab0.disable_ipv6=1
+          sudo ip -n "$ns" addr add 192.0.2.1/32 dev lab0
+          sudo ip -n "$ns" link set lab0 up
+          test "$(sudo ip netns exec "$ns" /usr/sbin/sysctl -n net.ipv6.conf.lab0.disable_ipv6)" = 1
+          sudo ip netns exec "$ns" nft -f - <<'NFT'
+          table inet rp_observer {
+            counter local_output {}
+            counter denied {}
+            chain output {
+              type filter hook output priority 0; policy drop;
+              oifname "lo" ip daddr { 127.0.0.0/8, 192.0.2.1 } counter name local_output accept
+              oifname "lo" ip6 daddr ::1 counter name local_output accept
+              counter name denied drop
+            }
+          }
+          NFT
+          sudo mkdir "$cg"
+          cg_created=1
+          cat > "$scratch/control.py" <<'PY'
+          import errno,socket,sys
+          assert sys.byteorder=="little"
+          for family,local in [(socket.AF_INET,"127.0.0.1"),(socket.AF_INET6,"::1"),(socket.AF_INET,"192.0.2.1")]:
+              with socket.socket(family,socket.SOCK_DGRAM) as receiver:
+                  receiver.bind((local,0));receiver.settimeout(2)
+                  with socket.socket(family,socket.SOCK_DGRAM) as sender:
+                      sender.connect(receiver.getsockname())
+                      assert sender.send(b"d")==1
+                      assert receiver.recv(1)==b"d"
+              with socket.socket(family,socket.SOCK_STREAM) as listener:
+                  listener.bind((local,0));listener.listen(1);listener.settimeout(2)
+                  with socket.socket(family,socket.SOCK_STREAM) as client:
+                      client.settimeout(2);client.connect(listener.getsockname())
+                      with listener.accept()[0] as peer:
+                          assert client.send(b"t")==1
+                          assert peer.recv(1)==b"t"
+                          assert peer.send(b"r")==1
+                          assert client.recv(1)==b"r"
+          for family in (socket.AF_INET,socket.AF_INET6):
+              with socket.socket(family,socket.SOCK_DGRAM) as unconnected:
+                  try: unconnected.send(b"x")
+                  except OSError as error: assert error.errno==errno.EDESTADDRREQ
+                  else: raise AssertionError("unnamed send unexpectedly successful")
+          first,second=socket.socketpair()
+          with first,second:
+              assert first.send(b"u")==1
+              assert second.recv(1)==b"u"
+          print("TR02_CONNECTED_SYNTHETIC_PASS",flush=True)
+          PY
+          cat > "$scratch/child.sh" <<'SH'
+          set -euo pipefail
+          echo "$$" > "$1/cgroup.procs"
+          exec /usr/sbin/ip netns exec "$2" /usr/bin/env -i PATH=/usr/bin:/bin \
+            /usr/bin/python3 -I -S "$3"
+          SH
+          # Only trace the disposable owned cgroup. Do not copy network buffers,
+          # raw addresses, payloads, or unrelated process data.
+          cat > "$scratch/observe.bt" <<'BPF'
+          kprobe:security_socket_sendmsg
+          /cgroup == cgroupid("CGROUP_PATH") && comm == "python3"/
+          {
+            $socket = (struct socket *)arg0;
+            $message = (struct msghdr *)arg1;
+            if ($message->msg_name != 0) {
+              @classes["explicit-unexpected"] = count();
+            } else if ($socket->sk == 0) {
+              @classes["unknown-socket"] = count();
+            } else {
+              $sk = $socket->sk;
+              $family = $sk->__sk_common.skc_family;
+              if ($family == 2) {
+                $addr = $sk->__sk_common.skc_daddr;
+                if ($addr == 0) {
+                  @classes["unnamed4"] = count();
+                } else if (($addr & 255) == 127) {
+                  @classes["connected-local4"] = count();
+                } else if ($addr == 0x010200c0) {
+                  @classes["connected-lab4"] = count();
+                } else {
+                  @classes["connected-outside4"] = count();
+                }
+              } else if ($family == 10) {
+                $a = $sk->__sk_common.skc_v6_daddr.in6_u.u6_addr32[0];
+                $b = $sk->__sk_common.skc_v6_daddr.in6_u.u6_addr32[1];
+                $c = $sk->__sk_common.skc_v6_daddr.in6_u.u6_addr32[2];
+                $d = $sk->__sk_common.skc_v6_daddr.in6_u.u6_addr32[3];
+                if ($a == 0 && $b == 0 && $c == 0 && $d == 0) {
+                  @classes["unnamed6"] = count();
+                } else if ($a == 0 && $b == 0 && $c == 0 && $d == 0x01000000) {
+                  @classes["connected-local6"] = count();
+                } else {
+                  @classes["connected-outside6"] = count();
+                }
+              } else if ($family == 1) {
+                @classes["unix-family"] = count();
+              } else {
+                @classes["unknown-family"] = count();
+              }
+            }
+          }
+          END
+          {
+            print(@classes);
+            clear(@classes);
+          }
+          BPF
+          sed -i "s|CGROUP_PATH|$cg|g" "$scratch/observe.bt"
+          sudo timeout --signal=TERM --kill-after=5s 45s bpftrace -q "$scratch/observe.bt" \
+            -c "/bin/bash $scratch/child.sh $cg $ns $scratch/control.py" \
+            > "$scratch/observed.txt" 2>&1 || { cat "$scratch/observed.txt"; exit 1; }
+          cat "$scratch/observed.txt"
+          python3 - "$scratch/observed.txt" <<'PY'
+          import pathlib,re,json,sys
+          p=pathlib.Path(sys.argv[1]);assert 0<p.stat().st_size<=65536
+          s=p.read_text()
+          assert "TR02_CONNECTED_SYNTHETIC_PASS" in s
+          rows=re.findall(r"^@classes\[([\w-]+)\]: (\d+)$",s,re.M)
+          counts={name:int(n) for name,n in rows}
+          expected={"connected-local4":3,"connected-local6":3,"connected-lab4":3,
+                    "unnamed4":1,"unnamed6":1,"unix-family":1}
+          print("TR02_CONNECTED_DESTINATION_COUNTS "+json.dumps(counts,sort_keys=True),flush=True)
+          assert len(rows)==len(counts) and counts==expected,(counts,expected)
+          print("TR02_CONNECTED_DESTINATION_PASS "+json.dumps({"synthetic":True,"browserObservation":False,"sdkExecution":False,"classifiedConnectedInet":9,"unnamedDenied":2,"unixFamily":1}),flush=True)
+          PY
+          sudo ip netns exec "$ns" nft -j list table inet rp_observer > "$scratch/filter.json"
+          python3 - "$scratch/filter.json" <<'PY'
+          import json,sys
+          obj=json.load(open(sys.argv[1]))["nftables"]
+          chains=[x["chain"] for x in obj if "chain" in x]
+          counters={x["counter"]["name"]:x["counter"] for x in obj if "counter" in x}
+          assert len(chains)==1 and chains[0]["policy"]=="drop"
+          assert counters["local_output"]["packets"]>0 and counters["denied"]["packets"]==0
+          print("TR02_NATIVE_FILTER_PASS",flush=True)
+          PY
+          test -z "$(sudo cat "$cg/cgroup.procs")"
+          test -z "$(sudo ip netns pids "$ns")"
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_CONNECTED_DESTINATION_PREFLIGHT_PASS
