@@ -61,15 +61,7 @@ export {
 const participants = Object.freeze([1, 2]);
 const endpoints = Object.freeze(['host-local', 'remote-model']);
 const maxStaged = 32;
-const keys = [
-  'participantId',
-  'generation',
-  'context',
-  'sequence',
-  'kind',
-  'ordinal',
-  'value',
-];
+const keys = ['participantId', 'generation', 'context', 'sequence', 'kind', 'ordinal', 'value'];
 
 function record(input, fields) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) return undefined;
@@ -90,13 +82,24 @@ function positive(value) {
 }
 
 function instant(value) {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 &&
-    value <= MAX && !Object.is(value, -0);
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX &&
+    !Object.is(value, -0)
+  );
 }
 
 // Test-only literal envelope: ordinal is command ordinal or input revision.
 // No sender-controlled cost, receipt, lease allocation or mandatory priority.
-export function routeEnvelope(participantId, sequence, kind = 'discrete', ordinal = sequence, value) {
+export function routeEnvelope(
+  participantId,
+  sequence,
+  kind = 'discrete',
+  ordinal = sequence,
+  value,
+) {
   return {
     participantId,
     generation: 1,
@@ -110,13 +113,25 @@ export function routeEnvelope(participantId, sequence, kind = 'discrete', ordina
 
 function parseEnvelope(input) {
   const d = record(input, keys);
-  if (!d || !positive(d.participantId) || !positive(d.generation) ||
-    !positive(d.sequence) || !positive(d.ordinal) || typeof d.context !== 'string' ||
-    d.context.length !== 22 || !/^[A-Za-z0-9_-]{21}[AQgw]$/.test(d.context))
+  if (
+    !d ||
+    !positive(d.participantId) ||
+    !positive(d.generation) ||
+    !positive(d.sequence) ||
+    !positive(d.ordinal) ||
+    typeof d.context !== 'string' ||
+    d.context.length !== 22 ||
+    !/^[A-Za-z0-9_-]{21}[AQgw]$/.test(d.context)
+  )
     return undefined;
   if (d.kind === 'discrete') {
-    if (typeof d.value !== 'string' || d.value.length < 1 || d.value.length > 4096 ||
-      !/^[A-Za-z0-9_.:-]+$/.test(d.value)) return undefined;
+    if (
+      typeof d.value !== 'string' ||
+      d.value.length < 1 ||
+      d.value.length > 4096 ||
+      !/^[A-Za-z0-9_.:-]+$/.test(d.value)
+    )
+      return undefined;
   } else if (d.kind === 'held') {
     if (d.value !== 'drive' && d.value !== 'coast' && d.value !== 'brake') return undefined;
   } else if (d.kind !== 'release' || d.value !== 'coast') {
@@ -200,16 +215,21 @@ export function routeFixture(swapped = false) {
   }
 
   function eligibleRoute(route, generation, context) {
-    return route?.active === true && route.continuous === true &&
-      route.generation === generation && route.context === context;
+    return (
+      route?.active === true &&
+      route.continuous === true &&
+      route.generation === generation &&
+      route.context === context
+    );
   }
 
   function actualPayloadBytes(address) {
-    const state = ledger.ledger.snapshot().scopes.find(
-      (candidate) => candidate.scope.participantId === address.scope.participantId,
-    );
+    const state = ledger.ledger
+      .snapshot()
+      .scopes.find((candidate) => candidate.scope.participantId === address.scope.participantId);
     const entry = state?.pending.find(
-      (item) => item.ref.operationOrdinal === address.ref.operationOrdinal &&
+      (item) =>
+        item.ref.operationOrdinal === address.ref.operationOrdinal &&
         item.ref.requestId === address.ref.requestId &&
         item.originGeneration === address.routeGeneration,
     );
@@ -237,13 +257,18 @@ export function routeFixture(swapped = false) {
     const actor = entry.participantId;
     const intent = entry.intent;
     const route = routeForActor(actor);
-    const generation = intent.kind === 'discrete'
-      ? intent.address.routeGeneration : intent.sample.scope.bindingGeneration;
-    const context = intent.kind === 'discrete'
-      ? ledger.ledger.snapshot().scopes[actor - 1].pending.find(
-          (item) => item.ref.operationOrdinal === intent.address.ref.operationOrdinal,
-        )?.actionContextRef
-      : intent.sample.scope.actionContextRef;
+    const generation =
+      intent.kind === 'discrete'
+        ? intent.address.routeGeneration
+        : intent.sample.scope.bindingGeneration;
+    const context =
+      intent.kind === 'discrete'
+        ? ledger.ledger
+            .snapshot()
+            .scopes[actor - 1].pending.find(
+              (item) => item.ref.operationOrdinal === intent.address.ref.operationOrdinal,
+            )?.actionContextRef
+        : intent.sample.scope.actionContextRef;
     trace.push(['dispatch', entry.order, actor, intent.kind]);
     env.beforeDispatch?.(entry);
     synchronize();
@@ -259,20 +284,30 @@ export function routeFixture(swapped = false) {
       result = ledger.ledger.dispatch(intent.address);
       classified = ledgerDisposition(result);
     } else {
-      result = intent.kind === 'held'
-        ? lease.controller.dispatch(intent.sample)
-        : lease.controller.release(intent.sample);
+      result =
+        intent.kind === 'held'
+          ? lease.controller.dispatch(intent.sample)
+          : lease.controller.release(intent.sample);
       if (result.kind === 'ok') {
-        classified = result.effect === 'renewed' || result.effect === 'fenced'
-          ? disposition('renewed') : result.effect === 'accepted'
-            ? disposition('accepted') : disposition('unknown');
+        classified =
+          result.effect === 'renewed' || result.effect === 'fenced'
+            ? disposition('renewed')
+            : result.effect === 'accepted'
+              ? disposition('accepted')
+              : disposition('unknown');
       } else {
-        classified = result.kind === 'rejected' &&
-          ['stale', 'expired', 'notEligible', 'rejectedAdmission', 'capacity'].includes(result.reason)
-          ? disposition('denied') : disposition('unknown');
+        classified =
+          result.kind === 'rejected' &&
+          ['stale', 'expired', 'notEligible', 'rejectedAdmission', 'capacity'].includes(
+            result.reason,
+          )
+            ? disposition('denied')
+            : disposition('unknown');
       }
     }
-    admissions.push(Object.freeze({ order: entry.order, actor, result, disposition: classified.kind }));
+    admissions.push(
+      Object.freeze({ order: entry.order, actor, result, disposition: classified.kind }),
+    );
     return classified;
   }
 
@@ -285,20 +320,28 @@ export function routeFixture(swapped = false) {
       return disposition('unknown');
     synchronize();
     const result = ledger.ledger.dispatch(entry.intent.address);
-    admissions.push(Object.freeze({
-      order: entry.order, actor: entry.participantId, result,
-      disposition: result.kind === 'ok' && result.fact?.kind === 'externalRejected'
-        ? 'denied' : 'unknown',
-    }));
+    admissions.push(
+      Object.freeze({
+        order: entry.order,
+        actor: entry.participantId,
+        result,
+        disposition:
+          result.kind === 'ok' && result.fact?.kind === 'externalRejected' ? 'denied' : 'unknown',
+      }),
+    );
     return result.kind === 'ok' && result.fact?.kind === 'externalRejected'
-      ? disposition('denied') : disposition('unknown');
+      ? disposition('denied')
+      : disposition('unknown');
   }
 
-  const scheduler = createCommandScheduler({ clockGeneration: 1, participants: [...participants] }, {
-    readDiscretePayloadBytes: actualPayloadBytes,
-    dispatch,
-    retire,
-  });
+  const scheduler = createCommandScheduler(
+    { clockGeneration: 1, participants: [...participants] },
+    {
+      readDiscretePayloadBytes: actualPayloadBytes,
+      dispatch,
+      retire,
+    },
+  );
 
   function queuedCount() {
     return inbox.length + scheduler.snapshot().seats.reduce((n, seat) => n + seat.queued.length, 0);
@@ -351,8 +394,12 @@ export function routeFixture(swapped = false) {
       let intent;
       if (d.kind === 'discrete') {
         const offer = ledgerOffer(
-          d.ordinal, commandScopes[route.actor - 1], item.receipt.now,
-          d.value, d.generation, d.context,
+          d.ordinal,
+          commandScopes[route.actor - 1],
+          item.receipt.now,
+          d.value,
+          d.generation,
+          d.context,
         );
         const address = ledgerAddress(d.ordinal, offer.scope, d.generation);
         const previousHighWater = ledger.ledger.snapshot().scopes[route.actor - 1].highWater;
@@ -371,8 +418,14 @@ export function routeFixture(swapped = false) {
       } else if (d.kind === 'held') {
         intent = {
           kind: 'held',
-          sample: sample(scopes[route.actor - 1], route.leaseRef, d.ordinal,
-            item.receipt.now, d.value, item.receipt.generation),
+          sample: sample(
+            scopes[route.actor - 1],
+            route.leaseRef,
+            d.ordinal,
+            item.receipt.now,
+            d.value,
+            item.receipt.generation,
+          ),
         };
       } else {
         intent = {
@@ -418,7 +471,11 @@ export function routeFixture(swapped = false) {
     busy = true;
     try {
       synchronize();
-      const result = scheduler.scheduleCommandBatch(activeCutoff, tick, clock(env.now, env.generation));
+      const result = scheduler.scheduleCommandBatch(
+        activeCutoff,
+        tick,
+        clock(env.now, env.generation),
+      );
       if (result.kind !== 'completed') heldReason = result.reason ?? 'schedule';
       return result;
     } finally {
@@ -448,7 +505,12 @@ export function routeFixture(swapped = false) {
   function observeBoundary(tick, revision, epoch = 1) {
     check(Number.isSafeInteger(tick) && tick >= 0 && positive(epoch), 'invalid fixture boundary');
     lease.env.boundary = boundary(tick, revision);
-    ledger.env.boundary = { incarnation: ref(3), timeline: 1, completedTick: tick, publicationEpoch: epoch };
+    ledger.env.boundary = {
+      incarnation: ref(3),
+      timeline: 1,
+      completedTick: tick,
+      publicationEpoch: epoch,
+    };
   }
 
   function endpointFor(actor) {
@@ -482,8 +544,25 @@ export function routeFixture(swapped = false) {
   }
 
   return {
-    env, routes, ledger, lease, scheduler, trace, semanticCalls, admissions, receiptFacts,
-    receive, offer, endpointFor, begin, batch, end, pump, observeBoundary, snapshot, cleanup,
+    env,
+    routes,
+    ledger,
+    lease,
+    scheduler,
+    trace,
+    semanticCalls,
+    admissions,
+    receiptFacts,
+    receive,
+    offer,
+    endpointFor,
+    begin,
+    batch,
+    end,
+    pump,
+    observeBoundary,
+    snapshot,
+    cleanup,
   };
 }
 
@@ -511,19 +590,34 @@ export function capacityRequest(actor, kind, revision, bytes = null, at = 1000) 
 
 function readCapacityRequest(input) {
   const d = record(input, ['actor', 'kind', 'revision', 'bytes', 'at']);
-  if (!d || !participants.includes(d.actor) || typeof d.kind !== 'string' ||
-    !Object.hasOwn(receiptKinds, d.kind) || !positive(d.revision) || !instant(d.at))
+  if (
+    !d ||
+    !participants.includes(d.actor) ||
+    typeof d.kind !== 'string' ||
+    !Object.hasOwn(receiptKinds, d.kind) ||
+    !positive(d.revision) ||
+    !instant(d.at)
+  )
     return undefined;
   const descriptor = receiptKinds[d.kind];
-  if (d.bytes !== null && (!Number.isSafeInteger(d.bytes) || d.bytes < 12 ||
-    d.bytes > descriptor.cap)) return undefined;
+  if (
+    d.bytes !== null &&
+    (!Number.isSafeInteger(d.bytes) || d.bytes < 12 || d.bytes > descriptor.cap)
+  )
+    return undefined;
   return { ...d, mandatory: descriptor.mandatory, charge: d.bytes ?? descriptor.cap };
 }
 
 function exactCommit(input) {
   const d = record(input, ['revision', 'tick', 'outcome']);
-  if (!d || !positive(d.revision) || !Number.isSafeInteger(d.tick) || d.tick < 0 ||
-    (d.outcome !== 'applied' && d.outcome !== 'executionRejected')) return undefined;
+  if (
+    !d ||
+    !positive(d.revision) ||
+    !Number.isSafeInteger(d.tick) ||
+    d.tick < 0 ||
+    (d.outcome !== 'applied' && d.outcome !== 'executionRejected')
+  )
+    return undefined;
   return Object.freeze(d);
 }
 
@@ -560,13 +654,15 @@ export function capacityFixture(direction = 'outbound') {
   function fits(charge, mandatory, old = null) {
     const total = bytes - (old?.charge ?? 0) + charge;
     const count = entries.length + (old ? 0 : 1);
-    const ordinary = ordinaryBytes - (old && !old.mandatory ? old.charge : 0) +
-      (mandatory ? 0 : charge);
-    const ordinaryCount = ordinaryUnits - (old && !old.mandatory ? 1 : 0) +
-      (mandatory ? 0 : 1);
-    return total <= limits.bytes && count <= limits.units &&
+    const ordinary =
+      ordinaryBytes - (old && !old.mandatory ? old.charge : 0) + (mandatory ? 0 : charge);
+    const ordinaryCount = ordinaryUnits - (old && !old.mandatory ? 1 : 0) + (mandatory ? 0 : 1);
+    return (
+      total <= limits.bytes &&
+      count <= limits.units &&
       ordinary <= limits.bytes - limits.reserveBytes &&
-      ordinaryCount <= limits.units - limits.reserveUnits;
+      ordinaryCount <= limits.units - limits.reserveUnits
+    );
   }
 
   function reserve(input) {
@@ -580,16 +676,26 @@ export function capacityFixture(direction = 'outbound') {
     if (!d) return routeDenied('shape');
     if (lastClock !== null && d.at < lastClock) return fail('clock');
     lastClock = d.at;
-    if (entries.some((entry) => entry.actor === d.actor &&
-      entry.kind === d.kind && entry.revision === d.revision))
+    if (
+      entries.some(
+        (entry) =>
+          entry.actor === d.actor && entry.kind === d.kind && entry.revision === d.revision,
+      )
+    )
       return routeDenied('duplicate');
     if (!fits(d.charge, d.mandatory))
       return d.mandatory ? fail('receiptCapacity') : routeDenied('capacity');
     if (lastId === MAX) return fail('exhausted');
     const entry = {
-      id: ++lastId, actor: d.actor, kind: d.kind, revision: d.revision,
-      mandatory: d.mandatory, charge: d.charge, at: d.at,
-      state: 'reserved', sequence: null,
+      id: ++lastId,
+      actor: d.actor,
+      kind: d.kind,
+      revision: d.revision,
+      mandatory: d.mandatory,
+      charge: d.charge,
+      at: d.at,
+      state: 'reserved',
+      sequence: null,
     };
     entries.push(entry);
     adjust(entry, 1);
@@ -615,12 +721,26 @@ export function capacityFixture(direction = 'outbound') {
   function coalesce(id, revision, actualBytes, ownerApproved = false) {
     if (fault !== null) return fail(fault);
     const entry = entries.find((item) => item.id === id);
-    if (!entry || entry.kind !== 'optionalStatus' || entry.mandatory ||
-      entry.state !== 'prepared' || entry.sequence !== null || ownerApproved !== true ||
-      !positive(revision) || revision <= entry.revision ||
-      !Number.isSafeInteger(actualBytes) || actualBytes < 12 || actualBytes > 2048 ||
-      entries.some((item) => item !== entry && item.actor === entry.actor &&
-        item.kind === entry.kind && item.revision === revision))
+    if (
+      !entry ||
+      entry.kind !== 'optionalStatus' ||
+      entry.mandatory ||
+      entry.state !== 'prepared' ||
+      entry.sequence !== null ||
+      ownerApproved !== true ||
+      !positive(revision) ||
+      revision <= entry.revision ||
+      !Number.isSafeInteger(actualBytes) ||
+      actualBytes < 12 ||
+      actualBytes > 2048 ||
+      entries.some(
+        (item) =>
+          item !== entry &&
+          item.actor === entry.actor &&
+          item.kind === entry.kind &&
+          item.revision === revision,
+      )
+    )
       return routeDenied('replacement');
     if (!fits(actualBytes, false, entry)) return routeDenied('capacity');
     adjust(entry, -1);
@@ -657,8 +777,12 @@ export function capacityFixture(direction = 'outbound') {
   function settle(id, actor, offeredSequence) {
     const index = entries.findIndex((entry) => entry.id === id);
     const entry = entries[index];
-    if (!entry || entry.actor !== actor || entry.sequence !== offeredSequence ||
-      (entry.state !== 'offered' && entry.state !== 'unresolved'))
+    if (
+      !entry ||
+      entry.actor !== actor ||
+      entry.sequence !== offeredSequence ||
+      (entry.state !== 'offered' && entry.state !== 'unresolved')
+    )
       return routeDenied('settlement');
     adjust(entry, -1);
     entries.splice(index, 1);
@@ -710,8 +834,12 @@ export function capacityFixture(direction = 'outbound') {
     // One independently supplied known commit per fixed fixture slot.
     // This is not a result ledger or permission to replace mandatory receipts.
     if (prior) {
-      if (prior.revision !== fact.revision || prior.tick !== fact.tick ||
-        prior.outcome !== fact.outcome) return fail('commitConflict');
+      if (
+        prior.revision !== fact.revision ||
+        prior.tick !== fact.tick ||
+        prior.outcome !== fact.outcome
+      )
+        return fail('commitConflict');
       return Object.freeze({ kind: 'unchanged' });
     }
     committed[i] = fact;
@@ -720,15 +848,32 @@ export function capacityFixture(direction = 'outbound') {
 
   function snapshot() {
     return Object.freeze({
-      direction, fault, lastClock, bytes, units: entries.length,
-      ordinaryBytes, ordinaryUnits, effects, copies,
+      direction,
+      fault,
+      lastClock,
+      bytes,
+      units: entries.length,
+      ordinaryBytes,
+      ordinaryUnits,
+      effects,
+      copies,
       committed: Object.freeze([...committed]),
       entries: Object.freeze(entries.map((entry) => Object.freeze({ ...entry }))),
     });
   }
 
-  return { reserve, prepare, coalesce, offer, unresolved, settle, checkAge,
-    beforeEffect, retainCommit, snapshot };
+  return {
+    reserve,
+    prepare,
+    coalesce,
+    offer,
+    unresolved,
+    settle,
+    checkAge,
+    beforeEffect,
+    retainCommit,
+    snapshot,
+  };
 }
 
 // Synthetic observation clock domain. No RTT/2, unsynchronized subtraction,
@@ -739,8 +884,13 @@ export function observationStamp(now, generation = 1, domain = 'authority') {
 
 function readStamp(input) {
   const d = record(input, ['domain', 'generation', 'now']);
-  if (!d || (d.domain !== 'authority' && d.domain !== 'player') ||
-    !positive(d.generation) || !instant(d.now)) return undefined;
+  if (
+    !d ||
+    (d.domain !== 'authority' && d.domain !== 'player') ||
+    !positive(d.generation) ||
+    !instant(d.now)
+  )
+    return undefined;
   return Object.freeze(d);
 }
 
@@ -753,8 +903,10 @@ export function localElapsed(start, end) {
 }
 
 export function observationFixture(domain = 'authority', generation = 1) {
-  check((domain === 'authority' || domain === 'player') && positive(generation),
-    'invalid fixture clock');
+  check(
+    (domain === 'authority' || domain === 'player') && positive(generation),
+    'invalid fixture clock',
+  );
   const attempts = [];
   let last = null;
   let lastId = 0;
@@ -766,29 +918,40 @@ export function observationFixture(domain = 'authority', generation = 1) {
     } catch {
       return undefined;
     }
-    if (!d || d.domain !== domain || d.generation !== generation ||
-      (last !== null && d.now < last)) return undefined;
+    if (!d || d.domain !== domain || d.generation !== generation || (last !== null && d.now < last))
+      return undefined;
     last = d.now;
     return d;
   }
 
   function begin(id, start, timeoutMs = 250) {
-    if (!positive(id) || id <= lastId || attempts.length >= 32 ||
-      !positive(timeoutMs) || timeoutMs > 10000) return routeDenied('attempt');
+    if (
+      !positive(id) ||
+      id <= lastId ||
+      attempts.length >= 32 ||
+      !positive(timeoutMs) ||
+      timeoutMs > 10000
+    )
+      return routeDenied('attempt');
     const d = clockAt(start);
     if (!d || !instant(d.now + timeoutMs) || d.now + timeoutMs <= d.now)
       return routeDenied('clock');
     lastId = id;
-    attempts.push({ id, start: d, deadline: d.now + timeoutMs, status: 'pending',
-      milliseconds: null, lateObserved: false });
+    attempts.push({
+      id,
+      start: d,
+      deadline: d.now + timeoutMs,
+      status: 'pending',
+      milliseconds: null,
+      lateObserved: false,
+    });
     return Object.freeze({ kind: 'started', id });
   }
 
   function observe(id, stamp, independentlyVerified = false) {
     const attempt = attempts.find((item) => item.id === id);
     if (!attempt || independentlyVerified !== true) return routeDenied('evidence');
-    if (attempt.status !== 'pending' && attempt.status !== 'timeout')
-      return routeDenied('state');
+    if (attempt.status !== 'pending' && attempt.status !== 'timeout') return routeDenied('state');
     const d = clockAt(stamp);
     if (!d || d.now < attempt.start.now) return routeDenied('clock');
     if (attempt.status === 'timeout' || d.now >= attempt.deadline) {
@@ -803,8 +966,8 @@ export function observationFixture(domain = 'authority', generation = 1) {
 
   function finish(id, status) {
     const attempt = attempts.find((item) => item.id === id);
-    if (!attempt || attempt.status !== 'pending' ||
-      (status !== 'unknown' && status !== 'denied')) return routeDenied('state');
+    if (!attempt || attempt.status !== 'pending' || (status !== 'unknown' && status !== 'denied'))
+      return routeDenied('state');
     attempt.status = status;
     return Object.freeze({ kind: status });
   }
@@ -813,8 +976,7 @@ export function observationFixture(domain = 'authority', generation = 1) {
     const d = clockAt(stamp);
     if (!d) return routeDenied('clock');
     for (const attempt of attempts)
-      if (attempt.status === 'pending' && d.now >= attempt.deadline)
-        attempt.status = 'timeout';
+      if (attempt.status === 'pending' && d.now >= attempt.deadline) attempt.status = 'timeout';
     return Object.freeze({ kind: 'advanced' });
   }
 
@@ -839,7 +1001,9 @@ export function observationFixture(domain = 'authority', generation = 1) {
 
   function snapshot() {
     return Object.freeze({
-      domain, generation, last,
+      domain,
+      generation,
+      last,
       attempts: Object.freeze(attempts.map((attempt) => Object.freeze({ ...attempt }))),
       summary: summary(),
     });
