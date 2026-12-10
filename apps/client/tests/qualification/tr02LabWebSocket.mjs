@@ -84,7 +84,10 @@ function validUpgrade(request, port) {
     typeof h.upgrade === 'string' &&
     h.upgrade.toLowerCase() === 'websocket' &&
     typeof h.connection === 'string' &&
-    h.connection.toLowerCase().split(',').some((item) => item.trim() === 'upgrade') &&
+    h.connection
+      .toLowerCase()
+      .split(',')
+      .some((item) => item.trim() === 'upgrade') &&
     h['sec-websocket-version'] === '13' &&
     typeof key === 'string' &&
     /^[A-Za-z0-9+/]{22}==$/.test(key) &&
@@ -101,6 +104,7 @@ export function attachLabWebSocket(server, onText, onDisconnect = () => {}) {
     throw new Error('LAB_BIND_DENIED');
   const sockets = new Set();
   let stopped = false;
+  let stopPromise;
   let rejected = 0;
   let protocolErrors = 0;
 
@@ -108,7 +112,10 @@ export function attachLabWebSocket(server, onText, onDisconnect = () => {}) {
     socket.on('error', () => socket.destroy());
     if (stopped || sockets.size >= 2 || !validUpgrade(request, address.port)) {
       rejected++;
-      socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      socket.setTimeout(1000, () => socket.destroy());
+      socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n', () =>
+        socket.destroy(),
+      );
       return;
     }
     const accept = createHash('sha1')
@@ -189,9 +196,19 @@ export function attachLabWebSocket(server, onText, onDisconnect = () => {}) {
   return Object.freeze({
     snapshot: () => ({ sockets: sockets.size, rejected, protocolErrors }),
     stop() {
+      if (stopPromise) return stopPromise;
       stopped = true;
+      // Upgraded sockets are not covered by HTTP server.close(). Observe their
+      // actual close events before reporting containment complete.
+      stopPromise = Promise.all(
+        [...sockets].map((socket) => {
+          const closed = new Promise((resolve) => socket.once('close', resolve));
+          socket.destroy();
+          return closed;
+        }),
+      ).then(() => undefined);
       // Retain the closed upgrade handler until the owning HTTP server closes.
-      for (const socket of sockets) socket.destroy();
+      return stopPromise;
     },
   });
 }
