@@ -425,6 +425,155 @@ export async function runPublicPassiveJoints(readMutationCounters?: () => unknow
     release(capacity);
   }
 
+
+  // Separate single-joint controls, using the retained native initial-rate
+  // fixture's analytical early-motion and limit-reach criteria, not settling.
+  let controlWorlds = 0;
+  let controlSteps = 0;
+  const controlObservations: unknown[] = [];
+  function limitControl(
+    n: Substeps, kind: Kind, variant: 'normal' | 'reverse-axis' | 'swapped' | 'off-center',
+    direction: -1 | 1,
+  ): void {
+    const label = 'control/' + kind + '/N' + n + '/' + variant + '/' + direction;
+    const readOnly = variant === 'off-center';
+    const swapped = variant === 'swapped';
+    const axisSign = variant === 'reverse-axis' ? -1 : 1;
+    const signedRate = direction * axisSign * (swapped ? -1 : 1) * 0.2;
+    const world = engine.createPhysicsPassiveJointWorld('ph04-passive-joint-v1', { substeps: n });
+    owned.add(world);
+    controlWorlds++;
+    try {
+      const h = Math.SQRT1_2;
+      const pa = { position: v(), rotation: q(0, 0, h, h) };
+      const pb = { position: v(2), rotation: q(0, direction * h, 0, direction * h) };
+      const da: iPassiveBodyDescriptor = readOnly
+        ? { ...bodyDescriptor('dynamic', pa, kind),
+            linearVelocityMetersPerSecond: v(0.02 * direction),
+            angularVelocityRadiansPerSecond: v(0, 0, 0.1 * direction) }
+        : bodyDescriptor('fixed', pa, kind);
+      const db: iPassiveBodyDescriptor = readOnly
+        ? { ...bodyDescriptor('dynamic', pb, kind),
+            linearVelocityMetersPerSecond: v(-0.02 * direction),
+            angularVelocityRadiansPerSecond: v(0, 0, 0.15 * direction) }
+        : bodyDescriptor('dynamic', pb, kind, signedRate);
+      const a = world.createBody(da).body;
+      const b = world.createBody(db).body;
+      const beforeA = world.readBodyState(a);
+      const beforeB = world.readBodyState(b);
+      const first = swapped ? b : a;
+      const second = swapped ? a : b;
+      const poseA = swapped ? pb : pa;
+      const poseB = swapped ? pa : pb;
+      const anchor = readOnly ? v(1, 0.5) : v(1);
+      const common = readOnly ? q(0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8))
+        : axisSign === 1 ? q() : q(0, 0, 1, 0);
+      const negate = (r: iGeometryQuaternion) => q(-r.x, -r.y, -r.z, -r.w);
+      const base = jointDescriptor(kind, first, second, poseA, poseB, anchor);
+      const rotationA = multiply(conjugate(poseA.rotation), common);
+      const rotationB = multiply(conjugate(poseB.rotation), common);
+      const desc: iPassiveJointDescriptor = {
+        ...base,
+        bodyFromJointA: { ...base.bodyFromJointA, rotation: n === 2 ? negate(rotationA) : rotationA },
+        bodyFromJointB: { ...base.bodyFromJointB, rotation: n === 4 ? negate(rotationB) : rotationB },
+      };
+      const joint = world.createJoint(desc);
+      const counts = { bodies: 2, colliders: readOnly ? 2 : 1, joints: 1 };
+      function sample(ordinal: number) {
+        const observed = world.readJointState(joint);
+        const sa = world.readBodyState(first);
+        const sb = world.readBodyState(second);
+        const fa = frame(sa.pose, desc.bodyFromJointA);
+        const fb = frame(sb.pose, desc.bodyFromJointB);
+        const ea = rotate(fa.rotation, v(1));
+        const eb = rotate(fb.rotation, v(1));
+        const delta = sub(fb.position, fa.position);
+        const axial = dot(delta, ea);
+        const transverse = norm(sub(delta, scale(ea, axial)));
+        const axisChord = norm(sub(ea, eb));
+        const relative = multiply(conjugate(fa.rotation), fb.rotation);
+        const angular = dot(sub(sb.angularVelocityRadiansPerSecond, sa.angularVelocityRadiansPerSecond), ea);
+        const anchorRate = dot(sub(pointRate(sb, fb.position), pointRate(sa, fa.position)), ea);
+        const oracleError = Math.max(
+          norm(sub(observed.worldFromJointA.position, fa.position)),
+          norm(sub(observed.worldFromJointB.position, fb.position)),
+          chord(observed.worldFromJointA.rotation, fa.rotation),
+          chord(observed.worldFromJointB.rotation, fb.rotation),
+          chord(observed.relativeRotationAFromB, relative),
+          Math.abs(observed.axialSeparationMeters - axial),
+          Math.abs(observed.transverseSeparationMeters - transverse),
+          Math.abs(observed.axisChordError - axisChord),
+          Math.abs(observed.relativeAngularRateRadiansPerSecond - angular),
+          Math.abs(observed.relativeAnchorRateMetersPerSecond - anchorRate),
+        );
+        const coordinate = kind === 'revolute' ? wrap(2 * Math.atan2(relative.x, relative.w)) : axial;
+        check(label + '/oracle/' + ordinal, Number.isFinite(coordinate) && oracleError <= 1e-5 &&
+          equal(world.counts(), counts) && observed.descriptor.bodyA === first &&
+          observed.descriptor.bodyB === second && observed.descriptor.contactsEnabled === false &&
+          equal(observed.descriptor.limits, desc.limits));
+        return { coordinate, angular, anchorRate, gap: norm(delta), transverse,
+          axisError: 2 * Math.asin(Math.min(1, axisChord / 2)), rotationError: angle(relative), oracleError };
+      }
+      const initial = sample(0);
+      const initialState = world.readJointState(joint);
+      check(label + '/initial frames', near(initialState.worldFromJointA.position, anchor, 1e-5) &&
+        near(initialState.worldFromJointB.position, anchor, 1e-5) &&
+        chord(initialState.worldFromJointA.rotation, common) <= 1e-5 &&
+        chord(initialState.worldFromJointB.rotation, common) <= 1e-5 &&
+        Math.abs(initial.coordinate) <= 1e-5);
+      check(label + '/readback stable', equal(world.readJointState(joint), initialState) &&
+        equal(world.readBodyState(a), beforeA) && equal(world.readBodyState(b), beforeB));
+      if (readOnly) {
+        const expected = -direction * 0.315 / Math.SQRT2;
+        const comOnly = -direction * 0.04 / Math.SQRT2;
+        check(label + '/off-center rate', Math.abs(initial.anchorRate - expected) <= 1e-6 &&
+          Math.abs(initial.angular) <= 1e-6 && Math.abs(initial.anchorRate - comOnly) > 0.1);
+        controlObservations.push({ label, steps: 0, initial, expected, comOnly });
+        return;
+      }
+      check(label + '/initial signed rate',
+        Math.abs((kind === 'revolute' ? initial.angular : initial.anchorRate) - direction * 0.2) <= 1e-6);
+      const target = direction === 1 ? 0.3 : -0.2;
+      const tolerance = kind === 'revolute' ? 0.02 : 0.01;
+      let ordinal = 0, elapsed = 0, nearest = Infinity, at15 = 0;
+      let peakError = 0, peakAxis = 0, peakRotation = 0, peakViolation = 0;
+      let tailMin = Infinity, tailMax = -Infinity;
+      let last = initial;
+      for (let tick = 1; tick <= 120; tick++) {
+        for (let i = 1; i <= n; i++) {
+          const step = world.step();
+          ordinal++;
+          controlSteps++;
+          elapsed += step.dtSeconds;
+          check(label + '/interval/' + ordinal, step.stepIndex === ordinal &&
+            Math.abs(step.dtSeconds - 1 / (60 * n)) <= 1e-8 &&
+            equal(world.readBodyState(a), beforeA));
+          last = sample(ordinal);
+          nearest = Math.min(nearest, Math.abs(last.coordinate - target));
+          peakError = Math.max(peakError, kind === 'revolute' ? last.gap : last.transverse);
+          peakAxis = Math.max(peakAxis, last.axisError);
+          peakRotation = Math.max(peakRotation, last.rotationError);
+          peakViolation = Math.max(peakViolation, last.coordinate - 0.3, -0.2 - last.coordinate, 0);
+          if (tick === 15 && i === n) at15 = last.coordinate;
+          if (tick > 90) {
+            tailMin = Math.min(tailMin, last.coordinate);
+            tailMax = Math.max(tailMax, last.coordinate);
+          }
+        }
+      }
+      check(label + '/elapsed', ordinal === 120 * n && Math.abs(elapsed - 2) <= ordinal * 1e-8);
+      check(label + '/early motion', direction * at15 > 0.02 &&
+        Math.abs(direction * at15 - 0.05) <= 0.001);
+      check(label + '/limit reach', nearest <= tolerance && peakViolation <= tolerance);
+      check(label + '/spatial envelope', peakError <= 0.01 && peakAxis <= 0.02 &&
+        (kind === 'revolute' || peakRotation <= 0.02));
+      // Tail extrema are diagnostic only. This undamped passive leaf makes
+      // no settling guarantee and does not infer a full coordinate derivative.
+      controlObservations.push({ label, steps: ordinal, initial, last, target, at15,
+        nearest, peakError, peakAxis, peakRotation, peakViolation, tailMin, tailMax, elapsed });
+    } finally { release(world); }
+  }
+
   try {
     await engine.preparePhysicsRuntime();
     for (const n of [1,2,4] as const)
@@ -434,7 +583,14 @@ export async function runPublicPassiveJoints(readMutationCounters?: () => unknow
     check('matrix denominator', worlds === 24 && steps === 1680);
     admission();
     check('admission denominator', admissionWorlds === 3 && admissionSteps === 3);
+    for (const n of [1, 2, 4] as const)
+      for (const kind of ['revolute', 'prismatic'] as const)
+        for (const direction of [-1, 1] as const)
+          for (const variant of ['normal', 'reverse-axis', 'swapped', 'off-center'] as const)
+            limitControl(n, kind, variant, direction);
+    check('control denominator', controlWorlds === 48 && controlSteps === 10080 &&
+      controlObservations.length === 48);
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   finally { for (const world of owned) release(world); }
-  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, mutationDenials, error, cleanupErrors };
+  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, mutationDenials, controlWorlds, controlSteps, controlObservations, error, cleanupErrors };
 }

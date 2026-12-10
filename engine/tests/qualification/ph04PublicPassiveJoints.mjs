@@ -284,6 +284,9 @@ async function qualifyAdmissionCounters(reference) {
   assert.equal(result.steps, reference.steps);
   assert.equal(result.admissionWorlds, reference.admissionWorlds);
   assert.equal(result.admissionSteps, reference.admissionSteps);
+  assert.equal(result.controlWorlds, reference.controlWorlds);
+  assert.equal(result.controlSteps, reference.controlSteps);
+  assert.equal(result.controlObservations.length, 48);
   assert.equal(result.denials, 52);
   // 5 motion denials in each of 24 worlds, plus 52 supplemental denials.
   assert.equal(result.mutationDenials.length, 172);
@@ -295,10 +298,10 @@ async function qualifyAdmissionCounters(reference) {
   // Positive controls: all expected successful calls must hit the same counters.
   // PH01 foreign-token fixture is outside the scoped PH04 instrumentation.
   const expected = {
-    acquire:27,dt:27,solver:27,ccd:27,
-    body:159,collider:143,mass:143,
-    joint:156,frame1:156,frame2:156,contacts:156,limits:156,
-    removeJoint:26,removeBody:26,step:1683,disposeFree:27,
+    acquire:75,dt:75,solver:75,ccd:75,
+    body:255,collider:203,mass:203,
+    joint:204,frame1:204,frame2:204,contacts:204,limits:204,
+    removeJoint:26,removeBody:26,step:11763,disposeFree:75,
   };
   // Do not assume counters from plan arithmetic alone: fail on any difference.
   assert.deepEqual(counters.attempts, counters.completed);
@@ -444,12 +447,16 @@ try {
     assert.equal(report.steps, 1680, label + ' motion steps');
     assert.equal(report.admissionWorlds, 3, label + ' supplemental worlds');
     assert.equal(report.admissionSteps, 3, label + ' supplemental steps');
+    assert.equal(report.controlWorlds, 48, label + ' single-joint worlds');
+    assert.equal(report.controlSteps, 10080, label + ' single-joint steps');
+    assert.equal(report.controlObservations.length, 48, label + ' control observations');
     assert.equal(report.denials, 52, label + ' supplemental denials');
     assert.deepEqual(report.mutationDenials, [], label + ' uninstrumented fixture');
     assert.equal(report.observations.length, 24, label + ' motion observations');
     assert.equal(new Set(report.checks).size, report.checks.length, label + ' unique check names');
     assert.ok(report.checks.includes('matrix denominator'), label);
     assert.ok(report.checks.includes('admission denominator'), label);
+    assert.ok(report.checks.includes('control denominator'), label);
   }
   assert.deepEqual(result.checks, node.checks);
   assert.deepEqual(errors, []);
