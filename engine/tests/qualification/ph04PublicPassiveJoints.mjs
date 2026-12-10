@@ -144,9 +144,10 @@ function instrumentPassive(projection) {
   }
   const harness = [
     'export const ph04Attempts = Object.create(null), ph04Completed = Object.create(null);',
-    'let ph04Fault = null;',
-    'export function ph04Arm(site, phase) { if (ph04Fault) throw Error("already armed"); ph04Fault = {site,phase}; }',
-    'function ph04Maybe(site,phase) { if (ph04Fault?.site === site && ph04Fault.phase === phase) { ph04Fault=null; throw Error("injected "+site+" "+phase); } }',
+    'const ph04Faults = [];',
+    'export function ph04Arm(site, phase) { if (ph04Faults.some(f=>f.site===site&&f.phase===phase)) throw Error("already armed"); ph04Faults.push({site,phase}); }',
+    'function ph04Maybe(site,phase) { const i=ph04Faults.findIndex(f=>f.site===site&&f.phase===phase); if(i>=0){ph04Faults.splice(i,1);throw Error("injected "+site+" "+phase);} }',
+    'export function ph04PendingFaults(){return ph04Faults.length;}',
     'function ph04Before(site) { ph04Attempts[site]=(ph04Attempts[site]??0)+1; ph04Maybe(site,"before"); }',
     'function ph04After(site) { ph04Completed[site]=(ph04Completed[site]??0)+1; ph04Maybe(site,"after"); }',
   ].join('\n');
@@ -159,10 +160,24 @@ async function qualifyFaults() {
   const raw = readFileSync(join(root, 'engine/src/physics/backend/rapier.generated.js'), 'utf8');
   const instrumented = instrumentPassive(raw);
   put('ph04-instrumented.mjs', instrumented.projection);
+  const ownerStart = instrumented.projection.indexOf('function createPassiveWorld(');
+  assert.ok(ownerStart > 0);
+  assert.equal(instrumented.projection.split('function createPassiveWorld(').length, 2);
+  const ownerPrefix = instrumented.projection.slice(0, ownerStart);
+  const ownerSuffix = instrumented.projection.slice(ownerStart);
+  const seedAnchor = 'let stepIndex = 0;';
+  assert.equal(ownerSuffix.split(seedAnchor).length, 2, 'PH04 step seed anchor');
+  // Only the overflow child loads this synthetic near-exhausted counter.
+  // This is a guard test, not evidence of executing 2^53 physical steps.
+  const seeded = ownerPrefix + ownerSuffix.replace(seedAnchor,
+    'let stepIndex = ph04TakeSeed();');
+  put('ph04-overflow.mjs',
+    'let ph04Seed = 0; export function ph04SetSeed(value){ph04Seed=value;}\n' +
+    'function ph04TakeSeed(){const value=ph04Seed;ph04Seed=0;return value;}\n' + seeded);
   const child = String.raw`
 import assert from 'node:assert/strict';
-import * as mod from './ph04-instrumented.mjs';
 const id = process.argv[2];
+const mod = await import(id === 'A01' ? './ph04-overflow.mjs' : './ph04-instrumented.mjs');
 const config = {substeps:1};
 const v = (x=0,y=0,z=0)=>({x,y,z});
 const pose = (x=0)=>({position:v(x),rotation:{x:0,y:0,z:0,w:1}});
@@ -178,14 +193,51 @@ const closed = (w)=> {
     reject(op,'Passive world not ready');
   assert.deepEqual(counters(),before);
 };
-await mod.prepareRuntime();
+const beforeReady = counters();
+reject(own,'Physics runtime not ready');
+assert.deepEqual(counters(),beforeReady);
+const preparation = mod.prepareRuntime();
+assert.equal(mod.prepareRuntime(),preparation);
+await preparation;
 const survivor = own();
 const s = survivor.createBody(body('dynamic',6)).body;
 const survivorState = survivor.readBodyState(s);
 const baseline = counters();
 let target = null;
 try {
-  if(id==='F01'||id==='F02') {
+  if(id==='A01'){
+    mod.ph04SetSeed(Number.MAX_SAFE_INTEGER-1);
+    target=own();
+    const first=target.step();
+    assert.equal(first.stepIndex,Number.MAX_SAFE_INTEGER);
+    assert.ok(Object.isFrozen(first));
+    const before=counters();
+    const state=target.counts();
+    for(let i=0;i<2;i++){
+      reject(()=>target.step(),'Passive step index exhausted');
+      assert.equal(target.status(),'ready');
+      assert.deepEqual(target.counts(),state);
+      assert.deepEqual(counters(),before);
+    }
+    reject(()=>target.createBody(body()),'Passive topology closed');
+    assert.deepEqual(counters(),before);
+    const free=count('complete','disposeFree');
+    target.dispose();target.dispose();
+    assert.equal(count('complete','disposeFree'),free+1);
+  } else if(id==='F12'||id==='F13'){
+    // Acquisition succeeds; subsequent setup and its cleanup both fail.
+    const before=counters();
+    const a=count('attempt','acquisitionFree'),c=count('complete','acquisitionFree');
+    mod.ph04Arm('dt','after');
+    mod.ph04Arm('acquisitionFree',id==='F12'?'after':'before');
+    reject(own,'Passive world acquisition and cleanup failed');
+    assert.equal(count('complete','acquire'),(before.completed.acquire??0)+1);
+    assert.equal(count('complete','dt'),(before.completed.dt??0)+1);
+    assert.equal(count('attempt','solver'),before.attempts.solver??0);
+    assert.equal(count('attempt','acquisitionFree'),a+1);
+    assert.equal(count('complete','acquisitionFree'),c+(id==='F12'?1:0));
+    assert.equal(count('attempt','disposeFree'),before.attempts.disposeFree??0);
+  } else if(id==='F01'||id==='F02') {
     const phase=id==='F01'?'before':'after';
     const a=count('attempt','acquire'),c=count('complete','acquire');
     const fa=count('attempt','acquisitionFree'),fc=count('complete','acquisitionFree');
@@ -244,6 +296,7 @@ try {
       assert.equal(target.status(),'disposed');
     }
   }
+  assert.equal(mod.ph04PendingFaults(),0,'unconsumed injected fault');
   assert.equal(survivor.status(),'ready');
   assert.deepEqual(survivor.readBodyState(s),survivorState);
   const beforePublish=count('complete','publishStep');
@@ -253,12 +306,12 @@ try {
   if(target) target.dispose();
   survivor.dispose();
 }
-console.log('PH04_FAULT_RESULT '+JSON.stringify({id,baseline,final:counters(),status:'PASS',nativeFreeIncomplete:id==='F11'}));
+console.log('PH04_FAULT_RESULT '+JSON.stringify({id,baseline,final:counters(),status:'PASS',nativeFreeIncomplete:id==='F11'||id==='F13'}));
 `;
   put('ph04-fault-child.mjs',child);
   const cases = [];
-  for (let i=1;i<=11;i++) {
-    const id='F'+String(i).padStart(2,'0');
+  const ids = [...Array.from({length:13},(_,i)=>'F'+String(i+1).padStart(2,'0')), 'A01'];
+  for (const id of ids) {
     const result=spawnSync(process.execPath,[join(scratch,'ph04-fault-child.mjs'),id],{
       cwd:scratch,encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024,
     });
@@ -270,8 +323,10 @@ console.log('PH04_FAULT_RESULT '+JSON.stringify({id,baseline,final:counters(),st
     const report=JSON.parse(lines[0].slice('PH04_FAULT_RESULT '.length));
     assert.equal(report.id,id);
     assert.equal(report.status,'PASS');
+    assert.equal(report.nativeFreeIncomplete, id==='F11'||id==='F13');
     cases.push(report);
   }
+  assert.equal(cases.length,14);
   emit('FAULTS',{status:'PASS',scope:'INJECTED_NODE_ORCHESTRATION_ONLY',sites:instrumented.sites,cases});
 }
 
