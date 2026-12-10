@@ -1,0 +1,168 @@
+name: TR02 scratch bundle qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-scratch-bundle-verification-v1
+    paths:
+      - .github/workflows/tr02-scratch-bundle.yml
+permissions:
+  contents: read
+concurrency:
+  group: tr02-scratch-bundle-v1
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 627c3d73035d77a26794bd38fac86c4f0b05cb07
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact dependency and scratch-only bundle qualification (no SDK execution)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "627c3d73035d77a26794bd38fac86c4f0b05cb07"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          cp package.json package-lock.json .npmrc tsconfig.base.json "$scratch/"
+          cp apps/client/tests/qualification/tr02LabBrowser.mjs apps/client/tests/qualification/tr02LabProfile.mjs "$scratch/"
+          cp package-lock.json "$scratch/original-lock.json"
+          cp package.json "$scratch/original-package.json"
+          export npm_config_cache="$scratch/cache"
+          (
+          cd "$scratch"
+          npm install --save-prod --save-exact trystero@0.27.0 --package-lock-only --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,createWriteStream} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const read=p=>JSON.parse(readFileSync(p,'utf8'));
+          const old=read('original-lock.json'),next=read('package-lock.json'),op=read('original-package.json'),np=read('package.json');
+          const expected={...op,dependencies:{...op.dependencies,trystero:'0.27.0'}};
+          assert.deepEqual(np,expected);
+          assert.equal(next.lockfileVersion,3);
+          const added=Object.keys(next.packages).filter(p=>!(p in old.packages)).sort();
+          const removed=Object.keys(old.packages).filter(p=>!(p in next.packages));
+          const changed=Object.keys(old.packages).filter(p=>p&&p in next.packages&&JSON.stringify(old.packages[p])!==JSON.stringify(next.packages[p]));
+          const rootExpected={...old.packages[''],dependencies:{...old.packages[''].dependencies,trystero:'0.27.0'}};
+          assert.deepEqual(next.packages[''],rootExpected);
+          const records=added.map(p=>({path:p,...next.packages[p]}));
+          console.log('TR01_LOCK_DELTA '+JSON.stringify({oldCount:Object.keys(old.packages).length,newCount:Object.keys(next.packages).length,added:records,removed,changed,lockSha256:createHash('sha256').update(readFileSync('package-lock.json')).digest('hex')}));
+          assert.deepEqual(removed,[]);
+          assert.deepEqual(changed,[]);
+          assert.deepEqual(added,['node_modules/@noble/secp256k1','node_modules/@trystero-p2p/core','node_modules/@trystero-p2p/nostr','node_modules/trystero']);
+          for(const x of records){assert.match(x.integrity,/^sha512-/);assert.ok(x.resolved.startsWith('https://registry.npmjs.org/'));assert.notEqual(x.dev,true);if(!x.path.includes('@noble/'))assert.equal(x.version,'0.27.0')}
+          JS
+          echo "fbc09df5eb519446986d1c1bf3cf4c55cd5691c10394e09f6d791b07d4225e11  package-lock.json" | sha256sum -c -
+          cp package-lock.json resolved-lock.json
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          cmp package-lock.json resolved-lock.json
+          python3 - <<'PY'
+          import base64, hashlib, json, pathlib, re, subprocess, tarfile
+          old=json.loads(pathlib.Path("original-lock.json").read_bytes())
+          new=json.loads(pathlib.Path("package-lock.json").read_bytes())
+          pins=json.loads("{\"trystero\":{\"package/LICENSE\":\"bbf91fd979faac0def9551c570e2e9f92b4e02d22f38ca5d98860b6284e1ea25\",\"package/README.md\":\"8d2d6b2742d1164807c860cdf7bc65f2c44f9d1ab02a34de2db08a9fdb045202\",\"package/dist/index.d.mts\":\"4479901391c752fc95c60d8a642b2b2f7971f86d27a2b97ce61c55f0b617a01e\",\"package/dist/index.mjs\":\"acee4b62f6be67303611e9605ffb59d204ee8b75d54fcd5b3ce8b540d8ae79d0\",\"package/package.json\":\"b0613945d76d5270198528e1d4b8987f8c0e8cbb102e776713d076ac5ccaaa45\"},\"@trystero-p2p/nostr\":{\"package/LICENSE\":\"bbf91fd979faac0def9551c570e2e9f92b4e02d22f38ca5d98860b6284e1ea25\",\"package/README.md\":\"8d2d6b2742d1164807c860cdf7bc65f2c44f9d1ab02a34de2db08a9fdb045202\",\"package/dist/index.d.mts\":\"9965be4e4ff2e122c294a8b28f9637aba937f0d256f6e77a19833b7834d4d5a0\",\"package/dist/index.mjs\":\"013277d10dcb222bb77f37b9a81db2b12ce6d3b10bb7703ca7f68fff4efeab4b\",\"package/dist/protocol.mjs\":\"a8372626da28e449d6c99198650138ee416949d7f532dca7b3902ad1469fa4c6\",\"package/package.json\":\"8e496df9e43014e06b216180b0055ea9b45ba77510504a9720591f8dcc8f54ad\"},\"@trystero-p2p/core\":{\"package/LICENSE\":\"bbf91fd979faac0def9551c570e2e9f92b4e02d22f38ca5d98860b6284e1ea25\",\"package/README.md\":\"8d2d6b2742d1164807c860cdf7bc65f2c44f9d1ab02a34de2db08a9fdb045202\",\"package/dist/action-wire.mjs\":\"c93e7d74b2c81430272197ad9cc5a96cdff360baa824d2f4d18dd46b5bd8057e\",\"package/dist/actions.mjs\":\"0a3a11720ac8641bd7aec1d9eeff718bafc39036128a85017b48cabb9e1870af\",\"package/dist/anti-entropy.mjs\":\"ec8e51fe5f6d96894d785411cdb4a4149f67ee303b7f8ab469ff8c8787806b82\",\"package/dist/authority.d.mts\":\"feaf4bc78861ab2274aabb82e5a29a1af0eed501c9361b2d1ba1aefefefa0b8d\",\"package/dist/authority.mjs\":\"6377890d9773d3823a42a8f7266d856f2267575a505fabab19b08d6b2ca6ab4e\",\"package/dist/crypto.d.mts\":\"f95f226d9e34e74a0506c085c0fc10069cb878231496292bdcf9658408d4028b\",\"package/dist/crypto.mjs\":\"9f59c49f4301da590f54135de0a1f6bd97ec8a8fe7c52aa00406c477561f0201\",\"package/dist/data-limits.mjs\":\"d1608ba3ead82c8df66e0a1ce988cc8dc5171878f79595c8dd9860eda0199c9c\",\"package/dist/emitter.mjs\":\"b2e3ed3ae55ffb4cd24ef65bba32eafdc8080df9267565c9830375318640accc\",\"package/dist/handshake.mjs\":\"19be6fd2152bdcc5c162f0789922a0dd75adc1728e4bda15969ccbe649e5b2e2\",\"package/dist/identity-idb.mjs\":\"6ea6c3fe25c0311e13f1d796af1ad0c9afc3ad4d6a5f4b939b1446a2e485380e\",\"package/dist/identity.d.mts\":\"602ea6617d785d7524cdb90cc264181e4eeed9e4b41cb0ebe71cd64200886b7d\",\"package/dist/identity.mjs\":\"c7842c0369feddd33840965e894ab8c7ed5648122df0d6ef8804ba5f1a398421\",\"package/dist/index.d.mts\":\"d2f9c8a7657442d94b395555d1528853c29df1fa8526676ae71a28af8f61104a\",\"package/dist/index.mjs\":\"6ae501fee1032c3bc04a0721dc94c860239c11c6d8ae83c4279110c3c95158ea\",\"package/dist/internal-types.d.mts\":\"a0082f409a72ac08bd0116bad71f9d3c765a8eeff5db3b24f447c22aebe33e51\",\"package/dist/media.mjs\":\"be74c8dd633b193884fcd630b3d77c3637f31fb8508af04515fb564f2cb833e7\",\"package/dist/offer-manager.mjs\":\"2bbc163c1bee77f93c852e87286b234d0e4c3c48c9bab080b08875f8a7275df0\",\"package/dist/peer-transport.mjs\":\"f005f31f52a209ff860a133319fd0fa1a6bc5121318421ba2381b6130bc12b73\",\"package/dist/peer.mjs\":\"eb63742e7dac54267fdccee2c4807f6858ab343654c888c7c92d0a41714eb375\",\"package/dist/primitives.d.mts\":\"3680d1079cdf8ec49daad9f8c35d5b361812fa8c2f8166463eca2a727dc07cf7\",\"package/dist/primitives.mjs\":\"efcfbb51216780969963c0e1a8e6c64b94d0cfca2441f5b6e1c7dce8df3d1c13\",\"package/dist/relay-manager.d.mts\":\"6fbf6f87ce0b9d272dc61ac0f2249fb9692bb05487188371eb12fd1525044d27\",\"package/dist/relay-manager.mjs\":\"aac6442e4411dad6d86879c47e7461ec99125bfaeafb234a693d2b5fe387d94e\",\"package/dist/room.mjs\":\"446af3e42ad85364fb38fae2b5d2195b3bda265f7f76f10bfa07f2b11c41ebda\",\"package/dist/scale/crypto-frame.mjs\":\"00566e9ba87964991cc29b8e024755b54f7532f1736b03ff221e69f1b038d268\",\"package/dist/scale/data-plane.mjs\":\"b6070b598a5f4fda6c31f1579b3808c1bb482b59cfd516bdbb65279b04dea51e\",\"package/dist/scale/descriptors.mjs\":\"3a6a46b3fe19368d010aaa168ddabb607658f26c028e38a7fce774ec7d2f513f\",\"package/dist/scale/index.d.mts\":\"de84b11e2d12e9884393192f41f793355d321c1231d0b18e3b0d6eae2dbe55c1\",\"package/dist/scale/index.mjs\":\"8afcf0ab9c0df1567668f884f9d2ddfc73540fc02d4f2bee44919d70134a4db9\",\"package/dist/scale/manager.mjs\":\"1f51f073d0b50e68ea0713cc98a1a76ecbe602187cb374be2041719ac8599039\",\"package/dist/scale/routing.mjs\":\"78f1c9d3d448886bf8229f4188c46dcb7bd782e1e8b222b05cd3ec7e811259e9\",\"package/dist/scale/seq.mjs\":\"7a177ccb4ae7a16b8b7ce1d6b5f30482801582b7e72969992051ab5a9fef047c\",\"package/dist/scale/topology.mjs\":\"98d2f16feceb78f9546c776a937e374bbdfbeb617280235a1e9c957ba8ae886f\",\"package/dist/signal-handler.mjs\":\"1cda62cc76db168e2bbc7f101c20fae3c5120066c80f5ecccc3c19b9a680b7b7\",\"package/dist/signed-record.mjs\":\"2633c017efb66e70f0234c34086b10b773bfac09b7896d406785d54e1c0098e0\",\"package/dist/state.mjs\":\"91e3f51e4c60f4805f6864797d959a988c9d41ad45a7e9562472e1ee068b20dd\",\"package/dist/strategy.d.mts\":\"e1b553c5a055f5b458c6f70b6af179c2f55cb31ced7dcbe54fd7694fafb0afde\",\"package/dist/strategy.mjs\":\"c90e58da61ae3aa167f181595104cc949e7bfa984139123113a880bd0bc962ba\",\"package/dist/topic-strategy.d.mts\":\"30b841956b61ffe841421f106632e0a183e90daa5bb150f106b61a3c9074b8cc\",\"package/dist/topic-strategy.mjs\":\"f0e7993bd7a44a2c23ae46513f088c8307189587500805d8d3fc76c91febac87\",\"package/dist/types.d.mts\":\"c90ef61156324fbcca4c827fb5ca195106a05606a627cbbb611a491f62ce0885\",\"package/dist/utils.d.mts\":\"527915c2ead74017b68cbebbeba975ae5495c0b9f0ea5fa3ca22dfaff3f83050\",\"package/dist/utils.mjs\":\"53cc0e8453a7f7dd015264e687f1acc469bc9d849bfe97dabf61d08228285962\",\"package/package.json\":\"6d97a206024aef9b68ec8001c13da89e57376dd6e656980484d6e758d577c620\"}}")
+          archive_pins={
+              "@noble/secp256k1":("4a49d42521c2382d07785066a35bbfc773bd0aca791423c6a0afc158723191b4",6),
+              "@trystero-p2p/core":("ee1e7587af570ec11b62722b22bc57dc3cb5b2a546ca2b238129d83910fe6de4",47),
+              "@trystero-p2p/nostr":("92949b08f8edfd018a6643a1165116ff71b7f5b2eabb28cd1deda3cdb645f7d4",6),
+              "trystero":("b284f9b3600168ee30b36b7af7d4e12e09f6285d43f8f364a6ba1ca73588e9d3",5)}
+          verified=0
+          for p, item in sorted(new["packages"].items()):
+              if p in old["packages"]: continue
+              name=p.removeprefix("node_modules/")
+              dest=pathlib.Path("artifact.tgz")
+              subprocess.run(["curl","--fail","--silent","--show-error","--proto","=https","--connect-timeout","10","--max-time","45","--max-filesize","8388608","--output",str(dest),item["resolved"]],check=True)
+              data=dest.read_bytes()
+              assert 0<len(data)<=8388608
+              sri="sha512-"+base64.b64encode(hashlib.sha512(data).digest()).decode()
+              assert sri==item["integrity"]
+              assert hashlib.sha256(data).hexdigest()==archive_pins[name][0]
+              files={}
+              total=0
+              with tarfile.open(dest,"r:gz") as tar:
+                  seen=set()
+                  for m in tar:
+                      assert len(seen)<512 and m.name not in seen
+                      seen.add(m.name)
+                      parts=m.name.split("/")
+                      assert parts[0]=="package" and all(x not in ("",".","..") for x in parts) and "\\" not in m.name and not any(ord(ch)<32 for ch in m.name)
+                      if m.isdir(): continue
+                      assert m.isfile() and 0<=m.size<=8388608
+                      total+=m.size
+                      assert total<=16777216
+                      v=tar.extractfile(m).read(m.size+1)
+                      assert len(v)==m.size
+                      files[m.name]=v
+              assert len(files)==archive_pins[name][1]
+              verified+=len(files)
+              hashes={k:hashlib.sha256(v).hexdigest() for k,v in files.items()}
+              if name in pins: assert hashes==pins[name]
+              manifest=json.loads(files["package/package.json"])
+              assert manifest["name"]==name and manifest["version"]==item["version"]
+              assert manifest.get("license")==item.get("license")
+              for k,v in files.items():
+                  local=pathlib.Path(p)/k.removeprefix("package/")
+                  assert local.is_file() and local.read_bytes()==v, (name,k)
+              lic=[{"path":k,"sha256":hashes[k],"bytes":len(v),"text":v.decode("utf-8")} for k,v in sorted(files.items()) if re.search(r"(^|/)(license|licence|copying|notice)([._-]|$)",k,re.I)]
+              assert lic
+              print("TR01_DEP_ARTIFACT "+json.dumps({"name":name,"version":item["version"],"license":manifest.get("license"),"engines":manifest.get("engines"),"dependencies":manifest.get("dependencies",{}),"optionalDependencies":manifest.get("optionalDependencies",{}),"peerDependencies":manifest.get("peerDependencies",{}),"scripts":manifest.get("scripts",{}),"archiveBytes":len(data),"archiveSha256":hashlib.sha256(data).hexdigest(),"integrity":sri,"fileCount":len(files),"unpackedBytes":total,"licenses":lic,"installedFilesMatch":True,"priorPinsMatch":name in pins},sort_keys=True),flush=True)
+          assert verified==64
+          print('TR02_SCRATCH_ARTIFACTS_PASS 64/64',flush=True)
+          PY
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync,readdirSync,lstatSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {build,version} from 'vite';
+          import {labBrowserSource} from './tr02LabBrowser.mjs';
+          assert.equal(version,'8.4.1');
+          assert.equal(JSON.parse(readFileSync('node_modules/playwright/package.json')).version,'1.65.2');
+          assert.equal(JSON.parse(readFileSync('node_modules/typescript/package.json')).version,'6.0.3');
+          const source=labBrowserSource();
+          const validation=source.indexOf('validateLabProfile(input.profile, port)');
+          const sdk=source.indexOf('import("trystero")');
+          assert.ok(validation>=0 && sdk>validation);
+          assert.equal(source.match(/import\("trystero"\)/g)?.length,1);
+          writeFileSync('entry.mjs',source,{flag:'wx'});
+          writeFileSync('index.html','<!doctype html><meta charset="utf-8"><title>TR02 lab</title><script type="module" src="/entry.mjs"></script>',{flag:'wx'});
+          const result=await build({configFile:false,root:process.cwd(),base:'/',publicDir:false,build:{outDir:'dist',emptyOutDir:false,sourcemap:false,minify:false,target:'es2022'}});
+          assert.ok(result && !Array.isArray(result) && Array.isArray(result.output));
+          const chunks=result.output.filter(item=>item.type==='chunk');
+          assert.ok(chunks.length>=2);
+          const modules=chunks.flatMap(item=>Object.keys(item.modules));
+          assert.ok(modules.some(id=>id.includes('/node_modules/@trystero-p2p/nostr/dist/')));
+          assert.ok(modules.some(id=>id.includes('/node_modules/@trystero-p2p/core/dist/')));
+          assert.ok(modules.some(id=>id.includes('/node_modules/@noble/secp256k1/')));
+          assert.deepEqual(readdirSync('dist').sort(),['assets','index.html']);
+          const paths=['index.html',...readdirSync('dist/assets').sort().map(x=>'assets/'+x)];
+          assert.ok(paths.length>=3 && paths.length<=64);
+          let total=0;
+          const files=paths.map(path=>{
+            if(path!=='index.html') assert.match(path,/^assets\/[A-Za-z0-9_-]+\.js$/);
+            assert.ok(lstatSync('dist/'+path).isFile());
+            const data=readFileSync('dist/'+path);
+            total+=data.length;
+            return {path,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')};
+          });
+          assert.ok(total<=8*1024*1024);
+          const html=readFileSync('dist/index.html','utf8');
+          assert.match(html,/src="\/assets\/[A-Za-z0-9_-]+\.js"/);
+          assert.equal(/https?:\/\//.test(html),false);
+          console.log('TR02_SCRATCH_BUNDLE_PASS '+JSON.stringify({vite:version,files,total,chunks:chunks.length,sdkExecution:false,browserLaunch:false}));
+          JS
+          cmp package-lock.json resolved-lock.json
+          )
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_SCRATCH_CLEAN_PASS
