@@ -1,0 +1,196 @@
+name: TR02 isolated launcher capability (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-launcher-preflight-v3
+    paths:
+      - .github/workflows/tr02-launcher-preflight.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Isolated launcher controls without browser or SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b50d024f0dd82bdcf4fc1a9ae1e5531b0e4bca4e"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          sudo -n true
+          for cmd in ip nft unshare mount chroot setpriv; do command -v "$cmd"; done
+          scratch="$(mktemp -d)"
+          ns="rp-tr02-$GITHUB_RUN_ID"
+          root="$scratch/root"
+          parent="$(readlink /proc/self/ns/net)"
+          parent_mount="$(readlink /proc/self/ns/mnt)"
+          parent_pid="$(readlink /proc/self/ns/pid)"
+          created=0
+          cleanup() {
+            rc=$?
+            set +e
+            clean=0
+            if test "$created" = 1; then
+              pids="$(sudo ip netns pids "$ns")"
+              if test -n "$pids"; then
+                clean=1
+                for pid in $pids; do sudo kill -KILL "$pid" 2>/dev/null; done
+              fi
+              sudo ip netns del "$ns" || clean=1
+              test ! -e "/run/netns/$ns" || clean=1
+            fi
+            sudo rm -rf -- "$scratch" || clean=1
+            echo "TR02_LAUNCHER_CLEANUP $clean"
+            if test "$rc" != 0; then exit "$rc"; fi
+            exit "$clean"
+          }
+          trap cleanup EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          sudo ip netns add "$ns"
+          created=1
+          sudo ip -n "$ns" link set lo up
+          sudo ip -n "$ns" link add lab0 type dummy
+          sudo ip -n "$ns" addr add 192.0.2.1/32 dev lab0
+          sudo ip -n "$ns" link set lab0 up
+          sudo ip netns exec "$ns" nft -f - <<'NFT'
+          table inet rp_lab {
+            counter local_output {}
+            counter denied {}
+            counter denied_icmpv6_multicast {}
+            counter denied_other_ipv6 {}
+            counter denied_ipv4 {}
+            chain output {
+              type filter hook output priority 0; policy drop;
+              oifname "lo" ip daddr { 127.0.0.0/8, 192.0.2.1 } counter name local_output accept
+              oifname "lo" ip6 daddr ::1 counter name local_output accept
+              oifname "lab0" ip daddr 192.0.2.1 counter name local_output accept
+              ip6 daddr ff00::/8 meta l4proto ipv6-icmp counter name denied_icmpv6_multicast
+              meta nfproto ipv6 ip6 daddr != ff00::/8 counter name denied_other_ipv6
+              meta nfproto ipv4 counter name denied_ipv4
+              counter name denied drop
+            }
+          }
+          NFT
+          sudo ip netns exec "$ns" nft -j list table inet rp_lab > "$scratch/filter-start.json"
+          expected="$(sudo ip netns exec "$ns" readlink /proc/self/ns/net)"
+          test "$expected" != "$parent"
+          sudo mkdir -p "$root"/{usr,proc,dev,etc,run,tmp,work,home,sys,var}
+          sudo chmod 755 "$root" "$root"/{usr,proc,dev,etc,run,work,home,sys,var}
+          sudo chmod 1777 "$root/tmp"
+          for name in bin sbin lib lib64; do
+            test -L "/$name"
+            sudo ln -s "$(readlink "/$name")" "$root/$name"
+          done
+          sudo install -m 755 "$(command -v node)" "$root/work/node"
+          sudo install -m 644 apps/client/tests/qualification/tr02LabIsolation.mjs "$root/work/tr02LabIsolation.mjs"
+          printf 'lab:x:29991:29991:TR02 lab:/tmp:/usr/sbin/nologin\n' | sudo tee "$root/etc/passwd" >/dev/null
+          printf 'lab:x:29991:\n' | sudo tee "$root/etc/group" >/dev/null
+          printf 'passwd: files\ngroup: files\nhosts: files\n' | sudo tee "$root/etc/nsswitch.conf" >/dev/null
+          printf '127.0.0.1 localhost\n::1 localhost\n' | sudo tee "$root/etc/hosts" >/dev/null
+          sudo tee "$root/work/control.mjs" >/dev/null <<'JS'
+          import assert from 'node:assert/strict';
+          import {readlinkSync,existsSync,readdirSync} from 'node:fs';
+          import {assertLabRuntimeIsolation} from './tr02LabIsolation.mjs';
+          assert.equal(process.version,'v24.23.0');
+          const facts=assertLabRuntimeIsolation({parentNamespace:process.env.PARENT_NS,expectedNamespace:process.env.EXPECTED_NS});
+          assert.notEqual(readlinkSync('/proc/self/ns/mnt'),process.env.PARENT_MNT);
+          assert.notEqual(readlinkSync('/proc/self/ns/pid'),process.env.PARENT_PID);
+          assert.equal(existsSync('/etc/resolv.conf'),false);
+          assert.equal(existsSync('/run/dbus/system_bus_socket'),false);
+          assert.equal(existsSync('/var/run/docker.sock'),false);
+          assert.deepEqual(readdirSync('/home'),[]);
+          assert.deepEqual(readdirSync('/run'),[]);
+          console.log('TR02_LAUNCHER_GUARD '+JSON.stringify({...facts,mountDistinct:true,pidDistinct:true,dnsConfig:false,hostRunMounted:false,sdkImport:false,browserLaunch:false}));
+          JS
+          sudo tee "$root/work/control.py" >/dev/null <<'PY'
+          import errno,socket,json
+          with socket.socket() as server:
+              server.bind(("127.0.0.1",0));server.listen(1);server.settimeout(2)
+              with socket.create_connection(server.getsockname(),timeout=2) as client:
+                  with server.accept()[0] as peer:
+                      client.sendall(b"tr02");assert peer.recv(4)==b"tr02"
+                      peer.sendall(b"ack");assert client.recv(3)==b"ack"
+          with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as receiver:
+              receiver.bind(("127.0.0.1",0));receiver.settimeout(2)
+              with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sender:
+                  sender.sendto(b"tr02",receiver.getsockname())
+                  assert receiver.recv(4)==b"tr02"
+          denied=[]
+          for family,dest in [(socket.AF_INET,("198.51.100.1",9)),(socket.AF_INET6,("2001:db8::1",9))]:
+              with socket.socket(family,socket.SOCK_DGRAM) as s:
+                  try: s.connect(dest)
+                  except OSError as e: assert e.errno==errno.ENETUNREACH;denied.append(e.errno)
+                  else: raise AssertionError("unexpected route")
+          print("TR02_LAUNCHER_NETWORK "+json.dumps({"tcp":True,"udp":True,"reservedDenied":denied,"publicProbe":False}),flush=True)
+          PY
+          cat > "$scratch/mount-launch.sh" <<'SH'
+          set -euo pipefail
+          root="$1"; shift
+          mount --make-rprivate /
+          mount --bind /usr "$root/usr"
+          mount -o remount,bind,ro,nosuid,nodev "$root/usr"
+          echo TR02_LAUNCHER_USR_SCAN_START
+          test -z "$(find "$root/usr" -xdev -type s -print -quit)"
+          echo TR02_LAUNCHER_USR_SCAN_PASS
+          mount -t proc -o nosuid,nodev,noexec proc "$root/proc"
+          mount -t tmpfs -o nosuid,size=32m tmpfs "$root/dev"
+          for device in null zero random urandom; do
+            touch "$root/dev/$device"
+            mount --bind "/dev/$device" "$root/dev/$device"
+          done
+          mkdir -m 1777 "$root/dev/shm"
+          mount -t tmpfs -o nosuid,nodev,size=64m tmpfs "$root/dev/shm"
+          run_lab() {
+            chroot "$root" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/bin HOME=/tmp LANG=C \
+              PARENT_NS="$1" EXPECTED_NS="$2" PARENT_MNT="$3" PARENT_PID="$4" \
+              /usr/bin/setpriv --reuid=29991 --regid=29991 --clear-groups \
+              --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs \
+              "$5" "$6"
+          }
+          echo TR02_LAUNCHER_UNPRIVILEGED_START
+          run_lab "$1" "$2" "$3" "$4" /work/node /work/control.mjs
+          run_lab "$1" "$2" "$3" "$4" /usr/bin/python3 /work/control.py
+          echo TR02_LAUNCHER_CHILD_CONTROLS_PASS
+          SH
+          # Independent synthetic eBPF capability passed in two separate jobs.
+          # Do not run ptrace over the mount setup or browser path.
+          # Preserve counter readback even if the bounded child fails.
+          launcher_rc=0
+          sudo timeout --signal=TERM --kill-after=5s 240s ip netns exec "$ns" env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+            unshare --mount --pid --fork --kill-child --propagation private \
+            /bin/bash "$scratch/mount-launch.sh" "$root" "$parent" "$expected" "$parent_mount" "$parent_pid" || launcher_rc=$?
+          echo "TR02_LAUNCHER_CHILD_EXIT $launcher_rc"
+          sudo ip netns exec "$ns" nft -j list table inet rp_lab > "$scratch/filter.json"
+          python3 - "$scratch/filter-start.json" "$scratch/filter.json" <<'PY'
+          import json,sys
+          def read(path):
+              objects=json.load(open(path))["nftables"]
+              chains=[x["chain"] for x in objects if "chain" in x]
+              counters={x["counter"]["name"]:x["counter"] for x in objects if "counter" in x}
+              return chains,{key:{"packets":value["packets"],"bytes":value["bytes"]} for key,value in counters.items()}
+          before_chain,before=read(sys.argv[1])
+          after_chain,after=read(sys.argv[2])
+          delta={key:{metric:after[key][metric]-before[key][metric] for metric in ("packets","bytes")} for key in after}
+          print("TR02_LAUNCHER_FILTER_DIAGNOSTIC "+json.dumps({"before":before,"after":after,"delta":delta,"actualBrowserObservation":False},sort_keys=True),flush=True)
+          for chains in (before_chain,after_chain):
+              assert len(chains)==1 and chains[0]["hook"]=="output" and chains[0]["policy"]=="drop"
+          assert after["local_output"]["packets"]>0, "NO_LOCAL_PACKETS"
+          assert after["denied"]["packets"]==0, "NONZERO_DENIED_PACKETS"
+          print("TR02_LAUNCHER_FILTER "+json.dumps({"defaultDrop":True,"localPackets":after["local_output"]["packets"],"deniedPackets":after["denied"]["packets"],"actualBrowserObservation":False}),flush=True)
+          PY
+          test "$launcher_rc" = 0
+          test -z "$(sudo ip netns pids "$ns")"
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_LAUNCHER_PREFLIGHT_PASS
