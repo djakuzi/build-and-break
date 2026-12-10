@@ -1,0 +1,74 @@
+name: TR02 additive restriction compile-only ABI check (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-seccomp-abi-check-v1
+    paths:
+      - .github/workflows/tr02-seccomp-abi-check.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 2b2e6d8bd0674c3a7423a059a36b93f6f1027118
+          persist-credentials: false
+      - name: Static ABI assertions only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "2b2e6d8bd0674c3a7423a059a36b93f6f1027118"
+          test -z "$(git status --porcelain=v1)"
+          test "$(uname -m)" = x86_64
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          cat > "$scratch/abi.c" <<'C'
+          #include <stddef.h>
+          #include <stdint.h>
+          #include <linux/audit.h>
+          #include <linux/filter.h>
+          #include <linux/seccomp.h>
+          #include <linux/io_uring.h>
+          #include <sys/prctl.h>
+          #include <sys/syscall.h>
+          #if !defined(__linux__) || !defined(__x86_64__) || !defined(__LP64__) || defined(__ILP32__)
+          #error Unsupported native ABI
+          #endif
+          _Static_assert(sizeof(void *) == 8 && sizeof(long) == 8, "LP64");
+          _Static_assert(sizeof(struct seccomp_data) == 64, "seccomp data size");
+          _Static_assert(offsetof(struct seccomp_data, nr) == 0, "syscall offset");
+          _Static_assert(offsetof(struct seccomp_data, arch) == 4, "arch offset");
+          _Static_assert(offsetof(struct seccomp_data, instruction_pointer) == 8, "ip offset");
+          _Static_assert(offsetof(struct seccomp_data, args) == 16, "args offset");
+          _Static_assert(sizeof(((struct seccomp_data *)0)->args) == 48, "args size");
+          _Static_assert(sizeof(struct sock_filter) == 8, "BPF instruction size");
+          _Static_assert(offsetof(struct sock_filter, code) == 0, "BPF code");
+          _Static_assert(offsetof(struct sock_filter, jt) == 2, "BPF jt");
+          _Static_assert(offsetof(struct sock_filter, jf) == 3, "BPF jf");
+          _Static_assert(offsetof(struct sock_filter, k) == 4, "BPF operand");
+          _Static_assert(sizeof(struct sock_fprog) == 16, "BPF program size");
+          _Static_assert(offsetof(struct sock_fprog, filter) == 8, "BPF pointer");
+          _Static_assert(AUDIT_ARCH_X86_64 == UINT32_C(0xc000003e), "native audit ABI");
+          _Static_assert(SYS_io_uring_setup == 425, "native setup");
+          _Static_assert(SYS_io_uring_enter == 426, "native enter");
+          _Static_assert(SYS_io_uring_register == 427, "native register");
+          _Static_assert(SYS_seccomp == 317, "native seccomp");
+          _Static_assert(PR_SET_NO_NEW_PRIVS == 38, "NNP API");
+          _Static_assert(SECCOMP_SET_MODE_FILTER == 1, "filter operation");
+          _Static_assert(SECCOMP_MODE_FILTER == 2, "filter mode");
+          _Static_assert(SECCOMP_RET_KILL_PROCESS == UINT32_C(0x80000000), "kill action");
+          _Static_assert(SECCOMP_RET_ERRNO == UINT32_C(0x00050000), "errno action");
+          _Static_assert(SECCOMP_RET_ALLOW == UINT32_C(0x7fff0000), "allow action");
+          C
+          test "$(grep -c '^_Static_assert(' "$scratch/abi.c")" -eq 25
+          cc -std=c11 -Wall -Wextra -Werror -pedantic-errors -fsyntax-only "$scratch/abi.c"
+          test "$(find "$scratch" -maxdepth 1 -type f | wc -l)" -eq 2
+          echo 'TR02_SECCOMP_ABI_PASS {"architecture":"x86_64","lp64":true,"staticAssertions":25,"compileOnly":true,"binaryCreated":false,"filterInstalled":false,"syscallProbe":false,"policyChanged":false,"runtimeAdmission":false,"browser":false,"sdk":false}'
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_SECCOMP_ABI_CLEAN_PASS
