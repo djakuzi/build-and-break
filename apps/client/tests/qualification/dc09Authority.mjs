@@ -2,16 +2,55 @@
 // Runtime and exact source-closure evidence are collected by the host.
 import * as fc from 'fast-check';
 import { evaluateInputSafety } from '../../src/match/authority/input/evaluateInputSafety.ts';
-import { createAccumulator, admitElapsed, hasDueStep, accountCompletedStep,
-  runnerDtSeconds } from '../../src/match/runner/accumulator.ts';
+import {
+  createAccumulator,
+  admitElapsed,
+  hasDueStep,
+  accountCompletedStep,
+  runnerDtSeconds,
+} from '../../src/match/runner/accumulator.ts';
 import { createInputLeaseController } from '../../src/match/authority/input/createInputLeaseController.ts';
 import {
-  MAX, check, equal, frozen, throws, ok, denied, held, ref, scope, clock,
-  sample, release, semanticBinding, leaseFixture, heldIntent, releaseIntent,
-  schedulerFixture, discreteIntent, ledgerFixture, ledgerScope, ledgerAddress, ledgerOffer,
-  evidence, queuedFact, acceptedFact, terminalFact, unknownFact, retiredFact,
-  notRecordedFact, externalDenied, reservedTerminalBytes, boundary,
-  safetyStamp, safetyEvidence, safetyGates, safetyWork, closeNumber, assertAccounting, runnerFixture,
+  MAX,
+  check,
+  equal,
+  frozen,
+  throws,
+  ok,
+  denied,
+  held,
+  ref,
+  scope,
+  clock,
+  sample,
+  release,
+  semanticBinding,
+  leaseFixture,
+  heldIntent,
+  releaseIntent,
+  schedulerFixture,
+  discreteIntent,
+  ledgerFixture,
+  ledgerScope,
+  ledgerAddress,
+  ledgerOffer,
+  evidence,
+  queuedFact,
+  acceptedFact,
+  terminalFact,
+  unknownFact,
+  retiredFact,
+  notRecordedFact,
+  externalDenied,
+  reservedTerminalBytes,
+  boundary,
+  safetyStamp,
+  safetyEvidence,
+  safetyGates,
+  safetyWork,
+  closeNumber,
+  assertAccounting,
+  runnerFixture,
 } from './dc09AuthorityFixture.mjs';
 
 export function run() {
@@ -28,7 +67,8 @@ export function run() {
   }
 
   test('A001', 'Fixed catalog copied frozen', () => {
-    const input = scope(), f = leaseFixture([input]);
+    const input = scope(),
+      f = leaseFixture([input]);
     const old = f.controller.snapshot();
     input.bindingRevision = 99;
     equal(f.slot().scope, scope());
@@ -39,9 +79,19 @@ export function run() {
   test('A002', 'invalid scope or canonical ref', () => {
     const f = leaseFixture();
     let reads = 0;
-    const malformed = { ...scope(), get targetId() { reads++; return 21; } };
-    for (const bad of [malformed, { ...scope(), runId: 'A'.repeat(21) + 'B' },
-      { ...scope(), extra: true }, { ...scope(), bindingRevision: -0 }])
+    const malformed = {
+      ...scope(),
+      get targetId() {
+        reads++;
+        return 21;
+      },
+    };
+    for (const bad of [
+      malformed,
+      { ...scope(), runId: 'A'.repeat(21) + 'B' },
+      { ...scope(), extra: true },
+      { ...scope(), bindingRevision: -0 },
+    ])
       equal(f.controller.grant(bad), denied('invalidInput'));
     equal(reads, 0);
     equal(f.reads, []);
@@ -49,7 +99,8 @@ export function run() {
     equal(f.slot().phase, 'none');
   });
   test('A003', 'unknown stream no allocation', () => {
-    const f = leaseFixture(), before = f.controller.snapshot();
+    const f = leaseFixture(),
+      before = f.controller.snapshot();
     equal(f.controller.grant(scope(1, 2)), denied('unknownScope'));
     equal(f.controller.dispatch(sample(scope(1, 2), ref(100), 1, 1000)), denied('unknownScope'));
     equal(f.controller.snapshot(), before);
@@ -72,12 +123,22 @@ export function run() {
   test('A005', 'grant neutral no submit/deadline', () => {
     const f = leaseFixture();
     f.grant();
-    equal([f.slot().phase, f.slot().deadline, f.slot().receivedRevision,
-      f.slot().admittedRevision, f.slot().possibleActive], ['offeredNeutral', null, 0, 0, false]);
+    equal(
+      [
+        f.slot().phase,
+        f.slot().deadline,
+        f.slot().receivedRevision,
+        f.slot().admittedRevision,
+        f.slot().possibleActive,
+      ],
+      ['offeredNeutral', null, 0, 0, false],
+    );
     equal(f.calls, []);
   });
   test('A006', 'one active stream cap', () => {
-    const s1 = scope(), s2 = scope(1, 2), f = leaseFixture([s1, s2]);
+    const s1 = scope(),
+      s2 = scope(1, 2),
+      f = leaseFixture([s1, s2]);
     f.grant(s1, ref(100));
     f.grant(s2, ref(101));
     equal(f.send(1, 1000), ok('accepted'));
@@ -90,17 +151,24 @@ export function run() {
     const f = leaseFixture(scopes);
     equal(f.controller.snapshot().slots.length, 4);
     equal(f.controller.grant(scope(1, 5)), denied('unknownScope'));
-    throws(() => createInputLeaseController({ clockGeneration: 1,
-      scopes: [...scopes, scope(1, 5)] }, f.ports));
+    throws(() =>
+      createInputLeaseController({ clockGeneration: 1, scopes: [...scopes, scope(1, 5)] }, f.ports),
+    );
     equal(f.calls, []);
   });
   test('A008', 'independent participant instances', () => {
-    const s1 = scope(), s2 = scope(2), f = leaseFixture([s1, s2]), other = leaseFixture();
+    const s1 = scope(),
+      s2 = scope(2),
+      f = leaseFixture([s1, s2]),
+      other = leaseFixture();
     f.grant(s1, ref(100));
     f.grant(s2, ref(101));
     equal(f.send(1, 1000), ok('accepted'));
     equal(f.send(1, 1000, 'drive', s2, ref(101)), ok('accepted'));
-    equal(f.calls.map((c) => c.binding.participantId), [1, 2]);
+    equal(
+      f.calls.map((c) => c.binding.participantId),
+      [1, 2],
+    );
     equal(other.slot().phase, 'none');
     equal(other.calls, []);
   });
@@ -109,8 +177,10 @@ export function run() {
     f.grant();
     equal(f.send(1, 1000), ok('accepted'));
     equal(f.calls, [{ kind: 'set', binding: semanticBinding(scope()), level: 'drive' }]);
-    equal([f.slot().deadline, f.slot().lastReceipt, f.slot().possibleActive,
-      f.slot().admittedRevision], [1250, 1000, true, 1]);
+    equal(
+      [f.slot().deadline, f.slot().lastReceipt, f.slot().possibleActive, f.slot().admittedRevision],
+      [1250, 1000, true, 1],
+    );
     equal(f.slot().pending.length, 1);
   });
   test('A010', 'unchanged refresh no submit', () => {
@@ -130,7 +200,10 @@ export function run() {
     f.commit(1, 'drive', 1, 2);
     f.env.now = 1050;
     equal(f.send(2, 1050, 'brake'), ok('accepted'));
-    equal(f.calls.map((c) => c.level), ['drive', 'brake']);
+    equal(
+      f.calls.map((c) => c.level),
+      ['drive', 'brake'],
+    );
     equal([f.slot().deadline, f.slot().admittedRevision], [1300, 2]);
   });
   test('A012', 'dependent pending forces submit', () => {
@@ -139,8 +212,14 @@ export function run() {
     equal(f.send(1, 1000), ok('accepted'));
     f.env.now = 1050;
     equal(f.send(2, 1050, 'coast'), ok('accepted'));
-    equal(f.calls.map((c) => c.level), ['drive', 'coast']);
-    equal(f.slot().pending.map((x) => x.revision), [1, 2]);
+    equal(
+      f.calls.map((c) => c.level),
+      ['drive', 'coast'],
+    );
+    equal(
+      f.slot().pending.map((x) => x.revision),
+      [1, 2],
+    );
     equal([f.slot().possibleActive, f.slot().deadline], [true, 1300]);
   });
   test('A013', 'rejection no renew', () => {
@@ -243,7 +322,10 @@ export function run() {
     const f = leaseFixture();
     f.grant();
     equal(f.send(1, 1001), denied('invalidInput'));
-    equal(f.controller.dispatch(sample(scope(), ref(100), 1, 1000, 'drive', 2)), denied('invalidInput'));
+    equal(
+      f.controller.dispatch(sample(scope(), ref(100), 1, 1000, 'drive', 2)),
+      denied('invalidInput'),
+    );
     equal(f.slot().receivedRevision, 0);
     equal(f.calls, []);
   });
@@ -275,7 +357,10 @@ export function run() {
     f.grant();
     equal(f.send(1, 1000), ok('accepted'));
     equal(f.send(MAX, 1000), ok('accepted'));
-    equal([f.slot().receivedRevision, f.slot().phase, f.slot().fenceReason], [MAX, 'fenced', 'exhausted']);
+    equal(
+      [f.slot().receivedRevision, f.slot().phase, f.slot().fenceReason],
+      [MAX, 'fenced', 'exhausted'],
+    );
     equal(f.send(1, 1000), denied('stale'));
     equal(f.send(MAX + 1, 1000), denied('invalidInput'));
     equal(f.calls.length, 2);
@@ -345,7 +430,10 @@ export function run() {
     equal(f.controller.grant(scope()), held('safety'));
     f.commit(2, 'coast', 2, 4);
     f.grant(scope(), ref(101));
-    equal([f.slot().phase, f.slot().receivedRevision, f.slot().deadline], ['offeredNeutral', 0, null]);
+    equal(
+      [f.slot().phase, f.slot().receivedRevision, f.slot().deadline],
+      ['offeredNeutral', 0, null],
+    );
     equal(f.send(3, 1000), denied('stale'));
     equal(f.calls.length, 2);
   });
@@ -361,8 +449,10 @@ export function run() {
     for (let i = 1; i <= 6; i++) f.stage(heldIntent(i), i);
     f.stage(releaseIntent(7), 7);
     f.stage(releaseIntent(8), 8);
-    equal(f.queued().map((e) => e.intent.kind),
-      ['held', 'held', 'held', 'held', 'held', 'held', 'release', 'release']);
+    equal(
+      f.queued().map((e) => e.intent.kind),
+      ['held', 'held', 'held', 'held', 'held', 'held', 'release', 'release'],
+    );
     equal(f.dispatches, []);
   });
   test('A035', 'ninth total denied', () => {
@@ -383,7 +473,10 @@ export function run() {
     const result = f.batch();
     equal([result.kind, result.reason], ['held', 'requiredRelease']);
     equal(f.dispatches, [[1, 1, 'held', 1000]]);
-    equal(f.queued().map((e) => e.order), [1, 2]);
+    equal(
+      f.queued().map((e) => e.order),
+      [1, 2],
+    );
   });
   test('A037', 'fence cancels only unsubmitted', () => {
     const f = schedulerFixture([1]);
@@ -396,12 +489,17 @@ export function run() {
     const accepted = f.accepted[0];
     equal(f.scheduler.fenceHeld(scope(), ref(100)), ok('retired'));
     equal(f.retired, [[2, 'fenced']]);
-    equal(f.queued().map((e) => e.order), [3]);
+    equal(
+      f.queued().map((e) => e.order),
+      [3],
+    );
     check(f.accepted[0] === accepted, 'accepted entry changed');
     const g = schedulerFixture([1]);
     g.stage(heldIntent(1), 1);
     g.stage(heldIntent(2), 2);
-    g.env.dispatchHook = () => { throw new Error('unknown submit'); };
+    g.env.dispatchHook = () => {
+      throw new Error('unknown submit');
+    };
     g.begin();
     equal(g.batch().reason, 'unknownAdmission');
     const before = g.scheduler.snapshot();
@@ -415,7 +513,10 @@ export function run() {
     equal(f.send(1, 1000), ok('accepted'));
     f.env.submitMode = 'throw';
     equal(f.send(2, 1000), held('unknownAdmission'));
-    equal(f.slot().pending.map((e) => e.correlationId), [1, null]);
+    equal(
+      f.slot().pending.map((e) => e.correlationId),
+      [1, null],
+    );
     equal(f.controller.fence(scope(), 'interrupted'), denied('faulted'));
     equal(f.slot().pending.length, 2);
     equal(f.calls.length, 2);
@@ -445,20 +546,26 @@ export function run() {
     equal(f.calls, []);
   });
 
-
   test('A041', 'High-water reserve before call', () => {
     const f = ledgerFixture();
     f.reserve(1);
     equal(f.state().highWater, 1);
     equal(f.calls, []);
     let during;
-    f.env.submitHook = () => { during = f.state(); };
+    f.env.submitHook = () => {
+      during = f.state();
+    };
     f.dispatch(1);
-    equal([during.highWater, during.pending[0].custody, during.pending[0].mapping],
-      [1, 'unknown', null]);
+    equal(
+      [during.highWater, during.pending[0].custody, during.pending[0].mapping],
+      [1, 'unknown', null],
+    );
     equal(f.calls, [[1, { kind: 'remove', payload: 'part21' }]]);
     equal(f.state().pending[0].mapping, {
-      incarnation: ref(3), timeline: 1, correlationId: 1, earliestEligibleTick: 1,
+      incarnation: ref(3),
+      timeline: 1,
+      correlationId: 1,
+      earliestEligibleTick: 1,
     });
   });
   test('A042', 'ordinal gap retires lower', () => {
@@ -470,7 +577,10 @@ export function run() {
     equal(f.ledger.reserve(f.offer(2)), evidence(retiredFact()));
     equal(f.ledger.dispatch(f.address(2)), evidence(retiredFact()));
     equal(f.calls.length, 2);
-    equal(f.state().pending.map((e) => e.ref.operationOrdinal), [1, 3]);
+    equal(
+      f.state().pending.map((e) => e.ref.operationOrdinal),
+      [1, 3],
+    );
   });
   test('A043', 'jump32 accepted', () => {
     const f = ledgerFixture();
@@ -509,8 +619,11 @@ export function run() {
     equal(f.calls.length, 1);
   });
   test('A047', 'conflicting semantic/context fault', () => {
-    for (const change of [{ semantic: { kind: 'remove', payload: 'part22' } },
-      { semantic: { kind: 'create', payload: 'part21' } }, { actionContextRef: ref(99) }]) {
+    for (const change of [
+      { semantic: { kind: 'remove', payload: 'part22' } },
+      { semantic: { kind: 'create', payload: 'part21' } },
+      { actionContextRef: ref(99) },
+    ]) {
       const f = ledgerFixture();
       f.reserve(1);
       const original = f.state().pending[0];
@@ -524,10 +637,19 @@ export function run() {
     const f = ledgerFixture();
     const before = f.state();
     let getters = 0;
-    const malformed = { ...f.offer(1), get semantic() { getters++; return {}; } };
-    for (const input of [malformed, { ...f.offer(1), ref: { operationOrdinal: 0, requestId: ref(1) } },
+    const malformed = {
+      ...f.offer(1),
+      get semantic() {
+        getters++;
+        return {};
+      },
+    };
+    for (const input of [
+      malformed,
+      { ...f.offer(1), ref: { operationOrdinal: 0, requestId: ref(1) } },
       { ...f.offer(1), ref: { operationOrdinal: 1, requestId: 'A'.repeat(21) + 'B' } },
-      { ...f.offer(1), extra: true }])
+      { ...f.offer(1), extra: true },
+    ])
       equal(f.ledger.reserve(input), denied('invalidInput'));
     f.routes[0].active = false;
     equal(f.ledger.reserve(f.offer(1)), denied('notEligible'));
@@ -632,8 +754,11 @@ export function run() {
     f.reserve(1);
     let nested;
     f.env.submitHook = () => {
-      nested = [f.ledger.reserve(f.offer(1)), f.ledger.dispatch(f.address(1)),
-        f.ledger.status(f.address(1))];
+      nested = [
+        f.ledger.reserve(f.offer(1)),
+        f.ledger.dispatch(f.address(1)),
+        f.ledger.status(f.address(1)),
+      ];
     };
     f.dispatch(1);
     equal(nested, [denied('busy'), denied('busy'), denied('busy')]);
@@ -646,7 +771,10 @@ export function run() {
     const original = f.state().pending;
     equal(f.ledger.reserve(f.offer(33)), evidence(externalDenied('capacity')));
     equal([f.state().highWater, f.state().pending.length, f.state().terminal.length], [33, 32, 1]);
-    check(f.state().pending.every((e, i) => e === original[i]), 'pending eviction');
+    check(
+      f.state().pending.every((e, i) => e === original[i]),
+      'pending eviction',
+    );
     equal(f.state().terminal[0].ref.operationOrdinal, 33);
     equal(f.calls, []);
   });
@@ -657,8 +785,10 @@ export function run() {
       f.reserve(i);
       equal(f.ledger.dispatch(f.address(i)), evidence({ kind: 'gameRejected' }));
     }
-    equal(f.state().terminal.map((e) => e.ref.operationOrdinal),
-      Array.from({ length: 128 }, (_, i) => i + 2));
+    equal(
+      f.state().terminal.map((e) => e.ref.operationOrdinal),
+      Array.from({ length: 128 }, (_, i) => i + 2),
+    );
     equal([f.state().highWater, f.state().pending.length], [129, 0]);
     equal(f.ledger.status(f.address(1)), evidence(retiredFact()));
     equal(f.ledger.status(f.address(2)), evidence({ kind: 'gameRejected' }));
@@ -802,8 +932,14 @@ export function run() {
     }
   });
   test('A069', 'actual scoped correlation required', () => {
-    for (const patch of [{ participantId: 2 }, { correlationId: 2 }, { timeline: 2 },
-      { semanticKind: 'create' }, { completedTick: 2 }, { incarnation: ref(99) }]) {
+    for (const patch of [
+      { participantId: 2 },
+      { correlationId: 2 },
+      { timeline: 2 },
+      { semanticKind: 'create' },
+      { completedTick: 2 },
+      { incarnation: ref(99) },
+    ]) {
       const f = ledgerFixture();
       f.submit(1);
       equal(f.ledger.captureCommitted(f.primary, f.address(1).ref), held('missingCommit'));
@@ -841,14 +977,18 @@ export function run() {
     }
     const original = f.state().terminal[0];
     const message = f.ledger.status(f.address(1));
-    throws(() => deliver(message, (result) => {
-      equal(result, evidence(terminalFact()));
-      check(f.state().terminal[0] === original, 'delivery preceded commit custody');
-      throw new Error('injected postcommit delivery fault');
-    }));
+    throws(() =>
+      deliver(message, (result) => {
+        equal(result, evidence(terminalFact()));
+        check(f.state().terminal[0] === original, 'delivery preceded commit custody');
+        throw new Error('injected postcommit delivery fault');
+      }),
+    );
     equal(sent, [evidence(terminalFact())]);
     check(f.state().terminal[0] === original, 'delivery fault replaced terminal');
-    f.env.commitHook = () => { throw new Error('must not fetch terminal again'); };
+    f.env.commitHook = () => {
+      throw new Error('must not fetch terminal again');
+    };
     equal(f.ledger.captureCommitted(f.primary, f.address(1).ref), evidence(terminalFact()));
     equal(f.ledger.status(f.address(1)), evidence(terminalFact()));
     equal(f.env.boundary.completedTick, 1);
@@ -870,16 +1010,24 @@ export function run() {
     f.submit(1);
     equal(f.ledger.mergeObserved(f.address(1), queuedFact()), ok('observed'));
     equal(f.ledger.mergeObserved(f.address(1), unknownFact()), ok('observed'));
-    equal([f.state().pending[0].observation.fact, f.state().pending[0].observation.unknown],
-      [queuedFact(), true]);
+    equal(
+      [f.state().pending[0].observation.fact, f.state().pending[0].observation.unknown],
+      [queuedFact(), true],
+    );
     equal(f.state().pending[0].fact, acceptedFact());
     f.ownerCommit(1);
     f.capture(1);
     equal(f.ledger.mergeObserved(f.address(1), terminalFact()), ok('terminalReaction'));
     equal(f.ledger.mergeObserved(f.address(1), terminalFact()), ok('unchanged'));
     equal(f.ledger.mergeObserved(f.address(1), unknownFact()), ok('unchanged'));
-    equal([f.state().terminal[0].observation.fact, f.state().terminal[0].observation.unknown,
-      f.state().terminal[0].observation.terminalReactions], [terminalFact(), false, 1]);
+    equal(
+      [
+        f.state().terminal[0].observation.fact,
+        f.state().terminal[0].observation.unknown,
+        f.state().terminal[0].observation.terminalReactions,
+      ],
+      [terminalFact(), false, 1],
+    );
     equal(f.calls.length, 1);
   });
   test('A074', 'late admission no downgrade', () => {
@@ -901,7 +1049,10 @@ export function run() {
     f.capture(1);
     equal(f.ledger.mergeObserved(f.address(1), terminalFact()), ok('terminalReaction'));
     const original = f.state().terminal[0];
-    equal(f.ledger.mergeObserved(f.address(1), terminalFact(1, 1, 'executionRejected')), denied('conflict'));
+    equal(
+      f.ledger.mergeObserved(f.address(1), terminalFact(1, 1, 'executionRejected')),
+      denied('conflict'),
+    );
     equal(f.state().fenced, true);
     check(f.state().terminal[0] === original, 'contradiction replaced history');
     equal(f.state().terminal[0].observation.terminalReactions, 1);
@@ -953,12 +1104,18 @@ export function run() {
     equal(f.ledger.takeStatusAttempt(f.address(1)), ok('statusAttempt'));
     f.env.now = 7000;
     equal(f.ledger.takeStatusAttempt(f.address(1)), denied('exhausted'));
-    equal([f.state().pending[0].observation.attempts, f.state().pending[0].observation.lastAttemptAt], [3, 4000]);
+    equal(
+      [f.state().pending[0].observation.attempts, f.state().pending[0].observation.lastAttemptAt],
+      [3, 4000],
+    );
     equal(f.calls.length, 1);
   });
   test('A079', 'rate2/s burst2', () => {
     const f = ledgerFixture([ledgerScope(), ledgerScope(2)]);
-    for (let i = 1; i <= 3; i++) { f.reserve(i); f.observe(i); }
+    for (let i = 1; i <= 3; i++) {
+      f.reserve(i);
+      f.observe(i);
+    }
     equal(f.ledger.takeStatusAttempt(f.address(1)), ok('statusAttempt'));
     equal(f.ledger.takeStatusAttempt(f.address(2)), ok('statusAttempt'));
     equal(f.ledger.takeStatusAttempt(f.address(3)), denied('capacity'));
@@ -988,7 +1145,6 @@ export function run() {
     equal(f.calls.length, 1);
   });
 
-
   test('A081', 'Odd creator first', () => {
     const f = schedulerFixture([1, 2]);
     f.stage(discreteIntent(1, 2), 1);
@@ -996,8 +1152,14 @@ export function run() {
     f.begin();
     const result = f.batch(1);
     equal([result.kind, result.nextTick, result.examinations], ['completed', 1, 2]);
-    equal(f.dispatches, [[2, 1, 'discrete', 1000], [1, 2, 'discrete', 1000]]);
-    equal(result.attempts.map((entry) => entry.order), [2, 1]);
+    equal(f.dispatches, [
+      [2, 1, 'discrete', 1000],
+      [1, 2, 'discrete', 1000],
+    ]);
+    equal(
+      result.attempts.map((entry) => entry.order),
+      [2, 1],
+    );
     equal(f.queued(0), []);
     equal(f.queued(1), []);
     f.end();
@@ -1012,7 +1174,10 @@ export function run() {
     f.begin(2);
     const result = f.batch(2, 2);
     equal([result.kind, result.nextTick, result.examinations], ['completed', 2, 2]);
-    equal(f.dispatches, [[2, 2, 'discrete', 1000], [1, 1, 'discrete', 1000]]);
+    equal(f.dispatches, [
+      [2, 2, 'discrete', 1000],
+      [1, 1, 'discrete', 1000],
+    ]);
     f.end(2);
   });
   test('A083', 'alternate causal heads', () => {
@@ -1026,15 +1191,37 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal(result.kind, 'completed');
-    equal(result.attempts.map((entry) => [entry.order, entry.participantId, entry.kind]), [
-      [1, 1, 'discrete'], [3, 2, 'discrete'], [2, 1, 'held'],
-      [5, 2, 'held'], [4, 1, 'release'], [6, 2, 'discrete'],
-    ]);
+    equal(
+      result.attempts.map((entry) => [entry.order, entry.participantId, entry.kind]),
+      [
+        [1, 1, 'discrete'],
+        [3, 2, 'discrete'],
+        [2, 1, 'held'],
+        [5, 2, 'held'],
+        [4, 1, 'release'],
+        [6, 2, 'discrete'],
+      ],
+    );
     equal(result.budgets, [
-      { participantId: 1, ordinaryAttempts: 2, ordinaryUnits: 2, releaseAttempts: 1, releaseUnits: 1 },
-      { participantId: 2, ordinaryAttempts: 3, ordinaryUnits: 3, releaseAttempts: 0, releaseUnits: 0 },
+      {
+        participantId: 1,
+        ordinaryAttempts: 2,
+        ordinaryUnits: 2,
+        releaseAttempts: 1,
+        releaseUnits: 1,
+      },
+      {
+        participantId: 2,
+        ordinaryAttempts: 3,
+        ordinaryUnits: 3,
+        releaseAttempts: 0,
+        releaseUnits: 0,
+      },
     ]);
-    equal(f.accepted.map((entry) => entry.order), [1, 3, 2, 5, 4, 6]);
+    equal(
+      f.accepted.map((entry) => entry.order),
+      [1, 3, 2, 5, 4, 6],
+    );
   });
   test('A084', 'blocked head no successor bypass', () => {
     const f = schedulerFixture();
@@ -1046,18 +1233,37 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal([result.kind, result.examinations], ['completed', 3]);
-    equal(result.attempts.map((entry) => [entry.order, entry.disposition]),
-      [[1, 'deferred'], [3, 'accepted'], [4, 'accepted']]);
-    equal(f.queued(0).map((entry) => entry.order), [1, 2]);
+    equal(
+      result.attempts.map((entry) => [entry.order, entry.disposition]),
+      [
+        [1, 'deferred'],
+        [3, 'accepted'],
+        [4, 'accepted'],
+      ],
+    );
+    equal(
+      f.queued(0).map((entry) => entry.order),
+      [1, 2],
+    );
     equal(f.queued(1), []);
     equal(result.budgets[0], {
-      participantId: 1, ordinaryAttempts: 1, ordinaryUnits: 1, releaseAttempts: 0, releaseUnits: 0,
+      participantId: 1,
+      ordinaryAttempts: 1,
+      ordinaryUnits: 1,
+      releaseAttempts: 0,
+      releaseUnits: 0,
     });
     f.end();
     f.env.dispatchHook = null;
     f.begin(2);
-    equal(f.batch(2, 2).attempts.map((entry) => entry.order), [1, 2]);
-    equal(f.accepted.map((entry) => entry.order), [3, 4, 1, 2]);
+    equal(
+      f.batch(2, 2).attempts.map((entry) => entry.order),
+      [1, 2],
+    );
+    equal(
+      f.accepted.map((entry) => entry.order),
+      [3, 4, 1, 2],
+    );
   });
   test('A085', 'cutoff late arrival excluded', () => {
     const f = schedulerFixture();
@@ -1066,20 +1272,29 @@ export function run() {
     f.stage(discreteIntent(2), 2);
     f.stage(discreteIntent(1, 2), 3);
     equal(f.scheduler.snapshot().cutoffOrders, [1]);
-    equal(f.batch(1).attempts.map((entry) => entry.order), [1]);
+    equal(
+      f.batch(1).attempts.map((entry) => entry.order),
+      [1],
+    );
     equal(f.batch(2).attempts, []);
     equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
     f.end();
     f.begin(2);
     equal(f.scheduler.snapshot().cutoffOrders, [2, 3]);
-    equal(f.batch(3, 2).attempts.map((entry) => entry.order), [2, 3]);
+    equal(
+      f.batch(3, 2).attempts.map((entry) => entry.order),
+      [2, 3],
+    );
 
     // The global ingress window is a prefix, not a cheap-item bypass.
     const g = schedulerFixture();
     for (let i = 1; i <= 20; i++) g.stage(discreteIntent(i, 1), i);
     for (let i = 1; i <= 20; i++) g.stage(discreteIntent(i, 2), 20 + i);
     g.begin();
-    equal(g.scheduler.snapshot().cutoffOrders, Array.from({ length: 32 }, (_, i) => i + 1));
+    equal(
+      g.scheduler.snapshot().cutoffOrders,
+      Array.from({ length: 32 }, (_, i) => i + 1),
+    );
     const h = schedulerFixture();
     h.env.payloadBytes = 32768;
     h.stage(discreteIntent(1), 1);
@@ -1088,8 +1303,14 @@ export function run() {
     h.stage(discreteIntent(2, 2), 3);
     h.begin();
     equal(h.scheduler.snapshot().cutoffOrders, [1]);
-    equal(h.batch().attempts.map((entry) => entry.order), [1]);
-    equal(h.queued(1).map((entry) => entry.order), [2, 3]);
+    equal(
+      h.batch().attempts.map((entry) => entry.order),
+      [1],
+    );
+    equal(
+      h.queued(1).map((entry) => entry.order),
+      [2, 3],
+    );
   });
   test('A086', 'ordinary count cap', () => {
     const f = schedulerFixture([1]);
@@ -1097,14 +1318,29 @@ export function run() {
     f.begin();
     const first = f.batch(1);
     equal([first.kind, first.examinations], ['completed', 5]);
-    equal(first.attempts.map((entry) => entry.order), [1, 2, 3, 4]);
+    equal(
+      first.attempts.map((entry) => entry.order),
+      [1, 2, 3, 4],
+    );
     equal(first.budgets, [
-      { participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 4, releaseAttempts: 0, releaseUnits: 0 },
+      {
+        participantId: 1,
+        ordinaryAttempts: 4,
+        ordinaryUnits: 4,
+        releaseAttempts: 0,
+        releaseUnits: 0,
+      },
     ]);
-    equal(f.queued().map((entry) => entry.order), [5, 6]);
+    equal(
+      f.queued().map((entry) => entry.order),
+      [5, 6],
+    );
     equal(f.batch(1), denied('stale'));
     equal(f.batch(3), denied('stale'));
-    equal(f.batch(2).attempts.map((entry) => entry.order), [5, 6]);
+    equal(
+      f.batch(2).attempts.map((entry) => entry.order),
+      [5, 6],
+    );
     equal(f.dispatches.length, 6);
   });
   test('A087', 'weighted work cap', () => {
@@ -1116,12 +1352,31 @@ export function run() {
     f.begin();
     const first = f.batch();
     equal([first.kind, first.examinations], ['completed', 3]);
-    equal(first.attempts.map((entry) => [entry.order, entry.units]), [[1, 4], [2, 4]]);
+    equal(
+      first.attempts.map((entry) => [entry.order, entry.units]),
+      [
+        [1, 4],
+        [2, 4],
+      ],
+    );
     equal(first.budgets[0], {
-      participantId: 1, ordinaryAttempts: 2, ordinaryUnits: 8, releaseAttempts: 0, releaseUnits: 0,
+      participantId: 1,
+      ordinaryAttempts: 2,
+      ordinaryUnits: 8,
+      releaseAttempts: 0,
+      releaseUnits: 0,
     });
-    equal(f.queued().map((entry) => entry.order), [3, 4]);
-    equal(f.batch(2).attempts.map((entry) => [entry.order, entry.units]), [[3, 2], [4, 1]]);
+    equal(
+      f.queued().map((entry) => entry.order),
+      [3, 4],
+    );
+    equal(
+      f.batch(2).attempts.map((entry) => [entry.order, entry.units]),
+      [
+        [3, 2],
+        [4, 1],
+      ],
+    );
   });
   test('A088', 'release separate cap', () => {
     const f = schedulerFixture([1]);
@@ -1131,12 +1386,25 @@ export function run() {
     f.begin();
     const first = f.batch();
     equal([first.kind, first.examinations], ['completed', 7]);
-    equal(first.attempts.map((entry) => entry.order), [1, 2, 3, 4, 5, 6]);
+    equal(
+      first.attempts.map((entry) => entry.order),
+      [1, 2, 3, 4, 5, 6],
+    );
     equal(first.budgets[0], {
-      participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 2, releaseUnits: 2,
+      participantId: 1,
+      ordinaryAttempts: 4,
+      ordinaryUnits: 8,
+      releaseAttempts: 2,
+      releaseUnits: 2,
     });
-    equal(f.queued().map((entry) => entry.order), [7, 8]);
-    equal(f.batch(2).attempts.map((entry) => entry.order), [7, 8]);
+    equal(
+      f.queued().map((entry) => entry.order),
+      [7, 8],
+    );
+    equal(
+      f.batch(2).attempts.map((entry) => entry.order),
+      [7, 8],
+    );
   });
   test('A089', 'Aggregate caps no borrowing', () => {
     const f = schedulerFixture();
@@ -1150,12 +1418,33 @@ export function run() {
     const result = f.batch();
     equal(result.kind, 'completed');
     equal(result.budgets, [
-      { participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 2, releaseUnits: 2 },
-      { participantId: 2, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 2, releaseUnits: 2 },
+      {
+        participantId: 1,
+        ordinaryAttempts: 4,
+        ordinaryUnits: 8,
+        releaseAttempts: 2,
+        releaseUnits: 2,
+      },
+      {
+        participantId: 2,
+        ordinaryAttempts: 4,
+        ordinaryUnits: 8,
+        releaseAttempts: 2,
+        releaseUnits: 2,
+      },
     ]);
-    equal(result.attempts.map((entry) => entry.order), [1, 8, 2, 9, 3, 10, 4, 11, 5, 12, 6, 13]);
-    equal(f.queued(0).map((entry) => entry.order), [7]);
-    equal(f.queued(1).map((entry) => entry.order), [14]);
+    equal(
+      result.attempts.map((entry) => entry.order),
+      [1, 8, 2, 9, 3, 10, 4, 11, 5, 12, 6, 13],
+    );
+    equal(
+      f.queued(0).map((entry) => entry.order),
+      [7],
+    );
+    equal(
+      f.queued(1).map((entry) => entry.order),
+      [14],
+    );
     const g = schedulerFixture();
     for (let i = 1; i <= 5; i++) g.stage(discreteIntent(i), i);
     for (let i = 1; i <= 3; i++) g.stage(releaseIntent(i), 5 + i);
@@ -1163,14 +1452,27 @@ export function run() {
     const alone = g.batch();
     equal(alone.attempts.length, 4);
     equal(alone.budgets[1], {
-      participantId: 2, ordinaryAttempts: 0, ordinaryUnits: 0, releaseAttempts: 0, releaseUnits: 0,
+      participantId: 2,
+      ordinaryAttempts: 0,
+      ordinaryUnits: 0,
+      releaseAttempts: 0,
+      releaseUnits: 0,
     });
-    equal(g.queued().map((entry) => entry.order), [5, 6, 7, 8]);
+    equal(
+      g.queued().map((entry) => entry.order),
+      [5, 6, 7, 8],
+    );
     const h = schedulerFixture();
     for (let i = 1; i <= 3; i++) h.stage(releaseIntent(i), i);
     h.begin();
-    equal(h.batch().attempts.map((entry) => entry.order), [1, 2]);
-    equal(h.queued().map((entry) => entry.order), [3]);
+    equal(
+      h.batch().attempts.map((entry) => entry.order),
+      [1, 2],
+    );
+    equal(
+      h.queued().map((entry) => entry.order),
+      [3],
+    );
   });
   test('A090', 'denial counts attempt', () => {
     const f = schedulerFixture([1]);
@@ -1179,33 +1481,63 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal(result.kind, 'completed');
-    equal(result.attempts.map((entry) => [entry.order, entry.disposition, entry.units]),
-      [[1, 'denied', 2], [2, 'denied', 2], [3, 'denied', 2], [4, 'denied', 2]]);
+    equal(
+      result.attempts.map((entry) => [entry.order, entry.disposition, entry.units]),
+      [
+        [1, 'denied', 2],
+        [2, 'denied', 2],
+        [3, 'denied', 2],
+        [4, 'denied', 2],
+      ],
+    );
     equal(result.budgets[0], {
-      participantId: 1, ordinaryAttempts: 4, ordinaryUnits: 8, releaseAttempts: 0, releaseUnits: 0,
+      participantId: 1,
+      ordinaryAttempts: 4,
+      ordinaryUnits: 8,
+      releaseAttempts: 0,
+      releaseUnits: 0,
     });
     equal(f.dispatches.length, 4);
     equal(f.accepted, []);
-    equal(f.queued().map((entry) => entry.order), [5]);
+    equal(
+      f.queued().map((entry) => entry.order),
+      [5],
+    );
   });
   test('A091', 'failed call counts attempt', () => {
     const f = schedulerFixture();
     f.stage(discreteIntent(1, 1, 'structural'), 1);
     f.stage(discreteIntent(1, 2), 2);
     const original = f.queued()[0];
-    f.env.dispatchHook = () => { throw new Error('injected submission fault'); };
+    f.env.dispatchHook = () => {
+      throw new Error('injected submission fault');
+    };
     f.begin();
     const result = f.batch();
     equal([result.kind, result.reason, result.examinations], ['held', 'unknownAdmission', 1]);
-    equal(result.attempts, [{
-      order: 1, participantId: 1, kind: 'discrete', units: 4, disposition: 'unknown', expired: false,
-    }]);
+    equal(result.attempts, [
+      {
+        order: 1,
+        participantId: 1,
+        kind: 'discrete',
+        units: 4,
+        disposition: 'unknown',
+        expired: false,
+      },
+    ]);
     equal(result.budgets[0], {
-      participantId: 1, ordinaryAttempts: 1, ordinaryUnits: 4, releaseAttempts: 0, releaseUnits: 0,
+      participantId: 1,
+      ordinaryAttempts: 1,
+      ordinaryUnits: 4,
+      releaseAttempts: 0,
+      releaseUnits: 0,
     });
     check(f.scheduler.snapshot().uncertain === original, 'lost unknown custody');
     equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
-    equal(f.queued(1).map((entry) => entry.order), [2]);
+    equal(
+      f.queued(1).map((entry) => entry.order),
+      [2],
+    );
   });
   test('A092', 'head examination16 limit', () => {
     const f = schedulerFixture();
@@ -1222,8 +1554,14 @@ export function run() {
     equal(result.examinations, 14);
     check(result.examinations <= 16, 'head examination bound');
     equal(result.attempts.length, 12);
-    equal(f.queued(0).map((entry) => entry.order), [7]);
-    equal(f.queued(1).map((entry) => entry.order), [14]);
+    equal(
+      f.queued(0).map((entry) => entry.order),
+      [7],
+    );
+    equal(
+      f.queued(1).map((entry) => entry.order),
+      [14],
+    );
     equal(f.dispatches.length, 12);
   });
   test('A093', 'required release blocked HOLD', () => {
@@ -1234,8 +1572,14 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal([result.kind, result.reason], ['held', 'requiredRelease']);
-    equal(result.attempts.map((entry) => entry.order), [1, 7, 2, 3, 4]);
-    equal(f.queued().map((entry) => entry.order), [5, 6]);
+    equal(
+      result.attempts.map((entry) => entry.order),
+      [1, 7, 2, 3, 4],
+    );
+    equal(
+      f.queued().map((entry) => entry.order),
+      [5, 6],
+    );
     equal(f.batch(2), held('requiredRelease'));
     equal(f.dispatches.length, 5);
 
@@ -1265,17 +1609,29 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal(result.kind, 'completed');
-    equal(f.accepted.map((entry) => entry.order), [1, 2, 3]);
+    equal(
+      f.accepted.map((entry) => entry.order),
+      [1, 2, 3],
+    );
     const accepted = [...f.accepted];
     check(accepted.every(frozen), 'mutable accepted owner evidence');
     equal(f.scheduler.fenceHeld(scope(), ref(100)), ok('retired'));
     equal(f.retired, [[4, 'fenced']]);
-    equal(f.accepted.map((entry) => entry.order), [1, 2, 3]);
-    check(f.accepted.every((entry, i) => entry === accepted[i]), 'accepted identity changed');
+    equal(
+      f.accepted.map((entry) => entry.order),
+      [1, 2, 3],
+    );
+    check(
+      f.accepted.every((entry, i) => entry === accepted[i]),
+      'accepted identity changed',
+    );
     equal(f.queued(), []);
     f.end();
     equal(f.scheduler.dispose(), ok('ended'));
-    check(f.accepted.every((entry, i) => entry === accepted[i]), 'dispose altered owner custody');
+    check(
+      f.accepted.every((entry, i) => entry === accepted[i]),
+      'dispose altered owner custody',
+    );
   });
   test('A095', 'unsubmitted expiry explicit', () => {
     const f = schedulerFixture();
@@ -1288,13 +1644,31 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal(result.kind, 'completed');
-    equal(result.attempts.map((entry) => [entry.order, entry.expired, entry.disposition]),
-      [[1, true, 'denied'], [3, false, 'accepted'], [2, true, 'denied'],
-       [4, false, 'accepted'], [5, false, 'accepted']]);
-    equal(f.retired, [[1, 'expired'], [2, 'expired']]);
-    equal(f.dispatches, [[3, 2, 'held', 1100], [4, 2, 'discrete', 1100], [5, 1, 'release', 1100]]);
+    equal(
+      result.attempts.map((entry) => [entry.order, entry.expired, entry.disposition]),
+      [
+        [1, true, 'denied'],
+        [3, false, 'accepted'],
+        [2, true, 'denied'],
+        [4, false, 'accepted'],
+        [5, false, 'accepted'],
+      ],
+    );
+    equal(f.retired, [
+      [1, 'expired'],
+      [2, 'expired'],
+    ]);
+    equal(f.dispatches, [
+      [3, 2, 'held', 1100],
+      [4, 2, 'discrete', 1100],
+      [5, 1, 'release', 1100],
+    ]);
     equal(result.budgets[0], {
-      participantId: 1, ordinaryAttempts: 2, ordinaryUnits: 3, releaseAttempts: 1, releaseUnits: 1,
+      participantId: 1,
+      ordinaryAttempts: 2,
+      ordinaryUnits: 3,
+      releaseAttempts: 1,
+      releaseUnits: 1,
     });
     equal(f.queued(0), []);
     equal(f.queued(1), []);
@@ -1308,15 +1682,22 @@ export function run() {
       const original = f.queued()[0];
       let reentrant;
       f.env.dispatchHook = () => {
-        reentrant = [f.scheduler.stage(discreteIntent(2)), f.scheduler.beginPump(clock(1000)),
-          f.scheduler.scheduleCommandBatch(1, 1, clock(1000)), f.scheduler.dispose()];
+        reentrant = [
+          f.scheduler.stage(discreteIntent(2)),
+          f.scheduler.beginPump(clock(1000)),
+          f.scheduler.scheduleCommandBatch(1, 1, clock(1000)),
+          f.scheduler.dispose(),
+        ];
         return supplied;
       };
       f.begin();
       const result = f.batch();
       equal([result.kind, result.reason], ['held', 'unknownAdmission']);
       equal(reentrant, Array(4).fill(denied('busy')));
-      equal(result.attempts.map((entry) => [entry.order, entry.disposition]), [[1, 'unknown']]);
+      equal(
+        result.attempts.map((entry) => [entry.order, entry.disposition]),
+        [[1, 'unknown']],
+      );
       check(f.scheduler.snapshot().uncertain === original, 'missing uncertainty');
       check(f.queued()[0] === original, 'uncertain head retired');
       equal(f.scheduler.stage(discreteIntent(2)), held('unknownAdmission'));
@@ -1330,21 +1711,28 @@ export function run() {
     }
   });
 
-
   test('A097', 'Neutral no conflict eligible', () => {
     const stamp = safetyStamp();
     const proof = safetyEvidence(stamp, 'neutral', [safetyWork(1, 'discrete', 'nonconflicting')]);
     const original = JSON.stringify(proof);
-    equal(evaluateInputSafety(stamp, proof, safetyGates()), { kind: 'eligible', mode: 'affectedNeutral' });
+    equal(evaluateInputSafety(stamp, proof, safetyGates()), {
+      kind: 'eligible',
+      mode: 'affectedNeutral',
+    });
     equal(JSON.stringify(proof), original);
     for (const gate of Object.keys(safetyGates()))
-      equal(evaluateInputSafety(stamp, proof, { ...safetyGates(), [gate]: false }), held('gateDenied'));
+      equal(
+        evaluateInputSafety(stamp, proof, { ...safetyGates(), [gate]: false }),
+        held('gateDenied'),
+      );
   });
   test('A098', 'neutral accepted activation HOLD', () => {
     const stamp = safetyStamp();
     const pending = [safetyWork(1, 'set'), safetyWork(2, 'release')];
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', pending), safetyGates()),
-      held('conflictingPending'));
+    equal(
+      evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', pending), safetyGates()),
+      held('conflictingPending'),
+    );
     const f = runnerFixture();
     f.activate();
     f.env.fenced = true;
@@ -1356,8 +1744,12 @@ export function run() {
     equal(f.count('admit'), 0);
   });
   test('A099', 'active accepted release HOLD', () => {
-    const stamp = safetyStamp(), pending = [safetyWork(1, 'release')];
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'active', pending), safetyGates()), held('activeRisk'));
+    const stamp = safetyStamp(),
+      pending = [safetyWork(1, 'release')];
+    equal(
+      evaluateInputSafety(stamp, safetyEvidence(stamp, 'active', pending), safetyGates()),
+      held('activeRisk'),
+    );
     const f = runnerFixture();
     f.activate();
     f.env.fenced = true;
@@ -1370,50 +1762,90 @@ export function run() {
   });
   test('A100', 'unavailable empty list HOLD', () => {
     const stamp = safetyStamp();
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'unavailable'), safetyGates()), held('unavailable'));
+    equal(
+      evaluateInputSafety(stamp, safetyEvidence(stamp, 'unavailable'), safetyGates()),
+      held('unavailable'),
+    );
     equal(evaluateInputSafety(stamp, undefined, safetyGates()), held('missingEvidence'));
     equal(evaluateInputSafety(stamp, null, safetyGates()), held('missingEvidence'));
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', [], false), safetyGates()),
-      held('incompleteCustody'));
+    equal(
+      evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', [], false), safetyGates()),
+      held('incompleteCustody'),
+    );
   });
   test('A101', 'exact revoked proof eligible', () => {
     const stamp = safetyStamp();
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'revoked'), safetyGates()),
-      { kind: 'eligible', mode: 'affectedRevoked' });
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'revoked', [safetyWork()]), safetyGates()),
-      held('conflictingPending'));
-    equal(evaluateInputSafety(safetyStamp(false), safetyEvidence(safetyStamp(false), 'revoked'), safetyGates()),
-      held('staleEvidence'));
+    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'revoked'), safetyGates()), {
+      kind: 'eligible',
+      mode: 'affectedRevoked',
+    });
+    equal(
+      evaluateInputSafety(stamp, safetyEvidence(stamp, 'revoked', [safetyWork()]), safetyGates()),
+      held('conflictingPending'),
+    );
+    equal(
+      evaluateInputSafety(
+        safetyStamp(false),
+        safetyEvidence(safetyStamp(false), 'revoked'),
+        safetyGates(),
+      ),
+      held('staleEvidence'),
+    );
   });
   test('A102', 'stale boundary stamp HOLD', () => {
-    const stamp = safetyStamp(), proof = safetyEvidence(stamp);
+    const stamp = safetyStamp(),
+      proof = safetyEvidence(stamp);
     for (const current of [
-      safetyStamp(true, boundary(1, 0)), safetyStamp(true, boundary(0, 1)),
+      safetyStamp(true, boundary(1, 0)),
+      safetyStamp(true, boundary(0, 1)),
       { ...stamp, boundary: { ...stamp.boundary, incarnation: ref(99) } },
       { ...stamp, boundary: { ...stamp.boundary, timeline: 2 } },
       { ...stamp, scope: { ...stamp.scope, bindingRevision: 3 } },
       { ...stamp, scope: { ...stamp.scope, participantId: 2 } },
       { ...stamp, scope: { ...stamp.scope, bindingGeneration: 2 } },
-      { ...stamp, clockGeneration: 2 }, { ...stamp, leaseRef: ref(101) }, { ...stamp, fenced: false },
-    ]) equal(evaluateInputSafety(current, proof, safetyGates()), held('staleEvidence'));
+      { ...stamp, clockGeneration: 2 },
+      { ...stamp, leaseRef: ref(101) },
+      { ...stamp, fenced: false },
+    ])
+      equal(evaluateInputSafety(current, proof, safetyGates()), held('staleEvidence'));
   });
   test('A103', 'unknown pending custody HOLD', () => {
     const stamp = safetyStamp();
-    for (const work of [safetyWork(1, 'set', 'nonconflicting', 'unknown'), safetyWork(1, 'discrete', 'unknown')])
-      equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', [work]), safetyGates()),
-        held('unknownAdmission'));
+    for (const work of [
+      safetyWork(1, 'set', 'nonconflicting', 'unknown'),
+      safetyWork(1, 'discrete', 'unknown'),
+    ])
+      equal(
+        evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', [work]), safetyGates()),
+        held('unknownAdmission'),
+      );
     let reads = 0;
-    const accessor = { ...safetyWork(), get risk() { reads++; return 'nonconflicting'; } };
-    for (const pending of [[accessor], [safetyWork(2), safetyWork(1)], [safetyWork(1), safetyWork(1)],
-      Array(1), Array.from({ length: 81 }, (_, i) => safetyWork(i + 1))])
-      equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', pending), safetyGates()),
-        { kind: 'faulted', reason: 'invalidEvidence' });
+    const accessor = {
+      ...safetyWork(),
+      get risk() {
+        reads++;
+        return 'nonconflicting';
+      },
+    };
+    for (const pending of [
+      [accessor],
+      [safetyWork(2), safetyWork(1)],
+      [safetyWork(1), safetyWork(1)],
+      Array(1),
+      Array.from({ length: 81 }, (_, i) => safetyWork(i + 1)),
+    ])
+      equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'neutral', pending), safetyGates()), {
+        kind: 'faulted',
+        reason: 'invalidEvidence',
+      });
     equal(reads, 0);
   });
   test('A104', 'ordinary valid active eligible', () => {
     const stamp = safetyStamp(false);
-    equal(evaluateInputSafety(stamp, safetyEvidence(stamp, 'active', [safetyWork()]), safetyGates()),
-      { kind: 'eligible', mode: 'ordinary' });
+    equal(
+      evaluateInputSafety(stamp, safetyEvidence(stamp, 'active', [safetyWork()]), safetyGates()),
+      { kind: 'eligible', mode: 'ordinary' },
+    );
     const f = runnerFixture();
     f.env.observation = 'active';
     f.env.pending = [safetyWork()];
@@ -1441,8 +1873,14 @@ export function run() {
     f.activate();
     const result = f.pump(10);
     equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 0, 0]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.01, processedSeconds: 0, debtSeconds: 0.01,
-      discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 0 });
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.01,
+      processedSeconds: 0,
+      debtSeconds: 0.01,
+      discardedSeconds: 0,
+      rejectedSeconds: 0,
+      completedSteps: 0,
+    });
     equal(f.count('admit'), 0);
     equal(f.stepCalls, []);
   });
@@ -1450,11 +1888,28 @@ export function run() {
     const f = runnerFixture();
     f.activate();
     const result = f.pump(20);
-    equal([result.kind, result.attempted, result.completed, result.lastConfirmed.completedTick], ['completed', 1, 1, 1]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.02, processedSeconds: 1 / 60,
-      debtSeconds: 0.003333333333333333, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 1 });
-    equal(f.calls.filter((entry) => ['begin', 'admit', 'step', 'publish', 'end'].includes(entry[0])),
-      [['begin', 20], ['admit', 1, 1, 20], ['step', 1], ['publish', 1], ['end', 1]]);
+    equal(
+      [result.kind, result.attempted, result.completed, result.lastConfirmed.completedTick],
+      ['completed', 1, 1, 1],
+    );
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.02,
+      processedSeconds: 1 / 60,
+      debtSeconds: 0.003333333333333333,
+      discardedSeconds: 0,
+      rejectedSeconds: 0,
+      completedSteps: 1,
+    });
+    equal(
+      f.calls.filter((entry) => ['begin', 'admit', 'step', 'publish', 'end'].includes(entry[0])),
+      [
+        ['begin', 20],
+        ['admit', 1, 1, 20],
+        ['step', 1],
+        ['publish', 1],
+        ['end', 1],
+      ],
+    );
     equal(f.calls.filter((entry) => entry[0] === 'safety').length, 4);
   });
   test('A108', 'pump50 three', () => {
@@ -1463,9 +1918,18 @@ export function run() {
     const result = f.pump(50);
     equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 3, 3]);
     equal(f.stepCalls, [1, 2, 3]);
-    equal(f.published.map((entry) => entry.completedTick), [1, 2, 3]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.05, processedSeconds: 0.05,
-      debtSeconds: 0, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 3 });
+    equal(
+      f.published.map((entry) => entry.completedTick),
+      [1, 2, 3],
+    );
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.05,
+      processedSeconds: 0.05,
+      debtSeconds: 0,
+      discardedSeconds: 0,
+      rejectedSeconds: 0,
+      completedSteps: 3,
+    });
     equal(f.count('begin'), 1);
     equal(f.count('end'), 1);
   });
@@ -1475,8 +1939,14 @@ export function run() {
     const result = f.pump(100);
     equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 4, 4]);
     equal(f.stepCalls, [1, 2, 3, 4]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 4 / 60,
-      debtSeconds: 0.033333333333333354, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 4 });
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.1,
+      processedSeconds: 4 / 60,
+      debtSeconds: 0.033333333333333354,
+      discardedSeconds: 0,
+      rejectedSeconds: 0,
+      completedSteps: 4,
+    });
     equal(f.fences, []);
   });
   test('A110', 'same-time next pump two', () => {
@@ -1486,8 +1956,14 @@ export function run() {
     const result = f.pump(100);
     equal([result.kind, result.completed, result.lastConfirmed.completedTick], ['completed', 2, 6]);
     equal(f.stepCalls, [1, 2, 3, 4, 5, 6]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 0.1,
-      debtSeconds: 2.0816681711721685e-17, discardedSeconds: 0, rejectedSeconds: 0, completedSteps: 6 });
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.1,
+      processedSeconds: 0.1,
+      debtSeconds: 2.0816681711721685e-17,
+      discardedSeconds: 0,
+      rejectedSeconds: 0,
+      completedSteps: 6,
+    });
     equal(f.count('begin'), 2);
     equal(f.count('end'), 2);
   });
@@ -1496,8 +1972,14 @@ export function run() {
     f.activate();
     const result = f.pump(101);
     equal([result.kind, result.reason, result.completed], ['interrupted', 'elapsedLimit', 0]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0, processedSeconds: 0, debtSeconds: 0,
-      discardedSeconds: 0, rejectedSeconds: 0.101, completedSteps: 0 });
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0,
+      processedSeconds: 0,
+      debtSeconds: 0,
+      discardedSeconds: 0,
+      rejectedSeconds: 0.101,
+      completedSteps: 0,
+    });
     equal(f.count('begin'), 0);
     equal(f.count('admit'), 0);
     equal(f.stepCalls, []);
@@ -1509,8 +1991,14 @@ export function run() {
     equal(f.pump(100).completed, 4);
     const result = f.pump(170);
     equal([result.kind, result.reason, result.completed], ['interrupted', 'debtLimit', 0]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 4 / 60,
-      debtSeconds: 0, discardedSeconds: 0.033333333333333354, rejectedSeconds: 0.07, completedSteps: 4 });
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.1,
+      processedSeconds: 4 / 60,
+      debtSeconds: 0,
+      discardedSeconds: 0.033333333333333354,
+      rejectedSeconds: 0.07,
+      completedSteps: 4,
+    });
     closeNumber(f.runner.snapshot().preDiscardDebtSeconds, 0.033333333333333354);
     equal(f.stepCalls, [1, 2, 3, 4]);
     equal(f.count('begin'), 1);
@@ -1522,7 +2010,11 @@ export function run() {
     const above = 0.01666666666666667;
     check(below < dt && above > dt, 'literal represented boundaries');
     equal(runnerDtSeconds, dt);
-    for (const [debt, due] of [[below, false], [dt, true], [above, true]]) {
+    for (const [debt, due] of [
+      [below, false],
+      [dt, true],
+      [above, true],
+    ]) {
       const state = { ...createAccumulator(), admittedSeconds: debt, debtSeconds: debt };
       equal(hasDueStep(state), due);
       const next = accountCompletedStep(state);
@@ -1586,13 +2078,27 @@ export function run() {
     f.env.observation = 'active';
     f.env.deadline = 51;
     f.activate();
-    f.env.stepHook = () => { f.env.now = 51; };
+    f.env.stepHook = () => {
+      f.env.now = 51;
+    };
     const result = f.pump(50);
-    equal([result.kind, result.reason, result.attempted, result.completed], ['interrupted', 'safetyHeld', 1, 1]);
+    equal(
+      [result.kind, result.reason, result.attempted, result.completed],
+      ['interrupted', 'safetyHeld', 1, 1],
+    );
     equal(f.stepCalls, [1]);
-    equal(f.published.map((entry) => entry.completedTick), [1]);
-    assertAccounting(result.accumulator, { admittedSeconds: 0.05, processedSeconds: 1 / 60,
-      debtSeconds: 0, discardedSeconds: 0.03333333333333333, rejectedSeconds: 0, completedSteps: 1 });
+    equal(
+      f.published.map((entry) => entry.completedTick),
+      [1],
+    );
+    assertAccounting(result.accumulator, {
+      admittedSeconds: 0.05,
+      processedSeconds: 1 / 60,
+      debtSeconds: 0,
+      discardedSeconds: 0.03333333333333333,
+      rejectedSeconds: 0,
+      completedSteps: 1,
+    });
     equal(f.count('end'), 1);
   });
   test('A118', 'post-admission proof invalidation', () => {
@@ -1623,10 +2129,16 @@ export function run() {
     };
     equal(f.pump(50).completed, 3);
     equal(s.dispatches, [[1, 1, 'discrete', 50]]);
-    equal(s.queued().map((entry) => entry.order), [2]);
+    equal(
+      s.queued().map((entry) => entry.order),
+      [2],
+    );
     equal(f.count('begin'), 1);
     equal(f.pump(70).completed, 1);
-    equal(s.dispatches, [[1, 1, 'discrete', 50], [2, 1, 'discrete', 70]]);
+    equal(s.dispatches, [
+      [1, 1, 'discrete', 50],
+      [2, 1, 'discrete', 70],
+    ]);
     equal(f.stepCalls, [1, 2, 3, 4]);
   });
   test('A120', 'rejected/faulted/throw no consumption', () => {
@@ -1635,14 +2147,24 @@ export function run() {
       f.activate();
       f.env.stepMode = mode;
       const result = f.pump(50);
-      equal([result.kind, result.reason, result.attempted, result.completed],
-        mode === 'rejected' ? ['interrupted', 'stepRejected', 1, 0] : ['faulted', 'stepUncertain', 1, 0]);
+      equal(
+        [result.kind, result.reason, result.attempted, result.completed],
+        mode === 'rejected'
+          ? ['interrupted', 'stepRejected', 1, 0]
+          : ['faulted', 'stepUncertain', 1, 0],
+      );
       equal(f.stepCalls, [1]);
       equal(f.discreteCommits, []);
       equal(f.published, []);
       equal(f.count('recoverReceipt'), mode === 'rejected' ? 0 : 1);
-      assertAccounting(result.accumulator, { admittedSeconds: 0.05, processedSeconds: 0,
-        debtSeconds: 0, discardedSeconds: 0.05, rejectedSeconds: 0, completedSteps: 0 });
+      assertAccounting(result.accumulator, {
+        admittedSeconds: 0.05,
+        processedSeconds: 0,
+        debtSeconds: 0,
+        discardedSeconds: 0.05,
+        rejectedSeconds: 0,
+        completedSteps: 0,
+      });
       equal(f.runner.pump(1), denied('stale'));
     }
   });
@@ -1651,31 +2173,55 @@ export function run() {
       const f = runnerFixture();
       f.activate();
       f.env.stepMode = mode.startsWith('after') ? 'completed' : mode;
-      if (mode === 'afterThrow') f.env.afterHook = () => { throw new Error('injected publication'); };
+      if (mode === 'afterThrow')
+        f.env.afterHook = () => {
+          throw new Error('injected publication');
+        };
       if (mode === 'afterFalse') f.env.afterHook = () => false;
       const result = f.pump(100);
-      equal([result.kind, result.reason, result.attempted, result.completed, result.lastConfirmed.completedTick],
-        ['faulted', 'postcommitFailure', 1, 1, 1]);
+      equal(
+        [
+          result.kind,
+          result.reason,
+          result.attempted,
+          result.completed,
+          result.lastConfirmed.completedTick,
+        ],
+        ['faulted', 'postcommitFailure', 1, 1, 1],
+      );
       equal(f.stepCalls, [1]);
       equal(f.discreteCommits, [1]);
       equal(f.count('recoverReceipt'), mode === 'commitThrow' ? 1 : 0);
       equal(f.count('publish'), mode.startsWith('after') ? 1 : 0);
-      assertAccounting(result.accumulator, { admittedSeconds: 0.1, processedSeconds: 1 / 60,
-        debtSeconds: 0, discardedSeconds: 0.08333333333333334, rejectedSeconds: 0, completedSteps: 1 });
+      assertAccounting(result.accumulator, {
+        admittedSeconds: 0.1,
+        processedSeconds: 1 / 60,
+        debtSeconds: 0,
+        discardedSeconds: 0.08333333333333334,
+        rejectedSeconds: 0,
+        completedSteps: 1,
+      });
       equal(f.count('end'), 1);
       equal(f.runner.pump(1), denied('stale'));
     }
   });
   test('A122', 'duplicate/skipped/unsafe tick fault', () => {
-    for (const bad of [boundary(0, 1), boundary(2, 1), boundary(MAX + 1, 1),
-      boundary(1, 0), { ...boundary(1, 1), timeline: 2 }]) {
+    for (const bad of [
+      boundary(0, 1),
+      boundary(2, 1),
+      boundary(MAX + 1, 1),
+      boundary(1, 0),
+      { ...boundary(1, 1), timeline: 2 },
+    ]) {
       const f = runnerFixture();
       f.activate();
       f.env.stepMode = 'invalid';
       f.env.commitHook = () => bad;
       const result = f.pump(20);
-      equal([result.kind, result.reason, result.completed, result.lastConfirmed.completedTick],
-        ['faulted', 'stepUncertain', 0, 0]);
+      equal(
+        [result.kind, result.reason, result.completed, result.lastConfirmed.completedTick],
+        ['faulted', 'stepUncertain', 0, 0],
+      );
       equal(result.accumulator.processedSeconds, 0);
       equal(f.stepCalls, [1]);
       equal(f.count('recoverReceipt'), 0);
@@ -1695,11 +2241,24 @@ export function run() {
     };
     const result = f.pump(100);
     equal(nested, [denied('busy'), ok('latched')]);
-    equal([result.kind, result.reason, result.attempted, result.completed], ['interrupted', 'requested', 1, 1]);
+    equal(
+      [result.kind, result.reason, result.attempted, result.completed],
+      ['interrupted', 'requested', 1, 1],
+    );
     equal(f.stepCalls, [1]);
-    equal(f.published.map((entry) => entry.completedTick), [1]);
-    equal(f.calls.filter((entry) => ['step', 'publish', 'end', 'fence'].includes(entry[0])),
-      [['step', 1], ['publish', 1], ['end', 1], ['fence', 'requested']]);
+    equal(
+      f.published.map((entry) => entry.completedTick),
+      [1],
+    );
+    equal(
+      f.calls.filter((entry) => ['step', 'publish', 'end', 'fence'].includes(entry[0])),
+      [
+        ['step', 1],
+        ['publish', 1],
+        ['end', 1],
+        ['fence', 'requested'],
+      ],
+    );
     equal(f.runner.activate(), denied('notEligible'));
   });
   test('A124', 'N1/2/4 one logical step', () => {
@@ -1710,7 +2269,10 @@ export function run() {
       equal([result.completed, result.lastConfirmed.completedTick], [1, 1]);
       equal(f.stepCalls, [1]);
       equal(f.discreteCommits, [1]);
-      equal(f.substepTrace, Array.from({ length: n }, (_, i) => [1, i + 1]));
+      equal(
+        f.substepTrace,
+        Array.from({ length: n }, (_, i) => [1, i + 1]),
+      );
       equal(result.accumulator.completedSteps, 1);
       closeNumber(result.accumulator.processedSeconds, 1 / 60);
     }
@@ -1737,110 +2299,153 @@ export function run() {
     equal(g.fences, ['disposed']);
   });
   test('A126', 'property lease/revision seed93101', () => {
-    const actions = fc.array(fc.record({ advance: fc.integer({ min: 0, max: 60 }),
-      newer: fc.boolean(), age: fc.integer({ min: 0, max: 110 }) }), { minLength: 1, maxLength: 32 });
-    fc.assert(fc.property(actions, (steps) => {
-      const f = leaseFixture();
-      f.grant();
-      equal(f.send(1, 1000), ok('accepted'));
-      f.commit(1, 'drive', 1, 2);
-      let at = 1000, received = 1, last = 1000, deadline = 1250, expired = false;
-      for (const action of steps) {
-        at += action.advance;
-        const rev = action.newer ? received + 1 : received;
-        const receipt = at - action.age;
-        f.env.now = at;
-        let expected;
-        if (expired || at >= deadline) {
-          expired = true;
-          expected = denied('expired');
-        } else if (rev <= received) expected = denied('stale');
-        else {
-          received = rev;
-          if (action.age >= 100 || receipt < last) expected = denied('stale');
+    const actions = fc.array(
+      fc.record({
+        advance: fc.integer({ min: 0, max: 60 }),
+        newer: fc.boolean(),
+        age: fc.integer({ min: 0, max: 110 }),
+      }),
+      { minLength: 1, maxLength: 32 },
+    );
+    fc.assert(
+      fc.property(actions, (steps) => {
+        const f = leaseFixture();
+        f.grant();
+        equal(f.send(1, 1000), ok('accepted'));
+        f.commit(1, 'drive', 1, 2);
+        let at = 1000,
+          received = 1,
+          last = 1000,
+          deadline = 1250,
+          expired = false;
+        for (const action of steps) {
+          at += action.advance;
+          const rev = action.newer ? received + 1 : received;
+          const receipt = at - action.age;
+          f.env.now = at;
+          let expected;
+          if (expired || at >= deadline) {
+            expired = true;
+            expected = denied('expired');
+          } else if (rev <= received) expected = denied('stale');
           else {
-            last = receipt;
-            deadline = receipt + 250;
-            expected = ok('renewed');
+            received = rev;
+            if (action.age >= 100 || receipt < last) expected = denied('stale');
+            else {
+              last = receipt;
+              deadline = receipt + 250;
+              expected = ok('renewed');
+            }
           }
+          equal(f.send(rev, receipt), expected);
+          equal(f.slot().receivedRevision, received);
+          equal(f.slot().lastReceipt, last);
+          equal(f.slot().deadline, expired ? null : deadline);
+          equal(f.calls.length, 1);
         }
-        equal(f.send(rev, receipt), expected);
-        equal(f.slot().receivedRevision, received);
-        equal(f.slot().lastReceipt, last);
-        equal(f.slot().deadline, expired ? null : deadline);
-        equal(f.calls.length, 1);
-      }
-    }), { seed: 93101, numRuns: 100 });
+      }),
+      { seed: 93101, numRuns: 100 },
+    );
   });
   test('A127', 'property ledger replay seed93102', () => {
-    const actions = fc.array(fc.record({ fresh: fc.boolean(), gap: fc.integer({ min: 1, max: 3 }),
-      selector: fc.integer({ min: 0, max: 96 }) }), { minLength: 1, maxLength: 32 });
-    fc.assert(fc.property(actions, (steps) => {
-      const f = ledgerFixture();
-      let high = 0;
-      const accepted = new Set();
-      for (const action of steps) {
-        if (action.fresh || high === 0) {
-          high += action.gap;
-          accepted.add(high);
-          f.reserve(high);
-          f.dispatch(high);
-        } else {
-          const ordinal = 1 + action.selector % high;
-          const expected = accepted.has(ordinal) ? acceptedFact() : retiredFact();
-          equal(f.ledger.reserve(f.offer(ordinal)), evidence(expected));
-          equal(f.ledger.dispatch(f.address(ordinal)), evidence(expected));
+    const actions = fc.array(
+      fc.record({
+        fresh: fc.boolean(),
+        gap: fc.integer({ min: 1, max: 3 }),
+        selector: fc.integer({ min: 0, max: 96 }),
+      }),
+      { minLength: 1, maxLength: 32 },
+    );
+    fc.assert(
+      fc.property(actions, (steps) => {
+        const f = ledgerFixture();
+        let high = 0;
+        const accepted = new Set();
+        for (const action of steps) {
+          if (action.fresh || high === 0) {
+            high += action.gap;
+            accepted.add(high);
+            f.reserve(high);
+            f.dispatch(high);
+          } else {
+            const ordinal = 1 + (action.selector % high);
+            const expected = accepted.has(ordinal) ? acceptedFact() : retiredFact();
+            equal(f.ledger.reserve(f.offer(ordinal)), evidence(expected));
+            equal(f.ledger.dispatch(f.address(ordinal)), evidence(expected));
+          }
+          equal(f.state().highWater, high);
+          equal(
+            f.state().pending.map((entry) => entry.ref.operationOrdinal),
+            [...accepted],
+          );
+          equal(f.calls.length, accepted.size);
+          equal(f.ledger.status(f.address(high + 1)), evidence(notRecordedFact()));
         }
-        equal(f.state().highWater, high);
-        equal(f.state().pending.map((entry) => entry.ref.operationOrdinal), [...accepted]);
-        equal(f.calls.length, accepted.size);
-        equal(f.ledger.status(f.address(high + 1)), evidence(notRecordedFact()));
-      }
-    }), { seed: 93102, numRuns: 100 });
+      }),
+      { seed: 93102, numRuns: 100 },
+    );
   });
   test('A128', 'property accumulator seed93103', () => {
-    const deltas = fc.array(fc.constantFrom(0, 1, 7, 10, 20, 40, 50, 100, 101),
-      { minLength: 1, maxLength: 32 });
-    fc.assert(fc.property(deltas, (steps) => {
-      const f = runnerFixture();
-      f.activate();
-      const quantum = 0.016666666666666666;
-      let at = 0, retained = 0, admitted = 0, rejectedTime = 0, discarded = 0, total = 0;
-      for (const delta of steps) {
-        at += delta;
-        const seconds = delta / 1000;
-        const stop = delta > 100 || retained + seconds > 0.1;
-        let count = 0;
-        if (stop) {
-          rejectedTime += seconds;
-          discarded += retained;
-          retained = 0;
-        } else {
-          admitted += seconds;
-          retained += seconds;
-          // Literal fixed quantum and four slots: independent reference trace.
-          for (let i = 0; i < 4; i++) {
-            if (retained < quantum) break;
-            retained -= quantum;
-            count++;
+    const deltas = fc.array(fc.constantFrom(0, 1, 7, 10, 20, 40, 50, 100, 101), {
+      minLength: 1,
+      maxLength: 32,
+    });
+    fc.assert(
+      fc.property(deltas, (steps) => {
+        const f = runnerFixture();
+        f.activate();
+        const quantum = 0.016666666666666666;
+        let at = 0,
+          retained = 0,
+          admitted = 0,
+          rejectedTime = 0,
+          discarded = 0,
+          total = 0;
+        for (const delta of steps) {
+          at += delta;
+          const seconds = delta / 1000;
+          const stop = delta > 100 || retained + seconds > 0.1;
+          let count = 0;
+          if (stop) {
+            rejectedTime += seconds;
+            discarded += retained;
+            retained = 0;
+          } else {
+            admitted += seconds;
+            retained += seconds;
+            // Literal fixed quantum and four slots: independent reference trace.
+            for (let i = 0; i < 4; i++) {
+              if (retained < quantum) break;
+              retained -= quantum;
+              count++;
+            }
+            total += count;
           }
-          total += count;
+          const result = f.pump(at);
+          equal([result.kind, result.completed], [stop ? 'interrupted' : 'completed', count]);
+          equal(f.stepCalls.length, total);
+          equal(result.lastConfirmed.completedTick, total);
+          assertAccounting(result.accumulator, {
+            admittedSeconds: admitted,
+            processedSeconds: total * quantum,
+            debtSeconds: retained,
+            discardedSeconds: discarded,
+            rejectedSeconds: rejectedTime,
+            completedSteps: total,
+          });
+          if (stop) {
+            equal(result.reason, delta > 100 ? 'elapsedLimit' : 'debtLimit');
+            break;
+          }
         }
-        const result = f.pump(at);
-        equal([result.kind, result.completed], [stop ? 'interrupted' : 'completed', count]);
-        equal(f.stepCalls.length, total);
-        equal(result.lastConfirmed.completedTick, total);
-        assertAccounting(result.accumulator, { admittedSeconds: admitted,
-          processedSeconds: total * quantum, debtSeconds: retained, discardedSeconds: discarded,
-          rejectedSeconds: rejectedTime, completedSteps: total });
-        if (stop) {
-          equal(result.reason, delta > 100 ? 'elapsedLimit' : 'debtLimit');
-          break;
-        }
-      }
-    }), { seed: 93103, numRuns: 100 });
+      }),
+      { seed: 93103, numRuns: 100 },
+    );
   });
 
-  check(cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128, 'complete register');
+  check(
+    cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128,
+    'complete register',
+  );
   return { cases, failures };
 }

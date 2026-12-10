@@ -20,11 +20,22 @@ import type {
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const scopeKeys = [
-  'runId', 'participantId', 'bindingGeneration', 'actionContextRef', 'streamRef',
-  'targetId', 'interfaceKey', 'interfaceRevision', 'bindingRevision',
+  'runId',
+  'participantId',
+  'bindingGeneration',
+  'actionContextRef',
+  'streamRef',
+  'targetId',
+  'interfaceKey',
+  'interfaceRevision',
+  'bindingRevision',
 ] as const;
 const bindingKeys = [
-  'participantId', 'targetId', 'interfaceKey', 'interfaceRevision', 'bindingRevision',
+  'participantId',
+  'targetId',
+  'interfaceKey',
+  'interfaceRevision',
+  'bindingRevision',
 ] as const;
 
 function record(value: unknown, keys: readonly string[]): Record<string, unknown> | undefined {
@@ -46,12 +57,19 @@ function positive(value: unknown): value is number {
 }
 
 function tick(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0);
+  return (
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
+  );
 }
 
 function time(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 &&
-    value <= Number.MAX_SAFE_INTEGER && !Object.is(value, -0);
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= Number.MAX_SAFE_INTEGER &&
+    !Object.is(value, -0)
+  );
 }
 
 function ref(value: unknown): value is string {
@@ -70,14 +88,29 @@ function rank(value: string): bigint {
 
 function readScope(input: unknown): iLeaseScope | undefined {
   const d = record(input, scopeKeys);
-  if (!d || !ref(d.runId) || !positive(d.participantId) || !positive(d.bindingGeneration) ||
-    !ref(d.actionContextRef) || !ref(d.streamRef) || !positive(d.targetId) ||
-    !token(d.interfaceKey) || !positive(d.interfaceRevision) || !positive(d.bindingRevision))
+  if (
+    !d ||
+    !ref(d.runId) ||
+    !positive(d.participantId) ||
+    !positive(d.bindingGeneration) ||
+    !ref(d.actionContextRef) ||
+    !ref(d.streamRef) ||
+    !positive(d.targetId) ||
+    !token(d.interfaceKey) ||
+    !positive(d.interfaceRevision) ||
+    !positive(d.bindingRevision)
+  )
     return undefined;
   return Object.freeze({
-    runId: d.runId, participantId: d.participantId, bindingGeneration: d.bindingGeneration,
-    actionContextRef: d.actionContextRef, streamRef: d.streamRef, targetId: d.targetId,
-    interfaceKey: d.interfaceKey, interfaceRevision: d.interfaceRevision, bindingRevision: d.bindingRevision,
+    runId: d.runId,
+    participantId: d.participantId,
+    bindingGeneration: d.bindingGeneration,
+    actionContextRef: d.actionContextRef,
+    streamRef: d.streamRef,
+    targetId: d.targetId,
+    interfaceKey: d.interfaceKey,
+    interfaceRevision: d.interfaceRevision,
+    bindingRevision: d.bindingRevision,
   });
 }
 
@@ -87,8 +120,11 @@ function sameScope(a: iLeaseScope, b: iLeaseScope): boolean {
 
 function binding(scope: iLeaseScope): iLeaseSemanticBinding {
   return Object.freeze({
-    participantId: scope.participantId, targetId: scope.targetId, interfaceKey: scope.interfaceKey,
-    interfaceRevision: scope.interfaceRevision, bindingRevision: scope.bindingRevision,
+    participantId: scope.participantId,
+    targetId: scope.targetId,
+    interfaceKey: scope.interfaceKey,
+    interfaceRevision: scope.interfaceRevision,
+    bindingRevision: scope.bindingRevision,
   });
 }
 
@@ -105,10 +141,18 @@ function readClock(input: unknown): iLeaseClock | undefined {
 
 function readBoundary(input: unknown): iLeaseBoundary | undefined {
   const d = record(input, ['incarnation', 'timeline', 'completedTick', 'continuationRevision']);
-  if (!d || !ref(d.incarnation) || !positive(d.timeline) || !tick(d.completedTick) ||
-    !tick(d.continuationRevision)) return undefined;
+  if (
+    !d ||
+    !ref(d.incarnation) ||
+    !positive(d.timeline) ||
+    !tick(d.completedTick) ||
+    !tick(d.continuationRevision)
+  )
+    return undefined;
   return Object.freeze({
-    incarnation: d.incarnation, timeline: d.timeline, completedTick: d.completedTick,
+    incarnation: d.incarnation,
+    timeline: d.timeline,
+    completedTick: d.completedTick,
     continuationRevision: d.continuationRevision,
   });
 }
@@ -117,7 +161,9 @@ function rejected(reason: tLeaseReason): tLeaseResult {
   return Object.freeze({ kind: 'rejected', reason });
 }
 
-function ok(effect: 'accepted' | 'renewed' | 'observed' | 'fenced' | 'opportunity' | 'unchanged'): tLeaseResult {
+function ok(
+  effect: 'accepted' | 'renewed' | 'observed' | 'fenced' | 'opportunity' | 'unchanged',
+): tLeaseResult {
   return Object.freeze({ kind: 'ok', effect });
 }
 
@@ -140,8 +186,13 @@ type tSlot = {
 
 function readConfig(input: unknown): { clockGeneration: number; scopes: readonly iLeaseScope[] } {
   const d = record(input, ['clockGeneration', 'scopes']);
-  if (!d || !positive(d.clockGeneration) || !Array.isArray(d.scopes) ||
-    Object.getPrototypeOf(d.scopes) !== Array.prototype) return invalid();
+  if (
+    !d ||
+    !positive(d.clockGeneration) ||
+    !Array.isArray(d.scopes) ||
+    Object.getPrototypeOf(d.scopes) !== Array.prototype
+  )
+    return invalid();
   const length: unknown = Object.getOwnPropertyDescriptor(d.scopes, 'length')?.value;
   if (!positive(length) || length > 8 || Reflect.ownKeys(d.scopes).length !== length + 1)
     return invalid();
@@ -150,26 +201,54 @@ function readConfig(input: unknown): { clockGeneration: number; scopes: readonly
     const item = Object.getOwnPropertyDescriptor(d.scopes, String(i));
     if (!item || !item.enumerable || !Object.hasOwn(item, 'value')) return invalid();
     const scope = readScope(item.value);
-    if (!scope || scopes.some((s) => s.participantId === scope.participantId &&
-      s.streamRef === scope.streamRef)) return invalid();
+    if (
+      !scope ||
+      scopes.some((s) => s.participantId === scope.participantId && s.streamRef === scope.streamRef)
+    )
+      return invalid();
     scopes.push(scope);
   }
   const actors = new Set(scopes.map((s) => s.participantId));
-  if (actors.size > 2 || scopes.some((s) => s.runId !== scopes[0]?.runId ||
-    scopes.filter((other) => other.participantId === s.participantId).length > 4))
+  if (
+    actors.size > 2 ||
+    scopes.some(
+      (s) =>
+        s.runId !== scopes[0]?.runId ||
+        scopes.filter((other) => other.participantId === s.participantId).length > 4,
+    )
+  )
     return invalid();
   return { clockGeneration: d.clockGeneration, scopes: Object.freeze(scopes) };
 }
 
-export function createInputLeaseController(config: unknown, ports: iLeasePorts): iInputLeaseController {
+export function createInputLeaseController(
+  config: unknown,
+  ports: iLeasePorts,
+): iInputLeaseController {
   const cfg = readConfig(config);
-  for (const key of ['readClock', 'readOwner', 'issueRef', 'isNeutral', 'equivalent', 'submit', 'readCommit'] as const)
+  for (const key of [
+    'readClock',
+    'readOwner',
+    'issueRef',
+    'isNeutral',
+    'equivalent',
+    'submit',
+    'readCommit',
+  ] as const)
     if (typeof ports[key] !== 'function') invalid();
   const port = Object.freeze({ ...ports });
   const slots: tSlot[] = cfg.scopes.map((scope) => ({
-    scope, phase: 'none', leaseRef: null, fenceReason: null, deadline: null,
-    lastReceipt: null, receivedRevision: 0, admittedRevision: 0, committed: null,
-    possibleActive: false, pending: [],
+    scope,
+    phase: 'none',
+    leaseRef: null,
+    fenceReason: null,
+    deadline: null,
+    lastReceipt: null,
+    receivedRevision: 0,
+    admittedRevision: 0,
+    committed: null,
+    possibleActive: false,
+    pending: [],
   }));
   const opportunities = new Map<number, number>();
   let status: iLeaseSnapshot['status'] = 'ready';
@@ -206,8 +285,12 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
 
   function now(): number {
     const reading = readClock(port.readClock());
-    if (!reading || reading.generation !== cfg.clockGeneration ||
-      (lastClock !== null && reading.now < lastClock)) return invalid();
+    if (
+      !reading ||
+      reading.generation !== cfg.clockGeneration ||
+      (lastClock !== null && reading.now < lastClock)
+    )
+      return invalid();
     lastClock = reading.now;
     for (const slot of slots) {
       if (slot.deadline !== null && reading.now >= slot.deadline) fenceSlot(slot, 'expired');
@@ -222,7 +305,15 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
   function owner(slot: tSlot): iLeaseOwnerObservation | undefined {
     const raw = port.readOwner(slot.scope);
     if (raw === undefined) return undefined;
-    const d = record(raw, ['scope', 'boundary', 'active', 'releaseEligible', 'level', 'neutral', 'noDependentWork']);
+    const d = record(raw, [
+      'scope',
+      'boundary',
+      'active',
+      'releaseEligible',
+      'level',
+      'neutral',
+      'noDependentWork',
+    ]);
     if (!d) return invalid();
     const scope = readScope(d.scope);
     const boundary = readBoundary(d.boundary);
@@ -231,14 +322,23 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
     const neutral = literalBoolean(d.neutral);
     if (neutral !== literalBoolean(port.isNeutral(binding(scope), d.level))) return invalid();
     return Object.freeze({
-      scope, boundary, level: d.level, neutral, active: literalBoolean(d.active),
-      releaseEligible: literalBoolean(d.releaseEligible), noDependentWork: literalBoolean(d.noDependentWork),
+      scope,
+      boundary,
+      level: d.level,
+      neutral,
+      active: literalBoolean(d.active),
+      releaseEligible: literalBoolean(d.releaseEligible),
+      noDependentWork: literalBoolean(d.noDependentWork),
     });
   }
 
   function riskElsewhere(slot: tSlot): boolean {
-    return slots.some((s) => s !== slot && s.scope.participantId === slot.scope.participantId &&
-      (s.possibleActive || s.pending.length > 0));
+    return slots.some(
+      (s) =>
+        s !== slot &&
+        s.scope.participantId === slot.scope.participantId &&
+        (s.possibleActive || s.pending.length > 0),
+    );
   }
 
   function grant(input: unknown): tLeaseResult {
@@ -270,14 +370,24 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
     });
   }
 
-  function submit(slot: tSlot, revision: number, command: tLeaseSubmission, proof: iLeaseOwnerObservation): tLeaseResult {
+  function submit(
+    slot: tSlot,
+    revision: number,
+    command: tLeaseSubmission,
+    proof: iLeaseOwnerObservation,
+  ): tLeaseResult {
     const all = slots.filter((s) => s.scope.participantId === slot.scope.participantId);
     // Fixed conservative correlation capacity, independent of actual Game limits.
     if (all.reduce((count, s) => count + s.pending.length, 0) >= 8) return rejected('capacity');
-    if (!slot.leaseRef || proof.boundary.completedTick === Number.MAX_SAFE_INTEGER) return rejected('exhausted');
+    if (!slot.leaseRef || proof.boundary.completedTick === Number.MAX_SAFE_INTEGER)
+      return rejected('exhausted');
     const pending: iLeasePending = Object.freeze({
-      leaseRef: slot.leaseRef, revision, command, incarnation: proof.boundary.incarnation,
-      timeline: proof.boundary.timeline, earliestEligibleTick: proof.boundary.completedTick + 1,
+      leaseRef: slot.leaseRef,
+      revision,
+      command,
+      incarnation: proof.boundary.incarnation,
+      timeline: proof.boundary.timeline,
+      earliestEligibleTick: proof.boundary.completedTick + 1,
       correlationId: null,
     });
     const index = slot.pending.length;
@@ -293,9 +403,13 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
         return rejected('rejectedAdmission');
       }
       const accepted = record(raw, ['kind', 'correlationId', 'earliestEligibleTick']);
-      if (!accepted || accepted.kind !== 'accepted' || !positive(accepted.correlationId) ||
+      if (
+        !accepted ||
+        accepted.kind !== 'accepted' ||
+        !positive(accepted.correlationId) ||
         accepted.earliestEligibleTick !== pending.earliestEligibleTick ||
-        all.some((s) => s.pending.some((item) => item.correlationId === accepted.correlationId)))
+        all.some((s) => s.pending.some((item) => item.correlationId === accepted.correlationId))
+      )
         return invalid();
       slot.pending[index] = Object.freeze({ ...pending, correlationId: accepted.correlationId });
       slot.admittedRevision = revision;
@@ -318,12 +432,17 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
       if (!slot) return rejected('unknownScope');
       const current = now();
       if (slot.leaseRef !== d.leaseRef || slot.phase === 'none') return rejected('stale');
-      if (slot.phase === 'fenced') return rejected(slot.fenceReason === 'expired' ? 'expired' : 'stale');
-      if (receipt.generation !== cfg.clockGeneration || receipt.now > current) return rejected('invalidInput');
+      if (slot.phase === 'fenced')
+        return rejected(slot.fenceReason === 'expired' ? 'expired' : 'stale');
+      if (receipt.generation !== cfg.clockGeneration || receipt.now > current)
+        return rejected('invalidInput');
       if (d.revision <= slot.receivedRevision || (slot.receivedRevision === 0 && d.revision !== 1))
         return rejected('stale');
       slot.receivedRevision = d.revision;
-      if (current - receipt.now >= 100 || (slot.lastReceipt !== null && receipt.now < slot.lastReceipt)) {
+      if (
+        current - receipt.now >= 100 ||
+        (slot.lastReceipt !== null && receipt.now < slot.lastReceipt)
+      ) {
         if (d.revision === Number.MAX_SAFE_INTEGER) fenceSlot(slot, 'exhausted');
         return rejected('stale');
       }
@@ -347,7 +466,12 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
         result = ok('renewed');
         slot.possibleActive = !neutral;
       } else {
-        result = submit(slot, d.revision, Object.freeze({ kind: 'set', binding: semantic, level: d.level }), proof);
+        result = submit(
+          slot,
+          d.revision,
+          Object.freeze({ kind: 'set', binding: semantic, level: d.level }),
+          proof,
+        );
       }
       if (result.kind === 'ok') {
         slot.lastReceipt = receipt.now;
@@ -368,7 +492,8 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
     return operate(() => {
       const d = record(input, ['scope', 'leaseRef', 'revision']);
       const scope = d && readScope(d.scope);
-      if (!d || !scope || !ref(d.leaseRef) || !positive(d.revision)) return rejected('invalidInput');
+      if (!d || !scope || !ref(d.leaseRef) || !positive(d.revision))
+        return rejected('invalidInput');
       const slot = find(scope);
       if (!slot) return rejected('unknownScope');
       now();
@@ -384,7 +509,12 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
         slot.possibleActive = false;
         return ok('fenced');
       }
-      const result = submit(slot, d.revision, Object.freeze({ kind: 'release', binding: binding(scope) }), proof);
+      const result = submit(
+        slot,
+        d.revision,
+        Object.freeze({ kind: 'release', binding: binding(scope) }),
+        proof,
+      );
       if (result.kind === 'rejected') return held('safety');
       return result;
     });
@@ -393,7 +523,8 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
   function fence(input: unknown, reason: 'revoked' | 'interrupted'): tLeaseResult {
     return operate(() => {
       const scope = readScope(input);
-      if (!scope || (reason !== 'revoked' && reason !== 'interrupted')) return rejected('invalidInput');
+      if (!scope || (reason !== 'revoked' && reason !== 'interrupted'))
+        return rejected('invalidInput');
       const slot = find(scope);
       if (!slot) return rejected('unknownScope');
       fenceSlot(slot, reason);
@@ -410,18 +541,41 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
       now();
       const pending = slot.pending[0];
       if (!pending || pending.correlationId !== correlationId) return rejected('stale');
-      const d = record(port.readCommit(binding(scope), correlationId), ['binding', 'boundary', 'correlationId', 'outcome']);
-      if (!d || d.correlationId !== correlationId || !sameBinding(d.binding, binding(scope)) ||
-        (d.outcome !== 'applied' && d.outcome !== 'executionRejected')) return held('safety');
+      const d = record(port.readCommit(binding(scope), correlationId), [
+        'binding',
+        'boundary',
+        'correlationId',
+        'outcome',
+      ]);
+      if (
+        !d ||
+        d.correlationId !== correlationId ||
+        !sameBinding(d.binding, binding(scope)) ||
+        (d.outcome !== 'applied' && d.outcome !== 'executionRejected')
+      )
+        return held('safety');
       const boundary = readBoundary(d.boundary);
-      if (!boundary || boundary.incarnation !== pending.incarnation || boundary.timeline !== pending.timeline ||
-        boundary.completedTick !== pending.earliestEligibleTick) return held('safety');
+      if (
+        !boundary ||
+        boundary.incarnation !== pending.incarnation ||
+        boundary.timeline !== pending.timeline ||
+        boundary.completedTick !== pending.earliestEligibleTick
+      )
+        return held('safety');
       const proof = owner(slot);
-      if (!proof || proof.boundary.incarnation !== boundary.incarnation || proof.boundary.timeline !== boundary.timeline ||
+      if (
+        !proof ||
+        proof.boundary.incarnation !== boundary.incarnation ||
+        proof.boundary.timeline !== boundary.timeline ||
         proof.boundary.completedTick !== boundary.completedTick ||
-        proof.boundary.continuationRevision !== boundary.continuationRevision) return held('safety');
+        proof.boundary.continuationRevision !== boundary.continuationRevision
+      )
+        return held('safety');
       const marker: iLeaseCommittedMarker = Object.freeze({
-        revision: pending.revision, correlationId, boundary, outcome: d.outcome,
+        revision: pending.revision,
+        correlationId,
+        boundary,
+        outcome: d.outcome,
       });
       slot.committed = marker;
       slot.pending.shift();
@@ -437,7 +591,9 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
   function checkExpiry(): tLeaseResult {
     return operate(() => {
       now();
-      return slots.some((s) => s.phase === 'fenced' && s.possibleActive) ? held('safety') : ok('unchanged');
+      return slots.some((s) => s.phase === 'fenced' && s.possibleActive)
+        ? held('safety')
+        : ok('unchanged');
     });
   }
 
@@ -455,10 +611,16 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
 
   function snapshot(): iLeaseSnapshot {
     return Object.freeze({
-      status, lastClock,
-      slots: Object.freeze(slots.map((slot) => Object.freeze({
-        ...slot, pending: Object.freeze([...slot.pending]),
-      }))),
+      status,
+      lastClock,
+      slots: Object.freeze(
+        slots.map((slot) =>
+          Object.freeze({
+            ...slot,
+            pending: Object.freeze([...slot.pending]),
+          }),
+        ),
+      ),
     });
   }
 
@@ -473,6 +635,14 @@ export function createInputLeaseController(config: unknown, ports: iLeasePorts):
   }
 
   return Object.freeze({
-    grant, dispatch, release, fence, observeCommitted, checkExpiry, takeOpportunity, snapshot, dispose,
+    grant,
+    dispatch,
+    release,
+    fence,
+    observeCommitted,
+    checkExpiry,
+    takeOpportunity,
+    snapshot,
+    dispose,
   });
 }

@@ -64,12 +64,7 @@ const scopeKeys = [
   'interfaceRevision',
   'bindingRevision',
 ] as const;
-const boundaryKeys = [
-  'incarnation',
-  'timeline',
-  'completedTick',
-  'continuationRevision',
-] as const;
+const boundaryKeys = ['incarnation', 'timeline', 'completedTick', 'continuationRevision'] as const;
 const gateKeys = [
   'active',
   'route',
@@ -83,10 +78,7 @@ const gateKeys = [
 // custody positions. This is a conservative input bound, not a Game quota.
 const maxWork = 2 * (32 + 8);
 
-function record(
-  value: unknown,
-  keys: readonly string[],
-): Record<string, unknown> | undefined {
+function record(value: unknown, keys: readonly string[]): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
   const proto: unknown = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) return undefined;
@@ -107,10 +99,7 @@ function positive(value: unknown): value is number {
 
 function nonnegative(value: unknown): value is number {
   return (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0 &&
-    !Object.is(value, -0)
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
   );
 }
 
@@ -203,14 +192,9 @@ function sameStamp(a: iInputSafetyStamp, b: iInputSafetyStamp): boolean {
 }
 
 function readWork(input: unknown): readonly iInputSafetyWork[] | undefined {
-  if (!Array.isArray(input) || Object.getPrototypeOf(input) !== Array.prototype)
-    return undefined;
+  if (!Array.isArray(input) || Object.getPrototypeOf(input) !== Array.prototype) return undefined;
   const length: unknown = Object.getOwnPropertyDescriptor(input, 'length')?.value;
-  if (
-    !nonnegative(length) ||
-    length > maxWork ||
-    Reflect.ownKeys(input).length !== length + 1
-  )
+  if (!nonnegative(length) || length > maxWork || Reflect.ownKeys(input).length !== length + 1)
     return undefined;
   const work: iInputSafetyWork[] = [];
   let previous = 0;
@@ -283,8 +267,7 @@ export function evaluateInputSafety(
   try {
     const stamp = readStamp(current);
     const gate = record(gates, gateKeys);
-    if (!stamp || !gate || gateKeys.some((key) => typeof gate[key] !== 'boolean'))
-      return faulted();
+    if (!stamp || !gate || gateKeys.some((key) => typeof gate[key] !== 'boolean')) return faulted();
     if (gateKeys.some((key) => gate[key] !== true)) return held('gateDenied');
 
     if (evidence === undefined || evidence === null) return held('missingEvidence');

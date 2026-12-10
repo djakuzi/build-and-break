@@ -63,7 +63,11 @@ export type tLeaseSubmission =
   | { readonly kind: 'release'; readonly binding: iLeaseSemanticBinding };
 
 export type tLeaseAdmission =
-  | { readonly kind: 'accepted'; readonly correlationId: number; readonly earliestEligibleTick: number }
+  | {
+      readonly kind: 'accepted';
+      readonly correlationId: number;
+      readonly earliestEligibleTick: number;
+    }
   | { readonly kind: 'rejected' };
 
 export interface iLeaseCommit {
@@ -103,7 +107,10 @@ export type tLeaseReason =
 
 export type tLeaseResult =
   | { readonly kind: 'ok'; readonly effect: 'granted'; readonly leaseRef: string }
-  | { readonly kind: 'ok'; readonly effect: 'accepted' | 'renewed' | 'observed' | 'fenced' | 'opportunity' | 'unchanged' }
+  | {
+      readonly kind: 'ok';
+      readonly effect: 'accepted' | 'renewed' | 'observed' | 'fenced' | 'opportunity' | 'unchanged';
+    }
   | { readonly kind: 'rejected'; readonly reason: tLeaseReason }
   | { readonly kind: 'held'; readonly reason: 'safety' | 'unknownAdmission' };
 

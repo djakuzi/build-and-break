@@ -30,7 +30,10 @@ export type tAccumulatorResult =
       readonly reason: 'elapsedLimit' | 'debtLimit';
       readonly state: iRunnerAccumulator;
     }
-  | { readonly kind: 'rejected'; readonly reason: 'invalidState' | 'invalidElapsed' | 'notDue' | 'accountingExhausted' };
+  | {
+      readonly kind: 'rejected';
+      readonly reason: 'invalidState' | 'invalidElapsed' | 'notDue' | 'accountingExhausted';
+    };
 
 export type tRunnerLifecycle = 'inactive' | 'active' | 'interrupted' | 'faulted' | 'disposed';
 
@@ -59,19 +62,19 @@ export interface iRunnerCommit {
 }
 
 export type tRunnerStepReceipt =
-  | { readonly kind: 'completed'; readonly commit: iRunnerCommit; readonly delivery: 'ok' | 'failed' }
+  | {
+      readonly kind: 'completed';
+      readonly commit: iRunnerCommit;
+      readonly delivery: 'ok' | 'failed';
+    }
   | { readonly kind: 'rejected' }
   | { readonly kind: 'faulted' };
 
 export type tRunnerSafetyReceipt =
-  | { readonly kind: 'eligible' }
-  | { readonly kind: 'held' }
-  | { readonly kind: 'faulted' };
+  { readonly kind: 'eligible' } | { readonly kind: 'held' } | { readonly kind: 'faulted' };
 
 export type tRunnerAdmissionReceipt =
-  | { readonly kind: 'completed' }
-  | { readonly kind: 'held' }
-  | { readonly kind: 'faulted' };
+  { readonly kind: 'completed' } | { readonly kind: 'held' } | { readonly kind: 'faulted' };
 
 export interface iRunnerPorts {
   readonly readClock: () => unknown;
@@ -111,7 +114,11 @@ export interface iRunnerSnapshot {
 export type tRunnerResult =
   | { readonly kind: 'ok'; readonly effect: 'activated'; readonly generation: number }
   | { readonly kind: 'ok'; readonly effect: 'stopped' | 'latched' | 'unchanged' }
-  | { readonly kind: 'rejected'; readonly reason: 'busy' | 'stale' | 'notActive' | 'notEligible' | 'invalidInput' | 'faulted' | 'disposed' };
+  | {
+      readonly kind: 'rejected';
+      readonly reason:
+        'busy' | 'stale' | 'notActive' | 'notEligible' | 'invalidInput' | 'faulted' | 'disposed';
+    };
 
 export interface iRunnerPumpReport {
   readonly kind: 'completed' | 'interrupted' | 'faulted' | 'disposed';

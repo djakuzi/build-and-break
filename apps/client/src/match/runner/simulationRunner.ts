@@ -39,8 +39,9 @@ function record(input: unknown, keys: readonly string[]): Record<string, unknown
 }
 
 function counter(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) &&
-    value >= 0 && !Object.is(value, -0);
+  return (
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
+  );
 }
 
 function positive(value: unknown): value is number {
@@ -48,23 +49,38 @@ function positive(value: unknown): value is number {
 }
 
 function ref(value: unknown): value is string {
-  return typeof value === 'string' && value.length === 22 &&
-    /^[A-Za-z0-9_-]{21}[AQgw]$/.test(value);
+  return (
+    typeof value === 'string' && value.length === 22 && /^[A-Za-z0-9_-]{21}[AQgw]$/.test(value)
+  );
 }
 
 function readClock(input: unknown): iRunnerClock | undefined {
   const d = record(input, ['generation', 'now']);
-  if (!d || !positive(d.generation) || typeof d.now !== 'number' ||
-    !Number.isFinite(d.now) || d.now < 0 || d.now > MAX || Object.is(d.now, -0))
+  if (
+    !d ||
+    !positive(d.generation) ||
+    typeof d.now !== 'number' ||
+    !Number.isFinite(d.now) ||
+    d.now < 0 ||
+    d.now > MAX ||
+    Object.is(d.now, -0)
+  )
     return undefined;
   return Object.freeze({ generation: d.generation, now: d.now });
 }
 
 function copyCommit(d: Record<string, unknown>): iRunnerCommit | undefined {
-  if (!ref(d.incarnation) || !positive(d.timeline) || !counter(d.completedTick) ||
-    !counter(d.continuationRevision)) return undefined;
+  if (
+    !ref(d.incarnation) ||
+    !positive(d.timeline) ||
+    !counter(d.completedTick) ||
+    !counter(d.continuationRevision)
+  )
+    return undefined;
   return Object.freeze({
-    incarnation: d.incarnation, timeline: d.timeline, completedTick: d.completedTick,
+    incarnation: d.incarnation,
+    timeline: d.timeline,
+    completedTick: d.completedTick,
     continuationRevision: d.continuationRevision,
   });
 }
@@ -87,14 +103,20 @@ function sameLifetime(a: iRunnerCommit, b: iRunnerCommit): boolean {
 }
 
 function sameBoundary(a: iRunnerCommit, b: iRunnerCommit): boolean {
-  return sameLifetime(a, b) && a.completedTick === b.completedTick &&
-    a.continuationRevision === b.continuationRevision;
+  return (
+    sameLifetime(a, b) &&
+    a.completedTick === b.completedTick &&
+    a.continuationRevision === b.continuationRevision
+  );
 }
 
 function nextCommit(previous: iRunnerBoundary, commit: iRunnerCommit): boolean {
-  return sameLifetime(previous, commit) && previous.completedTick < MAX &&
+  return (
+    sameLifetime(previous, commit) &&
+    previous.completedTick < MAX &&
     commit.completedTick === previous.completedTick + 1 &&
-    commit.continuationRevision > previous.continuationRevision;
+    commit.continuationRevision > previous.continuationRevision
+  );
 }
 
 function rejected(reason: Extract<tRunnerResult, { kind: 'rejected' }>['reason']): tRunnerResult {
@@ -115,19 +137,45 @@ function stopDetails(error: unknown): { reason: tRunnerStopReason; fault: boolea
   // throws are separately caught and mapped to fixed local categories.
   const d = record(error, ['reason', 'fault']);
   const reasons: readonly tRunnerStopReason[] = [
-    'requested', 'disposed', 'invalidClock', 'elapsedLimit', 'debtLimit',
-    'accountingExhausted', 'ownerUnavailable', 'boundaryChanged', 'safetyHeld',
-    'admissionHeld', 'cutoffFailure', 'stepRejected', 'stepUncertain',
-    'postcommitFailure', 'integrity',
+    'requested',
+    'disposed',
+    'invalidClock',
+    'elapsedLimit',
+    'debtLimit',
+    'accountingExhausted',
+    'ownerUnavailable',
+    'boundaryChanged',
+    'safetyHeld',
+    'admissionHeld',
+    'cutoffFailure',
+    'stepRejected',
+    'stepUncertain',
+    'postcommitFailure',
+    'integrity',
   ];
-  if (d && typeof d.reason === 'string' && reasons.some((r) => r === d.reason) &&
-    typeof d.fault === 'boolean') return { reason: d.reason as tRunnerStopReason, fault: d.fault };
+  if (
+    d &&
+    typeof d.reason === 'string' &&
+    reasons.some((r) => r === d.reason) &&
+    typeof d.fault === 'boolean'
+  )
+    return { reason: d.reason as tRunnerStopReason, fault: d.fault };
   return { reason: 'integrity', fault: true };
 }
 
 export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
-  const keys = ['readClock', 'readBoundary', 'evaluateSafety', 'beginPump', 'admit',
-    'endPump', 'step', 'readCompleted', 'afterCommit', 'fence'] as const;
+  const keys = [
+    'readClock',
+    'readBoundary',
+    'evaluateSafety',
+    'beginPump',
+    'admit',
+    'endPump',
+    'step',
+    'readCompleted',
+    'afterCommit',
+    'fence',
+  ] as const;
   // Trusted capability shape, retained only until explicit disposal.
   for (const key of keys)
     if (typeof ports[key] !== 'function') throw new Error('Invalid runner capability');
@@ -159,8 +207,12 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
   function clock(p: iRunnerPorts): iRunnerClock {
     const raw = call(p.readClock, 'invalidClock');
     const sample = call(() => readClock(raw), 'invalidClock');
-    if (!sample || (clockGeneration !== null && sample.generation !== clockGeneration) ||
-      (lastClockAt !== null && sample.now < lastClockAt)) return failure('invalidClock', true);
+    if (
+      !sample ||
+      (clockGeneration !== null && sample.generation !== clockGeneration) ||
+      (lastClockAt !== null && sample.now < lastClockAt)
+    )
+      return failure('invalidClock', true);
     clockGeneration = sample.generation;
     lastClockAt = sample.now;
     return sample;
@@ -171,12 +223,18 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
     const current = call(() => readBoundary(raw), 'integrity');
     if (!current) return failure('ownerUnavailable', true);
     if (!current.ready || !current.coherent) return failure('ownerUnavailable', !current.coherent);
-    if (lastConfirmed && (!sameLifetime(lastConfirmed, current) ||
-      current.completedTick !== lastConfirmed.completedTick ||
-      current.continuationRevision < lastConfirmed.continuationRevision))
+    if (
+      lastConfirmed &&
+      (!sameLifetime(lastConfirmed, current) ||
+        current.completedTick !== lastConfirmed.completedTick ||
+        current.continuationRevision < lastConfirmed.continuationRevision)
+    )
       return failure('boundaryChanged', true);
-    if (lastBoundary && (!sameLifetime(lastBoundary, current) ||
-      current.continuationRevision < lastBoundary.continuationRevision))
+    if (
+      lastBoundary &&
+      (!sameLifetime(lastBoundary, current) ||
+        current.continuationRevision < lastBoundary.continuationRevision)
+    )
       return failure('boundaryChanged', true);
     lastBoundary = current;
     return current;
@@ -193,8 +251,11 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
     checkLatch();
     const raw = call(() => p.evaluateSafety(current, time), 'integrity');
     const result = call(() => record(raw, ['kind']), 'integrity');
-    if (!result || (result.kind !== 'eligible' && result.kind !== 'held' &&
-      result.kind !== 'faulted')) return failure('integrity', true);
+    if (
+      !result ||
+      (result.kind !== 'eligible' && result.kind !== 'held' && result.kind !== 'faulted')
+    )
+      return failure('integrity', true);
     if (result.kind === 'faulted') return failure('integrity', true);
     if (result.kind === 'held') return failure('safetyHeld');
     checkLatch();
@@ -240,8 +301,16 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
 
   function snapshot(): iRunnerSnapshot {
     return Object.freeze({
-      status, generation, clockGeneration, lastPumpAt, lastClockAt,
-      lastConfirmed, accumulator, stopReason, preDiscardDebtSeconds, cleanupFailed,
+      status,
+      generation,
+      clockGeneration,
+      lastPumpAt,
+      lastClockAt,
+      lastConfirmed,
+      accumulator,
+      stopReason,
+      preDiscardDebtSeconds,
+      cleanupFailed,
     });
   }
 
@@ -256,11 +325,17 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
       // Activation uses exactly its own sampled baseline; no preload debt.
       const checked = safety(p);
       const current = checked.current;
-      if (current.completedTick === MAX || current.continuationRevision === MAX ||
-        generation === MAX) return failure('accountingExhausted', true);
+      if (
+        current.completedTick === MAX ||
+        current.continuationRevision === MAX ||
+        generation === MAX
+      )
+        return failure('accountingExhausted', true);
       lastConfirmed = Object.freeze({
-        incarnation: current.incarnation, timeline: current.timeline,
-        completedTick: current.completedTick, continuationRevision: current.continuationRevision,
+        incarnation: current.incarnation,
+        timeline: current.timeline,
+        completedTick: current.completedTick,
+        continuationRevision: current.continuationRevision,
       });
       lastPumpAt = checked.time.now;
       accumulator = createAccumulator();
@@ -305,15 +380,15 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
       // pump. Scheduler adapters return their exact sealed/ended envelopes.
       const sealedRaw = call(() => p.beginPump(wake.time), 'cutoffFailure');
       const sealed = call(() => record(sealedRaw, ['kind', 'effect', 'cutoff']), 'cutoffFailure');
-      if (!sealed || sealed.kind !== 'ok' || sealed.effect !== 'sealed' ||
-        !positive(sealed.cutoff)) return failure('cutoffFailure', true);
+      if (!sealed || sealed.kind !== 'ok' || sealed.effect !== 'sealed' || !positive(sealed.cutoff))
+        return failure('cutoffFailure', true);
       cutoff = sealed.cutoff;
       checkLatch();
 
       while (completed < runnerMaxCompletedPerPump && hasDueStep(accumulator)) {
         const before = safety(p);
-        if (before.current.completedTick === MAX ||
-          before.current.continuationRevision === MAX) return failure('accountingExhausted', true);
+        if (before.current.completedTick === MAX || before.current.continuationRevision === MAX)
+          return failure('accountingExhausted', true);
         // Preflight immutable accounting; no owner mutation if it cannot fit.
         const proposed = accountCompletedStep(accumulator);
         if (proposed.kind !== 'ok') return failure('accountingExhausted', true);
@@ -321,20 +396,26 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
         const id = cutoff;
         const raw = call(() => p.admit(id, nextTick, before.time), 'integrity');
         const admission = call(() => record(raw, ['kind']), 'integrity');
-        if (!admission || (admission.kind !== 'completed' && admission.kind !== 'held' &&
-          admission.kind !== 'faulted')) return failure('integrity', true);
+        if (
+          !admission ||
+          (admission.kind !== 'completed' &&
+            admission.kind !== 'held' &&
+            admission.kind !== 'faulted')
+        )
+          return failure('integrity', true);
         if (admission.kind === 'held') return failure('admissionHeld');
         if (admission.kind === 'faulted') return failure('integrity', true);
         checkLatch();
 
         // Admission changed custody. Obtain fresh clock and proof before step.
         const final = safety(p);
-        if (final.current.completedTick !== before.current.completedTick ||
+        if (
+          final.current.completedTick !== before.current.completedTick ||
           !sameLifetime(before.current, final.current) ||
-          final.current.continuationRevision < before.current.continuationRevision)
+          final.current.continuationRevision < before.current.continuationRevision
+        )
           return failure('boundaryChanged', true);
-        if (final.current.continuationRevision === MAX)
-          return failure('accountingExhausted', true);
+        if (final.current.continuationRevision === MAX) return failure('accountingExhausted', true);
         checkLatch();
 
         attempted++;
@@ -349,7 +430,10 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
         let commit: iRunnerCommit | undefined;
         let deliveryFailed = false;
         if (!callFailed) {
-          const completedReceipt = call(() => record(receipt, ['kind', 'commit', 'delivery']), 'stepUncertain');
+          const completedReceipt = call(
+            () => record(receipt, ['kind', 'commit', 'delivery']),
+            'stepUncertain',
+          );
           if (completedReceipt?.kind === 'completed') {
             commit = call(() => readCommit(completedReceipt.commit), 'stepUncertain');
             // A contradictory explicit completion is not repaired by retry
@@ -411,13 +495,23 @@ export function createSimulationRunner(ports: iRunnerPorts): iSimulationRunner {
       latched = null;
     }
     const state = snapshot();
-    const kind = state.status === 'active' ? 'completed' :
-      state.status === 'disposed' ? 'disposed' :
-      state.status === 'faulted' ? 'faulted' : 'interrupted';
+    const kind =
+      state.status === 'active'
+        ? 'completed'
+        : state.status === 'disposed'
+          ? 'disposed'
+          : state.status === 'faulted'
+            ? 'faulted'
+            : 'interrupted';
     return Object.freeze({
-      kind, generation: state.generation, attempted, completed,
-      lastConfirmed: state.lastConfirmed, accumulator: state.accumulator,
-      reason: state.stopReason, cleanupFailed: state.cleanupFailed,
+      kind,
+      generation: state.generation,
+      attempted,
+      completed,
+      lastConfirmed: state.lastConfirmed,
+      accumulator: state.accumulator,
+      reason: state.stopReason,
+      cleanupFailed: state.cleanupFailed,
     });
   }
 

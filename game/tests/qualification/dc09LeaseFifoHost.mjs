@@ -23,8 +23,7 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-dc09-game-fifo-')));
-const emit = (label, data) =>
-  console.log('DC09_GAME_FIFO_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) => console.log('DC09_GAME_FIFO_' + label + ' ' + JSON.stringify(data));
 const suite = 'game/tests/qualification/dc09LeaseFifo.mjs';
 // Frozen expected inventory: union of DC02 discrete, DC03 held, contextual
 // construction and nine DC04 leaves; no validateBindingContextProbe or public Game.
@@ -136,7 +135,10 @@ const verify = (result) => {
   assert.deepEqual(result.failures, []);
   assert.equal(new Set(result.cases.map((c) => c.name)).size, expectedIds.length);
   assert.ok(result.cases.every((c) => typeof c.name === 'string' && c.name.length > 0));
-  assert.deepEqual(result.cases.map((c) => c.name), expectedNames);
+  assert.deepEqual(
+    result.cases.map((c) => c.name),
+    expectedNames,
+  );
 };
 let server;
 let browser;

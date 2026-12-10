@@ -1,17 +1,60 @@
 // DC09 owner-local qualification: actual private Game coordinator, not live
 // Match authority or physical P3/P6/P11. Eligibility facts are fixture-owned.
 import {
-  check, equal, freeze, frozen, reject, candidateFixture, pendingRoot, ownerState,
-  ownerLevel, pendingIdentity, binding, bound, unbound, sampled, unavailable,
-  coast, drive, brake, held, neutral, remove, rebind, outcome, scopedOutcome,
-  assertPreservedSlot, initialRoot,
+  check,
+  equal,
+  freeze,
+  frozen,
+  reject,
+  candidateFixture,
+  pendingRoot,
+  ownerState,
+  ownerLevel,
+  pendingIdentity,
+  binding,
+  bound,
+  unbound,
+  sampled,
+  unavailable,
+  coast,
+  drive,
+  brake,
+  held,
+  neutral,
+  remove,
+  rebind,
+  outcome,
+  scopedOutcome,
+  assertPreservedSlot,
+  initialRoot,
 } from './dc08NeutralRevocationFixture.mjs';
 
 export {
-  check, equal, freeze, frozen, reject, pendingRoot, ownerState, ownerLevel,
-  pendingIdentity, binding, bound, unbound, sampled, unavailable, coast, drive,
-  brake, held, neutral, remove, rebind, outcome, scopedOutcome,
-  assertPreservedSlot, initialRoot,
+  check,
+  equal,
+  freeze,
+  frozen,
+  reject,
+  pendingRoot,
+  ownerState,
+  ownerLevel,
+  pendingIdentity,
+  binding,
+  bound,
+  unbound,
+  sampled,
+  unavailable,
+  coast,
+  drive,
+  brake,
+  held,
+  neutral,
+  remove,
+  rebind,
+  outcome,
+  scopedOutcome,
+  assertPreservedSlot,
+  initialRoot,
 };
 
 export const a = () => binding(1, 'driveA');
@@ -24,13 +67,18 @@ export const activeSample = () => sampled(a(), drive(), false);
 export function terminalFacts(batches) {
   return batches.map((batch) => ({
     completedTick: batch.completedTick,
-    facts: batch.items.filter((item) => item.fact.kind !== 'heldLevelChanged').map((item) => item.fact),
+    facts: batch.items
+      .filter((item) => item.fact.kind !== 'heldLevelChanged')
+      .map((item) => item.fact),
   }));
 }
 
 export function assertBatch(batch, count) {
   equal(batch.items.length, count);
-  equal(batch.items.map((item) => item.order), Array.from({ length: count }, (_, i) => i + 1));
+  equal(
+    batch.items.map((item) => item.order),
+    Array.from({ length: count }, (_, i) => i + 1),
+  );
   check(frozen(batch), 'mutable batch');
 }
 
@@ -60,9 +108,12 @@ export function fifoFixture(options = {}) {
     equal(calls.length, previousCalls, 'unexpected step/prepare');
     for (let i = 0; i < entries.length; i++)
       check(pendingRoot(f).pending[i] === entries[i], 'accepted entry identity changed');
-    check(!f.trace.slice(traceStart).some((item) =>
-      ['before', 'after', 'apply', 'resultScope', 'heldScope'].includes(item[0])),
-    'batch or effect preparation during observation');
+    check(
+      !f.trace
+        .slice(traceStart)
+        .some((item) => ['before', 'after', 'apply', 'resultScope', 'heldScope'].includes(item[0])),
+      'batch or effect preparation during observation',
+    );
     return result;
   }
   function activateDrive() {
@@ -78,7 +129,13 @@ export function fifoFixture(options = {}) {
       if (target !== 21 || !state.construction.parts.some((part) => part.partId === 21))
         return undefined;
       if ((actor === 1 && key === 'driveA') || (actor === 2 && key === 'driveB'))
-        return { participantId: actor, targetId: 21, interfaceKey: key, interfaceRevision: 2, eligible: true };
+        return {
+          participantId: actor,
+          targetId: 21,
+          interfaceKey: key,
+          interfaceRevision: 2,
+          eligible: true,
+        };
       return undefined;
     };
   }
@@ -89,12 +146,26 @@ export function fifoFixture(options = {}) {
   }
   function assertCommitRoot(tick, revision, lastCommandId, correlations) {
     equal(pendingRoot(f), {
-      completedTick: tick, continuationRevision: revision, lastCommandId,
-      participants: correlations.map(([participantId, lastCorrelationId]) =>
-        ({ participantId, lastCorrelationId })),
+      completedTick: tick,
+      continuationRevision: revision,
+      lastCommandId,
+      participants: correlations.map(([participantId, lastCorrelationId]) => ({
+        participantId,
+        lastCorrelationId,
+      })),
       pending: [],
     });
   }
-  return { ...f, calls, step, attemptStep, prepare, noAdvance, activateDrive,
-    dependOnTarget21, assertPaused, assertCommitRoot };
+  return {
+    ...f,
+    calls,
+    step,
+    attemptStep,
+    prepare,
+    noAdvance,
+    activateDrive,
+    dependOnTarget21,
+    assertPaused,
+    assertCommitRoot,
+  };
 }

@@ -185,7 +185,10 @@ const verify = (result) => {
   assert.deepEqual(result.failures, []);
   assert.equal(new Set(result.cases.map((c) => c.name)).size, expectedIds.length);
   assert.ok(result.cases.every((c) => typeof c.name === 'string' && c.name.length > 0));
-  assert.deepEqual(result.cases.map((c) => c.name), expectedNames);
+  assert.deepEqual(
+    result.cases.map((c) => c.name),
+    expectedNames,
+  );
 };
 let server;
 let browser;
@@ -219,7 +222,11 @@ try {
     configPath,
   );
   assert.deepEqual(parsed.errors, []);
-  assert.deepEqual(parsed.options.lib, ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts']);
+  assert.deepEqual(parsed.options.lib, [
+    'lib.es2022.d.ts',
+    'lib.dom.d.ts',
+    'lib.dom.iterable.d.ts',
+  ]);
   assert.deepEqual(parsed.options.types, ['vite/client']);
   assert.equal(parsed.options.strict, true);
   assert.equal(parsed.options.noUncheckedIndexedAccess, true);

@@ -51,22 +51,34 @@ function positive(value: unknown): value is number {
 }
 
 function tick(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 &&
-    !Object.is(value, -0);
+  return (
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)
+  );
 }
 
 function time(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 &&
-    value <= MAX && !Object.is(value, -0);
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX &&
+    !Object.is(value, -0)
+  );
 }
 
 function ref(value: unknown): value is string {
-  return typeof value === 'string' && value.length === 22 && /^[A-Za-z0-9_-]{21}[AQgw]$/.test(value);
+  return (
+    typeof value === 'string' && value.length === 22 && /^[A-Za-z0-9_-]{21}[AQgw]$/.test(value)
+  );
 }
 
 function token(value: unknown, limit: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= limit &&
-    /^[A-Za-z0-9_.:-]+$/.test(value);
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= limit &&
+    /^[A-Za-z0-9_.:-]+$/.test(value)
+  );
 }
 
 function bool(value: unknown): boolean {
@@ -115,40 +127,76 @@ function readSemantic(input: unknown): iLedgerSemantic | undefined {
 
 function readBoundary(input: unknown): iLedgerBoundary | undefined {
   const d = record(input, ['incarnation', 'timeline', 'completedTick', 'publicationEpoch']);
-  if (!d || !ref(d.incarnation) || !positive(d.timeline) || !tick(d.completedTick) ||
-    !positive(d.publicationEpoch)) return undefined;
-  return Object.freeze({ incarnation: d.incarnation, timeline: d.timeline,
-    completedTick: d.completedTick, publicationEpoch: d.publicationEpoch });
+  if (
+    !d ||
+    !ref(d.incarnation) ||
+    !positive(d.timeline) ||
+    !tick(d.completedTick) ||
+    !positive(d.publicationEpoch)
+  )
+    return undefined;
+  return Object.freeze({
+    incarnation: d.incarnation,
+    timeline: d.timeline,
+    completedTick: d.completedTick,
+    publicationEpoch: d.publicationEpoch,
+  });
 }
 
 function readStatus(input: unknown): tLedgerStatus | undefined {
-  for (const kind of ['externalQueued', 'gameRejected', 'authorityOutcomeUnknown',
-    'retiredOutcomeUnavailable', 'notRecordedAtObservation'] as const) {
+  for (const kind of [
+    'externalQueued',
+    'gameRejected',
+    'authorityOutcomeUnknown',
+    'retiredOutcomeUnavailable',
+    'notRecordedAtObservation',
+  ] as const) {
     if (record(input, ['kind'])?.kind === kind) return Object.freeze({ kind });
   }
   const rejected = record(input, ['kind', 'reason']);
-  if (rejected?.kind === 'externalRejected' && (rejected.reason === 'expired' ||
-    rejected.reason === 'capacity' || rejected.reason === 'notEligible'))
+  if (
+    rejected?.kind === 'externalRejected' &&
+    (rejected.reason === 'expired' ||
+      rejected.reason === 'capacity' ||
+      rejected.reason === 'notEligible')
+  )
     return Object.freeze({ kind: 'externalRejected', reason: rejected.reason });
   const accepted = record(input, ['kind', 'earliestEligibleTick']);
   if (accepted?.kind === 'gameAccepted' && positive(accepted.earliestEligibleTick))
-    return Object.freeze({ kind: 'gameAccepted', earliestEligibleTick: accepted.earliestEligibleTick });
+    return Object.freeze({
+      kind: 'gameAccepted',
+      earliestEligibleTick: accepted.earliestEligibleTick,
+    });
   const committed = record(input, ['kind', 'publicationEpoch', 'completedTick', 'outcome']);
-  if (committed?.kind === 'committedOutcome' && positive(committed.publicationEpoch) &&
-    positive(committed.completedTick) && (committed.outcome === 'applied' ||
-    committed.outcome === 'executionRejected'))
-    return Object.freeze({ kind: 'committedOutcome', publicationEpoch: committed.publicationEpoch,
-      completedTick: committed.completedTick, outcome: committed.outcome });
+  if (
+    committed?.kind === 'committedOutcome' &&
+    positive(committed.publicationEpoch) &&
+    positive(committed.completedTick) &&
+    (committed.outcome === 'applied' || committed.outcome === 'executionRejected')
+  )
+    return Object.freeze({
+      kind: 'committedOutcome',
+      publicationEpoch: committed.publicationEpoch,
+      completedTick: committed.completedTick,
+      outcome: committed.outcome,
+    });
   return undefined;
 }
 
 function isFact(fact: tLedgerStatus): fact is tLedgerFact {
-  return fact.kind !== 'authorityOutcomeUnknown' &&
-    fact.kind !== 'retiredOutcomeUnavailable' && fact.kind !== 'notRecordedAtObservation';
+  return (
+    fact.kind !== 'authorityOutcomeUnknown' &&
+    fact.kind !== 'retiredOutcomeUnavailable' &&
+    fact.kind !== 'notRecordedAtObservation'
+  );
 }
 
 function terminalFact(fact: tLedgerFact): boolean {
-  return fact.kind === 'externalRejected' || fact.kind === 'gameRejected' || fact.kind === 'committedOutcome';
+  return (
+    fact.kind === 'externalRejected' ||
+    fact.kind === 'gameRejected' ||
+    fact.kind === 'committedOutcome'
+  );
 }
 
 function sameFact(a: tLedgerFact, b: tLedgerFact): boolean {
@@ -160,7 +208,9 @@ function evidence(fact: tLedgerStatus): tLedgerResult {
   return Object.freeze({ kind: 'ok', effect: 'evidence', fact });
 }
 
-function ok(effect: 'unchanged' | 'observed' | 'terminalReaction' | 'statusAttempt' | 'started'): tLedgerResult {
+function ok(
+  effect: 'unchanged' | 'observed' | 'terminalReaction' | 'statusAttempt' | 'started',
+): tLedgerResult {
   return Object.freeze({ kind: 'ok', effect });
 }
 
@@ -177,15 +227,34 @@ const unknown: tLedgerStatus = Object.freeze({ kind: 'authorityOutcomeUnknown' }
 const retired: tLedgerStatus = Object.freeze({ kind: 'retiredOutcomeUnavailable' });
 const notRecorded: tLedgerStatus = Object.freeze({ kind: 'notRecordedAtObservation' });
 const initialObservation: iLedgerObservation = Object.freeze({
-  fact: null, unknown: false, firstOfferAt: null, deadline: null, routeGeneration: null,
-  attempts: 0, lastAttemptAt: null, terminalReactions: 0,
+  fact: null,
+  unknown: false,
+  firstOfferAt: null,
+  deadline: null,
+  routeGeneration: null,
+  attempts: 0,
+  lastAttemptAt: null,
+  terminalReactions: 0,
 });
 
-function newRecord(address: iLedgerAddress, context: string, semantic: iLedgerSemantic,
-  receiptAt: number): iLedgerRecord {
-  return Object.freeze({ ref: address.ref, actionContextRef: context, semantic,
-    receiptAt, originGeneration: address.routeGeneration, fact: queued, custody: 'staged',
-    mapping: null, terminalAt: null, observation: initialObservation });
+function newRecord(
+  address: iLedgerAddress,
+  context: string,
+  semantic: iLedgerSemantic,
+  receiptAt: number,
+): iLedgerRecord {
+  return Object.freeze({
+    ref: address.ref,
+    actionContextRef: context,
+    semantic,
+    receiptAt,
+    originGeneration: address.routeGeneration,
+    fact: queued,
+    custody: 'staged',
+    mapping: null,
+    terminalAt: null,
+    observation: initialObservation,
+  });
 }
 
 // Logical ASCII charges, not JS heap, wire encoding or physical resource cost.
@@ -208,18 +277,33 @@ function metadataBytes(entry: iLedgerRecord): number {
 // are bounded numbers. These sentinel numbers reserve 24 characters each via
 // an extra margin for fractional clock representation.
 const largestFact: tLedgerFact = Object.freeze({
-  kind: 'committedOutcome', publicationEpoch: MAX, completedTick: MAX, outcome: 'executionRejected',
+  kind: 'committedOutcome',
+  publicationEpoch: MAX,
+  completedTick: MAX,
+  outcome: 'executionRejected',
 });
 const largestMapping: iLedgerMapping = Object.freeze({
-  incarnation: 'AAAAAAAAAAAAAAAAAAAAAA', timeline: MAX, correlationId: MAX, earliestEligibleTick: MAX,
+  incarnation: 'AAAAAAAAAAAAAAAAAAAAAA',
+  timeline: MAX,
+  correlationId: MAX,
+  earliestEligibleTick: MAX,
 });
 function reserveDetail(entry: iLedgerRecord): number {
   const maximum: iLedgerRecord = {
     ...entry,
-    fact: largestFact, custody: 'terminal', mapping: largestMapping, terminalAt: MAX,
+    fact: largestFact,
+    custody: 'terminal',
+    mapping: largestMapping,
+    terminalAt: MAX,
     observation: {
-      fact: largestFact, unknown: false, firstOfferAt: MAX, deadline: MAX,
-      routeGeneration: MAX, attempts: 3, lastAttemptAt: MAX, terminalReactions: 1,
+      fact: largestFact,
+      unknown: false,
+      firstOfferAt: MAX,
+      deadline: MAX,
+      routeGeneration: MAX,
+      attempts: 3,
+      lastAttemptAt: MAX,
+      terminalReactions: 1,
     },
   };
   return detailBytes(maximum) + 64;
@@ -238,8 +322,13 @@ interface iScopeState {
 
 function readConfig(input: unknown): { clockGeneration: number; scopes: readonly iLedgerScope[] } {
   const d = record(input, ['clockGeneration', 'scopes']);
-  if (!d || !positive(d.clockGeneration) || !Array.isArray(d.scopes) ||
-    Object.getPrototypeOf(d.scopes) !== Array.prototype) return invalid();
+  if (
+    !d ||
+    !positive(d.clockGeneration) ||
+    !Array.isArray(d.scopes) ||
+    Object.getPrototypeOf(d.scopes) !== Array.prototype
+  )
+    return invalid();
   const length: unknown = Object.getOwnPropertyDescriptor(d.scopes, 'length')?.value;
   if (!positive(length) || length > 2 || Reflect.ownKeys(d.scopes).length !== length + 1)
     return invalid();
@@ -248,8 +337,11 @@ function readConfig(input: unknown): { clockGeneration: number; scopes: readonly
     const item = Object.getOwnPropertyDescriptor(d.scopes, String(i));
     if (!item || !item.enumerable || !Object.hasOwn(item, 'value')) return invalid();
     const scope = readScope(item.value);
-    if (!scope || scopes.some((s) => s.participantId === scope.participantId ||
-      s.runId !== scope.runId)) return invalid();
+    if (
+      !scope ||
+      scopes.some((s) => s.participantId === scope.participantId || s.runId !== scope.runId)
+    )
+      return invalid();
     scopes.push(scope);
   }
   return { clockGeneration: d.clockGeneration, scopes: Object.freeze(scopes) };
@@ -263,13 +355,26 @@ function addTime(now: number, delta: number): number {
 
 export function createCommandLedger(config: unknown, ports: iLedgerPorts): iCommandLedger {
   const cfg = readConfig(config);
-  for (const key of ['readClock', 'readRoute', 'readBoundary', 'eligible', 'submit',
-    'readCommit', 'verifyObserved'] as const)
+  for (const key of [
+    'readClock',
+    'readRoute',
+    'readBoundary',
+    'eligible',
+    'submit',
+    'readCommit',
+    'verifyObserved',
+  ] as const)
     if (typeof ports[key] !== 'function') invalid();
   const port = Object.freeze({ ...ports });
   const states: iScopeState[] = cfg.scopes.map((scope) => ({
-    scope, highWater: 0, fenced: false, unresolvedRef: null, pending: [], terminal: [],
-    rateAt: null, tokens: 2,
+    scope,
+    highWater: 0,
+    fenced: false,
+    unresolvedRef: null,
+    pending: [],
+    terminal: [],
+    rateAt: null,
+    tokens: 2,
   }));
   let lifecycle: iLedgerSnapshot['status'] = 'ready';
   let lastClock: number | null = null;
@@ -292,8 +397,12 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
 
   function now(): number {
     const clock = readClock(port.readClock());
-    if (!clock || clock.generation !== cfg.clockGeneration ||
-      (lastClock !== null && clock.now < lastClock)) return invalid();
+    if (
+      !clock ||
+      clock.generation !== cfg.clockGeneration ||
+      (lastClock !== null && clock.now < lastClock)
+    )
+      return invalid();
     lastClock = clock.now;
     return clock.now;
   }
@@ -305,30 +414,57 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
   function route(state: iScopeState, generation: number): iLedgerRoute | undefined {
     const raw = port.readRoute(state.scope);
     if (raw === undefined) return undefined;
-    const d = record(raw, ['scope', 'generation', 'actionContextRef', 'active', 'continuous', 'ownerDeadline']);
+    const d = record(raw, [
+      'scope',
+      'generation',
+      'actionContextRef',
+      'active',
+      'continuous',
+      'ownerDeadline',
+    ]);
     const scope = d && readScope(d.scope);
-    if (!d || !scope || !positive(d.generation) || !ref(d.actionContextRef) ||
-      (d.ownerDeadline !== null && !time(d.ownerDeadline))) return invalid();
+    if (
+      !d ||
+      !scope ||
+      !positive(d.generation) ||
+      !ref(d.actionContextRef) ||
+      (d.ownerDeadline !== null && !time(d.ownerDeadline))
+    )
+      return invalid();
     const active = bool(d.active);
     const continuous = bool(d.continuous);
     if (!sameScope(state.scope, scope) || d.generation !== generation || !active || !continuous)
       return undefined;
-    return Object.freeze({ scope, generation: d.generation, actionContextRef: d.actionContextRef,
-      active, continuous, ownerDeadline: d.ownerDeadline });
+    return Object.freeze({
+      scope,
+      generation: d.generation,
+      actionContextRef: d.actionContextRef,
+      active,
+      continuous,
+      ownerDeadline: d.ownerDeadline,
+    });
   }
 
   function locate(state: iScopeState, ordinal: number, at: number): iLedgerRecord | undefined {
-    return state.pending.find((e) => e.ref.operationOrdinal === ordinal) ??
-      state.terminal.find((e) => e.ref.operationOrdinal === ordinal &&
-        e.terminalAt !== null && at - e.terminalAt < 120000);
+    return (
+      state.pending.find((e) => e.ref.operationOrdinal === ordinal) ??
+      state.terminal.find(
+        (e) =>
+          e.ref.operationOrdinal === ordinal && e.terminalAt !== null && at - e.terminalAt < 120000,
+      )
+    );
   }
 
   function replace(state: iScopeState, old: iLedgerRecord, next: iLedgerRecord): void {
     const list = old.custody === 'terminal' ? state.terminal : state.pending;
     const index = list.indexOf(old);
     if (index < 0) return invalid();
-    if (next.custody === 'terminal' ? detailBytes(next) > detailLimit :
-      metadataBytes(next) > detailLimit) return invalid();
+    if (
+      next.custody === 'terminal'
+        ? detailBytes(next) > detailLimit
+        : metadataBytes(next) > detailLimit
+    )
+      return invalid();
     list[index] = Object.freeze(next);
   }
 
@@ -343,11 +479,18 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
     return held('receiptCapacity');
   }
 
-  function terminalize(state: iScopeState, entry: iLedgerRecord, fact: tLedgerFact,
-    at: number): tLedgerResult {
+  function terminalize(
+    state: iScopeState,
+    entry: iLedgerRecord,
+    fact: tLedgerFact,
+    at: number,
+  ): tLedgerResult {
     if (!terminalFact(fact)) return invalid();
     const next: iLedgerRecord = Object.freeze({
-      ...entry, fact, custody: 'terminal', terminalAt: at,
+      ...entry,
+      fact,
+      custody: 'terminal',
+      terminalAt: at,
     });
     if (reserveDetail(next) > detailLimit || detailBytes(next) > detailLimit)
       return reserveFailure(state, entry.ref);
@@ -366,7 +509,8 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
 
   function lookup(state: iScopeState, commandRef: iCommandRef, at: number): tLedgerResult {
     const entry = locate(state, commandRef.operationOrdinal, at);
-    if (!entry) return evidence(commandRef.operationOrdinal <= state.highWater ? retired : notRecorded);
+    if (!entry)
+      return evidence(commandRef.operationOrdinal <= state.highWater ? retired : notRecorded);
     if (!sameRef(entry.ref, commandRef)) return conflict(state);
     return evidence(known(entry));
   }
@@ -392,8 +536,12 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       if (ordinal <= state.highWater) {
         const retained = locate(state, ordinal, at);
         if (!retained) return evidence(retired);
-        if (!sameRef(retained.ref, address.ref) || retained.actionContextRef !== d.actionContextRef ||
-          retained.semantic.kind !== semantic.kind || retained.semantic.payload !== semantic.payload)
+        if (
+          !sameRef(retained.ref, address.ref) ||
+          retained.actionContextRef !== d.actionContextRef ||
+          retained.semantic.kind !== semantic.kind ||
+          retained.semantic.payload !== semantic.payload
+        )
           return conflict(state);
         return evidence(known(retained));
       }
@@ -401,19 +549,32 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       if (ordinal - state.highWater > 32) return conflict(state);
       const entry = newRecord(address, d.actionContextRef, semantic, receipt.now);
       const deadline = addTime(receipt.now, 250);
-      const eligible = currentRoute.actionContextRef === entry.actionContextRef &&
+      const eligible =
+        currentRoute.actionContextRef === entry.actionContextRef &&
         bool(port.eligible(state.scope.participantId, semantic));
       state.highWater = ordinal;
       // MAX exhausts new ordinal allocation independently of the integrity
       // fence. A staged final ordinal may dispatch only if no fault occurred.
       if (!eligible || at >= deadline) {
-        return terminalize(state, entry, Object.freeze({ kind: 'externalRejected',
-          reason: eligible ? 'expired' : 'notEligible' }), at);
+        return terminalize(
+          state,
+          entry,
+          Object.freeze({ kind: 'externalRejected', reason: eligible ? 'expired' : 'notEligible' }),
+          at,
+        );
       }
       const used = state.pending.reduce((sum, item) => sum + payloadBytes(item), 0);
-      if (state.pending.length >= pendingLimit || payloadBytes(entry) > payloadLimit - used ||
-        reserveDetail(entry) - payloadBytes(entry) > detailLimit) {
-        return terminalize(state, entry, Object.freeze({ kind: 'externalRejected', reason: 'capacity' }), at);
+      if (
+        state.pending.length >= pendingLimit ||
+        payloadBytes(entry) > payloadLimit - used ||
+        reserveDetail(entry) - payloadBytes(entry) > detailLimit
+      ) {
+        return terminalize(
+          state,
+          entry,
+          Object.freeze({ kind: 'externalRejected', reason: 'capacity' }),
+          at,
+        );
       }
       state.pending.push(entry);
       return evidence(queued);
@@ -437,15 +598,33 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       if (entry.custody !== 'staged') return evidence(known(entry));
       if (state.fenced) return rejected('notEligible');
       if (at >= addTime(entry.receiptAt, 250))
-        return terminalize(state, entry, Object.freeze({ kind: 'externalRejected', reason: 'expired' }), at);
-      if (entry.originGeneration !== currentRoute.generation ||
+        return terminalize(
+          state,
+          entry,
+          Object.freeze({ kind: 'externalRejected', reason: 'expired' }),
+          at,
+        );
+      if (
+        entry.originGeneration !== currentRoute.generation ||
         entry.actionContextRef !== currentRoute.actionContextRef ||
-        !bool(port.eligible(state.scope.participantId, entry.semantic)))
-        return terminalize(state, entry, Object.freeze({ kind: 'externalRejected', reason: 'notEligible' }), at);
+        !bool(port.eligible(state.scope.participantId, entry.semantic))
+      )
+        return terminalize(
+          state,
+          entry,
+          Object.freeze({ kind: 'externalRejected', reason: 'notEligible' }),
+          at,
+        );
       // Scheduler chooses the causal head; the ledger also prevents a later
       // discrete from overtaking earlier unresolved/staged discrete custody.
-      if (state.pending.some((item) => item.ref.operationOrdinal < entry.ref.operationOrdinal &&
-        (item.custody === 'staged' || item.custody === 'unknown'))) return rejected('notEligible');
+      if (
+        state.pending.some(
+          (item) =>
+            item.ref.operationOrdinal < entry.ref.operationOrdinal &&
+            (item.custody === 'staged' || item.custody === 'unknown'),
+        )
+      )
+        return rejected('notEligible');
       if (reserveDetail(entry) > detailLimit) return reserveFailure(state, entry.ref);
       const boundary = readBoundary(port.readBoundary(state.scope.participantId));
       if (!boundary) return invalid();
@@ -458,17 +637,28 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
         if (record(raw, ['kind'])?.kind === 'rejected')
           return terminalize(state, calling, Object.freeze({ kind: 'gameRejected' }), at);
         const accepted = record(raw, ['kind', 'correlationId', 'earliestEligibleTick']);
-        if (!accepted || accepted.kind !== 'accepted' || !positive(accepted.correlationId) ||
+        if (
+          !accepted ||
+          accepted.kind !== 'accepted' ||
+          !positive(accepted.correlationId) ||
           accepted.earliestEligibleTick !== boundary.completedTick + 1 ||
-          state.pending.some((item) => item.mapping?.incarnation === boundary.incarnation &&
-            item.mapping.timeline === boundary.timeline && item.mapping.correlationId === accepted.correlationId))
+          state.pending.some(
+            (item) =>
+              item.mapping?.incarnation === boundary.incarnation &&
+              item.mapping.timeline === boundary.timeline &&
+              item.mapping.correlationId === accepted.correlationId,
+          )
+        )
           return invalid();
         const mapping: iLedgerMapping = Object.freeze({
-          incarnation: boundary.incarnation, timeline: boundary.timeline,
-          correlationId: accepted.correlationId, earliestEligibleTick: boundary.completedTick + 1,
+          incarnation: boundary.incarnation,
+          timeline: boundary.timeline,
+          correlationId: accepted.correlationId,
+          earliestEligibleTick: boundary.completedTick + 1,
         });
         const fact: tLedgerFact = Object.freeze({
-          kind: 'gameAccepted', earliestEligibleTick: mapping.earliestEligibleTick,
+          kind: 'gameAccepted',
+          earliestEligibleTick: mapping.earliestEligibleTick,
         });
         replace(state, calling, { ...calling, custody: 'accepted', mapping, fact });
         return evidence(fact);
@@ -497,20 +687,44 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       const mapping = entry.mapping;
       const raw = port.readCommit(state.scope.participantId, mapping);
       if (raw === undefined) return held('missingCommit');
-      const d = record(raw, ['participantId', 'incarnation', 'timeline', 'correlationId',
-        'semanticKind', 'publicationEpoch', 'completedTick', 'outcome']);
-      if (!d || d.participantId !== state.scope.participantId ||
-        d.incarnation !== mapping.incarnation || d.timeline !== mapping.timeline ||
-        d.correlationId !== mapping.correlationId || d.semanticKind !== entry.semantic.kind ||
-        d.completedTick !== mapping.earliestEligibleTick || !positive(d.completedTick) ||
-        !positive(d.publicationEpoch) || (d.outcome !== 'applied' && d.outcome !== 'executionRejected'))
+      const d = record(raw, [
+        'participantId',
+        'incarnation',
+        'timeline',
+        'correlationId',
+        'semanticKind',
+        'publicationEpoch',
+        'completedTick',
+        'outcome',
+      ]);
+      if (
+        !d ||
+        d.participantId !== state.scope.participantId ||
+        d.incarnation !== mapping.incarnation ||
+        d.timeline !== mapping.timeline ||
+        d.correlationId !== mapping.correlationId ||
+        d.semanticKind !== entry.semantic.kind ||
+        d.completedTick !== mapping.earliestEligibleTick ||
+        !positive(d.completedTick) ||
+        !positive(d.publicationEpoch) ||
+        (d.outcome !== 'applied' && d.outcome !== 'executionRejected')
+      )
         return conflict(state);
       const boundary = readBoundary(port.readBoundary(state.scope.participantId));
-      if (!boundary || boundary.incarnation !== mapping.incarnation ||
-        boundary.timeline !== mapping.timeline || boundary.completedTick < d.completedTick ||
-        boundary.publicationEpoch < d.publicationEpoch) return conflict(state);
-      const fact: tLedgerFact = Object.freeze({ kind: 'committedOutcome',
-        publicationEpoch: d.publicationEpoch, completedTick: d.completedTick, outcome: d.outcome });
+      if (
+        !boundary ||
+        boundary.incarnation !== mapping.incarnation ||
+        boundary.timeline !== mapping.timeline ||
+        boundary.completedTick < d.completedTick ||
+        boundary.publicationEpoch < d.publicationEpoch
+      )
+        return conflict(state);
+      const fact: tLedgerFact = Object.freeze({
+        kind: 'committedOutcome',
+        publicationEpoch: d.publicationEpoch,
+        completedTick: d.completedTick,
+        outcome: d.outcome,
+      });
       return terminalize(state, entry, fact, at);
     });
   }
@@ -532,8 +746,15 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
 
   // Observation is a separate knowledge channel. This fixture requires an
   // existing operation; it does not allocate from unsolicited remote facts.
-  function observe(input: unknown, action: (state: iScopeState, entry: iLedgerRecord,
-    currentRoute: iLedgerRoute, at: number) => tLedgerResult): tLedgerResult {
+  function observe(
+    input: unknown,
+    action: (
+      state: iScopeState,
+      entry: iLedgerRecord,
+      currentRoute: iLedgerRoute,
+      at: number,
+    ) => tLedgerResult,
+  ): tLedgerResult {
     return operate(() => {
       const d = record(input, addressKeys);
       const address = d && readAddress(d);
@@ -551,8 +772,11 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
     });
   }
 
-  function updateObservation(state: iScopeState, entry: iLedgerRecord,
-    observation: iLedgerObservation): void {
+  function updateObservation(
+    state: iScopeState,
+    entry: iLedgerRecord,
+    observation: iLedgerObservation,
+  ): void {
     replace(state, entry, { ...entry, observation: Object.freeze(observation) });
   }
 
@@ -563,8 +787,13 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
         return rejected('invalidInput');
       if (entry.observation.firstOfferAt !== null) return ok('unchanged');
       const deadline = Math.min(addTime(clock.now, 10000), currentRoute.ownerDeadline ?? MAX);
-      updateObservation(state, entry, { ...entry.observation, firstOfferAt: clock.now,
-        deadline, routeGeneration: currentRoute.generation, unknown: at >= deadline });
+      updateObservation(state, entry, {
+        ...entry.observation,
+        firstOfferAt: clock.now,
+        deadline,
+        routeGeneration: currentRoute.generation,
+        unknown: at >= deadline,
+      });
       return ok('started');
     });
   }
@@ -572,22 +801,34 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
   function takeStatusAttempt(input: unknown): tLedgerResult {
     return observe(input, (state, entry, currentRoute, at) => {
       const observation = entry.observation;
-      if (observation.deadline === null || observation.routeGeneration !== currentRoute.generation ||
-        (observation.fact !== null && terminalFact(observation.fact))) return rejected('notEligible');
+      if (
+        observation.deadline === null ||
+        observation.routeGeneration !== currentRoute.generation ||
+        (observation.fact !== null && terminalFact(observation.fact))
+      )
+        return rejected('notEligible');
       if (at >= observation.deadline) {
         updateObservation(state, entry, { ...observation, unknown: true });
         return rejected('stale');
       }
       if (observation.attempts >= 3) return rejected('exhausted');
-      if (observation.lastAttemptAt !== null &&
-        at - observation.lastAttemptAt < (observation.attempts === 1 ? 1000 : 2000))
+      if (
+        observation.lastAttemptAt !== null &&
+        at - observation.lastAttemptAt < (observation.attempts === 1 ? 1000 : 2000)
+      )
         return rejected('notDue');
-      const tokens = Math.min(2, state.tokens + (state.rateAt === null ? 0 : (at - state.rateAt) * 0.002));
+      const tokens = Math.min(
+        2,
+        state.tokens + (state.rateAt === null ? 0 : (at - state.rateAt) * 0.002),
+      );
       if (tokens < 1) return rejected('capacity');
       state.rateAt = at;
       state.tokens = tokens - 1;
-      updateObservation(state, entry, { ...observation, attempts: observation.attempts + 1,
-        lastAttemptAt: at });
+      updateObservation(state, entry, {
+        ...observation,
+        attempts: observation.attempts + 1,
+        lastAttemptAt: at,
+      });
       return ok('statusAttempt');
     });
   }
@@ -607,20 +848,31 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
       if (previous && sameFact(previous, fact)) return ok('unchanged');
       if (previous && terminalFact(previous)) {
         if (fact.kind === 'externalQueued') return ok('unchanged');
-        if (previous.kind === 'committedOutcome' && fact.kind === 'gameAccepted' &&
-          previous.completedTick === fact.earliestEligibleTick) return ok('unchanged');
+        if (
+          previous.kind === 'committedOutcome' &&
+          fact.kind === 'gameAccepted' &&
+          previous.completedTick === fact.earliestEligibleTick
+        )
+          return ok('unchanged');
         return conflict(state);
       }
       if (previous?.kind === 'gameAccepted') {
         if (fact.kind === 'externalQueued') return ok('unchanged');
-        if (fact.kind !== 'committedOutcome' || fact.completedTick !== previous.earliestEligibleTick)
+        if (
+          fact.kind !== 'committedOutcome' ||
+          fact.completedTick !== previous.earliestEligibleTick
+        )
           return conflict(state);
       }
       // A late terminal can be the first observed fact; it cannot change the
       // authority record or release accepted custody.
       const terminal = terminalFact(fact);
-      updateObservation(state, entry, { ...observation, fact, unknown: false,
-        terminalReactions: terminal ? 1 : observation.terminalReactions });
+      updateObservation(state, entry, {
+        ...observation,
+        fact,
+        unknown: false,
+        terminalReactions: terminal ? 1 : observation.terminalReactions,
+      });
       return ok(terminal ? 'terminalReaction' : 'observed');
     });
   }
@@ -629,19 +881,31 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
     return operate(() => {
       const at = now();
       for (const state of states) {
-        while (state.terminal[0]?.terminalAt !== undefined &&
-          state.terminal[0].terminalAt !== null && at - state.terminal[0].terminalAt >= 120000)
+        while (
+          state.terminal[0]?.terminalAt !== undefined &&
+          state.terminal[0].terminalAt !== null &&
+          at - state.terminal[0].terminalAt >= 120000
+        )
           state.terminal.shift();
         for (const entry of [...state.pending]) {
           if (entry.custody === 'staged' && at >= addTime(entry.receiptAt, 250)) {
-            const result = terminalize(state, entry, Object.freeze({ kind: 'externalRejected', reason: 'expired' }), at);
+            const result = terminalize(
+              state,
+              entry,
+              Object.freeze({ kind: 'externalRejected', reason: 'expired' }),
+              at,
+            );
             if (result.kind === 'held') return result;
           }
         }
         for (const entry of [...state.pending, ...state.terminal]) {
           const o = entry.observation;
-          if (!o.unknown && o.deadline !== null && at >= o.deadline &&
-            (o.fact === null || !terminalFact(o.fact)))
+          if (
+            !o.unknown &&
+            o.deadline !== null &&
+            at >= o.deadline &&
+            (o.fact === null || !terminalFact(o.fact))
+          )
             updateObservation(state, entry, { ...o, unknown: true });
         }
       }
@@ -650,14 +914,25 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
   }
 
   function snapshot(): iLedgerSnapshot {
-    return Object.freeze({ status: lifecycle, lastClock, scopes: Object.freeze(states.map((state) =>
-      Object.freeze({ scope: state.scope, highWater: state.highWater, fenced: state.fenced || state.highWater === MAX,
-        unresolvedRef: state.unresolvedRef, pending: Object.freeze([...state.pending]),
-        terminal: Object.freeze([...state.terminal]),
-        payloadBytes: state.pending.reduce((sum, entry) => sum + payloadBytes(entry), 0),
-        metadataBytes: state.pending.reduce((sum, entry) => sum + metadataBytes(entry), 0),
-        terminalBytes: state.terminal.reduce((sum, entry) => sum + detailBytes(entry), 0),
-      }))) });
+    return Object.freeze({
+      status: lifecycle,
+      lastClock,
+      scopes: Object.freeze(
+        states.map((state) =>
+          Object.freeze({
+            scope: state.scope,
+            highWater: state.highWater,
+            fenced: state.fenced || state.highWater === MAX,
+            unresolvedRef: state.unresolvedRef,
+            pending: Object.freeze([...state.pending]),
+            terminal: Object.freeze([...state.terminal]),
+            payloadBytes: state.pending.reduce((sum, entry) => sum + payloadBytes(entry), 0),
+            metadataBytes: state.pending.reduce((sum, entry) => sum + metadataBytes(entry), 0),
+            terminalBytes: state.terminal.reduce((sum, entry) => sum + detailBytes(entry), 0),
+          }),
+        ),
+      ),
+    });
   }
 
   function dispose(): tLedgerResult {
@@ -673,6 +948,16 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
     return ok('unchanged');
   }
 
-  return Object.freeze({ reserve, dispatch, captureCommitted, status, beginObservation,
-    takeStatusAttempt, mergeObserved, maintenance, snapshot, dispose });
+  return Object.freeze({
+    reserve,
+    dispatch,
+    captureCommitted,
+    status,
+    beginObservation,
+    takeStatusAttempt,
+    mergeObserved,
+    maintenance,
+    snapshot,
+    dispose,
+  });
 }

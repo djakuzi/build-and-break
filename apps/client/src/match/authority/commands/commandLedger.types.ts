@@ -142,9 +142,15 @@ export type tLedgerReason =
 
 export type tLedgerResult =
   | { readonly kind: 'ok'; readonly effect: 'evidence'; readonly fact: tLedgerStatus }
-  | { readonly kind: 'ok'; readonly effect: 'unchanged' | 'observed' | 'terminalReaction' | 'statusAttempt' | 'started' }
+  | {
+      readonly kind: 'ok';
+      readonly effect: 'unchanged' | 'observed' | 'terminalReaction' | 'statusAttempt' | 'started';
+    }
   | { readonly kind: 'rejected'; readonly reason: tLedgerReason }
-  | { readonly kind: 'held'; readonly reason: 'unknownAdmission' | 'receiptCapacity' | 'missingCommit' };
+  | {
+      readonly kind: 'held';
+      readonly reason: 'unknownAdmission' | 'receiptCapacity' | 'missingCommit';
+    };
 
 export interface iCommandLedger {
   reserve(offer: unknown): tLedgerResult;
