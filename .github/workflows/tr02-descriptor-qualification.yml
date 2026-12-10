@@ -1,0 +1,60 @@
+name: TR02 descriptor snapshot qualification (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-descriptor-hosted-verification-v2
+    paths:
+      - .github/workflows/tr02-descriptor-qualification.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 2f43b9a1d95ca19d6d7b80a5c8990193509c50ab
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact descriptor snapshot tests, lint and format
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "2f43b9a1d95ca19d6d7b80a5c8990193509c50ab"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --test --test-reporter=tap apps/client/tests/qualification/tr02LabIsolation.test.mjs | tee "$scratch/descriptor.tap"
+          python3 - "$scratch/descriptor.tap" <<'PY'
+          import json,re,sys
+          s=open(sys.argv[1]).read()
+          expected=["D%02d"%i for i in range(1,26)]
+          actual=re.findall(r"^ok \d+ - (D\d\d) ",s,re.M)
+          assert actual==expected,(actual,expected)
+          assert re.search(r"^# tests 25$",s,re.M)
+          assert re.search(r"^# pass 25$",s,re.M)
+          assert re.search(r"^# fail 0$",s,re.M)
+          assert re.search(r"^# skipped 0$",s,re.M) and re.search(r"^# todo 0$",s,re.M)
+          print("TR02_DESCRIPTOR_PASS "+json.dumps({"cases":25,"positive":3,"negative":22,"ids":actual,"sdkImport":False,"networkTests":False}))
+          PY
+          node node_modules/eslint/bin/eslint.js apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabIsolation.test.mjs --max-warnings 0
+          echo TR02_DESCRIPTOR_LINT_PASS
+          if ! node node_modules/prettier/bin/prettier.cjs --check apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabIsolation.test.mjs; then
+            for file in apps/client/tests/qualification/tr02LabIsolation.mjs apps/client/tests/qualification/tr02LabIsolation.test.mjs; do
+              node node_modules/prettier/bin/prettier.cjs "$file" > "$scratch/formatted.mjs"
+              diff -u "$file" "$scratch/formatted.mjs" || true
+            done
+            exit 1
+          fi
+          echo TR02_DESCRIPTOR_FORMAT_PASS
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_DESCRIPTOR_CLEAN_PASS
