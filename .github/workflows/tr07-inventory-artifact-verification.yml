@@ -1,0 +1,132 @@
+name: TR07 pinned inventory reconciliation (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr07-inventory-artifact-verification-v4
+    paths:
+      - .github/workflows/tr07-inventory-artifact-verification.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 5dbd7dbf77dc3c97dab1c258d05692e2cab47b8c
+          persist-credentials: false
+      - name: Compare exact pinned text with historical inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5dbd7dbf77dc3c97dab1c258d05692e2cab47b8c"
+          test -z "$(git status --porcelain=v1)"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          for name in core nostr; do
+            curl --fail --silent --show-error --proto '=https' --connect-timeout 10 --max-time 45 --max-filesize 8388608 \
+              "https://registry.npmjs.org/@trystero-p2p/$name/-/$name-0.27.0.tgz" -o "$scratch/$name.tgz"
+          done
+          python3 - "$scratch" <<'PY'
+          import hashlib,json,pathlib,re,sys,tarfile
+          root=pathlib.Path(sys.argv[1])
+          def read(name,path,archive_hash,member_hash,size):
+              archive=root/(name+".tgz")
+              assert archive.stat().st_size<=8388608
+              assert hashlib.sha256(archive.read_bytes()).hexdigest()==archive_hash
+              with tarfile.open(archive,"r:gz") as tar:
+                  matches=[m for m in tar.getmembers() if m.name==path]
+                  assert len(matches)==1 and matches[0].isreg() and matches[0].size==size
+                  with tar.extractfile(matches[0]) as member:
+                      data=member.read(size+1)
+              assert len(data)==size and hashlib.sha256(data).hexdigest()==member_hash
+              return data.decode("utf-8")
+          nostr=read("nostr","package/dist/index.mjs","92949b08f8edfd018a6643a1165116ff71b7f5b2eabb28cd1deda3cdb645f7d4","013277d10dcb222bb77f37b9a81db2b12ce6d3b10bb7703ca7f68fff4efeab4b",13696)
+          peer=read("core","package/dist/peer.mjs","ee1e7587af570ec11b62722b22bc57dc3cb5b2a546ca2b238129d83910fe6de4","eb63742e7dac54267fdccee2c4807f6858ab343654c888c7c92d0a41714eb375",18024)
+          def array(text,key,scheme):
+              m=re.search(r"\bconst\s+"+key+r"\s*=\s*(?:/\*.*?\*/\s*)?\[([\s\S]*?)\];",text)
+              assert m is not None,key
+              start=text[:m.start()].count("\n")+1
+              end=text[:m.end()].count("\n")+1
+              urls=re.findall(r'["\x27]('+scheme+r'[^"\x27\s]+)["\x27]',m.group(1))
+              return urls,start,end
+          relay,ra,rb=array(nostr,"defaultRelayUrls","wss://")
+          # Locate the declaration, including a possible imported constant or
+          # a compiled array followed by .map(...). Never execute module code.
+          inventory=pathlib.Path("docs/project/workflow/sections/tr01-published-artifact-evidence.md").read_text()
+          pins={}
+          for p,n,h in re.findall(r"^\|\s*(package/dist/[^ |]+\.mjs)\s*\|\s*(\d+)\s*\|\s*([0-9a-f]{64})\s*\|",inventory,re.M):
+              pins.setdefault(p,set()).add((int(n),h))
+          matches=[]
+          with tarfile.open(root/"core.tgz","r:gz") as tar:
+              members=[m for m in tar.getmembers() if m.name.startswith("package/dist/") and m.name.endswith(".mjs")]
+              assert 0<len(members)<=128 and len({m.name for m in members})==len(members)
+              for m in members:
+                  assert m.isreg() and 0<m.size<=1048576
+                  with tar.extractfile(m) as member:
+                      data=member.read(m.size+1)
+                  digest=hashlib.sha256(data).hexdigest()
+                  assert len(data)==m.size and (m.size,digest) in pins.get(m.name,set()),m.name
+                  source=data.decode("utf-8")
+                  for found in re.finditer(r"\b(?:const|let|var)\s+defaultIceServers\s*=\s*(?:/\*.*?\*/\s*)?\[",source):
+                      start=source[:found.start()].count("\n")+1
+                      tail=source[found.end():]
+                      # Accept the first balanced array only; reject nested
+                      # brackets and unsupported expressions rather than guess.
+                      end=tail.find("]")
+                      assert end>=0 and "[" not in tail[:end],m.name
+                      body=tail[:end]
+                      suffix=tail[end+1:].split(";",1)[0]
+                      urls=re.findall(r'["\x27](stun:[^"\x27\s]+)["\x27]',body)
+                      matches.append((m.name,digest,urls,start,start+source[found.start():found.end()+end+1].count("\n"),suffix.strip()[:160]))
+          print("TR07_STUN_DECLARATION "+json.dumps(matches),flush=True)
+          assert len(matches)==1,"STUN_DECLARATION_COUNT"
+          stunPath,stunHash,stun,sa,sb,suffix=matches[0]
+          assert stunPath=="package/dist/peer.mjs" or "defaultIceServers" in peer,"STUN_REFERENCE"
+          # Exact literal order and count are checked below against independent historical rows.
+          histrelay=pathlib.Path("docs/stages/07-networking/09-signaling-and-peer-discovery.md").read_text()
+          histstun=pathlib.Path("docs/stages/07-networking/10-ice-stun-and-turn.md").read_text()
+          expectedrelay=re.findall(r"^\|\s*\d+\s*\|\s*(wss://[^ |]+)\s*\|",histrelay,re.M)
+          expectedstun=re.findall(r"^\|\s*(stun:[^ |]+)\s*\|",histstun,re.M)
+          print("TR07_ARTIFACT_RELAY "+json.dumps({"rows":relay,"lines":[ra,rb]}),flush=True)
+          print("TR07_ARTIFACT_STUN "+json.dumps({"rows":stun,"lines":[sa,sb],"path":stunPath,"sha256":stunHash}),flush=True)
+          assert len(relay)==len(set(relay))==len(expectedrelay)==30 and relay==expectedrelay
+          # V3 printed the actual declaration. The original literal-only
+          # extraction omitted a generated prefix; keep the prior failures.
+          declaration=peer.splitlines()[sa-1:sb]
+          print("TR07_STUN_EXACT_DECLARATION "+json.dumps(declaration),flush=True)
+          expected_declaration='const defaultIceServers = [...alloc(3, (_, i) => '+chr(96)+'stun:stun'+chr(36)+'{i || ""}.l.google.com:19302'+chr(96)+'), "stun:stun.cloudflare.com:3478"].map((url) => ({ urls: url }));'
+          assert stunPath=="package/dist/peer.mjs" and sa==sb and declaration==[expected_declaration]
+          # Resolve the actual imported alloc helper and inspect its exact
+          # definition. All core MJS bytes were pinned above.
+          import_matches=[line for line in peer.splitlines() if re.search(r"\bimport\b.*\balloc\b",line)]
+          print("TR07_ALLOC_IMPORT "+json.dumps(import_matches),flush=True)
+          assert len(import_matches)==1
+          module=re.search(r'from\s+"(\./[^"]+\.mjs)"',import_matches[0])
+          assert module is not None
+          helper_path="package/dist/"+module.group(1)[2:]
+          with tarfile.open(root/"core.tgz","r:gz") as tar:
+              m=tar.getmember(helper_path)
+              with tar.extractfile(m) as member:
+                  helper=member.read(m.size+1)
+          assert (len(helper),hashlib.sha256(helper).hexdigest()) in pins.get(helper_path,set())
+          definitions=[line.strip() for line in helper.decode("utf-8").splitlines() if re.search(r"\b(?:const|let|var|function)\s+alloc\b",line)]
+          print("TR07_ALLOC_DEFINITION "+json.dumps({"path":helper_path,"definitions":definitions}),flush=True)
+          assert len(definitions)==1
+          # Recognize only a direct Array.from({length: n}, callback) helper,
+          # with consistent parameter identifiers, not arbitrary JS evaluation.
+          d=re.fullmatch(r'const\s+alloc\s*=\s*\((\w+),\s*(\w+)\)\s*=>\s*Array\.from\(\{\s*length:\s*\1\s*\},\s*\2\);',definitions[0])
+          if d is None:
+              d=re.fullmatch(r'const\s+alloc\s*=\s*\((\w+),\s*(\w+)\)\s*=>\s*Array\.from\(\{\s*length:\s*\1\s*\},\s*\([^)]*\)\s*=>\s*\2\([^)]*\)\);',definitions[0])
+              # Wrapped callbacks need exact semantic review, not inference.
+              assert False,"ALLOC_GRAMMAR_REVIEW_REQUIRED"
+          expanded=["stun:stun"+(str(i) if i else "")+".l.google.com:19302" for i in range(3)]+stun
+          print("TR07_EXPANDED_STUN "+json.dumps(expanded),flush=True)
+          assert len(expanded)==len(set(expanded))==len(expectedstun)==4 and expanded==expectedstun
+          print("TR07_INVENTORY_PASS "+json.dumps({"relay":30,"stun":4,"exactOrder":True,"archiveHashes":2,"sdkExecution":False,"providerProbe":False,"generatedStun":3}),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR07_INVENTORY_CLEAN_PASS
