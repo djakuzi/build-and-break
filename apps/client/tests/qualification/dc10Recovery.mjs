@@ -1359,7 +1359,7 @@ export function run() {
     equal(actual.ledger.status(actual.address(1)), denied('notEligible'));
     actual.routes[0].active = true;
     equal(actual.ledger.status(actual.address(1)), {
-      kind: 'ok', effect: 'evidence', fact: { kind: 'terminal', completedTick: 1, publicationEpoch: 1, outcome: 'applied' },
+      kind: 'ok', effect: 'evidence', fact: { kind: 'committedOutcome', completedTick: 1, publicationEpoch: 1, outcome: 'applied' },
     });
     equal(actual.calls.length, 1);
   });
