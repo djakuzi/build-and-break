@@ -1,0 +1,110 @@
+name: TR02 Chromium artifact preflight (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-chromium-artifact-preflight-v1
+    paths:
+      - .github/workflows/tr02-chromium-artifact-preflight.yml
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 627c3d73035d77a26794bd38fac86c4f0b05cb07
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Pinned browser acquisition and observer capability inventory (no execution)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "627c3d73035d77a26794bd38fac86c4f0b05cb07"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          export PLAYWRIGHT_BROWSERS_PATH="$scratch/browsers"
+          export PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=30000
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const p=JSON.parse(readFileSync('node_modules/playwright/package.json'));
+          const core=JSON.parse(readFileSync('node_modules/playwright-core/package.json'));
+          assert.equal(p.version,'1.65.2');
+          assert.equal(core.version,'1.65.2');
+          const data=JSON.parse(readFileSync('node_modules/playwright-core/browsers.json'));
+          const records=data.browsers.filter(x=>['chromium','chromium-headless-shell'].includes(x.name));
+          assert.equal(records.length,2);
+          for(const record of records) {
+            assert.equal(record.browserVersion,'159.0.8154.6');
+            assert.match(record.revision,/^\d+$/);
+          }
+          console.log('TR02_CHROMIUM_PIN '+JSON.stringify(records.map(x=>({name:x.name,revision:x.revision,browserVersion:x.browserVersion}))));
+          JS
+          node node_modules/playwright/cli.js install chromium
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,readdirSync,lstatSync,realpathSync,accessSync,constants} from 'node:fs';
+          import {join,relative} from 'node:path';
+          import {createHash} from 'node:crypto';
+          const root=realpathSync(process.env.PLAYWRIGHT_BROWSERS_PATH);
+          const data=JSON.parse(readFileSync('node_modules/playwright-core/browsers.json'));
+          const records=data.browsers.filter(x=>['chromium','chromium-headless-shell'].includes(x.name));
+          const output=[];
+          for(const record of records) {
+            const folder=join(root,record.name.replaceAll('-','_')+'-'+record.revision);
+            assert.ok(lstatSync(folder).isDirectory());
+            const files=[];
+            let total=0;
+            function walk(dir) {
+              for(const name of readdirSync(dir).sort()) {
+                const path=join(dir,name);
+                const stat=lstatSync(path);
+                assert.ok(files.length<4096);
+                if(stat.isDirectory()) walk(path);
+                else if(stat.isSymbolicLink()) {
+                  const resolved=realpathSync(path);
+                  assert.ok(resolved.startsWith(folder+'/'));
+                } else {
+                  assert.ok(stat.isFile());
+                  total+=stat.size;
+                  assert.ok(total<=1024*1024*1024);
+                  const rel=relative(folder,path);
+                  files.push({path:rel,bytes:stat.size});
+                  if(['chrome','chrome-headless-shell'].includes(name)) {
+                    accessSync(path,constants.X_OK);
+                    output.push({name:record.name,revision:record.revision,executable:rel,bytes:stat.size,sha256:createHash('sha256').update(readFileSync(path)).digest('hex')});
+                  }
+                }
+              }
+            }
+            walk(folder);
+            assert.ok(files.length>0);
+            console.log('TR02_CHROMIUM_TREE '+JSON.stringify({name:record.name,files:files.length,bytes:total}));
+          }
+          assert.equal(output.length,2);
+          console.log('TR02_CHROMIUM_ARTIFACT_PASS '+JSON.stringify({executables:output,launched:false,sdkImport:false}));
+          JS
+          python3 - <<'PY'
+          import json,os,shutil,pathlib
+          names=["ip","nft","unshare","setpriv","strace","tcpdump","bpftrace","perf","bpftool"]
+          result={name:bool(shutil.which(name)) for name in names}
+          result["tracefsPresent"]=pathlib.Path("/sys/kernel/tracing").is_dir()
+          result["btfPresent"]=pathlib.Path("/sys/kernel/btf/vmlinux").is_file()
+          for key,path in [("unprivilegedUsernsClone","/proc/sys/kernel/unprivileged_userns_clone"),("apparmorRestrictUnprivilegedUserns","/proc/sys/kernel/apparmor_restrict_unprivileged_userns"),("maxUserNamespaces","/proc/sys/user/max_user_namespaces")]:
+              p=pathlib.Path(path)
+              result[key]=p.read_text().strip() if p.is_file() else None
+          print("TR02_OBSERVER_CAPABILITY_INVENTORY "+json.dumps(result,sort_keys=True),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_CHROMIUM_PREFLIGHT_PASS
