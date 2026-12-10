@@ -242,6 +242,73 @@ console.log('PH04_FAULT_RESULT '+JSON.stringify({id,baseline,final:counters(),st
   emit('FAULTS',{status:'PASS',scope:'INJECTED_NODE_ORCHESTRATION_ONLY',sites:instrumented.sites,cases});
 }
 
+// Re-run the same public Game fixture with a test-only counter reader.
+// The bundle imports counters and the public factory from the same scratch
+// projection. The original, uninstrumented dual-runtime evidence stays separate.
+async function qualifyAdmissionCounters(reference) {
+  const relativeProjection = 'engine/src/physics/backend/rapier.generated.js';
+  const original = readFileSync(join(scratch, relativeProjection), 'utf8');
+  const instrumented = instrumentPassive(original);
+  const entry = 'ph04-counter-entry.mjs';
+  const code = [
+    "import {runPublicPassiveJoints} from './" + fixture + "';",
+    "import {ph04Attempts,ph04Completed} from './" + relativeProjection + "';",
+    "const snapshot=()=>({attempts:{...ph04Attempts},completed:{...ph04Completed}});",
+    "export async function runCounters(){const result=await runPublicPassiveJoints(snapshot);return {result,counters:snapshot()};}",
+  ].join('\n');
+  put(entry, code);
+  let report;
+  try {
+    put(relativeProjection, instrumented.projection);
+    await build({
+      root: scratch,
+      configFile: false,
+      logLevel: 'error',
+      resolve: { alias: { '@engine': join(scratch, 'engine/src/index.ts') } },
+      build: {
+        ssr: join(scratch, entry),
+        outDir: 'counter-node',
+        emptyOutDir: false,
+        target: 'node24',
+        rollupOptions: { output: { entryFileNames: 'counter.mjs' } },
+      },
+    });
+    report = await import(pathToFileURL(join(scratch, 'counter-node/counter.mjs'))).then(m => m.runCounters());
+  } finally {
+    put(relativeProjection, original);
+  }
+  const { result, counters } = report;
+  assert.equal(result.error, null);
+  assert.deepEqual(result.cleanupErrors, []);
+  assert.equal(result.worlds, reference.worlds);
+  assert.equal(result.steps, reference.steps);
+  assert.equal(result.admissionWorlds, reference.admissionWorlds);
+  assert.equal(result.admissionSteps, reference.admissionSteps);
+  assert.equal(result.denials, 52);
+  // 5 motion denials in each of 24 worlds, plus 52 supplemental denials.
+  assert.equal(result.mutationDenials.length, 172);
+  assert.equal(new Set(result.mutationDenials).size, 172);
+  assert.equal(result.mutationDenials.filter(x=>x.startsWith('admission/')).length, 52);
+  assert.deepEqual(result.checks.filter(x=>!x.endsWith('/no native mutation')), reference.checks);
+  assert.deepEqual(result.checks.filter(x=>x.endsWith('/no native mutation')),
+    result.mutationDenials.map(x=>x+'/no native mutation'));
+  // Positive controls: all expected successful calls must hit the same counters.
+  // PH01 foreign-token fixture is outside the scoped PH04 instrumentation.
+  const expected = {
+    acquire:27,dt:27,solver:27,ccd:27,
+    body:159,collider:143,mass:143,
+    joint:156,frame1:156,frame2:156,contacts:156,limits:156,
+    removeJoint:26,removeBody:26,step:1683,disposeFree:27,
+  };
+  // Do not assume counters from plan arithmetic alone: fail on any difference.
+  assert.deepEqual(counters.attempts, counters.completed);
+  assert.deepEqual(counters.completed, expected);
+  emit('ADMISSION_COUNTERS',{
+    status:'PASS',scope:'INSTRUMENTED_NODE_PH04_CALL_SITES_ONLY',
+    sites:instrumented.sites,denials:result.mutationDenials,counters,
+  });
+}
+
 let browser;
 let server;
 try {
@@ -378,6 +445,7 @@ try {
     assert.equal(report.admissionWorlds, 3, label + ' supplemental worlds');
     assert.equal(report.admissionSteps, 3, label + ' supplemental steps');
     assert.equal(report.denials, 52, label + ' supplemental denials');
+    assert.deepEqual(report.mutationDenials, [], label + ' uninstrumented fixture');
     assert.equal(report.observations.length, 24, label + ' motion observations');
     assert.equal(new Set(report.checks).size, report.checks.length, label + ' unique check names');
     assert.ok(report.checks.includes('matrix denominator'), label);
@@ -386,13 +454,14 @@ try {
   assert.deepEqual(result.checks, node.checks);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
+  await qualifyAdmissionCounters(node);
   await qualifyFaults();
   emit('DISPOSITION', {
     status: 'PASS',
     scope: 'PH04_PUBLIC_TYPES_AND_GAME_MATRIX_ONLY',
     checksPerRuntime: node.checks.length,
     faults: 'PASS_INJECTED_NODE_ONLY',
-    nativeMutationCounters: 'FAULT_CASES_ONLY_ADMISSION_PENDING',
+    nativeMutationCounters: 'PASS_INSTRUMENTED_NODE_ONLY',
     fullQualification: 'INCOMPLETE',
   });
 } finally {

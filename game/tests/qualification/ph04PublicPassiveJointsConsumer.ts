@@ -86,7 +86,8 @@ function jointDescriptor(
     : { ...shared, kind, limits: { minMeters: -0.2, maxMeters: 0.3 } };
 }
 
-export async function runPublicPassiveJoints() {
+// Optional test-only counter reader supplied by the isolated Engine runner.
+export async function runPublicPassiveJoints(readMutationCounters?: () => unknown) {
   const checks: string[] = [];
   const observations: unknown[] = [];
   const cleanupErrors: string[] = [];
@@ -94,14 +95,20 @@ export async function runPublicPassiveJoints() {
   let steps = 0;
   let worlds = 0;
   let error: string | null = null;
+  const mutationDenials: string[] = [];
   function check(name: string, value: boolean): void {
     if (!value) throw Error(name);
     checks.push(name);
   }
   function reject(name: string, expected: string, operation: () => unknown): void {
+    const before = readMutationCounters ? JSON.stringify(readMutationCounters()) : undefined;
     let message: string | undefined;
     try { operation(); } catch (e) { message = e instanceof Error ? e.message : String(e); }
     check(name, message === expected);
+    if (readMutationCounters) {
+      check(name + '/no native mutation', JSON.stringify(readMutationCounters()) === before);
+      mutationDenials.push(name);
+    }
   }
   function release(world: iPhysicsPassiveJointWorld): void {
     if (!owned.delete(world)) return;
@@ -429,5 +436,5 @@ export async function runPublicPassiveJoints() {
     check('admission denominator', admissionWorlds === 3 && admissionSteps === 3);
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   finally { for (const world of owned) release(world); }
-  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, error, cleanupErrors };
+  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, mutationDenials, error, cleanupErrors };
 }
