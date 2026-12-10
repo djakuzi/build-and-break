@@ -2161,3 +2161,201 @@ function passiveFrameCompatible(a: iGeometryPose, b: iGeometryPose): boolean {
   return simulationNorm(passiveSubtract(a.position, b.position)) <= 1e-5 &&
     (dx * dx + dy * dy + dz * dz + dw * dw) ** 0.5 <= 0.00049;
 }
+
+function passiveAdd(a: iGeometryVector, b: iGeometryVector): iGeometryVector {
+  return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z };
+}
+
+function passiveScale(value: iGeometryVector, scalar: number): iGeometryVector {
+  return { x: value.x * scalar, y: value.y * scalar, z: value.z * scalar };
+}
+
+function passiveConjugate(value: iGeometryQuaternion): iGeometryQuaternion {
+  return { x: -value.x, y: -value.y, z: -value.z, w: value.w };
+}
+
+function passiveQuaternionChord(a: iGeometryQuaternion, b: iGeometryQuaternion): number {
+  const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
+  const dx = a.x - sign * b.x;
+  const dy = a.y - sign * b.y;
+  const dz = a.z - sign * b.z;
+  const dw = a.w - sign * b.w;
+  return (dx * dx + dy * dy + dz * dz + dw * dw) ** 0.5;
+}
+
+// Native readback is not a user descriptor: copy only the supported numeric fields.
+function passiveNativePose(position: iGeometryVector, rotation: iGeometryQuaternion): iGeometryPose {
+  return Object.freeze({
+    position: simulationVector(position, 100),
+    rotation: Object.freeze(geometryQuaternion(rotation)),
+  });
+}
+
+function passiveVerifyConfig(passiveWorld: RAPIER.World, config: iPassiveJointConfig): void {
+  const dt = 1 / (60 * config.substeps);
+  if (
+    !Number.isFinite(passiveWorld.timestep) ||
+    passiveWorld.timestep < dt - 1e-8 ||
+    passiveWorld.timestep > dt + 1e-8 ||
+    !simulationMatches(passiveWorld.gravity, 0, 0, 0) ||
+    passiveWorld.numSolverIterations !== 4 ||
+    passiveWorld.maxCcdSubsteps !== 1
+  )
+    throw Error('Native passive config mismatch');
+}
+
+function passiveReadBody(
+  nativeBody: RAPIER.RigidBody,
+  kind: iPassiveBodyDescriptor['kind'],
+): iPassiveBodyState {
+  if (
+    !nativeBody.isValid() ||
+    (kind === 'fixed' && (!nativeBody.isFixed() || nativeBody.numColliders() !== 0)) ||
+    (kind === 'dynamic' && (!nativeBody.isDynamic() || nativeBody.numColliders() !== 1))
+  )
+    throw Error('Native passive body mismatch');
+  if (kind === 'dynamic') {
+    const mass = nativeBody.mass();
+    if (
+      !Number.isFinite(mass) ||
+      mass < 2 - 0.00021 ||
+      mass > 2 + 0.00021 ||
+      simulationNorm(simulationVector(nativeBody.localCom(), 100)) > 1e-6
+    )
+      throw Error('Native passive mass mismatch');
+  }
+  const linear = simulationVector(nativeBody.linvel(), 100);
+  const angular = simulationVector(nativeBody.angvel(), 100);
+  if (
+    kind === 'fixed' &&
+    (!simulationMatches(linear, 0, 0, 0) || !simulationMatches(angular, 0, 0, 0))
+  )
+    throw Error('Native passive fixed rate mismatch');
+  return Object.freeze({
+    kind,
+    pose: passiveNativePose(nativeBody.translation(), nativeBody.rotation()),
+    linearVelocityMetersPerSecond: linear,
+    angularVelocityRadiansPerSecond: angular,
+  });
+}
+
+type tPassiveNativeJoint = RAPIER.RevoluteImpulseJoint | RAPIER.PrismaticImpulseJoint;
+
+function passiveReadLocalFrame(
+  position: iGeometryVector,
+  rotation: iGeometryQuaternion,
+  expected: iGeometryPose,
+): iGeometryPose {
+  const observed = passiveNativePose(position, rotation);
+  if (
+    simulationNorm(passiveSubtract(observed.position, expected.position)) > 1e-6 ||
+    passiveQuaternionChord(observed.rotation, expected.rotation) > 1e-6
+  )
+    throw Error('Native passive local frame mismatch');
+  return observed;
+}
+
+function passivePointVelocity(
+  state: iPassiveBodyState,
+  point: iGeometryVector,
+  com: iGeometryVector,
+): iGeometryVector {
+  return passiveAdd(
+    state.linearVelocityMetersPerSecond,
+    passiveCross(state.angularVelocityRadiansPerSecond, passiveSubtract(point, com)),
+  );
+}
+
+function passiveReadJoint(
+  nativeJoint: tPassiveNativeJoint,
+  descriptor: iPassiveJointDescriptor,
+  nativeA: RAPIER.RigidBody,
+  nativeB: RAPIER.RigidBody,
+  stateA: iPassiveBodyState,
+  stateB: iPassiveBodyState,
+): iPassiveJointState {
+  const expectedType =
+    descriptor.kind === 'revolute' ? RAPIER.JointType.Revolute : RAPIER.JointType.Prismatic;
+  if (
+    !nativeJoint.isValid() ||
+    nativeJoint.type() !== expectedType ||
+    nativeJoint.body1().handle !== nativeA.handle ||
+    nativeJoint.body2().handle !== nativeB.handle ||
+    nativeJoint.contactsEnabled() !== false ||
+    nativeJoint.limitsEnabled() !== true
+  )
+    throw Error('Native passive joint association mismatch');
+  const min = nativeJoint.limitsMin();
+  const max = nativeJoint.limitsMax();
+  if (
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    min < -0.2 - 1e-6 ||
+    min > -0.2 + 1e-6 ||
+    max < 0.3 - 1e-6 ||
+    max > 0.3 + 1e-6
+  )
+    throw Error('Native passive limits mismatch');
+  const localA = passiveReadLocalFrame(
+    nativeJoint.anchor1(),
+    nativeJoint.frameX1(),
+    descriptor.bodyFromJointA,
+  );
+  const localB = passiveReadLocalFrame(
+    nativeJoint.anchor2(),
+    nativeJoint.frameX2(),
+    descriptor.bodyFromJointB,
+  );
+  const worldFromJointA = passiveCompose(stateA.pose, localA);
+  const worldFromJointB = passiveCompose(stateB.pose, localB);
+  const axisA = geometryRotate(worldFromJointA.rotation, { x: 1, y: 0, z: 0 });
+  const axisB = geometryRotate(worldFromJointB.rotation, { x: 1, y: 0, z: 0 });
+  const separation = passiveSubtract(worldFromJointB.position, worldFromJointA.position);
+  const axialSeparationMeters = passiveDot(separation, axisA);
+  const transverseSeparationMeters = simulationNorm(
+    passiveSubtract(separation, passiveScale(axisA, axialSeparationMeters)),
+  );
+  const axisChordError = simulationNorm(passiveSubtract(axisB, axisA));
+  const relativeAngularRateRadiansPerSecond = passiveDot(
+    passiveSubtract(stateB.angularVelocityRadiansPerSecond, stateA.angularVelocityRadiansPerSecond),
+    axisA,
+  );
+  const velocityA = passivePointVelocity(
+    stateA,
+    worldFromJointA.position,
+    simulationVector(nativeA.worldCom(), 100),
+  );
+  const velocityB = passivePointVelocity(
+    stateB,
+    worldFromJointB.position,
+    simulationVector(nativeB.worldCom(), 100),
+  );
+  const relativeAnchorRateMetersPerSecond = passiveDot(
+    passiveSubtract(velocityB, velocityA),
+    axisA,
+  );
+  if (
+    ![
+      axialSeparationMeters,
+      transverseSeparationMeters,
+      axisChordError,
+      relativeAngularRateRadiansPerSecond,
+      relativeAnchorRateMetersPerSecond,
+    ].every(Number.isFinite)
+  )
+    throw Error('Native passive observation mismatch');
+  return Object.freeze({
+    descriptor,
+    worldFromJointA,
+    worldFromJointB,
+    relativeRotationAFromB: passiveProduct(
+      passiveConjugate(worldFromJointA.rotation),
+      worldFromJointB.rotation,
+    ),
+    axialSeparationMeters,
+    transverseSeparationMeters,
+    axisChordError,
+    relativeAngularRateRadiansPerSecond,
+    relativeAnchorRateMetersPerSecond,
+  });
+}
