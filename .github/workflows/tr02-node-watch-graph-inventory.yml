@@ -1,0 +1,207 @@
+name: TR02 pinned Node watch graph consistency (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-node-watch-graph-inventory-v1
+    paths:
+      - .github/workflows/tr02-node-watch-graph-inventory.yml
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 88598e2a20fb9a42e803f076a3bbb91fb8dd628c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Two bounded self-observation sweeps
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "88598e2a20fb9a42e803f076a3bbb91fb8dd628c"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          cat > "$scratch/diagnostic.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import {openSync,closeSync,readSync,fstatSync,readlinkSync,statSync} from 'node:fs';
+          import {normalizeDescriptor} from './apps/client/tests/qualification/tr02LabDescriptorCollector.mjs';
+          const safeEqual = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+          function bounded(path) {
+            const fd=openSync(path,'r');
+            try {
+              const buf=Buffer.alloc(16385);
+              let n=0;
+              while(n<buf.length){
+                const got=readSync(fd,buf,n,buf.length-n,null);
+                if(!got)break;
+                n+=got;
+              }
+              assert(n<=16384);
+              assert(buf.subarray(0,n).every(x=>x===9||x===10||(x>=32&&x<=126)));
+              return buf.subarray(0,n).toString('ascii');
+            } finally {closeSync(fd);}
+          }
+          function observe(fd,st){
+            const target=readlinkSync('/proc/self/fd/'+fd);
+            assert(target.length<=4096);
+            const info=bounded('/proc/self/fdinfo/'+fd);
+            return {fd,dev:String(st.dev),ino:String(st.ino),mode:String(st.mode),rdev:String(st.rdev),target,info};
+          }
+          function sdev(dev){
+            const major=((dev>>8n)&0xfffn)|((dev>>32n)&0xfffff000n);
+            const minor=(dev&0xffn)|((dev>>12n)&0xffffff00n);
+            assert(major<=4095n&&minor<=1048575n);
+            return (major<<20n)|minor;
+          }
+          function watchGraph(entries){
+            const byFd=new Map(entries.map(x=>[x.fd,x]));
+            const result={instances:0,empty:0,nonempty:0,rows:0,malformed:0,duplicate:0,missing:0,mismatch:0,rejectedTarget:0,matchedAccepted:0};
+            const graph=[];
+            for(const item of entries){
+              if(item.target!=='anon_inode:[eventpoll]')continue;
+              result.instances++;
+              const headers=new Map();
+              const seen=new Set();
+              const watches=[];
+              let count=0;
+              for(const line of item.info.split('\n')){
+                if(!line)continue;
+                if(line.startsWith('tfd:')){
+                  count++;
+                  result.rows++;
+                  assert(count<=64&&result.rows<=256);
+                  const m=/^tfd:[ \t]*([0-9]+)[ \t]+events:[ \t]*([0-9a-fA-F]+)[ \t]+data:[ \t]*([0-9a-fA-F]+)[ \t]+pos:[ \t]*(-?[0-9]+)[ \t]+ino:[ \t]*([0-9a-fA-F]+)[ \t]+sdev:[ \t]*([0-9a-fA-F]+)$/.exec(line);
+                  if(!m){result.malformed++;continue;}
+                  const target=Number(m[1]);
+                  if(!Number.isSafeInteger(target)||target<0||target>1023){result.malformed++;continue;}
+                  watches.push({target,events:m[2],data:m[3],pos:m[4],ino:m[5],sdev:m[6]});
+                  if(seen.has(target)){result.duplicate++;continue;}
+                  seen.add(target);
+                  const watched=byFd.get(target);
+                  if(!watched){result.missing++;continue;}
+                  if(BigInt('0x'+m[5])!==BigInt(watched.ino)||BigInt('0x'+m[6])!==sdev(BigInt(watched.dev))){
+                    result.mismatch++;continue;
+                  }
+                  if(!watched.accepted){result.rejectedTarget++;continue;}
+                  result.matchedAccepted++;
+                }else{
+                  const m=/^(pos|flags|mnt_id|ino):[ \t]*([0-9]+)$/.exec(line);
+                  if(!m||headers.has(m[1])){result.malformed++;continue;}
+                  headers.set(m[1],m[2]);
+                }
+              }
+              if(headers.size!==4||headers.get('ino')!==item.ino||
+                !/^[1-9][0-9]*$/.test(headers.get('mnt_id')??'')||
+                !/^0[0-7]+$/.test(headers.get('flags')??'')||
+                (BigInt('0o'+headers.get('flags'))&3n)!==2n||
+                (BigInt(item.mode)&0o170000n)!==0n||item.rdev!=='0')result.malformed++;
+              if(count===0)result.empty++;else result.nonempty++;
+              graph.push({fd:item.fd,watches:watches.sort((a,b)=>a.target-b.target)});
+            }
+            assert.equal(result.instances,result.empty+result.nonempty);
+            const complete=result.malformed===0&&result.duplicate===0&&result.missing===0&&result.mismatch===0&&result.rejectedTarget===0&&result.matchedAccepted===result.rows;
+            return {result,graph,complete};
+          }
+          function sweep(localNull){
+            const entries=[];
+            let empty=0,accepted=0,repeatMismatch=0;
+            const rejections={};
+            for(let fd=0;fd<=1023;fd++){
+              let st;
+              try{st=fstatSync(fd,{bigint:true});}
+              catch(e){if(e.code!=='EBADF')throw e;empty++;continue;}
+              assert(entries.length<64);
+              const first=observe(fd,st);
+              const after=observe(fd,fstatSync(fd,{bigint:true}));
+              if(!safeEqual(first,after))repeatMismatch++;
+              let ok=false;
+              try{normalizeDescriptor(fd,st,{target:first.target,info:first.info},localNull);ok=true;}
+              catch(e){
+                const code=/^TR02_COLLECTOR_[A-Z_]+$/.test(e?.message)?e.message:'UNEXPECTED_ERROR';
+                assert.notEqual(code,'UNEXPECTED_ERROR');
+                rejections[code]=(rejections[code]??0)+1;
+              }
+              if(ok)accepted++;
+              entries.push({...first,accepted:ok});
+            }
+            assert.equal(entries.length+empty,1024);
+            assert.equal(accepted+Object.values(rejections).reduce((a,b)=>a+b,0),entries.length);
+            const {result,graph,complete}=watchGraph(entries);
+            return {entries,graph,summary:{observed:entries.length,empty,accepted,rejections,repeatMismatch,watch:result,watchConsistent:complete}};
+          }
+          try{
+            assert.equal(process.version,'v24.23.0');
+            assert.equal(process.versions.uv,'1.52.1');
+            assert.equal(process.platform,'linux');
+            assert.equal(process.arch,'x64');
+            assert.match(bounded('/proc/self/limits'),/^Max open files\s+1024\s+1024\s+files\s*$/m);
+            const ref=openSync('/dev/null','r');
+            let localNull;
+            try{
+              const st=fstatSync(ref,{bigint:true});
+              const pathStat=statSync('/dev/null',{bigint:true});
+              assert(st.isCharacterDevice()&&st.rdev===259n&&st.dev===pathStat.dev&&st.ino===pathStat.ino);
+              const obs=observe(ref,st);
+              assert.equal(obs.target,'/dev/null');
+              const mounts=[...obs.info.matchAll(/^mnt_id:\s*([1-9][0-9]*)$/gm)];
+              assert.equal(mounts.length,1);
+              localNull={device:String(st.dev),inode:String(st.ino),mount:mounts[0][1]};
+              assert.equal(normalizeDescriptor(ref,st,{target:obs.target,info:obs.info},localNull).kind,'devnull');
+            }finally{closeSync(ref);}
+            assert.throws(()=>fstatSync(ref),{code:'EBADF'});
+            const first=sweep(localNull);
+            const second=sweep(localNull);
+            const descriptorStable=safeEqual(first.entries,second.entries);
+            const watchStable=safeEqual(first.graph,second.graph);
+            const stable=descriptorStable&&watchStable&&first.summary.repeatMismatch===0&&second.summary.repeatMismatch===0;
+            console.log('TR02_NODE_WATCH_GRAPH '+JSON.stringify({
+              sweeps:[first.summary,second.summary],descriptorStable,watchStable,stable,
+              compatible:stable&&[first,second].every(x=>x.summary.accepted===x.summary.observed&&x.summary.watchConsistent),
+              kernelMetadata:true,ofdOwnershipProven:false,closureProven:false,runtimeAdmission:false,
+              policyChanged:false,browser:false,sdk:false
+            }));
+          }catch{
+            console.log('TR02_NODE_WATCH_CAPTURE_FAILED');
+            process.exitCode=1;
+          }
+          JS
+          python3 - "$scratch/diagnostic.mjs" <<'PY'
+          import fcntl,json,os,resource,shutil,subprocess,sys
+          from pathlib import Path
+          code=Path(sys.argv[1]).read_text()
+          def limit_child():
+              resource.setrlimit(resource.RLIMIT_NOFILE,(1024,1024))
+          node=shutil.which("node")
+          assert node
+          fd=os.open("/dev/null",os.O_RDONLY|os.O_CLOEXEC)
+          try:
+              assert fcntl.fcntl(fd,fcntl.F_GETFL)&os.O_ACCMODE==os.O_RDONLY
+              result=subprocess.run([node,"--input-type=module","-e",code],
+                  stdin=fd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,close_fds=True,
+                  preexec_fn=limit_child,timeout=30,check=False,
+                  env={"PATH":os.environ["PATH"],"LANG":"C"})
+          finally: os.close(fd)
+          if result.returncode!=0 or result.stderr:
+              print("TR02_NODE_WATCH_CAPTURE_FAILED",flush=True)
+              raise SystemExit(1)
+          lines=result.stdout.decode("ascii").splitlines()
+          assert len(lines)==1 and lines[0].startswith("TR02_NODE_WATCH_GRAPH ")
+          data=json.loads(lines[0].split(" ",1)[1])
+          assert len(data["sweeps"])==2 and all(x["observed"]+x["empty"]==1024 for x in data["sweeps"])
+          assert all(data[x] is False for x in ("ofdOwnershipProven","closureProven","runtimeAdmission","policyChanged","browser","sdk"))
+          print("TR02_NODE_WATCH_GRAPH "+json.dumps(data),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_NODE_WATCH_CLEAN_PASS
