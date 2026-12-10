@@ -1,5 +1,5 @@
 // PH04 draft public qualification: ES-only declarations, Node and Chromium.
-// Fault injection is a separate required gate, not established by this runner.
+// Draft fault orchestration uses disposable instrumented projections in Node.
 import assert from 'node:assert/strict';
 import {
   cpSync,
@@ -15,6 +15,7 @@ import { join, relative, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
+import { spawnSync } from 'node:child_process';
 import ts from 'typescript';
 import { build } from 'vite';
 import { chromium } from '@playwright/test';
@@ -65,6 +66,182 @@ function compile(path, emitDeclarations = false) {
   }
   return { diagnostics, platform, declarations };
 }
+// Instrument only exact, AST-identified PH04 statements in a disposable copy.
+// No production instrumentation, native mock, or changes to the old profiles.
+function instrumentPassive(projection) {
+  const source = ts.createSourceFile('projection.js', projection, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const start = projection.indexOf('function createPassiveRegistry(');
+  assert.ok(start > 0);
+  assert.equal(projection.split('function createPassiveRegistry(').length, 2);
+  const sites = new Map([
+    ['new RAPIER.World', 'acquire'],
+    ['passiveWorld.createRigidBody', 'body'],
+    ['passiveWorld.createCollider', 'collider'],
+    ['body.recomputeMassPropertiesFromColliders', 'mass'],
+    ['passiveWorld.createImpulseJoint', 'joint'],
+    ['joint.setLocalFrame1', 'frame1'],
+    ['joint.setLocalFrame2', 'frame2'],
+    ['joint.setContactsEnabled', 'contacts'],
+    ['joint.setLimits', 'limits'],
+    ['passiveWorld.removeImpulseJoint', 'removeJoint'],
+    ['passiveWorld.removeRigidBody', 'removeBody'],
+    ['passiveWorld.step', 'step'],
+    ['passiveWorld.free', 'disposeFree'],
+    ['acquired.free', 'acquisitionFree'],
+    ['acquired.timestep =', 'dt'],
+    ['acquired.numSolverIterations =', 'solver'],
+    ['acquired.maxCcdSubsteps =', 'ccd'],
+  ]);
+  const found = new Map();
+  function visit(node) {
+    if (node.getStart(source) >= start && (ts.isVariableStatement(node) || ts.isExpressionStatement(node))) {
+      const statement = node.getText(source);
+      for (const [pattern, name] of sites) {
+        const match = pattern.endsWith(' =') ? statement.startsWith(pattern) :
+          statement.includes(pattern + '(');
+        if (!match) continue;
+        assert.ok(!found.has(name), 'Ambiguous PH04 site ' + name);
+        assert.ok(ts.isBlock(node.parent), 'PH04 site must be a block statement: ' + name);
+        found.set(name, { start: node.getStart(source), end: node.end, statement });
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  assert.equal(found.size, sites.size, 'Missing PH04 instrumentation site');
+  let result = projection;
+  const edits = [...found].sort((a,b) => b[1].start - a[1].start);
+  for (const [name, site] of edits) {
+    result = result.slice(0,site.start) + 'ph04Before(' + JSON.stringify(name) + ');\n' +
+      site.statement + '\nph04After(' + JSON.stringify(name) + ');' + result.slice(site.end);
+  }
+  const harness = [
+    'export const ph04Attempts = Object.create(null), ph04Completed = Object.create(null);',
+    'let ph04Fault = null;',
+    'export function ph04Arm(site, phase) { if (ph04Fault) throw Error("already armed"); ph04Fault = {site,phase}; }',
+    'function ph04Maybe(site,phase) { if (ph04Fault?.site === site && ph04Fault.phase === phase) { ph04Fault=null; throw Error("injected "+site+" "+phase); } }',
+    'function ph04Before(site) { ph04Attempts[site]=(ph04Attempts[site]??0)+1; ph04Maybe(site,"before"); }',
+    'function ph04After(site) { ph04Completed[site]=(ph04Completed[site]??0)+1; ph04Maybe(site,"after"); }',
+  ].join('\n');
+  return { projection: harness + '\n' + result, sites: [...found.keys()].sort() };
+}
+
+// Each fault executes in its own Node process, including the deliberately
+// uncompleted native free. Process exit is containment, not evidence of free.
+async function qualifyFaults() {
+  const raw = readFileSync(join(root, 'engine/src/physics/backend/rapier.generated.js'), 'utf8');
+  const instrumented = instrumentPassive(raw);
+  put('ph04-instrumented.mjs', instrumented.projection);
+  const child = String.raw`
+import assert from 'node:assert/strict';
+import * as mod from './ph04-instrumented.mjs';
+const id = process.argv[2];
+const config = {substeps:1};
+const v = (x=0,y=0,z=0)=>({x,y,z});
+const pose = (x=0)=>({position:v(x),rotation:{x:0,y:0,z:0,w:1}});
+const body = (kind='dynamic',x=0)=>({kind,pose:pose(x),linearVelocityMetersPerSecond:v(),angularVelocityRadiansPerSecond:v()});
+const descriptor = (a,b)=>({kind:'prismatic',bodyA:a,bodyB:b,bodyFromJointA:pose(1),bodyFromJointB:pose(-1),contactsEnabled:false,limits:{minMeters:-0.2,maxMeters:0.3}});
+const own = ()=>mod.createOwnedPassiveJointWorld(config);
+const counters = ()=>({attempts:{...mod.ph04Attempts},completed:{...mod.ph04Completed}});
+const count = (phase,site)=>mod[phase === 'attempt'?'ph04Attempts':'ph04Completed'][site]??0;
+const reject = (op,message)=>assert.throws(op,{message});
+const closed = (w)=> {
+  const before = counters();
+  for(const op of [()=>w.config(),()=>w.counts(),()=>w.createBody(body()),()=>w.readBodyState({kind:'passive-body'}),()=>w.createJoint({}),()=>w.readJointState({kind:'passive-joint'}),()=>w.removeBody({kind:'passive-body'}),()=>w.removeJoint({kind:'passive-joint'}),()=>w.step()])
+    reject(op,'Passive world not ready');
+  assert.deepEqual(counters(),before);
+};
+await mod.prepareRuntime();
+const survivor = own();
+const s = survivor.createBody(body('dynamic',6)).body;
+const survivorState = survivor.readBodyState(s);
+const baseline = counters();
+let target = null;
+try {
+  if(id==='F01'||id==='F02') {
+    const phase=id==='F01'?'before':'after';
+    const a=count('attempt','acquire'),c=count('complete','acquire');
+    const fa=count('attempt','acquisitionFree'),fc=count('complete','acquisitionFree');
+    mod.ph04Arm('acquire',phase);
+    reject(own,'Passive world acquisition failed');
+    assert.equal(count('attempt','acquire'),a+1);
+    // F02 injects after assignment: acquired reference remains available.
+    assert.equal(count('complete','acquire'),c+(id==='F02'?1:0));
+    assert.equal(count('attempt','acquisitionFree'),fa+(id==='F02'?1:0));
+    assert.equal(count('complete','acquisitionFree'),fc+(id==='F02'?1:0));
+  } else {
+    target=own();
+    if(id==='F10'||id==='F11'){
+      const a=count('attempt','disposeFree'),c=count('complete','disposeFree');
+      mod.ph04Arm('disposeFree',id==='F10'?'after':'before');
+      reject(()=>target.dispose(),'Passive world disposal failed');
+      assert.equal(target.status(),'disposed');
+      closed(target);
+      target.dispose();
+      assert.equal(count('attempt','disposeFree'),a+1);
+      assert.equal(count('complete','disposeFree'),c+(id==='F10'?1:0));
+    } else {
+      let site, op;
+      if(id==='F03'||id==='F04'){
+        site=id==='F03'?'body':'collider';
+        op=()=>target.createBody(body());
+      } else {
+        const a=target.createBody(body('fixed')).body;
+        const b=target.createBody(body('dynamic',2)).body;
+        const d=descriptor(a,b);
+        if(id==='F05'||id==='F06'){
+          site=id==='F05'?'joint':'frame1';
+          op=()=>target.createJoint(d);
+        } else {
+          const j=target.createJoint(d);
+          if(id==='F07'){site='removeJoint';op=()=>target.removeJoint(j);}
+          if(id==='F08'){site='removeBody';op=()=>target.removeBody(b);}
+          if(id==='F09'){site='step';op=()=>target.step();}
+        }
+      }
+      assert.ok(site && op);
+      const a=count('attempt',site),c=count('complete',site);
+      mod.ph04Arm(site,'after');
+      reject(op,'Passive world integrity fault');
+      assert.equal(count('attempt',site),a+1);
+      assert.equal(count('complete',site),c+1);
+      assert.equal(target.status(),'faulted');
+      closed(target);
+      const free=count('complete','disposeFree');
+      target.dispose();target.dispose();
+      assert.equal(count('complete','disposeFree'),free+1);
+      assert.equal(target.status(),'disposed');
+    }
+  }
+  assert.equal(survivor.status(),'ready');
+  assert.deepEqual(survivor.readBodyState(s),survivorState);
+  assert.equal(survivor.step().stepIndex,1);
+} finally {
+  if(target) target.dispose();
+  survivor.dispose();
+}
+console.log('PH04_FAULT_RESULT '+JSON.stringify({id,baseline,final:counters(),status:'PASS',nativeFreeIncomplete:id==='F11'}));
+`;
+  put('ph04-fault-child.mjs',child);
+  const cases = [];
+  for (let i=1;i<=11;i++) {
+    const id='F'+String(i).padStart(2,'0');
+    const result=spawnSync(process.execPath,[join(scratch,'ph04-fault-child.mjs'),id],{
+      cwd:scratch,encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024,
+    });
+    assert.equal(result.error,undefined,id);
+    assert.equal(result.signal,null,id);
+    assert.equal(result.status,0,id+'\n'+result.stdout+'\n'+result.stderr);
+    const lines=result.stdout.split('\n').filter(line=>line.startsWith('PH04_FAULT_RESULT '));
+    assert.equal(lines.length,1,id);
+    const report=JSON.parse(lines[0].slice('PH04_FAULT_RESULT '.length));
+    assert.equal(report.id,id);
+    assert.equal(report.status,'PASS');
+    cases.push(report);
+  }
+  emit('FAULTS',{status:'PASS',scope:'INJECTED_NODE_ORCHESTRATION_ONLY',sites:instrumented.sites,cases});
+}
+
 let browser;
 let server;
 try {
@@ -209,12 +386,13 @@ try {
   assert.deepEqual(result.checks, node.checks);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
+  await qualifyFaults();
   emit('DISPOSITION', {
     status: 'PASS',
     scope: 'PH04_PUBLIC_TYPES_AND_GAME_MATRIX_ONLY',
     checksPerRuntime: node.checks.length,
-    faults: 'NOT_RUN',
-    nativeMutationCounters: 'NOT_RUN',
+    faults: 'PASS_INJECTED_NODE_ONLY',
+    nativeMutationCounters: 'FAULT_CASES_ONLY_ADMISSION_PENDING',
     fullQualification: 'INCOMPLETE',
   });
 } finally {
