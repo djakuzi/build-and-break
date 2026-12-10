@@ -5,6 +5,7 @@ import { validateDescriptorSnapshot } from './tr02LabIsolation.mjs';
 const maxFd = 1023;
 const maxOpen = 64;
 const maxInfo = 16384;
+const emptySlot = Symbol('empty-slot');
 const typeMask = 0o170000n;
 const fifo = 0o010000n;
 const character = 0o020000n;
@@ -21,7 +22,7 @@ function acquire(read, code, emptyAllowed = false) {
   try {
     return read();
   } catch (error) {
-    if (emptyAllowed && error?.code === 'EBADF') return null;
+    if (emptyAllowed && error?.code === 'EBADF') return emptySlot;
     throw new Error('TR02_COLLECTOR_' + code);
   }
 }
@@ -121,7 +122,7 @@ export function normalizeDescriptor(fd, stat, observation, localNull) {
 
 function inspect(adapter, fd, localNull) {
   const first = acquire(() => adapter.stat(fd), 'STAT_READ', true);
-  if (first === null) return null;
+  if (first === emptySlot) return null;
   statShape(first);
   // Copy the first observation before subsequent reads, so a reused record
   // cannot retrospectively alter it.

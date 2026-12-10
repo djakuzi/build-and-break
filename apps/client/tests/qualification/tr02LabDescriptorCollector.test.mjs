@@ -141,6 +141,8 @@ test('C16 unexpected acquisition error', () => {
   const { adapter, expected } = fixture();
   adapter.stat = () => { throw errno('EACCES'); };
   denied(() => collectDescriptorSnapshot(adapter, expected), 'STAT_READ');
+  adapter.stat = () => null;
+  denied(() => collectDescriptorSnapshot(adapter, expected), 'STAT_SHAPE');
 });
 test('C17 repeated identity changed', () => {
   const { adapter, expected } = fixture();
