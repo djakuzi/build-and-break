@@ -1,0 +1,59 @@
+name: TR02 additive restriction capability inventory (temporary)
+'on':
+  push:
+    branches:
+      - stage11/tr02-seccomp-capability-inventory-v1
+    paths:
+      - .github/workflows/tr02-seccomp-capability-inventory.yml
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 99aadcdabd1917d65b5065e030f51af3e7988736
+          persist-credentials: false
+      - name: Read-only local capability inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "99aadcdabd1917d65b5065e030f51af3e7988736"
+          test -z "$(git status --porcelain=v1)"
+          umask 077
+          scratch="$(mktemp -d)"
+          trap 'rm -rf -- "$scratch"' EXIT
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json > "$scratch/baseline.sha"
+          python3 - <<'PY'
+          import json,os,platform,re,shutil
+          from pathlib import Path
+          status=Path("/proc/self/status").read_text()
+          fields={}
+          for key in ("NoNewPrivs","Seccomp","Seccomp_filters"):
+              matches=re.findall(r"^"+key+r":\s*(\d+)$",status,re.M)
+              fields[key]=int(matches[0]) if len(matches)==1 else None
+          actions=Path("/proc/sys/kernel/seccomp/actions_avail")
+          known={"kill_process","kill_thread","trap","errno","user_notif","trace","log","allow"}
+          observed=actions.read_text().split() if actions.is_file() else []
+          assert all(x in known for x in observed)
+          headers=("/usr/include/linux/seccomp.h","/usr/include/linux/filter.h",
+                   "/usr/include/linux/audit.h","/usr/include/sys/syscall.h",
+                   "/usr/include/x86_64-linux-gnu/sys/syscall.h",
+                   "/usr/include/linux/io_uring.h","/usr/include/seccomp.h")
+          data={"architecture":platform.machine(),
+                "os":platform.freedesktop_os_release().get("VERSION_ID"),
+                "kernel":platform.release(),"unprivileged":os.getuid()!=0,
+                "status":fields,"actions":observed,
+                "tools":{name:shutil.which(name) is not None for name in ("cc","gcc","clang","pkg-config","ldconfig")},
+                "headers":{name:Path(name).is_file() for name in headers},
+                "readOnly":True,"filterInstalled":False,"compiled":False,
+                "policyChanged":False,"runtimeAdmission":False,"runnerApproved":False,
+                "browser":False,"sdk":False}
+          assert data["os"]=="24.04" and data["unprivileged"]
+          print("TR02_SECCOMP_CAPABILITY "+json.dumps(data),flush=True)
+          PY
+          sha256sum -c "$scratch/baseline.sha"
+          test -z "$(git status --porcelain=v1)"
+          echo TR02_SECCOMP_INVENTORY_CLEAN_PASS
