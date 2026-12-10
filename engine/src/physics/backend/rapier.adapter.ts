@@ -1961,3 +1961,203 @@ function simulationObserve(
     manifolds: Object.freeze(manifolds),
   });
 }
+
+// PH04 unapproved private structural contract; no native registry or factory yet.
+export interface iPassiveJointConfig {
+  readonly substeps: 1 | 2 | 4;
+}
+export interface iPassiveBodyRef { readonly kind: 'passive-body'; }
+export interface iPassiveColliderRef { readonly kind: 'passive-collider'; }
+export interface iPassiveJointRef { readonly kind: 'passive-joint'; }
+export interface iPassiveBodyDescriptor {
+  readonly kind: 'fixed' | 'dynamic';
+  readonly pose: iGeometryPose;
+  readonly linearVelocityMetersPerSecond: iGeometryVector;
+  readonly angularVelocityRadiansPerSecond: iGeometryVector;
+}
+export type iPassiveJointDescriptor = {
+  readonly bodyA: iPassiveBodyRef;
+  readonly bodyB: iPassiveBodyRef;
+  readonly bodyFromJointA: iGeometryPose;
+  readonly bodyFromJointB: iGeometryPose;
+  readonly contactsEnabled: false;
+} & (
+  | { readonly kind: 'revolute'; readonly limits: {
+      readonly minRadians: -0.2; readonly maxRadians: 0.3;
+    } }
+  | { readonly kind: 'prismatic'; readonly limits: {
+      readonly minMeters: -0.2; readonly maxMeters: 0.3;
+    } }
+);
+export interface iPassiveBodyState {
+  readonly kind: 'fixed' | 'dynamic';
+  readonly pose: iGeometryPose;
+  readonly linearVelocityMetersPerSecond: iGeometryVector;
+  readonly angularVelocityRadiansPerSecond: iGeometryVector;
+}
+export interface iPassiveJointState {
+  readonly descriptor: iPassiveJointDescriptor;
+  readonly worldFromJointA: iGeometryPose;
+  readonly worldFromJointB: iGeometryPose;
+  readonly relativeRotationAFromB: iGeometryQuaternion;
+  readonly axialSeparationMeters: number;
+  readonly transverseSeparationMeters: number;
+  readonly axisChordError: number;
+  readonly relativeAngularRateRadiansPerSecond: number;
+  readonly relativeAnchorRateMetersPerSecond: number;
+}
+export interface iPassiveStepObservation {
+  readonly stepIndex: number;
+  readonly dtSeconds: number;
+}
+export interface iPhysicsPassiveJointWorld {
+  status(): 'ready' | 'faulted' | 'disposed';
+  config(): iPassiveJointConfig;
+  counts(): { readonly bodies: number; readonly colliders: number; readonly joints: number };
+  createBody(descriptor: iPassiveBodyDescriptor): {
+    readonly body: iPassiveBodyRef;
+    readonly collider: iPassiveColliderRef | null;
+  };
+  readBodyState(body: iPassiveBodyRef): iPassiveBodyState;
+  createJoint(descriptor: iPassiveJointDescriptor): iPassiveJointRef;
+  readJointState(joint: iPassiveJointRef): iPassiveJointState;
+  removeJoint(joint: iPassiveJointRef): void;
+  removeBody(body: iPassiveBodyRef): void;
+  step(): iPassiveStepObservation;
+  dispose(): void;
+}
+
+// PH04 draft input admission and neutral frame arithmetic. No native mutation.
+// Own-key checks are for plain data inputs, not hostile accessor/proxy isolation.
+function passiveKeys(value: object, expected: readonly string[]): void {
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Reflect.ownKeys(value).length !== expected.length ||
+    expected.some((key) => !Object.hasOwn(value, key))
+  )
+    throw Error('Invalid passive value shape');
+}
+
+function passiveConfig(value: iPassiveJointConfig): iPassiveJointConfig {
+  try {
+    passiveKeys(value, ['substeps']);
+    const { substeps } = value;
+    if (substeps !== 1 && substeps !== 2 && substeps !== 4)
+      throw Error('Invalid passive substeps');
+    return Object.freeze({ substeps });
+  } catch {
+    throw Error('Invalid passive config');
+  }
+}
+
+function passiveVector(value: iGeometryVector, cap: number): iGeometryVector {
+  passiveKeys(value, ['x', 'y', 'z']);
+  return simulationVector(value, cap);
+}
+
+function passiveQuaternion(value: iGeometryQuaternion): iGeometryQuaternion {
+  passiveKeys(value, ['x', 'y', 'z', 'w']);
+  return Object.freeze(geometryQuaternion(value));
+}
+
+function passivePose(value: iGeometryPose, cap: number): iGeometryPose {
+  passiveKeys(value, ['position', 'rotation']);
+  const { position, rotation } = value;
+  return Object.freeze({
+    position: passiveVector(position, cap),
+    rotation: passiveQuaternion(rotation),
+  });
+}
+
+function passiveBody(value: iPassiveBodyDescriptor): iPassiveBodyDescriptor {
+  try {
+    passiveKeys(value, ['kind', 'pose', 'linearVelocityMetersPerSecond', 'angularVelocityRadiansPerSecond']);
+    const { kind, pose, linearVelocityMetersPerSecond, angularVelocityRadiansPerSecond } = value;
+    if (kind !== 'fixed' && kind !== 'dynamic') throw Error('Invalid passive body kind');
+    const linear = passiveVector(linearVelocityMetersPerSecond, 0.2);
+    const angular = passiveVector(angularVelocityRadiansPerSecond, 0.2);
+    // Compare norms without coercion or a relaxed admission epsilon.
+    if (simulationNorm(linear) > 0.2 || simulationNorm(angular) > 0.2)
+      throw Error('Invalid passive initial rate');
+    if (kind === 'fixed' && (!simulationMatches(linear, 0, 0, 0) || !simulationMatches(angular, 0, 0, 0)))
+      throw Error('Invalid passive fixed rate');
+    return Object.freeze({
+      kind,
+      pose: passivePose(pose, 10),
+      linearVelocityMetersPerSecond: linear,
+      angularVelocityRadiansPerSecond: angular,
+    });
+  } catch {
+    throw Error('Invalid passive body descriptor');
+  }
+}
+
+function passiveJoint(value: iPassiveJointDescriptor): iPassiveJointDescriptor {
+  try {
+    passiveKeys(value, ['kind', 'bodyA', 'bodyB', 'bodyFromJointA', 'bodyFromJointB', 'contactsEnabled', 'limits']);
+    const { kind, bodyA, bodyB, bodyFromJointA, bodyFromJointB, contactsEnabled, limits } = value;
+    if (contactsEnabled !== false) throw Error('Invalid passive contacts');
+    const a = passivePose(bodyFromJointA, 10);
+    const b = passivePose(bodyFromJointB, 10);
+    if (simulationNorm(a.position) > 5 || simulationNorm(b.position) > 5)
+      throw Error('Invalid passive anchor');
+    const shared = { bodyA, bodyB, bodyFromJointA: a, bodyFromJointB: b, contactsEnabled };
+    if (kind === 'revolute') {
+      passiveKeys(limits, ['minRadians', 'maxRadians']);
+      const { minRadians, maxRadians } = limits;
+      if (minRadians !== -0.2 || maxRadians !== 0.3) throw Error('Invalid passive limits');
+      return Object.freeze({ ...shared, kind, limits: Object.freeze({ minRadians, maxRadians }) });
+    }
+    if (kind === 'prismatic') {
+      passiveKeys(limits, ['minMeters', 'maxMeters']);
+      const { minMeters, maxMeters } = limits;
+      if (minMeters !== -0.2 || maxMeters !== 0.3) throw Error('Invalid passive limits');
+      return Object.freeze({ ...shared, kind, limits: Object.freeze({ minMeters, maxMeters }) });
+    }
+    throw Error('Invalid passive joint kind');
+  } catch {
+    throw Error('Invalid passive joint descriptor');
+  }
+}
+
+function passiveDot(a: iGeometryVector, b: iGeometryVector): number {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+function passiveSubtract(a: iGeometryVector, b: iGeometryVector): iGeometryVector {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
+}
+
+function passiveCross(a: iGeometryVector, b: iGeometryVector): iGeometryVector {
+  return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+}
+
+function passiveProduct(a: iGeometryQuaternion, b: iGeometryQuaternion): iGeometryQuaternion {
+  return Object.freeze(geometryQuaternion({
+    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  }));
+}
+
+function passiveCompose(parent: iGeometryPose, local: iGeometryPose): iGeometryPose {
+  return Object.freeze({
+    position: Object.freeze(geometryComposePosition(parent, local)),
+    rotation: passiveProduct(parent.rotation, local.rotation),
+  });
+}
+
+function passiveFrameCompatible(a: iGeometryPose, b: iGeometryPose): boolean {
+  const qa = a.rotation;
+  const qb = b.rotation;
+  const sign = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w < 0 ? -1 : 1;
+  const dx = qa.x - sign * qb.x;
+  const dy = qa.y - sign * qb.y;
+  const dz = qa.z - sign * qb.z;
+  const dw = qa.w - sign * qb.w;
+  return simulationNorm(passiveSubtract(a.position, b.position)) <= 1e-5 &&
+    (dx * dx + dy * dy + dz * dz + dw * dw) ** 0.5 <= 0.00049;
+}
