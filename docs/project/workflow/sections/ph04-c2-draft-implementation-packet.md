@@ -1,0 +1,47 @@
+# PH04.C2 — current baseline implementation review packet (DRAFT)
+
+**Disposition:** PROPOSED / BLOCKED / NOT_RUN. Preparation only. No material decision, active implementation lease or runtime evidence. Stage11 IT03/M02, WP-PHYS-DRIVE-WORK, CHG-PH04-PASSIVE-PUBLIC-V1, PHY-A09–11, Q02/Q03. Owner roles: Project Architecture, Engine Physics, Game Machines consumer; Game and Client regression consumers; independent technical verification remains required. [Decision #2](https://github.com/djakuzi/build-and-break/issues/2); governance [#5](https://github.com/djakuzi/build-and-break/issues/5) is a separate proposal, not a prerequisite substitute.
+
+Baseline `017a647a7964ad77b589b6c04957cc3269b355ac`; review branch `stage11/ph04-c2-draft-review-v1`; historical evidence pin `23e5dcb4bf036902ebd1618f1a41d5f135dc6a86`. Remote-only file and Git identity checks, no local clean worktree or installed toolchain claim. This leaf is a non-normative draft, not a supersession of approved architecture. [Specification](https://github.com/djakuzi/build-and-break/blob/23e5dcb4bf036902ebd1618f1a41d5f135dc6a86/docs/project/workflow/sections/ph04-passive-joint-contract-specification.md), [engineering review](https://github.com/djakuzi/build-and-break/blob/23e5dcb4bf036902ebd1618f1a41d5f135dc6a86/docs/project/workflow/sections/ph04-passive-joint-contract-review.md), [inventory](https://github.com/djakuzi/build-and-break/blob/23e5dcb4bf036902ebd1618f1a41d5f135dc6a86/docs/project/workflow/sections/ph04-passive-joint-consumer-inventory.md), [readiness](https://github.com/djakuzi/build-and-break/blob/23e5dcb4bf036902ebd1618f1a41d5f135dc6a86/docs/project/workflow/sections/ph04-post-ph08-readiness-review.md). Applicable [DoR/DoD](../../../stages/08-roadmap/25-iteration-backlog-and-definition-of-done.md), [change control](../rules/changeRule.md), [8.26](../../../stages/08-roadmap/26-effort-estimation-and-change-control.md), [Engine Physics](../../../engine/sections/physics.md) (owner contract remains unchanged). Root/Engine/Game/Client AGENTS and relevant Engine/Game skills directly read; no provider skill-loading claim.
+
+## 1. Proposed exact implementation leaf inventory, not granted write permission
+
+| Path | Baseline Git blob / status |
+| --- | --- |
+| engine/src/physics/world/world.types.ts | 613f226aef5c6628cdcef75729ad2a0d2ce8943f |
+| engine/src/physics/world/createPhysicsWorld.ts | d850d29a6cb03208a3c909177eba323a4bdd2369 |
+| engine/src/physics/index.ts | 1f90df37dc6e918cba644e3243beab340e70e30c |
+| engine/src/index.ts | c1063606f532f59ea45ccb462c38e118fe400d76 |
+| engine/src/physics/backend/rapier.adapter.ts | a8cbf7476d28110ec5660e8bd7fe1b7ef9691433 |
+| engine/src/physics/backend/rapier.generated.js | 306399c17c8888a6f0a3868daa04032a023195da |
+| engine/src/physics/backend/rapier.generated.d.ts | 5271e6df2083760bece4304fdab25231cca3a1cf |
+| tests/architecture/private-rapier.mjs | f042e0f3dd04301d665c944b10d4683b802f1656 |
+| engine/tests/qualification/ph04PublicPassiveJoints.mjs | absent, exact path fetch 404 |
+| game/tests/qualification/ph04PublicPassiveJointsConsumer.ts | absent, exact path fetch 404 |
+
+All eight existing blobs agree with the previously reconciled baseline. Protected package.json ec0a26e013e3a9531956dd290495f998c77368e5, package-lock.json ea3b59db4eb3a64ce689456122b6a611ae2b258e, engine/tsconfig.rapier.json f698bfd8ad9c783d1d475ecc2ae81bd8af9dd93a. No production Game/Client changes, no dependency change, no broad path lease. Generated files compiler-only. No disposable CI workflow authorized by this draft. Recheck exact HEAD and protected leaves before any approved edit.
+
+## 2. Sequencing proposal
+
+1. After approval, resolve exact test/oracle revisions and one writer lease; check actual current consumer graph and exact installed SDK declarations in qualified environment. Current blob identity does not prove complete consumer graph.
+2. Append ten neutral types and one factory; separate literal profile, preserve all previous unions. Update exact private checker lists (baseline lines 127, 153–164, 205, 215–216, 229) for seven public functions/44 types, seven generated value imports, ten authored type imports, exact annotated return. No deny-list change.
+3. Add separate private passive registry and native acquisition; retain PH01–03 helpers and error behavior. Admission before mutation; frozen original tokens; independent World only; actual frames from native readback; zero multibody; topology seal; full surviving relation verification after removal; terminal faults. Reuse arithmetic only where equivalent to approved bounds. Existing PH03 COM/quaternion tolerances and EventQueue lifecycle are not compatible substitutes.
+4. Generate both projections via actual existing compiler workflow and verify exact private checks. New Game consumer imports @engine only; no gameplay integration.
+5. Freeze candidate SHA, exact test denominators and mutation anchors before execution. Run all applicable tests in approved environment; inspect diff, evidence, cleanup and consumer closure before any integration decision. Do not merge historical evidence branch. Rollback boundary is discard of isolated unintegrated candidate after preserving failed evidence; no force-reset, no destructive cleanup, no promise of automatic rollback of native state.
+
+## 3. Acceptance matrix (planned, no execution)
+
+| ID | Proposed oracle and exit |
+| --- | --- |
+| P01 | 24 main motion worlds: N=1/2/4, two kinds, supported/free, both signs, 30 logical ticks; 1680 explicit native steps per environment. Verify every step, exact ordinal/dt, independent copied world frame reconstruction, rate/coordinate, signs and unaffected body, counts and immutable reads, against specification section 5. |
+| P02 | Single-joint sign, reversed axis, swapped endpoints, q/-q and bounded undamped limits; no artificial settling requirement. Freeze exact fixture denominator and reach/excursion oracle before execution. |
+| N01–N06 | Factory/config/runtime; invalid body; invalid joint; identity and endpoint/duplicate guards; capacity 32/33; topology seal/frozen retained outputs/independent worlds/disposal. Full before/after state and native mutator counts, stable errors and next valid operation after rejection. Exact scenario counts pending. |
+| F01–F10 | Existing proposed acquisition, partial body/collider, joint creation/frame, removals, step and post-free controls; separate survivor and no publication after fault. Supplemental before/throwing native free control distinguishes attempt from completed release, no retry and no fabricated leak-free result. Exact anchors and denominator pending. |
+| T01 | ES-only compile, neutral declaration closure and exact negative diagnostics wrong ref/profile and hidden private/deep alias. No suppressions. |
+| R01 | All 60 inherited DC11 gates and relevant historical passive frame/lifetime/initial-rate controls, plus new qualification. Exact historical commands [recorded](https://github.com/djakuzi/build-and-break/issues/2#issuecomment-7599239340). Preserve original helper assertions and expected-negative PH02 world query; historical static byte digests not automatically replaced. |
+
+P/N/F/T/R labels are local planning groups, not new canonical risk/assertion IDs. Runtime expected PASS is contingent on actual evidence; all new execution remains NOT_RUN. Exact historical DC11 checkout 18cd4fd276408a8b39a09c0b7f6b0f59a881272e; [run](https://github.com/djakuzi/build-and-break/actions/runs/48514784694), [workflow source](https://github.com/djakuzi/build-and-break/blob/ea9d37c330f9b764ecc0561c52f8bd6265eee755/.github/workflows/dc11-input-faults-full-regression.yml). Historical Ubuntu 24.04, Node 24.23.0/npm 11.21.3, locked Rapier 0.21.0; exact candidate runtime/browser/runner, commands, approved resource/timebox and evidence destination must be frozen before execution. Prior PH04 evidence is scoped and not new public qualification.
+
+## 4. Ready boundary
+
+Pending: actual reviewed C2 owner decision and applicable independent review; current consumer closure; exact execution environment and authorization; complete fixture case counts, reviewed anchors and active path lease. No code change from this packet. No new source risk closure. PHY-A09 remains bounded native only; PHY-A10/11 PARTIAL/BLOCKED; Q02/Q03/M02 OPEN. C3 Jolt/work/CCD, TR02 and TR08 remain separate. This draft must not be used to authorize itself or to represent an approved implementation. Next action after reviewed approval: rebaseline, freeze candidate implementation/test packet and execute authorized bounded scope.
