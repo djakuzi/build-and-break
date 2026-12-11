@@ -1,4 +1,4 @@
-name: PH04 C2 initial-rate predecessor regression (temporary)
+name: PH04 C2 approved candidate all four native predecessors (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: b503fc7bb838afa5de009c2a17994b347d830070
+          ref: 77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "b503fc7bb838afa5de009c2a17994b347d830070"
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -135,5 +135,95 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           git diff --exit-code
           test -z "$(git status --porcelain=v1)"
-          test "$(git rev-parse HEAD)" = "b503fc7bb838afa5de009c2a17994b347d830070"
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d"
           echo PH04_INITIAL_RATE_PREDECESSOR_EXIT_0_DIRECT_SDK_ONLY
+
+      - name: Exact historical source custody and native regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          historical=36dadcdca67e2b343593c31bf6b14cbf63147573
+          git fetch --no-tags --depth=1 origin "$historical"
+          test "$(git rev-parse FETCH_HEAD)" = "$historical"
+          scratch="$(mktemp -d "$RUNNER_TEMP/ph04-predecessor.XXXXXXXX")"
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            rm -rf -- "$scratch" || rc=1
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          mkdir -p "$scratch/engine/tests/qualification" "$scratch/runtime-tmp"
+          ln -s "$(realpath node_modules)" "$scratch/node_modules"
+          test "$(realpath "$scratch/node_modules")" = "$(realpath node_modules)"
+          copy_exact() {
+            local name="$1" blob="$2" leaf="engine/tests/qualification/$1"
+            test "$(git rev-parse "$historical:$leaf")" = "$blob"
+            test ! -e "$leaf"
+            git show "$historical:$leaf" > "$scratch/$leaf"
+            test "$(git hash-object "$scratch/$leaf")" = "$blob"
+            node --check "$scratch/$leaf"
+          }
+          copy_exact ph04JointFrames.mjs 318bdad6c785ad0248d7e0c438217602346ecec2
+          copy_exact ph04EffectiveMassInertia.mjs 654cf78f0d459d75b5d280aad1fd367a1d4e6a15
+          copy_exact ph04PassiveJointLifetime.mjs 20b72af24d5dca71ecc6c0969a6fe586be1b0985
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+          export TMPDIR="$scratch/runtime-tmp"
+          fail=0
+          : > "$RUNNER_TEMP/ph04-native-predecessor.log"
+          run_native() {
+            local name="$1" code=0
+            timeout 300s node "$scratch/engine/tests/qualification/$name" 2>&1 | tee -a "$RUNNER_TEMP/ph04-native-predecessor.log" || code=$?
+            echo "PH04_NATIVE_PREDECESSOR_GATE $name $code"
+            if test "$code" != 0; then fail=1; fi
+          }
+          run_native ph04JointFrames.mjs
+          run_native ph04EffectiveMassInertia.mjs
+          run_native ph04PassiveJointLifetime.mjs
+          node --input-type=module - "$RUNNER_TEMP/ph04-native-predecessor.log" <<'JS' || fail=1
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFileSync} from 'node:fs';
+          const expected = {"PH04_JOINT_FRAMES":{"NODE":{"cases":353,"caseDigest":"2e702c55bbf4586dd3d3fc74d6612d80e89517608989ed8f03e6d8382e463dd8","worlds":45,"steps":10080,"observations":81},"BROWSER":{"cases":353,"caseDigest":"2e702c55bbf4586dd3d3fc74d6612d80e89517608989ed8f03e6d8382e463dd8","worlds":45,"steps":10080,"observations":81},"disposition":{"status":"PASS","scope":"PH04_2B_INDEPENDENT_FRAMES_PASSIVE_MOTION_ONLY","casesPerEnvironment":353,"steps":10080,"worlds":45}},"PH04_EFFECTIVE_INERTIA":{"NODE":{"cases":537,"caseDigest":"f8e4e502180adf241274835f9a2b0531f9736e5502f4636bd863eb8f40c35d88","worlds":48,"steps":0,"observations":48,"calls":96},"BROWSER":{"cases":537,"caseDigest":"f8e4e502180adf241274835f9a2b0531f9736e5502f4636bd863eb8f40c35d88","worlds":48,"steps":0,"observations":48,"calls":96},"disposition":{"status":"PASS","scope":"PH04_6I_EFFECTIVE_MASS_INERTIA_FIXTURE_ONLY","casesPerEnvironment":537,"worlds":48,"calls":96,"steps":0}},"PH04_PASSIVE_LIFETIME":{"NODE":{"cases":349,"caseDigest":"f472a0ef6f941956216da55ec3c6c1106551840310081599abdea677acf66722","worlds":12,"steps":840,"observations":12,"bodyCreates":60,"colliderCreates":54,"jointCreates":60,"jointRemoves":12,"bodyRemoves":12},"BROWSER":{"cases":349,"caseDigest":"f472a0ef6f941956216da55ec3c6c1106551840310081599abdea677acf66722","worlds":12,"steps":840,"observations":12,"bodyCreates":60,"colliderCreates":54,"jointCreates":60,"jointRemoves":12,"bodyRemoves":12},"disposition":{"status":"PASS","scope":"PH04_7P1_NATIVE_PASSIVE_LIFETIME_ONLY","casesPerEnvironment":349,"worlds":12,"steps":840}}};
+          const reports = new Map();
+          for (const line of readFileSync(process.argv[2],'utf8').split(/\r?\n/)) {
+            const m = line.match(/^(PH04_(?:JOINT_FRAMES|EFFECTIVE_INERTIA|PASSIVE_LIFETIME))_(NODE|BROWSER|DISPOSITION) (.*)$/);
+            if (!m) continue;
+            const key=m[1]+'_'+m[2];
+            assert.ok(!reports.has(key),key);
+            reports.set(key,JSON.parse(m[3]));
+          }
+          assert.equal(reports.size,9);
+          for (const [prefix,exp] of Object.entries(expected)) {
+            for (const kind of ['NODE','BROWSER']) {
+              const a=reports.get(prefix+'_'+kind);
+              assert.ok(a,prefix+'_'+kind);
+              const b=kind==='BROWSER'?a.result:a;
+              if(kind==='BROWSER'){
+                assert.equal(a.browser,'159.0.8154.6');
+                assert.deepEqual(a.errors,[]);
+                assert.deepEqual(a.external,[]);
+              }
+              assert.equal(b.status,'PASS');
+              assert.deepEqual(b.failures,[]);
+              assert.deepEqual(b.cleanup,{ownedRemaining:0,errors:[]});
+              assert.ok(b.cases.every(c=>c.pass===true));
+              const actual={cases:b.cases.length,caseDigest:createHash('sha256').update(JSON.stringify(b.cases.map(c=>[c.name,c.pass]))).digest('hex'),worlds:b.worlds,steps:b.steps,observations:b.observations.length};
+              for (const k of ['calls','bodyCreates','colliderCreates','jointCreates','jointRemoves','bodyRemoves']) if(k in b) actual[k]=b[k];
+              assert.deepEqual(actual,exp[kind],prefix+'_'+kind);
+            }
+            assert.deepEqual(reports.get(prefix+'_DISPOSITION'),exp.disposition);
+            console.log('PH04_NATIVE_PREDECESSOR_MATCH '+JSON.stringify({prefix,...exp.NODE}));
+          }
+          JS
+          test -z "$(find "$TMPDIR" -mindepth 1 -maxdepth 1 -name 'rivet-ph04-*' -print -quit)" || fail=1
+          for pair in 'ph04JointFrames.mjs 318bdad6c785ad0248d7e0c438217602346ecec2' 'ph04EffectiveMassInertia.mjs 654cf78f0d459d75b5d280aad1fd367a1d4e6a15' 'ph04PassiveJointLifetime.mjs 20b72af24d5dca71ecc6c0969a6fe586be1b0985'; do
+            read -r name hash <<< "$pair"
+            test "$(git hash-object "$scratch/engine/tests/qualification/$name")" = "$hash" || fail=1
+          done
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || fail=1
+          git diff --exit-code || fail=1
+          test -z "$(git status --porcelain=v1)" || fail=1
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d" || fail=1
+          echo "PH04_NATIVE_PREDECESSOR_EXIT $fail SCOPE_DIRECT_SDK_ONLY"
+          exit "$fail"
