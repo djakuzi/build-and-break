@@ -272,6 +272,73 @@ jobs:
                       if key.encode() in d: hits[key].append(n)
               emit('PH04_C3_B01_DISCOVERY',{'status':'STATIC_NAME_INVENTORY_ONLY','hits':hits,'declarations':{n:records[n] for n in decls},'limitation':'Text presence does not establish exact signatures, ownership, runtime parity or supported semantics.'})
           
+          def static_supplement(raw, records, offsets):
+              def read(name):
+                  a,b=offsets[name]; return raw[a:b]
+              js=read('package/dist/jolt-physics.wasm-compat.js')
+              wasm=read('package/dist/jolt-physics.wasm.wasm')
+              require(wasm[:8]==b'\0asm\1\0\0\0','separate-wasm-header')
+              entries=[]
+              # Only canonical base64 bytes with a WASM v1 header; never interpret JavaScript.
+              for m in re.finditer(rb'AGFzbQEAAA[A-Za-z0-9+/=]{1000,}',js):
+                  try: d=base64.b64decode(m.group(),validate=True)
+                  except Exception: continue
+                  if d[:8]==b'\0asm\1\0\0\0':
+                      entries.append({'offset':m.start(),'length':len(d),'sha256':hashlib.sha256(d).hexdigest(),'sameAsSeparate':d==wasm})
+              markers={}
+              for token in [b'binaryDecode',b'findWasmBinary',b'data:application/octet-stream;base64,',b'wasmBinaryFile',b'EMSCRIPTEN',b'Emscripten',b'WebAssembly.instantiate',b'PThread']:
+                  markers[token.decode()]=js.count(token)
+              emit('PH04_C3_EMBEDDED_STATIC',{'base64Candidates':entries,'separateWasm':records['package/dist/jolt-physics.wasm.wasm'],'markerCounts':markers,'status':'STATIC_CANDIDATE_ONLY' if entries else 'ENCODING_UNRESOLVED','limitation':'No JS interpretation, WASM validation/execution or build provenance inferred.'})
+              notice_needles=['Copyright 2021 Jorrit Rouwe','Copyright (c) 2022-2024 Jorrit Rouwe','Permission is hereby granted','University of Illinois','NCSA','SPDX-License-Identifier','Apache License','Emscripten','LLVM','libc++','musl','third-party','third party']
+              scan=['package/LICENSE','package/README.md','package/dist/jolt-physics.wasm-compat.js','package/dist/jolt-physics.wasm.js','package/dist/jolt-physics.wasm.wasm']
+              emit('PH04_C3_NOTICE_SCAN',{'literalCounts':{n:{x:read(n).lower().count(x.lower().encode()) for x in notice_needles} for n in scan},'licenseCopyright':[l for l in read('package/LICENSE').decode('utf-8').splitlines() if 'Copyright' in l],'sourceNativeLicenseBlob':'4f0976848529e8243687918193e0742032aef7dc','limitation':'Literal presence/absence is not a complete bundled-license audit. Source native license and wrapper license have different copyright notices.'})
+              wrapper=read('package/dist/jolt-physics.wasm-compat.d.ts').decode('utf-8')
+              source=read('package/dist/types.d.ts').decode('utf-8')
+              classes=set('JoltInterface JoltSettings PhysicsSystem PhysicsSettings BodyInterface BodyCreationSettings Body SphereShape BoxShape RVec3 Vec3 Quat HingeConstraintSettings SliderConstraintSettings HingeConstraint SliderConstraint MotorSettings StateRecorderImpl ContactListenerJS ContactListener ObjectLayerPairFilterTable BroadPhaseLayerInterfaceTable ObjectVsBroadPhaseLayerFilterTable'.split())
+              methods=set('Step GetPhysicsSystem GetBodyInterface CreateBody AddBody RemoveBody DestroyBody AddConstraint RemoveConstraint SetContactListener GetMotionQuality SetMotionQuality GetTotalLambdaMotor GetMotorSettings SetMotorState SetTargetAngularVelocity SetTargetVelocity SaveState RestoreState SetGravity GetPosition GetRotation GetLinearVelocity SetLinearVelocity GetAngularVelocity SetAngularVelocity GetPhysicsSettings SetPhysicsSettings GetRefCount AddRef Release GetLinearCastThreshold SetLinearCastThreshold GetLinearCastMaxPenetration SetLinearCastMaxPenetration'.split())
+              global_names=set('destroy castObject wrapPointer getPointer MotionQuality_LinearCast MotionQuality_Discrete EActivation_Activate EMotionType_Dynamic'.split())
+              hits=[]; owner=None
+              for i,line in enumerate(source.splitlines(),1):
+                  m=re.match(r'^\s*(?:export\s+)?(?:declare\s+)?class\s+(\w+)\b',line)
+                  if m:
+                      owner=m.group(1)
+                      if owner in classes: hits.append([i,owner,line.strip()])
+                      continue
+                  if re.match(r'^\s*}\s*;?\s*              emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
+              controls()
+              with tempfile.TemporaryDirectory(prefix='ph04-c3-',dir=os.environ['RUNNER_TEMP']) as scratch:
+                  root=Path(scratch)
+                  data=get(META,root/'metadata.json',MIB)
+                  expected,sri=metadata(data)
+                  emit('PH04_C3_A01',{'status':'PASS','version':'1.1.2','sri':sri,'metadataSha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)})
+                  archive=get(ARCH,root/'archive.tgz',MAX_COMP)
+                  digest=integrity(archive,expected)
+                  require(digest=='83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19','archive-revision-drift')
+                  secondary=subprocess.check_output(['sha512sum',str(root/'archive.tgz')],text=True).split()[0]
+                  require(secondary==expected.hex(),'secondary-digest')
+                  emit('PH04_C3_A02',{'status':'PASS','sha512':secondary,'sha256':digest,'bytes':len(archive)})
+                  raw=unpack(archive)
+                  records,offsets=inventory(raw)
+                  require(records==independent_inventory(raw),'inventory-disagreement')
+                  emit('PH04_C3_A03',{'status':'PASS','expandedBytes':len(raw),'memberCount':len(records),'payloadBytes':sum(x['size'] for x in records.values()),'inventory':records})
+                  manifest_inventory(raw,records,offsets)
+                  static_supplement(raw,records,offsets)
+              require(not Path(scratch).exists(),'cleanup')
+              emit('PH04_C3_SCOPE_EXIT',{'exit':0,'scratchRemoved':True,'executedPackage':False,'installedPackage':False,'extractedArchiveToDisk':False,'productionChanged':False,'runtimeGates':'NOT_RUN','licenseCompleteness':'REVIEW_REQUIRED'})
+          
+          try:
+              run()
+          except Exception as e:
+              emit('PH04_C3_STOP',{'error':type(e).__name__,'reason':str(e)[:600]})
+              raise
+          PY
+,line): owner=None
+                  names=set(re.findall(r'\b[A-Za-z_][A-Za-z0-9_]*\b',line))
+                  if (owner in classes and ('constructor(' in line or names & methods or 'mLinearCast' in line)) or names & global_names:
+                      hits.append([i,owner,line.strip()])
+              require(len(hits)<=250 and all(len(x[2])<1000 for x in hits),'declaration-output-limit')
+              emit('PH04_C3_DECLARATION_LINES',{'entry':wrapper,'typesSha256':records['package/dist/types.d.ts']['sha256'],'lines':hits,'classHits':sorted({x[1] for x in hits if x[1] in classes}),'limitation':'Static declaration lines only, no runtime parity, units or ownership inferred.'})
+
           def run():
               emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
               controls()
