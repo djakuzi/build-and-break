@@ -13,7 +13,7 @@ concurrency:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -174,3 +174,206 @@ jobs:
           test "$(git rev-parse HEAD)" = "78bd96c65092b669e9c544f176a49b918bc68a72"
           test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
           echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
+      - name: Retained DC11 gates and exact historical report comparison
+        shell: bash
+        run: |
+          set +e
+          set -uo pipefail
+          fail=0
+          : > "$RUNNER_TEMP/ph04-retained.log"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha" || exit 1
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" 2>&1 | tee -a "$RUNNER_TEMP/ph04-retained.log" || code=$?
+            printf 'F11_GATE %s %s\n' "$label" "$code" | tee -a "$RUNNER_TEMP/ph04-retained.log" || code=1
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          world_negative() {
+            local code=0
+            node engine/tests/qualification/ph02SpatialQuery.mjs > "$RUNNER_TEMP/ph02-world.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/ph02-world.log"
+            node --input-type=module - "$RUNNER_TEMP/ph02-world.log" "$code" <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const [path,code]=process.argv.slice(2);
+          assert.equal(code,'1');
+          const lines=readFileSync(path,'utf8').split('\n');
+          const read=k=>JSON.parse(lines.find(l=>l.startsWith('PH02_QUERY_'+k+' ')).split(' ').slice(1).join(' '));
+          const browser=read('BROWSER');
+          for(const a of [read('NODE'),browser.result]){
+            assert.equal(a.status,'FAIL');
+            assert.equal(a.error,'Error: A ray');
+            assert.equal(a.steps,0);
+            assert.deepEqual(a.cleanup,{ownedRemaining:0,errors:[]});
+            assert.equal(a.cases.length,1);
+            assert.equal(a.cases[0].actual,null);
+            assert.equal(a.observations.length,1);
+            const o=a.observations[0];
+            assert.equal(o.updateAvailable,false);
+            for(const phase of [o.before,o.after])assert.deepEqual(phase,[-2,2,6].map(x=>({x,ray:null,shape:[]})));
+          }
+          assert.deepEqual(browser.errors,[]);
+          assert.deepEqual(browser.external,[]);
+          console.log('PH02_WORLD_EXPECTED_FAILURE_CONFIRMED');
+          JS
+          }
+          ph08_synthetic() {
+          node game/tests/qualification/ph08LoadModel.mjs
+          node_exit=$?
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createServer } from 'node:http';
+          import { readFileSync } from 'node:fs';
+          import { chromium } from '@playwright/test';
+          import { run } from './game/tests/qualification/ph08LoadModel.mjs';
+          const prefix = './game/tests/qualification/';
+          const routes = new Map([
+            ['/', ['text/html', '<!doctype html><meta charset="utf-8"><script type="module">import {run} from "/ph08LoadModel.mjs";window.result=run();</script>']],
+            ...['ph08LoadModel.mjs', 'ph08LoadModelSubject.mjs'].map(name =>
+              ['/' + name, ['text/javascript', readFileSync(prefix + name)]])
+          ]);
+          const server = createServer((req, res) => {
+            const route = routes.get(req.url);
+            if (!route) { res.writeHead(404); res.end(); return; }
+            res.writeHead(200, {'content-type': route[0]}); res.end(route[1]);
+          });
+          let browser;
+          const errors = [], external = [];
+          try {
+            await new Promise((ok, reject) => {
+              server.once('error', reject); server.listen(0, '127.0.0.1', ok);
+            });
+            const origin = 'http://127.0.0.1:' + server.address().port;
+            browser = await chromium.launch({headless:true});
+            const page = await browser.newPage();
+            await page.route('**/*', route => {
+              if (route.request().url().startsWith(origin + '/')) return route.continue();
+              external.push(route.request().url()); return route.abort();
+            });
+            page.on('pageerror', err => errors.push(String(err)));
+            await page.goto(origin + '/');
+            await page.waitForFunction(() => window.result !== undefined, undefined, {timeout:30000});
+            const web = await page.evaluate(() => window.result);
+            const node = run();
+            console.log('PH08_LOAD_MODEL_BROWSER ' + JSON.stringify({browser:browser.version(),result:web,errors,external}));
+            assert.equal(node.status, 'PASS');
+            assert.equal(web.status, 'PASS');
+            assert.equal(node.cases.length, 30);
+            assert.equal(web.cases.length, 30);
+            assert.deepEqual(web.cases, node.cases);
+            assert.deepEqual(web.failures, []);
+            assert.deepEqual(errors, []);
+            assert.deepEqual(external, []);
+          } finally {
+            try { if (browser) await browser.close(); }
+            finally { if (server.listening) await new Promise(ok => server.close(ok)); }
+          }
+          JS
+          browser_exit=$?
+          echo "PH08_GATE_EXITS node=$node_exit browser=$browser_exit"
+          test "$node_exit" = 0 && test "$browser_exit" = 0
+          }
+          run filter-gravity node engine/tests/qualification/ph03FilterGravity.mjs
+          run contact-observation node engine/tests/qualification/ph03ContactObservation.mjs
+          run force-substeps node engine/tests/qualification/ph03ForceSubsteps.mjs
+          run world-query-negative-control world_negative
+          run direct-query node engine/tests/qualification/ph02DirectQuery.mjs
+          run mass-inertia node engine/tests/qualification/ph02MassInertia.mjs
+          run shape-frame node engine/tests/qualification/ph02ShapeFrame.mjs
+          run private node tests/architecture/private-rapier.mjs --check
+          run architecture-actual npm run architecture:check:actual
+          run integrated node engine/tests/qualification/ph01IntegratedBoundary.mjs
+          run lifetime node engine/tests/qualification/ph01WorldLifetime.mjs
+          run joint-snapshot node engine/tests/qualification/ph01JointSnapshot.mjs
+          run handle-reuse node engine/tests/qualification/ph01HandleReuse.mjs
+          run public-physics node engine/tests/qualification/ph01PublicPhysics.mjs
+          run public-geometry node engine/tests/qualification/ph02PublicGeometry.mjs
+          run public-simulation node engine/tests/qualification/ph03PublicSimulation.mjs
+          run f09 node tests/foundation/f09-headless-qualification.mjs
+          run boundary-fixtures node tests/architecture/boundary-gate.fixtures.mjs
+          run declaration-fixtures node tests/architecture/boundary-declarations.fixtures.mjs
+          run policy-fixtures node tests/architecture/boundary-policy.fixtures.mjs
+          run resolver-fixtures node tests/architecture/boundary-resolver.fixtures.mjs
+          run cross-resolver-fixtures node tests/architecture/boundary-cross-resolver.fixtures.mjs
+          run graph-fixtures node tests/architecture/boundary-graph.fixtures.mjs
+          run type-context-fixtures node tests/architecture/type-contexts.mjs
+          run graph-partition node game/tests/qualification/ph05GraphPartition.mjs
+          run typed-topology node game/tests/qualification/ph05TypedTopology.mjs
+          run typed-graph-change node game/tests/qualification/ph05TypedGraphChange.mjs
+          run typed-rigid-groups node game/tests/qualification/ph05TypedRigidGroups.mjs
+          run typecheck-game npm run typecheck:game
+          run typecheck-client npm run typecheck:client
+          run typecheck-tests npm run typecheck:tests
+          run ph08-synthetic ph08_synthetic
+          run ph08-native node engine/tests/qualification/ph08NativeFreefall.mjs
+          run ph08-production node engine/tests/qualification/ph08ProductionLoad.mjs
+          run dc02-definitions node game/tests/qualification/dc02DefinitionsHost.mjs
+          run dc02-resources node game/tests/qualification/dc02ResourcesHost.mjs
+          run dc02-permissions node game/tests/qualification/dc02PermissionsHost.mjs
+          run dc02-discrete-commands node game/tests/qualification/dc02DiscreteCommandsHost.mjs
+          run dc02-context node game/tests/qualification/dc02ContextHost.mjs
+          run dc03-held-binding node game/tests/qualification/dc03HeldBindingHost.mjs
+          run dc04-result-event node game/tests/qualification/dc04ResultEventHost.mjs
+          run dc05-scoped-state node game/tests/qualification/dc05ScopedStateHost.mjs
+          run dc06-complete-leaf node game/tests/qualification/dc06CompleteLeafHost.mjs
+          run dc07-strict-thin node apps/client/tests/qualification/dc07StrictThinCodecHost.mjs
+          run dc08-game-neutral node game/tests/qualification/dc08NeutralRevocationHost.mjs
+          run dc08-client-input node apps/client/tests/qualification/dc08InputHost.mjs
+          run dc09-game-fifo node game/tests/qualification/dc09LeaseFifoHost.mjs
+          run dc09-match-authority node apps/client/tests/qualification/dc09AuthorityHost.mjs
+          run dc10-game-safe-end node game/tests/qualification/dc10SafeEndHost.mjs
+          run dc10-match-recovery node apps/client/tests/qualification/dc10RecoveryHost.mjs
+          run dc11-game-semantic-parity node game/tests/qualification/dc11SemanticParityHost.mjs
+          run dc11-match-input-faults node apps/client/tests/qualification/dc11InputFaultsHost.mjs
+          run lint npm run lint
+          run format npm run format:check
+          run root-check npm run check
+          run e2e npm run test:e2e
+          run build npm run build
+          run artifact npm run artifact:check
+          run inventory npm run artifact:inventory
+          run static-bytes bash -c 'printf "%s  %s\n" 043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c dist/assets/index-DbEGdB_2.js 7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78 dist/index.html | sha256sum -c -'
+          node --input-type=module - "$RUNNER_TEMP/ph04-retained.log" <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFileSync} from 'node:fs';
+          const expected = {"DC02_DEFINITIONS_TYPES":"f7373218fd75635b650ee32f982f75eafe758f011f5bd5bccbe9fb865773d0c4","DC02_DEFINITIONS_NODE":"9c3b60bd4d8ff75d19d8040b05703159f633e263f834e4c053b57ac634e9adf5","DC02_DEFINITIONS_DISPOSITION":"2e4cec549de7841a02db1a763d51e71363b9082c042925e5107b38247e95405f","DC02_RESOURCES_TYPES":"f7d22c4c0d81675f2fcd82f5eb3b03a02abb57c847c642af027a72ab09a7c258","DC02_RESOURCES_NODE":"5aa64f215e8f68791891ffde0d9fde649ae47ae5839a0a08358d3e3f471ba390","DC02_RESOURCES_DISPOSITION":"e48ae9d0cb849aab59fb5249f62590db80db4877f392c0d9f04e8b488b1c6053","DC02_PERMISSIONS_TYPES":"21e6ccb3dbf23732232b0a38a6ab08dacfd429e6817c914dfe5e11538adb2f8c","DC02_PERMISSIONS_NODE":"0b97d730c60b04a4c88e2843c5859c1470f7ca07385f603db0045223d0242bac","DC02_PERMISSIONS_DISPOSITION":"43de99816ff2679057cb051d67c0ceeb069e8a9bd3e1adc45eccbb7d2ac6d59f","DC02_DISCRETE_TYPES":"b7476d4e1b83a9b5f6ad2ea8691a979a79c3e15c96aed6ada3716b263649e157","DC02_DISCRETE_NODE":"4ce8b3d424ce6c6715b41fe3c4d845a639568fd1692535bf30840f0caf8c8955","DC02_DISCRETE_DISPOSITION":"3f66ab2f00f8b5758228925874c097346eb691ab2ae22caeba95556b8b0355f9","DC02_CONTEXT_TYPES":"c88726dc46a4c316f4c6e1d182411f3c56ea5859b3c5b72db883583470aaed0e","DC02_CONTEXT_NODE":"e7b772e20bb6c65952139a0b20e516eeebd5d746b89e7d25e0ccfc0f4f7f38b8","DC02_CONTEXT_DISPOSITION":"88c6ef83acdbd9d70a67d673418f39ed9e9ba9e049976a63c371567301cc2490","DC03_HELD_BINDING_TYPES":"8679cc6f11ebb7b6410a46428676eea44d6ce756e261cb354eb5f313f786ae76","DC03_HELD_BINDING_NODE":"1b507fd1b4280b829eb7cbd9d39137fadba15d5aa1661aceb497300ac4b5a38b","DC03_HELD_BINDING_DISPOSITION":"4c0e5a7918c5e00f08b4f9c2da54fe3db3756f9dab17c2300c430d43027a237c","DC04_RESULT_EVENT_TYPES":"8039acd2c25c5e13b692c18995efaef51afe8f626b90b40de6352b13f688c018","DC04_RESULT_EVENT_NODE":"06585856f2a7fd4580588636bd084b13135377a6ef152095446ddfd13230f17e","DC04_RESULT_EVENT_DISPOSITION":"691a1a6bee11ca29978ebb51463e727621134a32b5d05b617a98b3a9d28025b6","DC05_SCOPED_STATE_TYPES":"a08bd41e9bbf9259ef8cebf5f80c69cf6538299f50fb1c62a1eb0179ea4515d8","DC05_SCOPED_STATE_NODE":"31a835b8752bee310e86ad0bc4e3b6713331fd3f88dcf8b5d383fa31896aff90","DC05_SCOPED_STATE_DISPOSITION":"1116b461bf1a549383f8eb064229a5bab8ba728e1d1fc3d33a900d4baf43e56e","DC06_COMPLETE_LEAF_TYPES":"eda645077211288dd1ba83dc9e4596e5f1ca7b6f733ff4c3e259b0d1dba9a11d","DC06_COMPLETE_LEAF_NODE":"d72b60f0874124ec111af1d64de86c9cb0a1535f9b83734ec73cf2622cf668cc","DC06_COMPLETE_LEAF_DISPOSITION":"166806d4abd1cc7e29acdbb555d1b96ce2a40d4dde0584017a9ca50207533d12","DC07_STRICT_THIN_TYPES":"c4055cd579335dce1e26c5c55ec79c41cd9ef39d1fdbf4a2829f2ef5f7baf534","DC07_STRICT_THIN_NODE":"94ef5348e7254a5711089d6ec3e6dec96268175608f9363cbbab0e052456b191","DC07_STRICT_THIN_DISPOSITION":"62db2387940074c58cd792e253e795f86ea72b935b2bf08352b88a1ca5d4404a","DC08_GAME_NEUTRAL_TYPES":"8039acd2c25c5e13b692c18995efaef51afe8f626b90b40de6352b13f688c018","DC08_GAME_NEUTRAL_NODE":"65481a6f34a0465811aa915b68ebe264e227da9a6ce22ed0899ae29b20e1e0dd","DC08_GAME_NEUTRAL_DISPOSITION":"1770e7df3843f7019a89dcf259ab151db63d1c96a936ce23b767f41b0bb51172","DC08_CLIENT_INPUT_TYPES":"bb47d60629a4d8583535bef8856ce675bbf99d46343791c80280ee33fe00dcb5","DC08_CLIENT_INPUT_NODE":"f457c4a7ad3023f568d84a19355d22dbac904d0144f5b283466eb9c99a50cb46","DC08_CLIENT_INPUT_DOM":"303f6f16159282cb727a65bfb611beba448300c57db5d49443be597e8c79b255","DC08_CLIENT_INPUT_DISPOSITION":"af0cc855711768bfae27771c881592e321c4c1e30117c586b6108ddb7bf53e55","DC09_GAME_FIFO_TYPES":"8039acd2c25c5e13b692c18995efaef51afe8f626b90b40de6352b13f688c018","DC09_GAME_FIFO_NODE":"2e33d6558b46cfb9043b41e282d3bcb98bc72e3587bdeca71ea4b05bda923ac2","DC09_GAME_FIFO_DISPOSITION":"476dda9fc3ee7dad921921f513dd964c8bba4278a75596a24d6b582f19d3bf8d","DC09_MATCH_AUTHORITY_TYPES":"556f4965425f895dd1b1b1eda926c01811ee921acf8f8fc4b9552133d42c102f","DC09_MATCH_AUTHORITY_NODE":"84bbee71ab7e0f325b2cb497330b9b8a188a29218f78308fc8731b39ea8831c1","DC09_MATCH_AUTHORITY_DISPOSITION":"80804e1c195808c790fd1208ae7f606bff5c59678a84f8c9143316be5a8f5ead","DC10_GAME_SAFE_END_TYPES":"8039acd2c25c5e13b692c18995efaef51afe8f626b90b40de6352b13f688c018","DC10_GAME_SAFE_END_NODE":"8d31173b8b8e9595d4a31ecbb311ef9cc42c0a475871f4dfb27e4c1a55ed926d","DC10_GAME_SAFE_END_DISPOSITION":"dd0b0872811860f4b9e471f85c35c71fafd432fd28ca7ef953aef2133bd3bbec","DC10_MATCH_RECOVERY_TYPES":"5523017f795fa893849e6203c8a6042521d2a16ffc212ee245587e3779671d18","DC10_MATCH_RECOVERY_NODE":"8be9d04aa6a5f0b2a54d5ab016c6bf6529eb0f88fe9c30caefb95a0afe72b6bc","DC10_MATCH_RECOVERY_DISPOSITION":"7ff4eddf85e846225f655165b122d43d116dac8b75aa742a2b2312ad184d9662","DC11_GAME_SEMANTIC_PARITY_TYPES":"247ca8f5dfae616c3c2a794b66561d6fd5de2e1989d4d4be772868468970ae25","DC11_GAME_SEMANTIC_PARITY_NODE":"18deff875005a0ef4f06e430e703c5fe132e5e557c774e614ec2b5d2dc15df63","DC11_GAME_SEMANTIC_PARITY_DISPOSITION":"9fb6d0f62a81c1496549fd54d17ed014b471bd221a3f338d2c7dbbdd2fdbce06","DC11_MATCH_INPUT_FAULTS_TYPES":"981bc90acb940b9a24925cfbbca7333c099a803c54089eb69d682506eb3f8387","DC11_MATCH_INPUT_FAULTS_NODE":"e0bb1070282ffad010a895c77ec483c1daf8a6ed015aa741dcce10f5e9bc75ba","DC11_MATCH_INPUT_FAULTS_DISPOSITION":"e19b8d467bfd1ff27283bc1957d4804ec0f19baf301e0c5c65e60fa83b7ea3c2"};
+          const labels = ["filter-gravity","contact-observation","force-substeps","world-query-negative-control","direct-query","mass-inertia","shape-frame","private","architecture-actual","integrated","lifetime","joint-snapshot","handle-reuse","public-physics","public-geometry","public-simulation","f09","boundary-fixtures","declaration-fixtures","policy-fixtures","resolver-fixtures","cross-resolver-fixtures","graph-fixtures","type-context-fixtures","graph-partition","typed-topology","typed-graph-change","typed-rigid-groups","typecheck-game","typecheck-client","typecheck-tests","ph08-synthetic","ph08-native","ph08-production","dc02-definitions","dc02-resources","dc02-permissions","dc02-discrete-commands","dc02-context","dc03-held-binding","dc04-result-event","dc05-scoped-state","dc06-complete-leaf","dc07-strict-thin","dc08-game-neutral","dc08-client-input","dc09-game-fifo","dc09-match-authority","dc10-game-safe-end","dc10-match-recovery","dc11-game-semantic-parity","dc11-match-input-faults","lint","format","root-check","e2e","build","artifact","inventory","static-bytes"];
+          const canonical = v => Array.isArray(v) ? v.map(canonical) : v !== null && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+          const seen = new Set(), gates = [], issues = [];
+          let matched = 0;
+          for (const line of readFileSync(process.argv[2], 'utf8').split(/\r?\n/)) {
+            const gate = line.match(/^F11_GATE (\S+) (\d+)$/);
+            if (gate) gates.push({label:gate[1],exit:Number(gate[2])});
+            const report = line.match(/^(DC\d+[A-Z0-9_]*_(?:TYPES|NODE|DISPOSITION|DOM)) (.*)$/);
+            if (!report) continue;
+            const [,key,raw] = report;
+            if (seen.has(key)) { issues.push('duplicate '+key); continue; }
+            seen.add(key);
+            if (!Object.hasOwn(expected,key)) { issues.push('unexpected '+key); continue; }
+            try {
+              const digest = createHash('sha256').update(JSON.stringify(canonical(JSON.parse(raw)))).digest('hex');
+              if (digest === expected[key]) matched++; else issues.push('changed '+key);
+            } catch { issues.push('malformed '+key); }
+          }
+          for (const key of Object.keys(expected)) if (!seen.has(key)) issues.push('missing '+key);
+          const gateIssues = [];
+          if (JSON.stringify(gates.map(g=>g.label)) !== JSON.stringify(labels)) gateIssues.push('gate sequence or count mismatch');
+          for (const gate of gates) if (gate.exit !== 0) gateIssues.push(gate.label+':'+gate.exit);
+          console.log('PH04_RETAINED_REPORT_COMPARISON '+JSON.stringify({status:issues.length?'FAIL':'MATCH',expected:55,matched,issues,scope:'RETAINED_DC_REPORTS_ONLY'}));
+          console.log('PH04_RETAINED_GATE_SUMMARY '+JSON.stringify({expected:60,observed:gates.length,passed:gates.filter(g=>g.exit===0).length,issues:gateIssues}));
+          assert.equal(matched,55);
+          assert.deepEqual(issues,[]);
+          assert.deepEqual(gateIssues,[]);
+          JS
+          comparison_exit=$?
+          if test "$comparison_exit" != 0; then fail=1; fi
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || fail=1
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha" || fail=1
+          git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" - || fail=1
+          test "$(git rev-parse HEAD)" = "78bd96c65092b669e9c544f176a49b918bc68a72" || fail=1
+          git diff --check || fail=1
+          echo "PH04_RETAINED_SCOPE_EXIT $fail"
+          exit "$fail"
