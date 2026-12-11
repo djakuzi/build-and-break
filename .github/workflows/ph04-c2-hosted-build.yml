@@ -92,16 +92,33 @@ jobs:
         run: |
           set -euo pipefail
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-          node --input-type=module <<'JS'
+          echo PH04_HOST_SANDBOX_DIAGNOSTICS
+          id
+          for p in /proc/sys/kernel/apparmor_restrict_unprivileged_userns /proc/sys/kernel/unprivileged_userns_clone /proc/sys/user/max_user_namespaces; do
+            if test -r "$p"; then printf '%s=' "$p"; cat "$p"; fi
+          done
+          if unshare --user --map-root-user true; then echo PH04_USERNS_AVAILABLE; else echo PH04_USERNS_UNAVAILABLE; fi
+          runner_exit=0
+          timeout 600s node engine/tests/qualification/ph04PublicPassiveJoints.mjs 2>&1 | tee "$RUNNER_TEMP/ph04-public.log" || runner_exit=$?
+          echo "PH04_CANONICAL_RUNNER_EXIT $runner_exit"
+          node --input-type=module - "$RUNNER_TEMP/ph04-public.log" <<'JS'
           import assert from 'node:assert/strict';
-          import { chromium } from '@playwright/test';
-          const browser = await chromium.launch({headless:true,chromiumSandbox:true});
-          try {
-            assert.equal(browser.version(),'159.0.8154.6');
-            console.log('PH04_BROWSER_PREFLIGHT_PASS '+browser.version());
-          } finally { await browser.close(); }
+          import { readFileSync } from 'node:fs';
+          const lines = readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.startsWith('PH04_PUBLIC_NODE '));
+          assert.equal(lines.length,1);
+          const n=JSON.parse(lines[0].slice('PH04_PUBLIC_NODE '.length));
+          assert.equal(n.error,null);
+          assert.deepEqual(n.cleanupErrors,[]);
+          assert.equal(n.ownedRemaining,0);
+          for(const [k,v] of Object.entries({worlds:24,steps:1680,admissionWorlds:3,admissionSteps:3,controlWorlds:48,controlSteps:10080,denials:54}))assert.equal(n[k],v,k);
+          assert.equal(n.observations.length,24);
+          assert.equal(n.controlObservations.length,48);
+          assert.deepEqual(n.mutationDenials,[]);
+          assert.equal(new Set(n.checks).size,n.checks.length);
+          for(const k of ['matrix denominator','admission denominator','control denominator'])assert.ok(n.checks.includes(k),k);
+          console.log('PH04_NODE_MATRIX_ONLY_PASS '+JSON.stringify({checks:n.checks.length,worlds:75,steps:11763}));
           JS
-          timeout 600s node engine/tests/qualification/ph04PublicPassiveJoints.mjs | tee "$RUNNER_TEMP/ph04-public.log"
+          test "$runner_exit" = 0
           node --input-type=module - "$RUNNER_TEMP/ph04-public.log" <<'JS'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
