@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 78bd96c65092b669e9c544f176a49b918bc68a72
+          ref: ec8ac30b3585cad81be7a9f8f9088039afa5afcd
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "78bd96c65092b669e9c544f176a49b918bc68a72"
+          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -171,9 +171,36 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
-          test "$(git rev-parse HEAD)" = "78bd96c65092b669e9c544f176a49b918bc68a72"
+          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd"
           test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
           echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
+      - name: Isolated exact PH01 export amendment experiment (not approval)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          import {createHash} from 'node:crypto';
+          const p='game/tests/qualification/ph01PublicPhysicsConsumer.ts';
+          assert.equal(execFileSync('git',['hash-object',p],{encoding:'utf8'}).trim(),'6d4299bff81edc0aabacba926f3815b040f54b94');
+          const old='createFixedStep,createPhysicsGeometryWorld,createPhysicsSimulationWorld,createPhysicsWorld,getNextTick,getPhysicsRuntimeStatus,preparePhysicsRuntime,restorePhysicsWorld';
+          const next=[...old.split(','),'createPhysicsPassiveJointWorld'].sort().join(',');
+          const source=readFileSync(p,'utf8');
+          assert.equal(source.split(old).length,2);
+          const amended=source.replace(old,next);
+          assert.equal(amended.replace(next,old),source);
+          assert.equal(createHash('sha256').update(amended).digest('hex'),'c2aceece37a3dd8ac65d670c6487d64f55581b3dd600d7a9cffba47e916b8800');
+          writeFileSync(p,amended);
+          console.log('PH04_SCRATCH_EXPORT_AMENDMENT_ACTIVE_NOT_APPROVED');
+          JS
+          expected=$(printf '%s\n' engine/src/physics/backend/rapier.generated.d.ts engine/src/physics/backend/rapier.generated.js game/tests/qualification/ph01PublicPhysicsConsumer.ts | LC_ALL=C sort)
+          test "$(git diff --name-only --no-renames | LC_ALL=C sort)" = "$expected"
+          test -z "$(git diff --cached --name-only)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          sha256sum game/tests/qualification/ph01PublicPhysicsConsumer.ts > "$RUNNER_TEMP/ph04-scratch-export.sha"
+          git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
       - name: Retained DC11 gates and exact historical report comparison
         shell: bash
         run: |
@@ -373,7 +400,8 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || fail=1
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha" || fail=1
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" - || fail=1
-          test "$(git rev-parse HEAD)" = "78bd96c65092b669e9c544f176a49b918bc68a72" || fail=1
+          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd" || fail=1
           git diff --check || fail=1
-          echo "PH04_RETAINED_SCOPE_EXIT $fail"
+          sha256sum -c "$RUNNER_TEMP/ph04-scratch-export.sha" || fail=1
+          echo "PH04_RETAINED_SCOPE_EXIT $fail SCRATCH_EXPORT_AMENDMENT_NOT_APPROVED"
           exit "$fail"
