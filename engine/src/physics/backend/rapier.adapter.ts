@@ -2808,6 +2808,11 @@ function createPassiveWorld(
       // The exact native declaration/class identity must be qualified on the
       // locked SDK. Reject mismatches instead of blindly using a raw handle.
       if (
+        !(joint instanceof RAPIER.RevoluteImpulseJoint) &&
+        !(joint instanceof RAPIER.PrismaticImpulseJoint)
+      )
+        throw Error('Native passive joint class mismatch');
+      if (
         descriptor.kind === 'revolute'
           ? !(joint instanceof RAPIER.RevoluteImpulseJoint)
           : !(joint instanceof RAPIER.PrismaticImpulseJoint)
