@@ -1823,7 +1823,13 @@ function createPassiveRegistry(passiveWorld, config) {
         return false;
     }
     function readBody(entry) {
-        return passiveReadBody(entry.native, entry.descriptor.kind);
+        const observed = passiveReadBody(entry.native, entry.descriptor.kind);
+        if (entry.descriptor.kind === 'fixed' &&
+            (simulationNorm(passiveSubtract(observed.pose.position, entry.descriptor.pose.position)) >
+                1e-6 ||
+                passiveQuaternionChord(observed.pose.rotation, entry.descriptor.pose.rotation) > 0.00049))
+            throw Error('Native passive fixed pose mismatch');
+        return observed;
     }
     function readJoint(entry) {
         const a = bodyEntry(entry.descriptor.bodyA);
@@ -1878,7 +1884,8 @@ function createPassiveRegistry(passiveWorld, config) {
                 entry.native.handle !== entry.handle ||
                 !entry.native.isValid() ||
                 entry.native.parent()?.handle !== owner.handle ||
-                entry.native.isSensor())
+                entry.native.isSensor() ||
+                entry.native.friction() !== 0)
                 throw Error('Native passive collider association mismatch');
         }
         const pairs = new Map();
@@ -2092,6 +2099,10 @@ function createPassiveWorld(passiveWorld, config) {
             // locked SDK. Reject mismatches instead of blindly using a raw handle.
             if (!(joint instanceof RAPIER.RevoluteImpulseJoint) &&
                 !(joint instanceof RAPIER.PrismaticImpulseJoint))
+                throw Error('Native passive joint class mismatch');
+            if (descriptor.kind === 'revolute'
+                ? !(joint instanceof RAPIER.RevoluteImpulseJoint)
+                : !(joint instanceof RAPIER.PrismaticImpulseJoint))
                 throw Error('Native passive joint class mismatch');
             joint.setLocalFrame1(localA.position, localA.rotation);
             joint.setLocalFrame2(localB.position, localB.rotation);
