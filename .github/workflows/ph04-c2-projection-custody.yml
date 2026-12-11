@@ -1,4 +1,4 @@
-name: PH04 C2 compiler projection custody (temporary)
+name: PH04 C2 compiled draft clean checkout qualification (temporary)
 'on':
   push:
     branches:
@@ -13,11 +13,11 @@ concurrency:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: ec8ac30b3585cad81be7a9f8f9088039afa5afcd
+          ref: b503fc7bb838afa5de009c2a17994b347d830070
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd"
+          test "$(git rev-parse HEAD)" = "b503fc7bb838afa5de009c2a17994b347d830070"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -68,58 +68,123 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 33c4e351bb9db5a3d139b6ead1945734dd838c25
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = d1f383b9bca8851cac8d3c5af8fd66da43623f11
+          test "$(git rev-parse HEAD:game/tests/qualification/ph01PublicPhysicsConsumer.ts)" = 6d4299bff81edc0aabacba926f3815b040f54b94
+          printf '%s\n' 'e4c77b664e70ea766c82eda35f701b7b0fa3079346e9950ed81e3c3166ca87d8  engine/src/physics/backend/rapier.generated.js' 'b257f486ca0f0d8f7ec1296c22f2c1b16f88c20ff5b399d763dac60ae3abe120  engine/src/physics/backend/rapier.generated.d.ts' > "$RUNNER_TEMP/ph04-projections.sha"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
+          node tests/architecture/private-rapier.mjs --check
           node tests/architecture/private-rapier.mjs --emit
           node tests/architecture/private-rapier.mjs --check
-          expected=$(printf '%s\n' engine/src/physics/backend/rapier.generated.d.ts engine/src/physics/backend/rapier.generated.js)
-          test "$(git diff --name-only --no-renames | LC_ALL=C sort)" = "$expected"
-          test -z "$(git diff --cached --name-only)"
-          test -z "$(git ls-files --others --exclude-standard)"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
-          git diff --check
-          sha256sum engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts > "$RUNNER_TEMP/ph04-projections.sha"
-          cat "$RUNNER_TEMP/ph04-projections.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
           git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
           echo PH04_EMISSION_AND_BYTE_CHECK_PASS
-      - name: Verify reproducible emission and export exact compiler bytes
+      - name: Engine and Game typecheck
         shell: bash
         run: |
           set -euo pipefail
-          node tests/architecture/private-rapier.mjs --emit
-          node tests/architecture/private-rapier.mjs --check
-          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
+          npm run typecheck:engine
+          npm run typecheck:game
+          echo PH04_TYPECHECK_PASS
+      - name: Install pinned Chromium and native public qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+          echo PH04_HOST_SANDBOX_DIAGNOSTICS
+          id
+          for p in /proc/sys/kernel/apparmor_restrict_unprivileged_userns /proc/sys/kernel/unprivileged_userns_clone /proc/sys/user/max_user_namespaces; do
+            if test -r "$p"; then printf '%s=' "$p"; cat "$p"; fi
+          done
+          if unshare --user --map-root-user true; then echo PH04_USERNS_AVAILABLE; else echo PH04_USERNS_UNAVAILABLE; fi
+          # Permit user namespaces only for the pinned, root-owned browser on this ephemeral runner.
+          # Do not change global AppArmor sysctls or disable Chromium's sandbox.
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          browser_root="$(sudo mktemp -d /opt/rivet-ph04-browser.XXXXXXXX)"
+          profile_loaded=0
+          cleanup_browser_profile() {
+            local rc=$?
+            trap - EXIT
+            if test "$profile_loaded" = 1; then
+              sudo apparmor_parser -R "$browser_root/ph04.apparmor" || rc=1
+            fi
+            sudo rm -rf -- "$browser_root" || rc=1
+            exit "$rc"
+          }
+          trap cleanup_browser_profile EXIT
+          sudo chmod 755 "$browser_root"
+          sudo cp -a "$HOME/.cache/ms-playwright/chromium_headless_shell-1255" "$browser_root/"
+          sudo chown -R root:root "$browser_root"
+          sudo chmod -R go-w "$browser_root"
+          binary="$browser_root/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"
+          test "$(realpath "$binary")" = "$binary"
+          test "$(stat -c '%u' "$binary")" = 0
+          test -x "$binary"
+          sha256sum "$binary"
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile rivet-ph04-browser %s flags=(unconfined) {\n  userns,\n}\n' "$binary" | sudo tee "$browser_root/ph04.apparmor" >/dev/null
+          sudo apparmor_parser -a "$browser_root/ph04.apparmor"
+          profile_loaded=1
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          if unshare --user --map-root-user true; then echo 'Unexpected unrestricted userns'; exit 1; fi
+          export PLAYWRIGHT_BROWSERS_PATH="$browser_root"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import {createHash} from 'node:crypto';
-          import {readFileSync} from 'node:fs';
-          import {execFileSync} from 'node:child_process';
-          const expected={
-            'engine/src/physics/backend/rapier.generated.js':{old:'306399c17c8888a6f0a3868daa04032a023195da',sha256:'e4c77b664e70ea766c82eda35f701b7b0fa3079346e9950ed81e3c3166ca87d8'},
-            'engine/src/physics/backend/rapier.generated.d.ts':{old:'5271e6df2083760bece4304fdab25231cca3a1cf',sha256:'b257f486ca0f0d8f7ec1296c22f2c1b16f88c20ff5b399d763dac60ae3abe120'}
-          };
-          const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-          const records=[];
-          for(const [path,e] of Object.entries(expected)){
-            const prior=execFileSync('git',['rev-parse','HEAD:'+path],{encoding:'utf8'}).trim();
-            assert.equal(prior,e.old);
-            const bytes=readFileSync(path);
-            assert.equal(sha(bytes),e.sha256);
-            assert.deepEqual(Buffer.from(bytes.toString('utf8'),'utf8'),bytes);
-            const blob=execFileSync('git',['hash-object',path],{encoding:'utf8'}).trim();
-            const computed=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
-            assert.equal(blob,computed);
-            const chunks=bytes.toString('base64').match(/.{1,6000}/g);
-            assert.deepEqual(Buffer.from(chunks.join(''),'base64'),bytes);
-            const record={path,oldBlob:prior,blob,sha256:e.sha256,bytes:bytes.length,chunks:chunks.length};
-            records.push(record);
-            console.log('PH04_PROJECTION_RECORD '+JSON.stringify(record));
-            for(let i=0;i<chunks.length;i++)console.log('PH04_PROJECTION_CHUNK '+JSON.stringify({path,index:i,total:chunks.length,data:chunks[i]}));
-          }
-          console.log('PH04_PROJECTION_CUSTODY '+JSON.stringify({status:'PASS',candidate:'ec8ac30b3585cad81be7a9f8f9088039afa5afcd',records,scope:'COMPILER_BYTES_ONLY_NOT_APPROVAL'}));
+          import { chromium } from '@playwright/test';
+          const browser = await chromium.launch({headless:true,chromiumSandbox:true});
+          try {
+            assert.equal(browser.version(),'159.0.8154.6');
+            const page=await browser.newPage();
+            await page.setContent('<title>PH04 sandbox preflight</title>');
+            assert.equal(await page.title(),'PH04 sandbox preflight');
+            console.log('PH04_BROWSER_PREFLIGHT_PASS '+browser.version());
+          } finally { await browser.close(); }
           JS
-          git diff --check
+          runner_exit=0
+          timeout 600s node engine/tests/qualification/ph04PublicPassiveJoints.mjs 2>&1 | tee "$RUNNER_TEMP/ph04-public.log" || runner_exit=$?
+          echo "PH04_CANONICAL_RUNNER_EXIT $runner_exit"
+          node --input-type=module - "$RUNNER_TEMP/ph04-public.log" <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const lines = readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.startsWith('PH04_PUBLIC_NODE '));
+          assert.equal(lines.length,1);
+          const n=JSON.parse(lines[0].slice('PH04_PUBLIC_NODE '.length));
+          assert.equal(n.error,null);
+          assert.deepEqual(n.cleanupErrors,[]);
+          assert.equal(n.ownedRemaining,0);
+          for(const [k,v] of Object.entries({worlds:24,steps:1680,admissionWorlds:3,admissionSteps:3,controlWorlds:48,controlSteps:10080,denials:54}))assert.equal(n[k],v,k);
+          assert.equal(n.observations.length,24);
+          assert.equal(n.controlObservations.length,48);
+          assert.deepEqual(n.mutationDenials,[]);
+          assert.equal(new Set(n.checks).size,n.checks.length);
+          for(const k of ['matrix denominator','admission denominator','control denominator'])assert.ok(n.checks.includes(k),k);
+          console.log('PH04_NODE_MATRIX_ONLY_PASS '+JSON.stringify({checks:n.checks.length,worlds:75,steps:11763}));
+          JS
+          test "$runner_exit" = 0
+          node --input-type=module - "$RUNNER_TEMP/ph04-public.log" <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const lines = readFileSync(process.argv[2],'utf8').split('\n').filter(l=>l.startsWith('PH04_PUBLIC_DISPOSITION '));
+          assert.equal(lines.length,1);
+          assert.equal(JSON.parse(lines[0].slice('PH04_PUBLIC_DISPOSITION '.length)).status,'PASS');
+          JS
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
-          git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status-final"
-          cmp "$RUNNER_TEMP/ph04-status" "$RUNNER_TEMP/ph04-status-final"
-          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd"
-          echo PH04_PROJECTION_CUSTODY_EXIT_0
+          git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
+          test "$(git rev-parse HEAD)" = "b503fc7bb838afa5de009c2a17994b347d830070"
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
+      - name: Final clean checkout and foundation preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run format:check
+          npm run check
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
+          test "$(git rev-parse HEAD)" = "b503fc7bb838afa5de009c2a17994b347d830070"
+          echo PH04_COMPILED_DRAFT_CLEAN_SCOPE_PASS_NOT_APPROVAL
