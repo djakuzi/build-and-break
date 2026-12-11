@@ -1,0 +1,268 @@
+name: PH04 C2 compiler-produced integrity comparison (temporary)
+'on':
+  push:
+    branches:
+      - stage11/ph04-c2-compiled-integrity-v1
+    paths:
+      - .github/workflows/ph04-c2-compiled-integrity.yml
+permissions:
+  contents: read
+concurrency:
+  group: ph04-c2-compiled-integrity
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 796e6410dad077022369f31818400260028c3c2e
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact candidate and npm regeneration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "796e6410dad077022369f31818400260028c3c2e"
+          test -z "$(git status --porcelain=v1)"
+          test "$(node --version)" = "v24.23.0"
+          test "$(npm --version)" = "11.21.3"
+          test "$(git rev-parse HEAD:package.json)" = ec0a26e013e3a9531956dd290495f998c77368e5
+          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
+          test "$(git rev-parse HEAD:engine/tsconfig.rapier.json)" = f698bfd8ad9c783d1d475ecc2ae81bd8af9dd93a
+          test "$(git rev-parse HEAD:.npmrc)" = 15d7d9e5cd4ff555b66255782d4e1f7e4623fd2c
+          test "$(git rev-parse HEAD:tests/foundation/artifact-license-baseline.json)" = 033be8f290b13fdaf0b3eaaae98866da3407a427
+          grep -qx 'ID=ubuntu' /etc/os-release
+          grep -Eq '^VERSION_ID="?24\.04"?$' /etc/os-release
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/ph01-root-cache"
+          sha256sum package.json package-lock.json .npmrc tests/foundation/artifact-license-baseline.json engine/tsconfig.rapier.json > "$RUNNER_TEMP/ph01-before.sha"
+          scratch="$(mktemp -d)"
+          cp package.json package-lock.json .npmrc "$scratch/"
+          (cd "$scratch" && npm install --package-lock-only --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000)
+          cmp package-lock.json "$scratch/package-lock.json"
+          rm -rf "$scratch"
+          echo 'F10_LOCK_REGENERATION_PASS'
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFileSync} from 'node:fs';
+          const p='node_modules/@dimforge/rapier3d-compat/';
+          const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+          const pkg=JSON.parse(readFileSync(p+'package.json','utf8'));
+          assert.equal(pkg.version,'0.21.0');
+          assert.equal(pkg.license,'Apache-2.0');
+          const expected={'LICENSE':'4c05555705e3efde601fb1252ae48f1d63992af8a8fb8947745b7fa834e8f519','dist/rapier.mjs':'02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0','dist/rapier_wasm3d_bg.wasm':'17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b'};
+          for(const [f,h] of Object.entries(expected))assert.equal(sha(p+f),h);
+          console.log('F10_INSTALLED '+JSON.stringify({version:pkg.version,license:pkg.license,hashes:expected,lock:sha('package-lock.json')}));
+          JS
+          node -e 'require("node:assert/strict").equal(require("typescript").version,"6.0.3")'
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
+          test -z "$(git status --porcelain=v1)"
+      - name: PH04 compiler emission and byte verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.adapter.ts)" = ecb82a6bb1f7734a8531ae00847e3bc421693a2f
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 33c4e351bb9db5a3d139b6ead1945734dd838c25
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = d1f383b9bca8851cac8d3c5af8fd66da43623f11
+          node tests/architecture/private-rapier.mjs --emit
+          node tests/architecture/private-rapier.mjs --check
+          test "$(git diff --name-only --no-renames)" = engine/src/physics/backend/rapier.generated.js
+          test -z "$(git diff --cached --name-only)"
+          test -z "$(git ls-files --others --exclude-standard)"
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
+          git diff --check
+          sha256sum engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts > "$RUNNER_TEMP/ph04-projections.sha"
+          cat "$RUNNER_TEMP/ph04-projections.sha"
+          git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
+          npm run format:check
+          echo PH04_EMISSION_AND_BYTE_CHECK_PASS
+      - name: Compare exact original and compiler-emitted hardened projections
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/ph04-integrity.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          ln -s "$(realpath node_modules)" "$scratch/node_modules"
+          export PH04_PROBE_SCRATCH="$scratch"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import {createHash} from 'node:crypto';
+          const path='engine/src/physics/backend/rapier.generated.js';
+          const {execFileSync}=await import('node:child_process');
+          const original=execFileSync('git',['show','HEAD:'+path],{encoding:'utf8'});
+          const hardened=readFileSync(path,'utf8');
+          const hash=s=>createHash('sha256').update(s).digest('hex');
+          assert.equal(hash(original),'e4c77b664e70ea766c82eda35f701b7b0fa3079346e9950ed81e3c3166ca87d8');
+          assert.notEqual(hash(original),hash(hardened));
+          const boundary='function createPassiveRegistry(';
+          assert.equal(original.split(boundary).length,2);
+          assert.equal(hardened.split(boundary).length,2);
+          assert.equal(original.split(boundary)[0],hardened.split(boundary)[0]);
+          assert.equal(readFileSync('engine/src/physics/backend/rapier.generated.d.ts','utf8'),execFileSync('git',['show','HEAD:engine/src/physics/backend/rapier.generated.d.ts'],{encoding:'utf8'}));
+          const hooks=[
+            ['const body = passiveWorld.createRigidBody(nativeDescriptor.setTranslation(p.x, p.y, p.z).setRotation(descriptor.pose.rotation));','probeBodies.push(body);'],
+            ['body.recomputeMassPropertiesFromColliders();','probeColliders.push(collider);'],
+            ['const joint = passiveWorld.createImpulseJoint(data, a.native, b.native, true);','probeJoints.push(joint); if(probeSwapClass){Object.setPrototypeOf(joint,RAPIER.PrismaticImpulseJoint.prototype);probeSwapClass=false;}']
+          ];
+          for(const [variant,raw] of Object.entries({original,hardened})){
+            const start=raw.indexOf('function createPassiveWorld(');
+            assert.ok(start>0);
+            let suffix=raw.slice(start);
+            for(const [anchor,hook] of hooks){
+              assert.equal(suffix.split(anchor).length,2,anchor);
+              suffix=suffix.replace(anchor,anchor+'\n'+hook);
+            }
+            const prefix='\nexport const probeBodies=[],probeColliders=[],probeJoints=[];let probeSwapClass=false;export function armSwapClass(){probeSwapClass=true;}\n';
+            let recovered=suffix;
+            for(const [anchor,hook] of [...hooks].reverse()){
+              assert.equal(recovered.split(anchor+'\n'+hook).length,2);
+              recovered=recovered.replace(anchor+'\n'+hook,anchor);
+            }
+            assert.equal(raw.slice(0,start)+recovered,raw);
+            const source=raw.slice(0,start)+prefix+suffix;
+            writeFileSync(join(process.env.PH04_PROBE_SCRATCH,variant+'.mjs'),source);
+            console.log('PH04_COMPILED_INTEGRITY_PROJECTION '+JSON.stringify({variant,sourceSha256:hash(raw),instrumentedSha256:hash(source),scope:'COMPILER_OUTPUT_PLUS_REVERSIBLE_TEST_HOOKS_ONLY'}));
+          }
+          JS
+          node --check "$scratch/original.mjs"
+          node --check "$scratch/hardened.mjs"
+          cat > "$scratch/runner.mjs" <<'JS'
+          import assert from 'node:assert/strict';
+          import RAPIER from '@dimforge/rapier3d-compat';
+          const variant=process.argv[2];
+          assert.ok(['original','hardened'].includes(variant));
+          const mod=await import('./'+variant+'.mjs');
+          await mod.prepareRuntime();
+          assert.equal(mod.getRuntimeStatus(),'ready');
+          const v=(x=0,y=0,z=0)=>({x,y,z});
+          const pose=(x=0)=>({position:v(x),rotation:{x:0,y:0,z:0,w:1}});
+          const body=(kind,x=0)=>({kind,pose:pose(x),linearVelocityMetersPerSecond:v(),angularVelocityRadiansPerSecond:v()});
+          const reports=[];
+          const expectedFaults=new Set(['CONTROL_COLLIDER_SENSOR',...(variant==='hardened'?['F14_FIXED_TRANSLATION','F15_COLLIDER_FRICTION','F16_JOINT_WRAPPER_CLASS']:[])]);
+          const survivor=mod.createOwnedPassiveJointWorld({substeps:1});
+          const survivorRef=survivor.createBody(body('dynamic')).body;
+          const survivorBefore=survivor.readBodyState(survivorRef);
+          function probe(id,fn){
+            const w=mod.createOwnedPassiveJointWorld({substeps:1});
+            const base={b:mod.probeBodies.length,c:mod.probeColliders.length,j:mod.probeJoints.length};
+            let observation;
+            try {
+              observation=fn(w,base);
+              const status=w.status();
+              const expectedFault=expectedFaults.has(id);
+              assert.equal(status,expectedFault?'faulted':'ready',id);
+              assert.equal(observation.outcome,expectedFault?'THREW':'RETURNED',id);
+              if(expectedFault){assert.equal(observation.message,'Passive world integrity fault');for(const op of [()=>w.config(),()=>w.counts(),()=>w.step(),()=>w.createBody(body('fixed'))])assert.throws(op,/Passive world not ready/);}
+              reports.push({id,status,observation});
+            }finally{
+              w.dispose();
+              assert.equal(w.status(),'disposed');
+              w.dispose();
+            }
+            assert.equal(survivor.status(),'ready');
+            assert.deepEqual(survivor.readBodyState(survivorRef),survivorBefore);
+          }
+          function observe(fn){try{return {outcome:'RETURNED',value:fn()};}catch(e){return {outcome:'THREW',message:e.message};}}
+          try {
+            probe('CONTROL_FIXED_UNCHANGED',(w,i)=>{
+              const ref=w.createBody(body('fixed')).body;
+              const old=w.readBodyState(ref);
+              assert.deepEqual(w.readBodyState(ref),old);
+              return {outcome:'RETURNED',pose:old.pose};
+            });
+            probe('F14_FIXED_TRANSLATION',(w,i)=>{
+              const ref=w.createBody(body('fixed')).body;
+              const native=mod.probeBodies[i.b];
+              assert.equal(native.isFixed(),true);
+              native.setTranslation(v(.125),true);
+              assert.equal(native.translation().x,.125);
+              return observe(()=>w.readBodyState(ref));
+            });
+            probe('CONTROL_COLLIDER_SENSOR',(w,i)=>{
+              w.createBody(body('dynamic'));
+              const c=mod.probeColliders[i.c];
+              c.setSensor(true);
+              assert.equal(c.isSensor(),true);
+              const result=observe(()=>w.counts());
+              assert.equal(result.outcome,'THREW');
+              assert.equal(result.message,'Passive world integrity fault');
+              assert.equal(w.status(),'faulted');
+              return result;
+            });
+            probe('F15_COLLIDER_FRICTION',(w,i)=>{
+              w.createBody(body('dynamic'));
+              const c=mod.probeColliders[i.c];
+              assert.equal(c.friction(),0);
+              c.setFriction(.75);
+              assert.equal(c.friction(),.75);
+              return {nativeFriction:c.friction(),...observe(()=>w.counts())};
+            });
+            function joint(w,swap,i){
+              const a=w.createBody(body('fixed',0)).body;
+              const b=w.createBody(body('dynamic',2)).body;
+              if(swap)mod.armSwapClass();
+              const result=observe(()=>{
+                const ref=w.createJoint({kind:'revolute',bodyA:a,bodyB:b,bodyFromJointA:pose(1),bodyFromJointB:pose(-1),contactsEnabled:false,limits:{minRadians:-.2,maxRadians:.3}});
+                return w.readJointState(ref).descriptor.kind;
+              });
+              const j=mod.probeJoints[i.j];
+              assert.ok(j);
+              const nativeType=j.type(),isRevolute=j instanceof RAPIER.RevoluteImpulseJoint,isPrismatic=j instanceof RAPIER.PrismaticImpulseJoint;
+              assert.equal(nativeType,RAPIER.JointType.Revolute);
+              assert.equal(isRevolute,!swap);assert.equal(isPrismatic,swap);
+              if(swap)Object.setPrototypeOf(j,RAPIER.RevoluteImpulseJoint.prototype);
+              return {nativeType,isRevolute,isPrismatic,...result};
+            }
+            probe('CONTROL_JOINT_CLASS',(w,i)=>{
+              const result=joint(w,false,i);
+              assert.equal(result.outcome,'RETURNED');
+              return result;
+            });
+            probe('F16_JOINT_WRAPPER_CLASS',(w,i)=>joint(w,true,i));
+            probe('CONTROL_PRISMATIC_CLASS',(w,i)=>{
+              const a=w.createBody(body('fixed',0)).body;
+              const b=w.createBody(body('dynamic',2)).body;
+              const ref=w.createJoint({kind:'prismatic',bodyA:a,bodyB:b,bodyFromJointA:pose(1),bodyFromJointB:pose(-1),contactsEnabled:false,limits:{minMeters:-.2,maxMeters:.3}});
+              const j=mod.probeJoints[i.j];
+              assert.equal(j.type(),RAPIER.JointType.Prismatic);
+              assert.ok(j instanceof RAPIER.PrismaticImpulseJoint);
+              assert.equal(w.step().stepIndex,1);
+              return {outcome:'RETURNED',value:w.readJointState(ref).descriptor.kind};
+            });
+            probe('CONTROL_FIXED_SIGN_EQUIVALENCE',(w,i)=>{
+              const ref=w.createBody(body('fixed')).body;
+              const native=mod.probeBodies[i.b];
+              native.setRotation({x:0,y:0,z:0,w:-1},true);
+              const observed=w.readBodyState(ref);
+              assert.equal(Math.abs(observed.pose.rotation.w),1);
+              return {outcome:'RETURNED',value:observed.pose};
+            });
+            probe('CONTROL_FIXED_WITHIN_TOLERANCE',(w,i)=>{
+              const ref=w.createBody(body('fixed')).body;
+              mod.probeBodies[i.b].setTranslation(v(5e-7),true);
+              const observed=w.readBodyState(ref);
+              assert.ok(observed.pose.position.x>0&&observed.pose.position.x<=1e-6);
+              return {outcome:'RETURNED',value:observed.pose};
+            });
+            assert.equal(reports.length,9);
+            for(const r of reports)console.log('PH04_HARDENING_PROBE '+JSON.stringify({variant,...r}));
+            console.log('PH04_HARDENING_DISPOSITION '+JSON.stringify({variant,scope:'COMPILER_EMITTED_JS_WITH_REVERSIBLE_TEST_HOOKS',observations:9,detected:reports.filter(r=>r.id.startsWith('F')&&r.status==='faulted').length,controls:6,approval:'NONE',qualification:'UNCHANGED',survivor:'PASS'}));
+          }finally{survivor.dispose();assert.equal(survivor.status(),'disposed');}
+          JS
+          timeout 120s node "$scratch/runner.mjs" original
+          timeout 120s node "$scratch/runner.mjs" hardened
+          sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
+          git diff --check
+          git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
+          test "$(git rev-parse HEAD)" = 796e6410dad077022369f31818400260028c3c2e
+          echo PH04_COMPILED_INTEGRITY_COMPARISON_CLEAN_EXIT_0
