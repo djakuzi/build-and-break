@@ -19,13 +19,11 @@ jobs:
           export HOME="$scratch/home" XDG_CACHE_HOME="$scratch/cache" XDG_DATA_HOME="$scratch/data"
           mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
           unset NODE_OPTIONS NODE_PATH
-          pinned=/opt/hostedtoolcache/node/24.23.0/x64/bin
-          if [ -x "$pinned/node" ] && [ -x "$pinned/npm" ]; then export PATH="$pinned:$PATH"; fi
           node_version=$(node --version)
           npm_version=$(npm --version)
           npm_root=$(dirname "$(dirname "$(readlink -f "$(command -v npm)")")")
           echo "PH04_SIGSTORE_ENV node=$node_version npm=$npm_version npm_root=$npm_root image=$ImageVersion"
-          if [ "$node_version" != v24.23.0 ] || [ "$npm_version" != 11.21.3 ]; then
+          if [ "$node_version" != v22.23.5 ] || [ "$npm_version" != 10.9.9 ]; then
             echo "PH04_SIGSTORE_BLOCKED EXACT_PREINSTALLED_TOOLCHAIN_UNAVAILABLE"
             exit 1
           fi
@@ -38,7 +36,23 @@ jobs:
           const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
           const sigpath=path.join(root,'node_modules','sigstore');
           const manifest=JSON.parse(fs.readFileSync(path.join(sigpath,'package.json'),'utf8'));
-          assert.equal(manifest.version,'4.1.1');
+          assert.equal(manifest.version,'3.1.0');
+          const sourcePins={
+            'sigstore/package.json':'dab40a8ea8fbc6d843a6ed64d80553b4334279ec',
+            'sigstore/dist/sigstore.js':'cb4c66b38111b30589745e1a213aa8d57a78773e',
+            'sigstore/dist/config.js':'e8b2392f97f2362a61ada39405e322f3881ae93d',
+            '@sigstore/verify/dist/verifier.js':'829727cd1d40a988da00a660e06a00bb944294b2',
+            '@sigstore/verify/package.json':'62b84db7f91f4f1e84dfb295f09da578dc82b4b3',
+            '@sigstore/bundle/package.json':'61b062ae2b21282e85e8e9f4bacde8ef85add414',
+            '@sigstore/tuf/dist/index.js':'2af5de93ec5d2f7d4b58db686ce8e32054b41f4f',
+            '@sigstore/tuf/dist/client.js':'328f49e40dbbd7cb870d409418da1572385fec77',
+            '@sigstore/tuf/seeds.json':'04fe4e6ebfcdbec6838f442816ac3d58936b6aa1'};
+          for(const [name,sha] of Object.entries(sourcePins)){
+            const b=fs.readFileSync(path.join(root,'node_modules',name));
+            const actual=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+            assert.equal(actual,sha,'source blob '+name);
+          }
+          console.log('PH04_SIGSTORE_SOURCE_PINS',JSON.stringify({matched:Object.keys(sourcePins).length,npm:'10.9.9',scope:'STATIC_VERIFIER_ONLY'}));
           const sigstore=require(sigpath);
           const data=fs.readFileSync(path.join(scratch,'attestation.json'));
           assert.equal(hash(data),'957fb1bb3da2f160b8e2614037f3c13498f7328603f885f8cf85835e8117f2fa');
