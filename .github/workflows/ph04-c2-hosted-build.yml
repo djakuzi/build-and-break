@@ -1,4 +1,4 @@
-name: PH04 C2 hardened draft retained regression (temporary)
+name: PH04 C2 approved candidate clean retained regression (temporary)
 'on':
   push:
     branches:
@@ -17,17 +17,64 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 19fc2d55468eaa558f869498b52560e20d90948e
+          ref: 77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
+      - name: Exact tracked tree and index custody
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ph04-tree-custody.py" <<'PY'
+          import hashlib
+          import os
+          import stat
+          import subprocess
+
+          def git(*args):
+              return subprocess.check_output(["git", *args])
+
+          assert git("rev-parse", "HEAD").strip().decode() == "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d"
+          tree = {}
+          for row in git("ls-tree", "-r", "-z", "HEAD").split(b"\0"):
+              if not row:
+                  continue
+              meta, path = row.split(b"\t", 1)
+              mode, kind, oid = meta.split(b" ")
+              assert kind == b"blob" and mode in (b"100644", b"100755"), (path, meta)
+              assert path not in tree
+              tree[path] = (mode, oid)
+          index = {}
+          for row in git("ls-files", "--stage", "-z").split(b"\0"):
+              if not row:
+                  continue
+              meta, path = row.split(b"\t", 1)
+              mode, oid, stage = meta.split(b" ")
+              assert stage == b"0" and path not in index, (path, meta)
+              index[path] = (mode, oid)
+          assert index == tree, "index/tree mismatch"
+          flags = git("ls-files", "-v", "-z").split(b"\0")
+          assert all(row.startswith(b"H ") for row in flags if row), "unexpected index flag"
+          assert {row[2:] for row in flags if row} == set(tree), "flag inventory mismatch"
+          for path, (mode, oid) in tree.items():
+              info = os.lstat(path)
+              assert stat.S_ISREG(info.st_mode), ("not a regular file", path)
+              assert bool(info.st_mode & 0o111) == (mode == b"100755"), ("mode mismatch", path)
+              with open(path, "rb") as handle:
+                  data = handle.read()
+              actual = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest().encode()
+              assert actual == oid, ("blob mismatch", path)
+          assert not git("status", "--porcelain=v1", "--untracked-files=all"), "dirty checkout"
+          print("PH04_TRACKED_TREE_CUSTODY_PASS", len(tree))
+          PY
+          python3 "$RUNNER_TEMP/ph04-tree-custody.py"
       - name: Exact candidate and npm regeneration
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "19fc2d55468eaa558f869498b52560e20d90948e"
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -70,7 +117,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 4382eb09c2d067aaa22a1b75331a6299742b0304
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = d1f383b9bca8851cac8d3c5af8fd66da43623f11
-          test "$(git rev-parse HEAD:game/tests/qualification/ph01PublicPhysicsConsumer.ts)" = 6d4299bff81edc0aabacba926f3815b040f54b94
+          test "$(git rev-parse HEAD:game/tests/qualification/ph01PublicPhysicsConsumer.ts)" = e3d336588dce185b23cb52fbd2509fbba904cff6
           printf '%s\n' 'cca04317afb4e7c6c248d6d887907852d85d7c3fff22cb9f5e415fc13e13f76f  engine/src/physics/backend/rapier.generated.js' 'b257f486ca0f0d8f7ec1296c22f2c1b16f88c20ff5b399d763dac60ae3abe120  engine/src/physics/backend/rapier.generated.d.ts' > "$RUNNER_TEMP/ph04-projections.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           node tests/architecture/private-rapier.mjs --check
@@ -173,36 +220,20 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
-          test "$(git rev-parse HEAD)" = "19fc2d55468eaa558f869498b52560e20d90948e"
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d"
           test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
-          echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
-      - name: Isolated exact PH01 export amendment experiment (not approval)
+          echo PH04_APPROVED_CANDIDATE_PUBLIC_RUN_COMPLETE_NOT_FULL_PH04_QUALIFICATION
+      - name: Verify committed PH01 amendment without mutation
         shell: bash
         run: |
           set -euo pipefail
-          node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import {readFileSync,writeFileSync} from 'node:fs';
-          import {execFileSync} from 'node:child_process';
-          import {createHash} from 'node:crypto';
-          const p='game/tests/qualification/ph01PublicPhysicsConsumer.ts';
-          assert.equal(execFileSync('git',['hash-object',p],{encoding:'utf8'}).trim(),'6d4299bff81edc0aabacba926f3815b040f54b94');
-          const old='createFixedStep,createPhysicsGeometryWorld,createPhysicsSimulationWorld,createPhysicsWorld,getNextTick,getPhysicsRuntimeStatus,preparePhysicsRuntime,restorePhysicsWorld';
-          const next=[...old.split(','),'createPhysicsPassiveJointWorld'].sort().join(',');
-          const source=readFileSync(p,'utf8');
-          assert.equal(source.split(old).length,2);
-          const amended=source.replace(old,next);
-          assert.equal(amended.replace(next,old),source);
-          assert.equal(createHash('sha256').update(amended).digest('hex'),'c2aceece37a3dd8ac65d670c6487d64f55581b3dd600d7a9cffba47e916b8800');
-          writeFileSync(p,amended);
-          console.log('PH04_SCRATCH_EXPORT_AMENDMENT_ACTIVE_NOT_APPROVED');
-          JS
-          expected=game/tests/qualification/ph01PublicPhysicsConsumer.ts
-          test "$(git diff --name-only --no-renames | LC_ALL=C sort)" = "$expected"
-          test -z "$(git diff --cached --name-only)"
-          test -z "$(git ls-files --others --exclude-standard)"
-          sha256sum game/tests/qualification/ph01PublicPhysicsConsumer.ts > "$RUNNER_TEMP/ph04-scratch-export.sha"
-          git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
+          test "$(git rev-parse HEAD:game/tests/qualification/ph01PublicPhysicsConsumer.ts)" = e3d336588dce185b23cb52fbd2509fbba904cff6
+          printf '%s\n' 'c2aceece37a3dd8ac65d670c6487d64f55581b3dd600d7a9cffba47e916b8800  game/tests/qualification/ph01PublicPhysicsConsumer.ts' > "$RUNNER_TEMP/ph04-committed-export.sha"
+          sha256sum -c "$RUNNER_TEMP/ph04-committed-export.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          python3 "$RUNNER_TEMP/ph04-tree-custody.py"
+          echo PH04_COMMITTED_EXPORT_ORACLE_PASS
       - name: Retained DC11 gates and exact historical report comparison
         shell: bash
         run: |
@@ -402,8 +433,10 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || fail=1
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha" || fail=1
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" - || fail=1
-          test "$(git rev-parse HEAD)" = "19fc2d55468eaa558f869498b52560e20d90948e" || fail=1
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d" || fail=1
           git diff --check || fail=1
-          sha256sum -c "$RUNNER_TEMP/ph04-scratch-export.sha" || fail=1
-          echo "PH04_RETAINED_SCOPE_EXIT $fail SCRATCH_EXPORT_AMENDMENT_NOT_APPROVED"
+          sha256sum -c "$RUNNER_TEMP/ph04-committed-export.sha" || fail=1
+          python3 "$RUNNER_TEMP/ph04-tree-custody.py" || fail=1
+          git diff --exit-code || fail=1
+          echo "PH04_RETAINED_SCOPE_EXIT $fail COMMITTED_EXPORT_AMENDMENT_CLEAN_CANDIDATE"
           exit "$fail"
