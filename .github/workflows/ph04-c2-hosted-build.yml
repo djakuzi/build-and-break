@@ -1,4 +1,4 @@
-name: PH04 C2 draft build and public qualification (temporary)
+name: PH04 C2 hardened draft retained regression (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: ec8ac30b3585cad81be7a9f8f9088039afa5afcd
+          ref: 19fc2d55468eaa558f869498b52560e20d90948e
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd"
+          test "$(git rev-parse HEAD)" = "19fc2d55468eaa558f869498b52560e20d90948e"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -68,16 +68,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 4382eb09c2d067aaa22a1b75331a6299742b0304
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = d1f383b9bca8851cac8d3c5af8fd66da43623f11
+          test "$(git rev-parse HEAD:game/tests/qualification/ph01PublicPhysicsConsumer.ts)" = 6d4299bff81edc0aabacba926f3815b040f54b94
+          printf '%s\n' 'cca04317afb4e7c6c248d6d887907852d85d7c3fff22cb9f5e415fc13e13f76f  engine/src/physics/backend/rapier.generated.js' 'b257f486ca0f0d8f7ec1296c22f2c1b16f88c20ff5b399d763dac60ae3abe120  engine/src/physics/backend/rapier.generated.d.ts' > "$RUNNER_TEMP/ph04-projections.sha"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
+          node tests/architecture/private-rapier.mjs --check
           node tests/architecture/private-rapier.mjs --emit
           node tests/architecture/private-rapier.mjs --check
-          expected=$(printf '%s\n' engine/src/physics/backend/rapier.generated.d.ts engine/src/physics/backend/rapier.generated.js)
-          test "$(git diff --name-only --no-renames | LC_ALL=C sort)" = "$expected"
-          test -z "$(git diff --cached --name-only)"
-          test -z "$(git ls-files --others --exclude-standard)"
+          sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
-          git diff --check
-          sha256sum engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts > "$RUNNER_TEMP/ph04-projections.sha"
-          cat "$RUNNER_TEMP/ph04-projections.sha"
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1)"
           git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
           echo PH04_EMISSION_AND_BYTE_CHECK_PASS
       - name: Engine and Game typecheck
@@ -171,7 +173,7 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
-          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd"
+          test "$(git rev-parse HEAD)" = "19fc2d55468eaa558f869498b52560e20d90948e"
           test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
           echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
       - name: Isolated exact PH01 export amendment experiment (not approval)
@@ -195,7 +197,7 @@ jobs:
           writeFileSync(p,amended);
           console.log('PH04_SCRATCH_EXPORT_AMENDMENT_ACTIVE_NOT_APPROVED');
           JS
-          expected=$(printf '%s\n' engine/src/physics/backend/rapier.generated.d.ts engine/src/physics/backend/rapier.generated.js game/tests/qualification/ph01PublicPhysicsConsumer.ts | LC_ALL=C sort)
+          expected=game/tests/qualification/ph01PublicPhysicsConsumer.ts
           test "$(git diff --name-only --no-renames | LC_ALL=C sort)" = "$expected"
           test -z "$(git diff --cached --name-only)"
           test -z "$(git ls-files --others --exclude-standard)"
@@ -400,7 +402,7 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha" || fail=1
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha" || fail=1
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" - || fail=1
-          test "$(git rev-parse HEAD)" = "ec8ac30b3585cad81be7a9f8f9088039afa5afcd" || fail=1
+          test "$(git rev-parse HEAD)" = "19fc2d55468eaa558f869498b52560e20d90948e" || fail=1
           git diff --check || fail=1
           sha256sum -c "$RUNNER_TEMP/ph04-scratch-export.sha" || fail=1
           echo "PH04_RETAINED_SCOPE_EXIT $fail SCRATCH_EXPORT_AMENDMENT_NOT_APPROVED"
