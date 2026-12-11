@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c2ad03a0a21d9afad5f665abee8395c6493993f5
+          ref: 796e6410dad077022369f31818400260028c3c2e
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "c2ad03a0a21d9afad5f665abee8395c6493993f5"
+          test "$(git rev-parse HEAD)" = "796e6410dad077022369f31818400260028c3c2e"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -68,7 +68,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.adapter.ts)" = da6cede879107bf9e20ebadcbea317e0a7330357
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.adapter.ts)" = ecb82a6bb1f7734a8531ae00847e3bc421693a2f
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 33c4e351bb9db5a3d139b6ead1945734dd838c25
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = d1f383b9bca8851cac8d3c5af8fd66da43623f11
           node tests/architecture/private-rapier.mjs --emit
@@ -174,7 +174,7 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
-          test "$(git rev-parse HEAD)" = "c2ad03a0a21d9afad5f665abee8395c6493993f5"
+          test "$(git rev-parse HEAD)" = "796e6410dad077022369f31818400260028c3c2e"
           test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
           echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
       - name: Preserve exact emitted projection for unapproved draft review
