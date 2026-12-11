@@ -311,6 +311,106 @@ jobs:
               require(len(hits)<=250 and all(len(x[2])<1000 for x in hits),'declaration-output-limit')
               emit('PH04_C3_DECLARATION_LINES',{'entry':wrapper,'typesSha256':records['package/dist/types.d.ts']['sha256'],'lines':hits,'classHits':sorted({x[1] for x in hits if x[1] in classes}),'limitation':'Static declaration lines only, no runtime parity, units or ownership inferred.'})
           
+          def static_binary_detail(raw, records, offsets):
+              def read(name):
+                  a,b=offsets[name]; return raw[a:b]
+              js=read('package/dist/jolt-physics.wasm-compat.js')
+              wasm=read('package/dist/jolt-physics.wasm.wasm')
+              def uleb(data, pos, end):
+                  result=0
+                  for shift in range(0,35,7):
+                      require(pos<end,'wasm-leb-truncated')
+                      b=data[pos]; pos+=1
+                      require(shift!=28 or b<=15,'wasm-leb-overflow')
+                      result|=(b&127)<<shift
+                      if b<128: return result,pos
+                  raise ValueError('wasm-leb-overflow')
+              def sections(data):
+                  require(data[:8]==b'\0asm\1\0\0\0','wasm-header')
+                  pos=8; out=[]
+                  while pos<len(data):
+                      require(len(out)<1024,'wasm-section-count')
+                      kind=data[pos]; pos+=1
+                      require(kind<=13,'wasm-section-id')
+                      n,pos=uleb(data,pos,len(data))
+                      end=pos+n
+                      require(end<=len(data),'wasm-section-boundary')
+                      row={'id':kind,'size':n,'sha256':hashlib.sha256(memoryview(data)[pos:end]).hexdigest()}
+                      if kind==0:
+                          k,p=uleb(data,pos,end)
+                          require(k<=256 and p+k<=end,'wasm-custom-name')
+                          name=data[p:p+k].decode('utf-8')
+                          row['name']=name
+                          if name in ('producers','target_features'):
+                              require(end-p-k<=4096,'wasm-custom-metadata-limit')
+                              row['payloadHex']=data[p+k:end].hex()
+                      out.append(row); pos=end
+                  require(pos==len(data),'wasm-trailing')
+                  return out
+              require(sections(b'\0asm\1\0\0\0')==[],'wasm-empty-control')
+              require(sections(b'\0asm\1\0\0\0\0\2\1x')[0]['name']=='x','wasm-custom-control')
+              for bad in (b'bad',b'\0asm\1\0\0\0\1\x80',b'\0asm\1\0\0\0\1\x04x',b'\0asm\1\0\0\0\0\2\2x'):
+                  try: sections(bad)
+                  except ValueError: pass
+                  else: raise ValueError('wasm-invalid-admitted')
+              emit('PH04_C3_WASM_SECTIONS',{'status':'STATIC_FRAMING_ONLY','controls':6,'sections':sections(wasm),'limitation':'Not instruction validation, runtime, provenance or license acceptance.'})
+              def excerpts(data, token, limit=3):
+                  hits=[]
+                  for m in re.finditer(re.escape(token),data):
+                      if len(hits)>=limit: break
+                      hits.append({'offset':m.start(),'context':data[max(0,m.start()-64):m.start()+len(token)+96].decode('utf-8','backslashreplace')})
+                  return hits
+              tokens=[b'AGFzbQ',b'\\0asm',b'\\x00asm',b'\\u0000asm',b'\0asm',b'atob',b'charCodeAt',b'Uint8Array',b'WebAssembly.instantiate',b'SPDX-License-Identifier',b'Copyright',b'wasmBinary',b'base64',b'fromCharCode',b'decode']
+              emit('PH04_C3_GLUE_MARKERS',{'size':len(js),'markers':{t.decode('utf-8','backslashreplace'): {'count':js.count(t),'samples':excerpts(js,t)} for t in tokens},'limitation':'Bounded lexical samples; no JS execution.'})
+              # Exact UTF-8 JS literal bytes only; no interpretation/eval. Recognize restricted
+              # standard string escapes for byte data; reject surrogate, octal and template forms.
+              def decode_literal(data, start):
+                  quote=data[start]
+                  require(quote in (34,39),'literal-quote')
+                  out=bytearray(); i=start+1
+                  simple={ord('0'):0,ord('n'):10,ord('r'):13,ord('t'):9,ord('b'):8,ord('f'):12,ord('v'):11,34:34,39:39,92:92}
+                  while i<len(data):
+                      b=data[i]; i+=1
+                      if b==quote: return bytes(out),i
+                      if b==92:
+                          require(i<len(data),'literal-escape-end')
+                          e=data[i]; i+=1
+                          if e in (ord('x'),ord('u')):
+                              n=2 if e==ord('x') else 4
+                              h=data[i:i+n]
+                              require(len(h)==n and re.fullmatch(rb'[0-9a-fA-F]+',h) is not None,'literal-hex')
+                              b=int(h,16); i+=n
+                          else:
+                              require(e in simple,'literal-escape')
+                              if e==ord('0'): require(i==len(data) or not 48<=data[i]<=57,'literal-octal')
+                              b=simple[e]
+                      else:
+                          require(b not in (0,10,13),'literal-raw-control')
+                          if b>=128:
+                              require(194<=b<=195 and i<len(data) and 128<=data[i]<=191,'literal-nonbyte')
+                              b=((b&31)<<6)|(data[i]&63); i+=1
+                      require(b<=255 and len(out)<MAX_FILE,'literal-byte-bound')
+                      out.append(b)
+                  raise ValueError('literal-unterminated')
+              require(decode_literal(b"'\\0asm\\x01\\u0000\\0\\0'",0)[0]==b'\0asm\1\0\0\0','literal-wasm-control')
+              require(decode_literal(b"'\\xff\xc3\xa9\\\\\\''",0)[0]==bytes([255,233,92,39]),'literal-byte-control')
+              for bad in (b"'\\01'",b"'\\u0100'",b"'\\z'",b"'abc",b"'\n'"):
+                  try: decode_literal(bad,0)
+                  except ValueError: pass
+                  else: raise ValueError('literal-invalid-admitted')
+              candidates=[]
+              for token in (b'\\0asm',b'\\x00asm',b'\\u0000asm',b'\0asm'):
+                  for m in list(re.finditer(re.escape(token),js))[:8]:
+                      at=m.start()
+                      if at<1 or js[at-1] not in (34,39): continue
+                      row={'start':at-1}
+                      try:
+                          payload,end=decode_literal(js,at-1)
+                          row.update({'end':end,'length':len(payload),'sha256':hashlib.sha256(payload).hexdigest(),'sameAsSeparate':payload==wasm,'sections':len(sections(payload))})
+                      except ValueError as e: row['error']=str(e)
+                      candidates.append(row)
+              emit('PH04_C3_LITERAL_PROBE',{'controls':7,'candidates':candidates,'status':'EXACT_BYTE_MATCH' if any(x.get('sameAsSeparate') for x in candidates) else 'UNRESOLVED','limitation':'Restricted byte-string decoder, no JS evaluation; equality does not prove which runtime code selects bytes.'})
+          
           def run():
               emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
               controls()
@@ -331,6 +431,7 @@ jobs:
                   emit('PH04_C3_A03',{'status':'PASS','expandedBytes':len(raw),'memberCount':len(records),'payloadBytes':sum(x['size'] for x in records.values()),'inventory':records})
                   manifest_inventory(raw,records,offsets)
                   static_supplement(raw,records,offsets)
+                  static_binary_detail(raw,records,offsets)
               require(not Path(scratch).exists(),'cleanup')
               emit('PH04_C3_SCOPE_EXIT',{'exit':0,'scratchRemoved':True,'executedPackage':False,'installedPackage':False,'extractedArchiveToDisk':False,'productionChanged':False,'runtimeGates':'NOT_RUN','licenseCompleteness':'REVIEW_REQUIRED'})
           
