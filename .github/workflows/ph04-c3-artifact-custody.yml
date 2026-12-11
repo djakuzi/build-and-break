@@ -1,43 +1,26 @@
-name: PH04 C3 Sigstore verification
+name: PH04 C3 installed verifier source audit
 on:
   push:
     branches:
       - 'stage11/ph04-c3-artifact-custody-v1'
 permissions: {}
 jobs:
-  verify:
+  audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
-      - name: Verify pinned SLSA bundle with existing npm verifier and TUF public-good root
+      - name: Read existing npm verifier files only
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          scratch=$(mktemp -d "$RUNNER_TEMP/ph04-sigstore.XXXXXXXX")
-          trap 'rm -rf -- "$scratch"' EXIT
-          export HOME="$scratch/home" XDG_CACHE_HOME="$scratch/cache" XDG_DATA_HOME="$scratch/data"
-          mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
           unset NODE_OPTIONS NODE_PATH
-          node_version=$(node --version)
-          npm_version=$(npm --version)
           npm_root=$(dirname "$(dirname "$(readlink -f "$(command -v npm)")")")
-          echo "PH04_SIGSTORE_ENV node=$node_version npm=$npm_version npm_root=$npm_root image=$ImageVersion"
-          if [ "$node_version" != v22.23.5 ] || [ "$npm_version" != 10.9.9 ]; then
-            echo "PH04_SIGSTORE_BLOCKED EXACT_PREINSTALLED_TOOLCHAIN_UNAVAILABLE"
-            exit 1
-          fi
-          export NPM_VERIFIER_ROOT="$npm_root" PH04_SCRATCH="$scratch"
-          ulimit -f 8192
-          curl -q --proto '=https' --tlsv1.2 --noproxy '*' --max-redirs 0 --connect-timeout 10 --max-time 60 --max-filesize 4194304 --fail --silent --show-error --output "$scratch/attestation.json" 'https://registry.npmjs.org/-/npm/v1/attestations/jolt-physics@1.1.2'
-          node --input-type=commonjs - <<'JS'
-          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
-          const root=process.env.NPM_VERIFIER_ROOT,scratch=process.env.PH04_SCRATCH;
-          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-          const sigpath=path.join(root,'node_modules','sigstore');
-          const manifest=JSON.parse(fs.readFileSync(path.join(sigpath,'package.json'),'utf8'));
-          assert.equal(manifest.version,'3.1.0');
-          const sourcePins={
+          export NPM_VERIFIER_ROOT="$npm_root"
+          python3 -I - <<'PY'
+          import os, hashlib, json, base64
+          from pathlib import Path
+          root=Path(os.environ['NPM_VERIFIER_ROOT'])/'node_modules'
+          paths={
             'sigstore/package.json':'dab40a8ea8fbc6d843a6ed64d80553b4334279ec',
             'sigstore/dist/sigstore.js':'cb4c66b38111b30589745e1a213aa8d57a78773e',
             'sigstore/dist/config.js':'e8b2392f97f2362a61ada39405e322f3881ae93d',
@@ -46,48 +29,18 @@ jobs:
             '@sigstore/bundle/package.json':'61b062ae2b21282e85e8e9f4bacde8ef85add414',
             '@sigstore/tuf/dist/index.js':'2af5de93ec5d2f7d4b58db686ce8e32054b41f4f',
             '@sigstore/tuf/dist/client.js':'328f49e40dbbd7cb870d409418da1572385fec77',
-            '@sigstore/tuf/seeds.json':'04fe4e6ebfcdbec6838f442816ac3d58936b6aa1'};
-          for(const [name,sha] of Object.entries(sourcePins)){
-            const b=fs.readFileSync(path.join(root,'node_modules',name));
-            const actual=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-            assert.equal(actual,sha,'source blob '+name);
-          }
-          console.log('PH04_SIGSTORE_SOURCE_PINS',JSON.stringify({matched:Object.keys(sourcePins).length,npm:'10.9.9',scope:'STATIC_VERIFIER_ONLY'}));
-          const sigstore=require(sigpath);
-          const data=fs.readFileSync(path.join(scratch,'attestation.json'));
-          assert.equal(hash(data),'957fb1bb3da2f160b8e2614037f3c13498f7328603f885f8cf85835e8117f2fa');
-          const entries=JSON.parse(data).attestations.filter(x=>x.predicateType==='https://slsa.dev/provenance/v1');
-          assert.equal(entries.length,1);
-          const bundle=entries[0].bundle;
-          const payload=Buffer.from(bundle.dsseEnvelope.payload,'base64');
-          assert.equal(hash(payload),'ceb02cd5ef6625679511265466b93e94d94100129b827934ed49a1c08feec9a1');
-          const statement=JSON.parse(payload);
-          assert.deepEqual(statement.subject,[{name:'pkg:npm/jolt-physics@1.1.2',digest:{sha512:'ae4c086326a0bb53bb2a5e0b6de51c7e86032801d770197a2ae2445e318b70f593ad63bcd6c081e4838c9cc922223a60afe1e756a700c9200a9d89555b998a5e'}}]);
-          assert.equal(statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit,'4a180925b90660a19b75ae576bd8abca6673bf71');
-          const identity='https://github.com/jrouwe/JoltPhysics.js/.github/workflows/build-and-deploy.yml@refs/heads/main';
-          const issuer='https://token.actions.githubusercontent.com';
-          const opts={certificateIdentityURI:identity,certificateIssuer:issuer,ctLogThreshold:1,tlogThreshold:1,tufMirrorURL:'https://tuf-repo-cdn.sigstore.dev',tufCachePath:path.join(scratch,'tuf'),timeout:10000,retry:0};
-          const emit=(label,v)=>console.log(label,JSON.stringify(v));
-          (async()=>{
-            const verifier=await sigstore.createVerifier(opts);
-            await verifier.verify(bundle);
-            emit('PH04_SIGSTORE_POSITIVE',{status:'PASS',version:manifest.version,identity,issuer,payloadSha256:hash(payload),subjectSha512:statement.subject[0].digest.sha512,tlogEntries:bundle.verificationMaterial.tlogEntries.map(x=>({index:x.logIndex,integratedTime:x.integratedTime,proof:!!x.inclusionProof})),ctLogThreshold:1,tlogThreshold:1});
-            const rejected=[];
-            const deny=async(label,fn)=>{try{await fn()}catch(e){if(!e.code)throw e;rejected.push({label,code:e.code,message:String(e.message).slice(0,240)});return}throw new Error('admitted-'+label)};
-            const altered=structuredClone(bundle);const p=Buffer.from(payload);p[p.length-1]^=1;altered.dsseEnvelope.payload=p.toString('base64');
-            await deny('altered-payload',()=>verifier.verify(altered));
-            const noLog=structuredClone(bundle);noLog.verificationMaterial.tlogEntries=[];
-            await deny('missing-log',()=>verifier.verify(noLog));
-            const badId=await sigstore.createVerifier({...opts,tufForceCache:true,certificateIdentityURI:identity+'-wrong'});
-            await deny('wrong-identity',()=>badId.verify(bundle));
-            const badIssuer=await sigstore.createVerifier({...opts,tufForceCache:true,certificateIssuer:'https://example.invalid'});
-            await deny('wrong-issuer',()=>badIssuer.verify(bundle));
-            await verifier.verify(bundle);
-            emit('PH04_SIGSTORE_CONTROLS',{status:'PASS',rejected,recovery:true});
-            const files=[];
-            function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())walk(p);else if(entry.isFile()){const b=fs.readFileSync(p);files.push({path:path.relative(scratch,p),sha256:hash(b),bytes:b.length})}}}
-            walk(opts.tufCachePath);
-            emit('PH04_SIGSTORE_TUF_INVENTORY',{files,mirror:opts.tufMirrorURL});
-          })().catch(e=>{emit('PH04_SIGSTORE_STOP',{code:e.code||null,message:String(e.message).slice(0,800)});process.exitCode=1});
-          JS
-          echo 'PH04_SIGSTORE_SCOPE_EXIT 0 NO_PACKAGE_INSTALL_OR_EXECUTION'
+            '@sigstore/tuf/seeds.json':'04fe4e6ebfcdbec6838f442816ac3d58936b6aa1'}
+          def blob(b): return hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
+          for name,expected in paths.items():
+              p=root/name
+              assert p.resolve().is_relative_to(root.resolve()) and p.stat().st_size<=1048576
+              b=p.read_bytes()
+              actual=blob(b)
+              row={'path':name,'expected':expected,'actual':actual,'match':actual==expected,'size':len(b),'sha256':hashlib.sha256(b).hexdigest(),'lfNormalizedBlob':blob(b.replace(b'\r\n',b'\n')),'noFinalNewlineBlob':blob(b.rstrip(b'\r\n')),'oneFinalNewlineBlob':blob(b.rstrip(b'\r\n')+b'\n')}
+              print('PH04_VERIFIER_SOURCE '+json.dumps(row,sort_keys=True),flush=True)
+              if actual!=expected and name.endswith('.js'):
+                  assert len(b)<=32768
+                  for i in range(0,len(b),1024):
+                      print('PH04_VERIFIER_BYTES '+json.dumps({'path':name,'offset':i,'base64':base64.b64encode(b[i:i+1024]).decode()},sort_keys=True),flush=True)
+          print('PH04_VERIFIER_AUDIT_EXIT 0 READ_ONLY_NO_MODULE_LOAD_NO_NETWORK')
+          PY
