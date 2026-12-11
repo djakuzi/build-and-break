@@ -2,6 +2,7 @@ import {
   createOwnedWorld,
   createOwnedGeometryWorld,
   createOwnedSimulationWorld,
+  createOwnedPassiveJointWorld,
   getRuntimeStatus,
   prepareRuntime,
   restoreOwnedWorld,
@@ -10,6 +11,8 @@ import type {
   iPhysicsRestoredWorld,
   iPhysicsGeometryWorld,
   iPhysicsSimulationWorld,
+  iPassiveJointConfig,
+  iPhysicsPassiveJointWorld,
   iSimulationConfig,
   iPhysicsSnapshot,
   iPhysicsWorld,
@@ -50,4 +53,12 @@ export function createPhysicsSimulationWorld(
 ): iPhysicsSimulationWorld {
   if (profile !== 'ph03-simulation-v1') throw Error('Unsupported simulation physics profile');
   return createOwnedSimulationWorld(config);
+}
+
+export function createPhysicsPassiveJointWorld(
+  profile: 'ph04-passive-joint-v1',
+  config: iPassiveJointConfig,
+): iPhysicsPassiveJointWorld {
+  if (profile !== 'ph04-passive-joint-v1') throw Error('Unsupported passive physics profile');
+  return createOwnedPassiveJointWorld(config);
 }

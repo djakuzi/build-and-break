@@ -6,6 +6,7 @@ export {
   createPhysicsWorld,
   createPhysicsGeometryWorld,
   createPhysicsSimulationWorld,
+  createPhysicsPassiveJointWorld,
   restorePhysicsWorld,
 } from './physics/index';
 export type {
@@ -43,4 +44,14 @@ export type {
   iSimulationManifoldObservation,
   iSimulationStepObservation,
   iPhysicsSimulationWorld,
+  iPassiveJointConfig,
+  iPassiveBodyRef,
+  iPassiveColliderRef,
+  iPassiveJointRef,
+  iPassiveBodyDescriptor,
+  iPassiveJointDescriptor,
+  iPassiveBodyState,
+  iPassiveJointState,
+  iPassiveStepObservation,
+  iPhysicsPassiveJointWorld,
 } from './physics/index';

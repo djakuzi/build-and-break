@@ -260,3 +260,82 @@ export interface iPhysicsSimulationWorld {
     dispose(): void;
 }
 export declare function createOwnedSimulationWorld(value: iSimulationConfig): iPhysicsSimulationWorld;
+export interface iPassiveJointConfig {
+    readonly substeps: 1 | 2 | 4;
+}
+export interface iPassiveBodyRef {
+    readonly kind: 'passive-body';
+}
+export interface iPassiveColliderRef {
+    readonly kind: 'passive-collider';
+}
+export interface iPassiveJointRef {
+    readonly kind: 'passive-joint';
+}
+export interface iPassiveBodyDescriptor {
+    readonly kind: 'fixed' | 'dynamic';
+    readonly pose: iGeometryPose;
+    readonly linearVelocityMetersPerSecond: iGeometryVector;
+    readonly angularVelocityRadiansPerSecond: iGeometryVector;
+}
+export type iPassiveJointDescriptor = {
+    readonly bodyA: iPassiveBodyRef;
+    readonly bodyB: iPassiveBodyRef;
+    readonly bodyFromJointA: iGeometryPose;
+    readonly bodyFromJointB: iGeometryPose;
+    readonly contactsEnabled: false;
+} & ({
+    readonly kind: 'revolute';
+    readonly limits: {
+        readonly minRadians: -0.2;
+        readonly maxRadians: 0.3;
+    };
+} | {
+    readonly kind: 'prismatic';
+    readonly limits: {
+        readonly minMeters: -0.2;
+        readonly maxMeters: 0.3;
+    };
+});
+export interface iPassiveBodyState {
+    readonly kind: 'fixed' | 'dynamic';
+    readonly pose: iGeometryPose;
+    readonly linearVelocityMetersPerSecond: iGeometryVector;
+    readonly angularVelocityRadiansPerSecond: iGeometryVector;
+}
+export interface iPassiveJointState {
+    readonly descriptor: iPassiveJointDescriptor;
+    readonly worldFromJointA: iGeometryPose;
+    readonly worldFromJointB: iGeometryPose;
+    readonly relativeRotationAFromB: iGeometryQuaternion;
+    readonly axialSeparationMeters: number;
+    readonly transverseSeparationMeters: number;
+    readonly axisChordError: number;
+    readonly relativeAngularRateRadiansPerSecond: number;
+    readonly relativeAnchorRateMetersPerSecond: number;
+}
+export interface iPassiveStepObservation {
+    readonly stepIndex: number;
+    readonly dtSeconds: number;
+}
+export interface iPhysicsPassiveJointWorld {
+    status(): 'ready' | 'faulted' | 'disposed';
+    config(): iPassiveJointConfig;
+    counts(): {
+        readonly bodies: number;
+        readonly colliders: number;
+        readonly joints: number;
+    };
+    createBody(descriptor: iPassiveBodyDescriptor): {
+        readonly body: iPassiveBodyRef;
+        readonly collider: iPassiveColliderRef | null;
+    };
+    readBodyState(body: iPassiveBodyRef): iPassiveBodyState;
+    createJoint(descriptor: iPassiveJointDescriptor): iPassiveJointRef;
+    readJointState(joint: iPassiveJointRef): iPassiveJointState;
+    removeJoint(joint: iPassiveJointRef): void;
+    removeBody(body: iPassiveBodyRef): void;
+    step(): iPassiveStepObservation;
+    dispose(): void;
+}
+export declare function createOwnedPassiveJointWorld(value: iPassiveJointConfig): iPhysicsPassiveJointWorld;
