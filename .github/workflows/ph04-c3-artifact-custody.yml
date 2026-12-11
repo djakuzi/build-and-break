@@ -433,7 +433,7 @@ jobs:
                   require(a==b,'caa-decoder-disagreement')
                   return a,begin,end
               example=bytes([0,1,127,128,255,10,13,39,92])
-              points=''.join(chr(x) for x in [0,1,127,128,255,266,525,551,348])
+              points=''.join(chr(x) for x in [0,1,127,128,255,266,525,2087,348])
               require(decode_caa(glue+b';'+call+points.encode('utf-8')+b"')")[0]==example,'caa-positive')
               synthetic=glue+b';'+call+b'\0asm\1\0\0\0'+b"')"
               require(decode_caa(synthetic)[0]==b'\0asm\1\0\0\0','caa-header-control')
