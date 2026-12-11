@@ -1,106 +1,358 @@
-name: PH04 C3 Sigstore verification
+name: PH04 C3 nonexecuting artifact custody
 on:
   push:
     branches:
       - 'stage11/ph04-c3-artifact-custody-v1'
 permissions: {}
 jobs:
-  verify:
+  custody:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
+    env:
+      PYTHONNOUSERSITE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      LC_ALL: C.UTF-8
     steps:
-      - name: Verify pinned SLSA bundle with existing npm verifier and TUF public-good root
+      - name: Bounded custody, independent inventory and static package checks
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          scratch=$(mktemp -d "$RUNNER_TEMP/ph04-sigstore.XXXXXXXX")
-          trap 'rm -rf -- "$scratch"' EXIT
-          export HOME="$scratch/home" XDG_CACHE_HOME="$scratch/cache" XDG_DATA_HOME="$scratch/data"
-          mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
-          unset NODE_OPTIONS NODE_PATH
-          node_version=$(node --version)
-          npm_version=$(npm --version)
-          npm_root=$(dirname "$(dirname "$(readlink -f "$(command -v npm)")")")
-          echo "PH04_SIGSTORE_ENV node=$node_version npm=$npm_version npm_root=$npm_root image=$ImageVersion"
-          if [ "$node_version" != v22.23.5 ] || [ "$npm_version" != 10.9.9 ]; then
-            echo "PH04_SIGSTORE_BLOCKED EXACT_PREINSTALLED_TOOLCHAIN_UNAVAILABLE"
-            exit 1
-          fi
-          export NPM_VERIFIER_ROOT="$npm_root" PH04_SCRATCH="$scratch"
-          ulimit -f 8192
-          curl -q --proto '=https' --tlsv1.2 --noproxy '*' --max-redirs 0 --connect-timeout 10 --max-time 60 --max-filesize 4194304 --fail --silent --show-error --output "$scratch/attestation.json" 'https://registry.npmjs.org/-/npm/v1/attestations/jolt-physics@1.1.2'
-          node --input-type=commonjs - <<'JS'
-          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
-          const root=process.env.NPM_VERIFIER_ROOT,scratch=process.env.PH04_SCRATCH;
-          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
-          const sigpath=path.join(root,'node_modules','sigstore');
-          const manifest=JSON.parse(fs.readFileSync(path.join(sigpath,'package.json'),'utf8'));
-          assert.equal(manifest.version,'3.1.0');
-          const sourcePins={
-            'sigstore/package.json':'dab40a8ea8fbc6d843a6ed64d80553b4334279ec',
-            'sigstore/dist/sigstore.js':'cb4c66b38111b30589745e1a213aa8d57a78773e',
-            'sigstore/dist/config.js':'e8b2392f97f2362a61ada39405e322f3881ae93d',
-            '@sigstore/verify/dist/verifier.js':'829727cd1d40a988da00a660e06a00bb944294b2',
-            '@sigstore/verify/package.json':'62b84db7f91f4f1e84dfb295f09da578dc82b4b3',
-            '@sigstore/bundle/package.json':'61b062ae2b21282e85e8e9f4bacde8ef85add414',
-            '@sigstore/tuf/dist/index.js':'2af5de93ec5d2f7d4b58db686ce8e32054b41f4f',
-            '@sigstore/tuf/dist/client.js':'328f49e40dbbd7cb870d409418da1572385fec77',
-            '@sigstore/tuf/seeds.json':'04fe4e6ebfcdbec6838f442816ac3d58936b6aa1'};
-          for(const [name,sha] of Object.entries(sourcePins)){
-            const b=fs.readFileSync(path.join(root,'node_modules',name));
-            const actual=crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-            if(name==='sigstore/dist/sigstore.js'){
-              assert.equal(actual,'b82b6208d45dfa18c049231587f0f84619d000dc');
-              assert.equal(hash(b),'1e5480f1192827b9efffa44043fc4e884a44d6fbe95e6ed171eb8199a2474166');
-              const source=b.toString('utf8');
-              const lines=['async function sign(payload,','async function attest(payload, payloadType,'];
-              let restored=source;
-              for(const line of lines){
-                assert.equal(restored.split(line+'\n').length,2);
-                restored=restored.replace(line+'\n',line+' \n');
+          python3 -I - <<'PY'
+          import base64, gzip, hashlib, io, json, os, re, resource, subprocess, sys, tarfile, tempfile, zlib
+          from pathlib import Path
+          
+          MIB = 1024 * 1024
+          MAX_COMP, MAX_EXP, MAX_COUNT, MAX_FILE = 64*MIB, 256*MIB, 2048, 64*MIB
+          META = 'https://registry.npmjs.org/jolt-physics/1.1.2'
+          ARCH = 'https://registry.npmjs.org/jolt-physics/-/jolt-physics-1.1.2.tgz'
+          ROOT = 'package/'
+          resource.setrlimit(resource.RLIMIT_AS, (1536*MIB, 1536*MIB))
+          resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_COMP, MAX_COMP))
+          resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
+          os.umask(0o077)
+          
+          def emit(label, value):
+              print(label, json.dumps(value, sort_keys=True, ensure_ascii=True), flush=True)
+          
+          def require(condition, code):
+              if not condition:
+                  raise ValueError(code)
+          
+          def strict_json(data):
+              def pairs(xs):
+                  result = {}
+                  for k, v in xs:
+                      require(k not in result, 'duplicate-json-key')
+                      result[k] = v
+                  return result
+              def constant(_):
+                  raise ValueError('invalid-json-number')
+              return json.loads(data.decode('utf-8'), object_pairs_hook=pairs, parse_constant=constant)
+          
+          def metadata(data):
+              o = strict_json(data)
+              require(isinstance(o, dict) and o.get('name') == 'jolt-physics' and o.get('version') == '1.1.2', 'identity')
+              d = o.get('dist')
+              require(isinstance(d, dict) and d.get('tarball') == ARCH, 'destination')
+              sri = d.get('integrity')
+              require(isinstance(sri, str) and sri.startswith('sha512-'), 'sri')
+              try:
+                  digest = base64.b64decode(sri[7:], validate=True)
+              except Exception:
+                  raise ValueError('sri') from None
+              require(len(digest) == 64 and base64.b64encode(digest).decode() == sri[7:], 'sri')
+              return digest, sri
+          
+          def integrity(data, expected):
+              require(hashlib.sha512(data).digest() == expected, 'digest')
+              return hashlib.sha256(data).hexdigest()
+          
+          def unpack(data, comp=MAX_COMP, exp=MAX_EXP):
+              require(0 < len(data) <= comp, 'compressed-limit')
+              try:
+                  d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                  raw = d.decompress(data, exp+1)
+              except zlib.error:
+                  raise ValueError('gzip-invalid') from None
+              require(len(raw) <= exp and not d.unconsumed_tail, 'expanded-limit')
+              require(d.eof and not d.unused_data, 'gzip-boundary')
+              return raw
+          
+          def cstr(value):
+              first, sep, rest = value.partition(b'\0')
+              require(not sep or not any(rest), 'header-padding')
+              try:
+                  return first.decode('ascii')
+              except UnicodeError:
+                  raise ValueError('path-encoding') from None
+          
+          def octal(value):
+              val = value.strip(b'\0 ')
+              require(bool(re.fullmatch(b'[0-7]+', val)), 'header-number')
+              return int(val, 8)
+          
+          def inventory(raw, count=MAX_COUNT, member=MAX_FILE):
+              require(len(raw)%512 == 0, 'tar-alignment')
+              result, offsets, prefixes = {}, {}, {}
+              idx = 0
+              while idx+512 <= len(raw):
+                  h = raw[idx:idx+512]
+                  if h == bytes(512):
+                      require(idx+1024 <= len(raw) and not any(memoryview(raw)[idx:]), 'tar-end')
+                      require(bool(result), 'empty')
+                      return result, offsets
+                  require(h[257:263] == b'ustar\0' and h[263:265] == b'00', 'tar-format')
+                  require(octal(h[148:156]) == sum(h[:148])+8*32+sum(h[156:]), 'checksum')
+                  typ = h[156:157]
+                  require(typ in (b'0', b'\0', b'5'), 'member-type')
+                  require(not any(h[157:257]), 'link-name')
+                  name, prefix = cstr(h[:100]), cstr(h[345:500])
+                  p = (prefix+'/' if prefix else '')+name
+                  kind = 'dir' if typ == b'5' else 'file'
+                  if kind == 'dir' and p.endswith('/'):
+                      p = p[:-1]
+                  parts = p.split('/')
+                  require(parts[0] == 'package' and (len(parts)>1 or kind=='dir'), 'root')
+                  require(len(p)<=512 and len(parts)<=16 and all(x not in ('','.','..') and re.fullmatch(r'[A-Za-z0-9._+@-]+', x) for x in parts), 'path')
+                  require(p not in result, 'duplicate-path')
+                  for n in range(1,len(parts)+1):
+                      prefix_path = '/'.join(parts[:n])
+                      k = prefix_path.lower()
+                      shape = kind if n==len(parts) else 'dir'
+                      require(k not in prefixes or prefixes[k] == (prefix_path,shape), 'prefix-collision')
+                      prefixes[k]=(prefix_path,shape)
+                  size=octal(h[124:136])
+                  require(size<=member and (kind!='dir' or size==0), 'member-limit')
+                  require(len(result)<count, 'count-limit')
+                  start=idx+512
+                  stop=start+size
+                  end=start+((size+511)//512)*512
+                  require(end<=len(raw), 'truncated-member')
+                  require(not any(memoryview(raw)[stop:end]), 'member-padding')
+                  digest=hashlib.sha256(memoryview(raw)[start:stop]).hexdigest() if kind=='file' else None
+                  result[p]={'kind':kind,'size':size,'sha256':digest}
+                  offsets[p]=(start,stop)
+                  idx=end
+              raise ValueError('tar-end')
+          
+          def independent_inventory(raw):
+              result={}
+              with tarfile.open(fileobj=io.BytesIO(raw),mode='r:') as t:
+                  for m in t:
+                      require(m.isfile() or m.isdir(), 'reference-type')
+                      require(m.name not in result, 'reference-duplicate')
+                      digest=None
+                      if m.isfile():
+                          f=t.extractfile(m)
+                          require(f is not None, 'reference-read')
+                          with f:
+                              digest=hashlib.file_digest(f,'sha256').hexdigest()
+                      result[m.name]={'kind':'file' if m.isfile() else 'dir','size':m.size,'sha256':digest}
+              return result
+          
+          def make(entries):
+              b=io.BytesIO()
+              with tarfile.open(fileobj=b,mode='w',format=tarfile.USTAR_FORMAT) as t:
+                  for name, kind, value in entries:
+                      m=tarfile.TarInfo(name); m.type=kind
+                      if kind==tarfile.REGTYPE:
+                          m.size=len(value); t.addfile(m,io.BytesIO(value))
+                      else:
+                          if kind in (tarfile.SYMTYPE,tarfile.LNKTYPE): m.linkname='package/x'
+                          t.addfile(m)
+              return b.getvalue()
+          
+          def controls():
+              checked=[]
+              def deny(label,fn,expected):
+                  try: fn()
+                  except ValueError as e: require(str(e)==expected, 'wrong-control-'+label+'-'+str(e))
+                  else: raise ValueError('admitted-'+label)
+                  checked.append(label)
+              def admit(label,raw,expected):
+                  a,_=inventory(raw)
+                  require(a==expected and a==independent_inventory(raw),'positive-'+label)
+                  checked.append(label)
+              abc=bytes.fromhex('ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f')
+              require(integrity(b'abc',abc)=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad','hash-control')
+              checked.append('known-hash')
+              deny('altered-byte',lambda:integrity(b'abd',abc),'digest')
+              deny('wrong-digest',lambda:integrity(b'abc',bytes(64)),'digest')
+              sri='sha512-'+base64.b64encode(abc).decode()
+              meta={'name':'jolt-physics','version':'1.1.2','dist':{'tarball':ARCH,'integrity':sri}}
+              require(metadata(json.dumps(meta).encode())==(abc,sri),'metadata-control')
+              checked.append('exact-metadata')
+              for label, change, exp in [
+                ('wrong-version',dict(meta,version='1.1.1'),'identity'),
+                ('wrong-host',dict(meta,dist=dict(meta['dist'],tarball='https://example.com/a.tgz')),'destination'),
+                ('wrong-sri',dict(meta,dist=dict(meta['dist'],integrity='sha512-AA==')),'sri')]:
+                  deny(label,lambda c=change:metadata(json.dumps(c).encode()),exp)
+              deny('duplicate-json',lambda:strict_json(b'{"x":1,"x":2}'),'duplicate-json-key')
+              reg=tarfile.REGTYPE; dr=tarfile.DIRTYPE
+              positive=make([('package',dr,b''),('package/x',reg,b'abc')])
+              expected={'package':{'kind':'dir','size':0,'sha256':None},'package/x':{'kind':'file','size':3,'sha256':integrity(b'abc',abc)}}
+              admit('explicit-root',positive,expected)
+              admit('implicit-root',make([('package/x',reg,b'abc')]),{'package/x':expected['package/x']})
+              require(unpack(gzip.compress(positive,mtime=0))==positive,'gzip-roundtrip')
+              checked.append('gzip-roundtrip')
+              for label, entries, exp in [
+                ('duplicate',[('package/x',reg,b'a'),('package/x',reg,b'b')],'duplicate-path'),
+                ('traversal',[('package/../x',reg,b'a')],'path'),
+                ('absolute',[('/package/x',reg,b'a')],'root'),
+                ('wrong-root',[('other/x',reg,b'a')],'root'),
+                ('symlink',[('package/link',tarfile.SYMTYPE,b'')],'member-type'),
+                ('hardlink',[('package/link',tarfile.LNKTYPE,b'')],'member-type'),
+                ('fifo',[('package/fifo',tarfile.FIFOTYPE,b'')],'member-type'),
+                ('implicit-case',[('package/Dir/a',reg,b'a'),('package/dir/b',reg,b'b')],'prefix-collision'),
+                ('explicit-case-after',[('package/Dir/a',reg,b'a'),('package/dir',dr,b'')],'prefix-collision'),
+                ('explicit-case-before',[('package/dir',dr,b''),('package/Dir/a',reg,b'a')],'prefix-collision'),
+                ('file-parent',[('package/x',reg,b'a'),('package/x/y',reg,b'b')],'prefix-collision')]:
+                  deny(label,lambda es=entries:inventory(make(es)),exp)
+              deny('size-limit',lambda:inventory(positive,member=2),'member-limit')
+              deny('count-limit',lambda:inventory(positive,count=1),'count-limit')
+              deny('bad-checksum',lambda:inventory(b'X'+positive[1:]),'checksum')
+              deny('truncated-member',lambda:inventory(positive[:1024]),'truncated-member')
+              deny('truncated-end',lambda:inventory(positive[:1536]),'tar-end')
+              deny('gzip-invalid',lambda:unpack(b'abc'),'gzip-invalid')
+              gz=gzip.compress(positive,mtime=0)
+              deny('compressed-limit',lambda:unpack(gz,comp=1),'compressed-limit')
+              deny('expanded-limit',lambda:unpack(gz,exp=512),'expanded-limit')
+              deny('gzip-concatenation',lambda:unpack(gz+gz),'gzip-boundary')
+              deny('gzip-truncated',lambda:unpack(gz[:-1]),'gzip-boundary')
+              emit('PH04_C3_SYNTHETIC',{'status':'PASS','count':len(checked),'controls':checked})
+          
+          def get(url,path,limit):
+              require(url in (META,ARCH),'url-allowlist')
+              cmd=['curl','-q','--proto','=https','--tlsv1.2','--noproxy','*','--max-redirs','0','--connect-timeout','10','--max-time','60','--max-filesize',str(limit),'--fail','--silent','--show-error','--output',str(path),'--write-out','%{http_code}',url]
+              p=subprocess.run(cmd,capture_output=True,text=True,timeout=65)
+              emit('PH04_C3_FETCH',{'url':url,'exit':p.returncode,'http':p.stdout,'error':p.stderr[:500]})
+              require(p.returncode==0 and p.stdout=='200','fetch')
+              require(0<path.stat().st_size<=limit,'download-limit')
+              return path.read_bytes()
+          
+          def manifest_inventory(raw, records, offsets):
+              def read(name):
+                  require(name in records and records[name]['kind']=='file','missing-member')
+                  a,b=offsets[name]; return raw[a:b]
+              p=strict_json(read('package/package.json'))
+              require(p.get('name')=='jolt-physics' and p.get('version')=='1.1.2' and p.get('type')=='module','manifest-identity')
+              require(p.get('license')=='MIT','manifest-license')
+              for name in sorted(records):
+                  if name.endswith('/package.json'):
+                      q=strict_json(read(name))
+                      require(isinstance(q,dict),'manifest-shape')
+                      for k in ('dependencies','optionalDependencies','peerDependencies','bundledDependencies','bundleDependencies','bin'):
+                          require(not q.get(k),'unexpected-'+k)
+                      scripts=q.get('scripts',{})
+                      require(isinstance(scripts,dict) and set(scripts)<= {'build','examples'},'unexpected-script')
+              targets={'types':'./dist/jolt-physics.wasm-compat.d.ts','default':'./dist/jolt-physics.wasm-compat.js'}
+              ex=p.get('exports',{})
+              require(isinstance(ex,dict) and ex.get('.')==targets and ex.get('./wasm-compat')==targets,'selected-exports')
+              require(p.get('main')==targets['default'][2:] and p.get('types')==targets['types'][2:],'selected-main')
+              def target(x):
+                  if isinstance(x,str):
+                      require(x.startswith('./') and ROOT+x[2:] in records and records[ROOT+x[2:]]['kind']=='file','export-target')
+                  elif isinstance(x,dict):
+                      for v in x.values(): target(v)
+                  else: raise ValueError('export-shape')
+              target(ex)
+              lic=read('package/LICENSE')
+              lic_blob=hashlib.sha1(b'blob '+str(len(lic)).encode()+b'\0'+lic).hexdigest()
+              require(lic_blob=='fc2eded1031a0c0686573b6cfd6146b6a3c8e82a','source-license-drift')
+              notices=[n for n in records if re.search(r'licen[cs]e|notice|copyright|third.party|copying',n,re.I)]
+              selected=[ROOT+targets[k][2:] for k in ('default','types')]
+              emit('PH04_C3_A04_STATIC',{'status':'STATIC_MANIFEST_PASS','license':'MIT','licenseBlob':lic_blob,'noticePaths':notices,'selected':{n:records[n] for n in selected},'exportCount':len(ex),'manifestSha256':records['package/package.json']['sha256'],'limitation':'Bundled third-party license completeness and embedded WASM provenance not established by manifest; static evidence only.'})
+              decls=[n for n in records if n.endswith('.d.ts')]
+              names=['JoltInterface','BodyInterface','MotionQuality_LinearCast','HingeConstraint','SliderConstraint','MotorSettings','StateRecorderImpl','GetTotalLambdaMotor','SetMotionQuality','GetMotionQuality','RemoveBody','DestroyBody','RemoveConstraint','SaveState','RestoreState','Step']
+              hits={key:[] for key in names}
+              for n in decls:
+                  if n not in selected and n!='package/dist/types.d.ts': continue
+                  d=read(n)
+                  for key in names:
+                      if key.encode() in d: hits[key].append(n)
+              emit('PH04_C3_B01_DISCOVERY',{'status':'STATIC_NAME_INVENTORY_ONLY','hits':hits,'declarations':{n:records[n] for n in decls},'limitation':'Text presence does not establish exact signatures, ownership, runtime parity or supported semantics.'})
+          
+          def b01_detail(raw, records, offsets):
+              key='package/dist/types.d.ts'
+              require(records[key]['sha256']=='dc528aa47d9b62bdad5d0243c80573d0df981ab1b2c667c10cdd3fd5b4895ab7','declaration-drift')
+              start,stop=offsets[key]
+              source=raw[start:stop].decode('utf-8')
+              # Only scan declaration text; no TS compilation or JS loading.
+              # Preserve exact class-local evidence instead of global substring hits.
+              classes={
+                'JoltSettings':r'mMaxBodies|mMaxBodyPairs|mMaxContactConstraints|mMaxWorkerThreads|mObjectLayerPairFilter|mBroadPhaseLayerInterface|mObjectVsBroadPhaseLayerFilter',
+                'JoltInterface':r'constructor|Step|GetPhysicsSystem',
+                'Body':r'GetID|GetPosition|GetRotation|GetLinearVelocity|GetAngularVelocity',
+                'BodyInterface':r'CreateBody|CreateConstraint|AddBody|RemoveBody|DestroyBody|GetPosition|GetRotation|GetLinearVelocity|SetLinearVelocity|SetMotionQuality|GetMotionQuality',
+                'BodyCreationSettings':r'constructor|mMotionQuality|mAllowSleeping|mLinearDamping|mAngularDamping|mMaxLinearVelocity|mMaxAngularVelocity|mGravityFactor',
+                'BroadPhaseLayer':r'constructor',
+                'BroadPhaseLayerInterfaceTable':r'constructor|MapObjectToBroadPhaseLayer',
+                'ObjectLayerPairFilterTable':r'constructor|EnableCollision',
+                'ObjectVsBroadPhaseLayerFilterTable':r'constructor',
+                'Shape':r'AddRef|Release|GetRefCount',
+                'Constraint':r'AddRef|Release|GetRefCount',
+                'SphereShape':r'constructor',
+                'Vec3':r'constructor|GetX|GetY|GetZ',
+                'RVec3':r'constructor|GetX|GetY|GetZ',
+                'Quat':r'constructor|GetX|GetY|GetZ|GetW',
+                'MotorSettings':r'mMinForceLimit|mMaxForceLimit|mMinTorqueLimit|mMaxTorqueLimit',
+                'HingeConstraintSettings':r'mPoint1|mPoint2|mHingeAxis1|mHingeAxis2|mNormalAxis1|mNormalAxis2|mLimitsMin|mLimitsMax|mMotorSettings',
+                'SliderConstraintSettings':r'mPoint1|mPoint2|mSliderAxis1|mSliderAxis2|mNormalAxis1|mNormalAxis2|mLimitsMin|mLimitsMax|mMotorSettings',
+                'HingeConstraint':r'SetLimits|GetMotorSettings|SetMotorState|SetTargetAngularVelocity|GetTotalLambdaMotor',
+                'SliderConstraint':r'SetLimits|GetMotorSettings|SetMotorState|SetTargetVelocity|GetTotalLambdaMotor',
+                'StateRecorderImpl':r'constructor|Clear|Rewind|IsEqual',
+                'ContactListenerJS':r'constructor|OnContactValidate|OnContactAdded|OnContactPersisted|OnContactRemoved',
+                'PhysicsSystem':r'GetBodyInterface|SetGravity|AddConstraint|RemoveConstraint|SetContactListener|GetContactListener|SaveState|RestoreState'
               }
-              const orig=Buffer.from(restored,'utf8');
-              assert.equal(orig.length,b.length+2);
-              assert.equal(crypto.createHash('sha1').update('blob '+orig.length+'\0').update(orig).digest('hex'),sha);
-            } else assert.equal(actual,sha,'source blob '+name);
-          }
-          console.log('PH04_SIGSTORE_SOURCE_PINS',JSON.stringify({matched:Object.keys(sourcePins).length,npm:'10.9.9',scope:'STATIC_VERIFIER_ONLY'}));
-          const sigstore=require(sigpath);
-          const data=fs.readFileSync(path.join(scratch,'attestation.json'));
-          assert.equal(hash(data),'957fb1bb3da2f160b8e2614037f3c13498f7328603f885f8cf85835e8117f2fa');
-          const entries=JSON.parse(data).attestations.filter(x=>x.predicateType==='https://slsa.dev/provenance/v1');
-          assert.equal(entries.length,1);
-          const bundle=entries[0].bundle;
-          const payload=Buffer.from(bundle.dsseEnvelope.payload,'base64');
-          assert.equal(hash(payload),'ceb02cd5ef6625679511265466b93e94d94100129b827934ed49a1c08feec9a1');
-          const statement=JSON.parse(payload);
-          assert.deepEqual(statement.subject,[{name:'pkg:npm/jolt-physics@1.1.2',digest:{sha512:'ae4c086326a0bb53bb2a5e0b6de51c7e86032801d770197a2ae2445e318b70f593ad63bcd6c081e4838c9cc922223a60afe1e756a700c9200a9d89555b998a5e'}}]);
-          assert.equal(statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit,'4a180925b90660a19b75ae576bd8abca6673bf71');
-          const identity='https://github.com/jrouwe/JoltPhysics.js/.github/workflows/build-and-deploy.yml@refs/heads/main';
-          const issuer='https://token.actions.githubusercontent.com';
-          const opts={certificateIdentityURI:identity,certificateIssuer:issuer,ctLogThreshold:1,tlogThreshold:1,tufMirrorURL:'https://tuf-repo-cdn.sigstore.dev',tufCachePath:path.join(scratch,'tuf'),timeout:10000,retry:0};
-          const emit=(label,v)=>console.log(label,JSON.stringify(v));
-          (async()=>{
-            const verifier=await sigstore.createVerifier(opts);
-            await verifier.verify(bundle);
-            emit('PH04_SIGSTORE_POSITIVE',{status:'PASS',version:manifest.version,identity,issuer,payloadSha256:hash(payload),subjectSha512:statement.subject[0].digest.sha512,tlogEntries:bundle.verificationMaterial.tlogEntries.map(x=>({index:x.logIndex,integratedTime:x.integratedTime,proof:!!x.inclusionProof})),ctLogThreshold:1,tlogThreshold:1});
-            const rejected=[];
-            const deny=async(label,fn)=>{try{await fn()}catch(e){if(!e.code)throw e;rejected.push({label,code:e.code,message:String(e.message).slice(0,240)});return}throw new Error('admitted-'+label)};
-            const altered=structuredClone(bundle);const p=Buffer.from(payload);p[p.length-1]^=1;altered.dsseEnvelope.payload=p.toString('base64');
-            await deny('altered-payload',()=>verifier.verify(altered));
-            const noLog=structuredClone(bundle);noLog.verificationMaterial.tlogEntries=[];
-            await deny('missing-log',()=>verifier.verify(noLog));
-            const badId=await sigstore.createVerifier({...opts,tufForceCache:true,certificateIdentityURI:identity+'-wrong'});
-            await deny('wrong-identity',()=>badId.verify(bundle));
-            const badIssuer=await sigstore.createVerifier({...opts,tufForceCache:true,certificateIssuer:'https://example.invalid'});
-            await deny('wrong-issuer',()=>badIssuer.verify(bundle));
-            await verifier.verify(bundle);
-            emit('PH04_SIGSTORE_CONTROLS',{status:'PASS',rejected,recovery:true});
-            const files=[];
-            function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())walk(p);else if(entry.isFile()){const b=fs.readFileSync(p);files.push({path:path.relative(scratch,p),sha256:hash(b),bytes:b.length})}}}
-            walk(opts.tufCachePath);
-            emit('PH04_SIGSTORE_TUF_INVENTORY',{files,mirror:opts.tufMirrorURL});
-          })().catch(e=>{emit('PH04_SIGSTORE_STOP',{code:e.code||null,message:String(e.message).slice(0,800)});process.exitCode=1});
-          JS
-          echo 'PH04_SIGSTORE_SCOPE_EXIT 0 NO_PACKAGE_INSTALL_OR_EXECUTION'
+              def scan(s):
+                  found={}; globals=[]
+                  owner=None
+                  for n,line in enumerate(s.splitlines(),1):
+                      m=re.match(r'^\s*(?:export\s+)?(?:declare\s+)?class\s+(\w+)\b',line)
+                      if m:
+                          owner=m.group(1)
+                          if owner in classes: found[owner]={'header':[n,line.strip()],'lines':[]}
+                          continue
+                      if re.match(r'^\s*}\s*;?\s*$',line): owner=None
+                      if owner in classes and re.search(r'\b(?:'+classes[owner]+r')\b',line):
+                          found[owner]['lines'].append([n,line.strip()])
+                      if re.search(r'\b(?:EMotionQuality_(?:Discrete|LinearCast)|EMotorState_(?:Off|Velocity|Position)|function destroy|function getPointer|function castObject|export default)\b',line):
+                          globals.append([n,line.strip()])
+                  return found,globals
+              synthetic='class Body {\nGetID(): BodyID;\n}\nclass Other {\nGetID(): number;\n}\nconst EMotionQuality_LinearCast: number;\n'
+              f,g=scan(synthetic)
+              require(f=={'Body':{'header':[1,'class Body {'],'lines':[[2,'GetID(): BodyID;']]}} and g==[[7,'const EMotionQuality_LinearCast: number;']],'declaration-selector-control')
+              found,globals=scan(source)
+              require(len(found)<=len(classes) and len(globals)<64,'declaration-bound')
+              require(sum(len(x['lines']) for x in found.values())<=300,'declaration-line-bound')
+              emit('PH04_C3_B01_EXACT',{'typesSha256':records[key]['sha256'],'selectedJs':records['package/dist/jolt-physics.wasm-compat.js'],'classCount':len(found),'missingClasses':sorted(set(classes)-set(found)),'globalLines':globals,'classes':found,'limitation':'Exact declaration excerpts only; ownership, runtime parity and safe null detachment not proven.'})
+          
+          def run():
+              emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
+              controls()
+              with tempfile.TemporaryDirectory(prefix='ph04-c3-',dir=os.environ['RUNNER_TEMP']) as scratch:
+                  root=Path(scratch)
+                  data=get(META,root/'metadata.json',MIB)
+                  expected,sri=metadata(data)
+                  emit('PH04_C3_A01',{'status':'PASS','version':'1.1.2','sri':sri,'metadataSha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)})
+                  archive=get(ARCH,root/'archive.tgz',MAX_COMP)
+                  digest=integrity(archive,expected)
+                  require(digest=='83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19','archive-revision-drift')
+                  secondary=subprocess.check_output(['sha512sum',str(root/'archive.tgz')],text=True).split()[0]
+                  require(secondary==expected.hex(),'secondary-digest')
+                  emit('PH04_C3_A02',{'status':'PASS','sha512':secondary,'sha256':digest,'bytes':len(archive)})
+                  raw=unpack(archive)
+                  records,offsets=inventory(raw)
+                  require(records==independent_inventory(raw),'inventory-disagreement')
+                  emit('PH04_C3_A03',{'status':'PASS','expandedBytes':len(raw),'memberCount':len(records),'payloadBytes':sum(x['size'] for x in records.values()),'inventory':records})
+                  manifest_inventory(raw,records,offsets)
+                  b01_detail(raw,records,offsets)
+              require(not Path(scratch).exists(),'cleanup')
+              emit('PH04_C3_SCOPE_EXIT',{'exit':0,'scratchRemoved':True,'executedPackage':False,'installedPackage':False,'extractedArchiveToDisk':False,'productionChanged':False,'runtimeGates':'NOT_RUN','licenseCompleteness':'REVIEW_REQUIRED'})
+          
+          try:
+              run()
+          except Exception as e:
+              emit('PH04_C3_STOP',{'error':type(e).__name__,'reason':str(e)[:600]})
+              raise
+          PY
