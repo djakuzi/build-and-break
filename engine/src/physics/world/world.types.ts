@@ -277,9 +277,15 @@ export interface iPhysicsSimulationWorld {
 export interface iPassiveJointConfig {
   readonly substeps: 1 | 2 | 4;
 }
-export interface iPassiveBodyRef { readonly kind: 'passive-body'; }
-export interface iPassiveColliderRef { readonly kind: 'passive-collider'; }
-export interface iPassiveJointRef { readonly kind: 'passive-joint'; }
+export interface iPassiveBodyRef {
+  readonly kind: 'passive-body';
+}
+export interface iPassiveColliderRef {
+  readonly kind: 'passive-collider';
+}
+export interface iPassiveJointRef {
+  readonly kind: 'passive-joint';
+}
 export interface iPassiveBodyDescriptor {
   readonly kind: 'fixed' | 'dynamic';
   readonly pose: iGeometryPose;
@@ -293,12 +299,20 @@ export type iPassiveJointDescriptor = {
   readonly bodyFromJointB: iGeometryPose;
   readonly contactsEnabled: false;
 } & (
-  | { readonly kind: 'revolute'; readonly limits: {
-      readonly minRadians: -0.2; readonly maxRadians: 0.3;
-    } }
-  | { readonly kind: 'prismatic'; readonly limits: {
-      readonly minMeters: -0.2; readonly maxMeters: 0.3;
-    } }
+  | {
+      readonly kind: 'revolute';
+      readonly limits: {
+        readonly minRadians: -0.2;
+        readonly maxRadians: 0.3;
+      };
+    }
+  | {
+      readonly kind: 'prismatic';
+      readonly limits: {
+        readonly minMeters: -0.2;
+        readonly maxMeters: 0.3;
+      };
+    }
 );
 export interface iPassiveBodyState {
   readonly kind: 'fixed' | 'dynamic';
