@@ -130,7 +130,18 @@ jobs:
                   if len(matches)==1:
                       k=matches[0]
                       der=b64(k['key'])
-                      fingerprint='SHA256:'+base64.b64encode(hashlib.sha256(der).digest()).decode().rstrip('=')
+                      # Exact P-256 SPKI prefix and uncompressed point, then SSH wire format.
+                      prefix=bytes.fromhex('3059301306072a8648ce3d020106082a8648ce3d030107034200')
+                      require(len(der)==len(prefix)+65 and der.startswith(prefix) and der[len(prefix)]==4,'p256-spki')
+                      fields=[b'ecdsa-sha2-nistp256',b'nistp256',der[len(prefix):]]
+                      ssh=b''.join(len(x).to_bytes(4,'big')+x for x in fields)
+                      fingerprint='SHA256:'+base64.b64encode(hashlib.sha256(ssh).digest()).decode().rstrip('=')
+                      pinned='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY6Ya7W++7aUPzvMTrezH6Ycx3c+HOKYCcNGybJZSCJq/fd7Qa8uuAKtdIkUQtQiEKERhAmE5lMMJhP8OkDOa2g=='
+                      require(k['key']==pinned,'independent-public-key-pin')
+                      (root/'key.ssh').write_text('ecdsa-sha2-nistp256 '+base64.b64encode(ssh).decode()+'\n')
+                      independent=subprocess.run(['ssh-keygen','-lf',str(root/'key.ssh'),'-E','sha256'],capture_output=True,text=True,timeout=10)
+                      require(independent.returncode==0 and independent.stdout.split()[1]==fingerprint,'ssh-fingerprint-disagreement')
+                      require(fingerprint==k['keyid'],'registry-keyid-mismatch')
                       row.update({'fingerprintMatch':fingerprint==k['keyid'],'expires':k.get('expires'),'scheme':k.get('scheme')})
                       if row['fingerprintMatch'] and k.get('scheme')=='ecdsa-sha2-nistp256':
                           (root/'key.der').write_bytes(der); (root/'sig.der').write_bytes(b64(sig['sig']))
@@ -143,7 +154,8 @@ jobs:
                               require(n.returncode!=0,'altered-message-admitted')
                               row['alteredMessageRejected']=True
                   results.append(row)
-              emit('PH04_C3_REGISTRY_SIGNATURES',{'results':results,'status':'HTTPS_REGISTRY_KEY_CHECK_ONLY','openssl':subprocess.check_output(['openssl','version'],text=True).strip(),'limitation':'Not independent key trust, timestamp verification or Sigstore bundle verification.'})
+              require(len(results)==2 and all(x.get('verified') and x.get('alteredMessageRejected') for x in results),'registry-signatures-not-verified')
+              emit('PH04_C3_REGISTRY_SIGNATURES',{'results':results,'status':'PINNED_KEY_SIGNATURES_VERIFIED','openssl':subprocess.check_output(['openssl','version'],text=True).strip(),'limitation':'Public key cross-checked against separately published key; not timestamp verification or Sigstore bundle verification.'})
           require(not Path(scratch).exists(),'cleanup')
           emit('PH04_C3_ATTEST_EXIT',{'exit':0,'scratchRemoved':True,'packageInstalled':False,'packageExecuted':False,'archiveAcquired':False,'sigstoreVerified':False})
           PY
