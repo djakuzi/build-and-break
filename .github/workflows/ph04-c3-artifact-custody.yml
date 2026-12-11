@@ -1,453 +1,81 @@
-name: PH04 C3 nonexecuting artifact custody
+name: PH04 C3 registry provenance metadata only
 on:
   push:
     branches:
       - 'stage11/ph04-c3-artifact-custody-v1'
 permissions: {}
 jobs:
-  custody:
+  provenance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 4
     env:
       PYTHONNOUSERSITE: '1'
       PYTHONDONTWRITEBYTECODE: '1'
       LC_ALL: C.UTF-8
     steps:
-      - name: Bounded custody, independent inventory and static package checks
+      - name: Read exact authorized registry metadata without acquiring or executing package
         shell: bash
         run: |
           set -euo pipefail
           python3 -I - <<'PY'
-          import base64, gzip, hashlib, io, json, os, re, resource, subprocess, sys, tarfile, tempfile, zlib
+          import hashlib, json, os, re, resource, subprocess, tempfile
           from pathlib import Path
-          
-          MIB = 1024 * 1024
-          MAX_COMP, MAX_EXP, MAX_COUNT, MAX_FILE = 64*MIB, 256*MIB, 2048, 64*MIB
-          META = 'https://registry.npmjs.org/jolt-physics/1.1.2'
-          ARCH = 'https://registry.npmjs.org/jolt-physics/-/jolt-physics-1.1.2.tgz'
-          ROOT = 'package/'
-          resource.setrlimit(resource.RLIMIT_AS, (1536*MIB, 1536*MIB))
-          resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_COMP, MAX_COMP))
-          resource.setrlimit(resource.RLIMIT_CPU, (120, 120))
+          MIB=1024*1024
+          resource.setrlimit(resource.RLIMIT_AS,(1536*MIB,1536*MIB))
+          resource.setrlimit(resource.RLIMIT_FSIZE,(MIB,MIB))
+          resource.setrlimit(resource.RLIMIT_CPU,(120,120))
           os.umask(0o077)
-          
-          def emit(label, value):
-              print(label, json.dumps(value, sort_keys=True, ensure_ascii=True), flush=True)
-          
-          def require(condition, code):
-              if not condition:
-                  raise ValueError(code)
-          
-          def strict_json(data):
-              def pairs(xs):
-                  result = {}
-                  for k, v in xs:
-                      require(k not in result, 'duplicate-json-key')
-                      result[k] = v
-                  return result
-              def constant(_):
-                  raise ValueError('invalid-json-number')
-              return json.loads(data.decode('utf-8'), object_pairs_hook=pairs, parse_constant=constant)
-          
-          def metadata(data):
-              o = strict_json(data)
-              require(isinstance(o, dict) and o.get('name') == 'jolt-physics' and o.get('version') == '1.1.2', 'identity')
-              d = o.get('dist')
-              require(isinstance(d, dict) and d.get('tarball') == ARCH, 'destination')
-              sri = d.get('integrity')
-              require(isinstance(sri, str) and sri.startswith('sha512-'), 'sri')
-              try:
-                  digest = base64.b64decode(sri[7:], validate=True)
-              except Exception:
-                  raise ValueError('sri') from None
-              require(len(digest) == 64 and base64.b64encode(digest).decode() == sri[7:], 'sri')
-              return digest, sri
-          
-          def integrity(data, expected):
-              require(hashlib.sha512(data).digest() == expected, 'digest')
-              return hashlib.sha256(data).hexdigest()
-          
-          def unpack(data, comp=MAX_COMP, exp=MAX_EXP):
-              require(0 < len(data) <= comp, 'compressed-limit')
-              try:
-                  d = zlib.decompressobj(16 + zlib.MAX_WBITS)
-                  raw = d.decompress(data, exp+1)
-              except zlib.error:
-                  raise ValueError('gzip-invalid') from None
-              require(len(raw) <= exp and not d.unconsumed_tail, 'expanded-limit')
-              require(d.eof and not d.unused_data, 'gzip-boundary')
-              return raw
-          
-          def cstr(value):
-              first, sep, rest = value.partition(b'\0')
-              require(not sep or not any(rest), 'header-padding')
-              try:
-                  return first.decode('ascii')
-              except UnicodeError:
-                  raise ValueError('path-encoding') from None
-          
-          def octal(value):
-              val = value.strip(b'\0 ')
-              require(bool(re.fullmatch(b'[0-7]+', val)), 'header-number')
-              return int(val, 8)
-          
-          def inventory(raw, count=MAX_COUNT, member=MAX_FILE):
-              require(len(raw)%512 == 0, 'tar-alignment')
-              result, offsets, prefixes = {}, {}, {}
-              idx = 0
-              while idx+512 <= len(raw):
-                  h = raw[idx:idx+512]
-                  if h == bytes(512):
-                      require(idx+1024 <= len(raw) and not any(memoryview(raw)[idx:]), 'tar-end')
-                      require(bool(result), 'empty')
-                      return result, offsets
-                  require(h[257:263] == b'ustar\0' and h[263:265] == b'00', 'tar-format')
-                  require(octal(h[148:156]) == sum(h[:148])+8*32+sum(h[156:]), 'checksum')
-                  typ = h[156:157]
-                  require(typ in (b'0', b'\0', b'5'), 'member-type')
-                  require(not any(h[157:257]), 'link-name')
-                  name, prefix = cstr(h[:100]), cstr(h[345:500])
-                  p = (prefix+'/' if prefix else '')+name
-                  kind = 'dir' if typ == b'5' else 'file'
-                  if kind == 'dir' and p.endswith('/'):
-                      p = p[:-1]
-                  parts = p.split('/')
-                  require(parts[0] == 'package' and (len(parts)>1 or kind=='dir'), 'root')
-                  require(len(p)<=512 and len(parts)<=16 and all(x not in ('','.','..') and re.fullmatch(r'[A-Za-z0-9._+@-]+', x) for x in parts), 'path')
-                  require(p not in result, 'duplicate-path')
-                  for n in range(1,len(parts)+1):
-                      prefix_path = '/'.join(parts[:n])
-                      k = prefix_path.lower()
-                      shape = kind if n==len(parts) else 'dir'
-                      require(k not in prefixes or prefixes[k] == (prefix_path,shape), 'prefix-collision')
-                      prefixes[k]=(prefix_path,shape)
-                  size=octal(h[124:136])
-                  require(size<=member and (kind!='dir' or size==0), 'member-limit')
-                  require(len(result)<count, 'count-limit')
-                  start=idx+512
-                  stop=start+size
-                  end=start+((size+511)//512)*512
-                  require(end<=len(raw), 'truncated-member')
-                  require(not any(memoryview(raw)[stop:end]), 'member-padding')
-                  digest=hashlib.sha256(memoryview(raw)[start:stop]).hexdigest() if kind=='file' else None
-                  result[p]={'kind':kind,'size':size,'sha256':digest}
-                  offsets[p]=(start,stop)
-                  idx=end
-              raise ValueError('tar-end')
-          
-          def independent_inventory(raw):
+          URL='https://registry.npmjs.org/jolt-physics/1.1.2'
+          EXPECTED='2ffac4bd86eb84169b051fc86cb0d3c42cdc9aac5d6ed446c807e828ce353654'
+          TAG='4a180925b90660a19b75ae576bd8abca6673bf71'
+          def require(x,label):
+              if not x: raise ValueError(label)
+          def pairs(items):
               result={}
-              with tarfile.open(fileobj=io.BytesIO(raw),mode='r:') as t:
-                  for m in t:
-                      require(m.isfile() or m.isdir(), 'reference-type')
-                      require(m.name not in result, 'reference-duplicate')
-                      digest=None
-                      if m.isfile():
-                          f=t.extractfile(m)
-                          require(f is not None, 'reference-read')
-                          with f:
-                              digest=hashlib.file_digest(f,'sha256').hexdigest()
-                      result[m.name]={'kind':'file' if m.isfile() else 'dir','size':m.size,'sha256':digest}
+              for k,v in items:
+                  require(k not in result,'duplicate-key')
+                  result[k]=v
               return result
-          
-          def make(entries):
-              b=io.BytesIO()
-              with tarfile.open(fileobj=b,mode='w',format=tarfile.USTAR_FORMAT) as t:
-                  for name, kind, value in entries:
-                      m=tarfile.TarInfo(name); m.type=kind
-                      if kind==tarfile.REGTYPE:
-                          m.size=len(value); t.addfile(m,io.BytesIO(value))
-                      else:
-                          if kind in (tarfile.SYMTYPE,tarfile.LNKTYPE): m.linkname='package/x'
-                          t.addfile(m)
-              return b.getvalue()
-          
-          def controls():
-              checked=[]
-              def deny(label,fn,expected):
-                  try: fn()
-                  except ValueError as e: require(str(e)==expected, 'wrong-control-'+label+'-'+str(e))
-                  else: raise ValueError('admitted-'+label)
-                  checked.append(label)
-              def admit(label,raw,expected):
-                  a,_=inventory(raw)
-                  require(a==expected and a==independent_inventory(raw),'positive-'+label)
-                  checked.append(label)
-              abc=bytes.fromhex('ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f')
-              require(integrity(b'abc',abc)=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad','hash-control')
-              checked.append('known-hash')
-              deny('altered-byte',lambda:integrity(b'abd',abc),'digest')
-              deny('wrong-digest',lambda:integrity(b'abc',bytes(64)),'digest')
-              sri='sha512-'+base64.b64encode(abc).decode()
-              meta={'name':'jolt-physics','version':'1.1.2','dist':{'tarball':ARCH,'integrity':sri}}
-              require(metadata(json.dumps(meta).encode())==(abc,sri),'metadata-control')
-              checked.append('exact-metadata')
-              for label, change, exp in [
-                ('wrong-version',dict(meta,version='1.1.1'),'identity'),
-                ('wrong-host',dict(meta,dist=dict(meta['dist'],tarball='https://example.com/a.tgz')),'destination'),
-                ('wrong-sri',dict(meta,dist=dict(meta['dist'],integrity='sha512-AA==')),'sri')]:
-                  deny(label,lambda c=change:metadata(json.dumps(c).encode()),exp)
-              deny('duplicate-json',lambda:strict_json(b'{"x":1,"x":2}'),'duplicate-json-key')
-              reg=tarfile.REGTYPE; dr=tarfile.DIRTYPE
-              positive=make([('package',dr,b''),('package/x',reg,b'abc')])
-              expected={'package':{'kind':'dir','size':0,'sha256':None},'package/x':{'kind':'file','size':3,'sha256':integrity(b'abc',abc)}}
-              admit('explicit-root',positive,expected)
-              admit('implicit-root',make([('package/x',reg,b'abc')]),{'package/x':expected['package/x']})
-              require(unpack(gzip.compress(positive,mtime=0))==positive,'gzip-roundtrip')
-              checked.append('gzip-roundtrip')
-              for label, entries, exp in [
-                ('duplicate',[('package/x',reg,b'a'),('package/x',reg,b'b')],'duplicate-path'),
-                ('traversal',[('package/../x',reg,b'a')],'path'),
-                ('absolute',[('/package/x',reg,b'a')],'root'),
-                ('wrong-root',[('other/x',reg,b'a')],'root'),
-                ('symlink',[('package/link',tarfile.SYMTYPE,b'')],'member-type'),
-                ('hardlink',[('package/link',tarfile.LNKTYPE,b'')],'member-type'),
-                ('fifo',[('package/fifo',tarfile.FIFOTYPE,b'')],'member-type'),
-                ('implicit-case',[('package/Dir/a',reg,b'a'),('package/dir/b',reg,b'b')],'prefix-collision'),
-                ('explicit-case-after',[('package/Dir/a',reg,b'a'),('package/dir',dr,b'')],'prefix-collision'),
-                ('explicit-case-before',[('package/dir',dr,b''),('package/Dir/a',reg,b'a')],'prefix-collision'),
-                ('file-parent',[('package/x',reg,b'a'),('package/x/y',reg,b'b')],'prefix-collision')]:
-                  deny(label,lambda es=entries:inventory(make(es)),exp)
-              deny('size-limit',lambda:inventory(positive,member=2),'member-limit')
-              deny('count-limit',lambda:inventory(positive,count=1),'count-limit')
-              deny('bad-checksum',lambda:inventory(b'X'+positive[1:]),'checksum')
-              deny('truncated-member',lambda:inventory(positive[:1024]),'truncated-member')
-              deny('truncated-end',lambda:inventory(positive[:1536]),'tar-end')
-              deny('gzip-invalid',lambda:unpack(b'abc'),'gzip-invalid')
-              gz=gzip.compress(positive,mtime=0)
-              deny('compressed-limit',lambda:unpack(gz,comp=1),'compressed-limit')
-              deny('expanded-limit',lambda:unpack(gz,exp=512),'expanded-limit')
-              deny('gzip-concatenation',lambda:unpack(gz+gz),'gzip-boundary')
-              deny('gzip-truncated',lambda:unpack(gz[:-1]),'gzip-boundary')
-              emit('PH04_C3_SYNTHETIC',{'status':'PASS','count':len(checked),'controls':checked})
-          
-          def get(url,path,limit):
-              require(url in (META,ARCH),'url-allowlist')
-              cmd=['curl','-q','--proto','=https','--tlsv1.2','--noproxy','*','--max-redirs','0','--connect-timeout','10','--max-time','60','--max-filesize',str(limit),'--fail','--silent','--show-error','--output',str(path),'--write-out','%{http_code}',url]
-              p=subprocess.run(cmd,capture_output=True,text=True,timeout=65)
-              emit('PH04_C3_FETCH',{'url':url,'exit':p.returncode,'http':p.stdout,'error':p.stderr[:500]})
-              require(p.returncode==0 and p.stdout=='200','fetch')
-              require(0<path.stat().st_size<=limit,'download-limit')
-              return path.read_bytes()
-          
-          def manifest_inventory(raw, records, offsets):
-              def read(name):
-                  require(name in records and records[name]['kind']=='file','missing-member')
-                  a,b=offsets[name]; return raw[a:b]
-              p=strict_json(read('package/package.json'))
-              require(p.get('name')=='jolt-physics' and p.get('version')=='1.1.2' and p.get('type')=='module','manifest-identity')
-              require(p.get('license')=='MIT','manifest-license')
-              for name in sorted(records):
-                  if name.endswith('/package.json'):
-                      q=strict_json(read(name))
-                      require(isinstance(q,dict),'manifest-shape')
-                      for k in ('dependencies','optionalDependencies','peerDependencies','bundledDependencies','bundleDependencies','bin'):
-                          require(not q.get(k),'unexpected-'+k)
-                      scripts=q.get('scripts',{})
-                      require(isinstance(scripts,dict) and set(scripts)<= {'build','examples'},'unexpected-script')
-              targets={'types':'./dist/jolt-physics.wasm-compat.d.ts','default':'./dist/jolt-physics.wasm-compat.js'}
-              ex=p.get('exports',{})
-              require(isinstance(ex,dict) and ex.get('.')==targets and ex.get('./wasm-compat')==targets,'selected-exports')
-              require(p.get('main')==targets['default'][2:] and p.get('types')==targets['types'][2:],'selected-main')
-              def target(x):
-                  if isinstance(x,str):
-                      require(x.startswith('./') and ROOT+x[2:] in records and records[ROOT+x[2:]]['kind']=='file','export-target')
-                  elif isinstance(x,dict):
-                      for v in x.values(): target(v)
-                  else: raise ValueError('export-shape')
-              target(ex)
-              lic=read('package/LICENSE')
-              lic_blob=hashlib.sha1(b'blob '+str(len(lic)).encode()+b'\0'+lic).hexdigest()
-              require(lic_blob=='fc2eded1031a0c0686573b6cfd6146b6a3c8e82a','source-license-drift')
-              notices=[n for n in records if re.search(r'licen[cs]e|notice|copyright|third.party|copying',n,re.I)]
-              selected=[ROOT+targets[k][2:] for k in ('default','types')]
-              emit('PH04_C3_A04_STATIC',{'status':'STATIC_MANIFEST_PASS','license':'MIT','licenseBlob':lic_blob,'noticePaths':notices,'selected':{n:records[n] for n in selected},'exportCount':len(ex),'manifestSha256':records['package/package.json']['sha256'],'limitation':'Bundled third-party license completeness and embedded WASM provenance not established by manifest; static evidence only.'})
-              decls=[n for n in records if n.endswith('.d.ts')]
-              names=['JoltInterface','BodyInterface','MotionQuality_LinearCast','HingeConstraint','SliderConstraint','MotorSettings','StateRecorderImpl','GetTotalLambdaMotor','SetMotionQuality','GetMotionQuality','RemoveBody','DestroyBody','RemoveConstraint','SaveState','RestoreState','Step']
-              hits={key:[] for key in names}
-              for n in decls:
-                  if n not in selected and n!='package/dist/types.d.ts': continue
-                  d=read(n)
-                  for key in names:
-                      if key.encode() in d: hits[key].append(n)
-              emit('PH04_C3_B01_DISCOVERY',{'status':'STATIC_NAME_INVENTORY_ONLY','hits':hits,'declarations':{n:records[n] for n in decls},'limitation':'Text presence does not establish exact signatures, ownership, runtime parity or supported semantics.'})
-          
-          def static_supplement(raw, records, offsets):
-              def read(name):
-                  a,b=offsets[name]; return raw[a:b]
-              js=read('package/dist/jolt-physics.wasm-compat.js')
-              wasm=read('package/dist/jolt-physics.wasm.wasm')
-              require(wasm[:8]==b'\0asm\1\0\0\0','separate-wasm-header')
-              entries=[]
-              # Only canonical base64 bytes with a WASM v1 header; never interpret JavaScript.
-              for m in re.finditer(rb'AGFzbQEAAA[A-Za-z0-9+/=]{1000,}',js):
-                  try: d=base64.b64decode(m.group(),validate=True)
-                  except Exception: continue
-                  if d[:8]==b'\0asm\1\0\0\0':
-                      entries.append({'offset':m.start(),'length':len(d),'sha256':hashlib.sha256(d).hexdigest(),'sameAsSeparate':d==wasm})
-              markers={}
-              for token in [b'binaryDecode',b'findWasmBinary',b'data:application/octet-stream;base64,',b'wasmBinaryFile',b'EMSCRIPTEN',b'Emscripten',b'WebAssembly.instantiate',b'PThread']:
-                  markers[token.decode()]=js.count(token)
-              emit('PH04_C3_EMBEDDED_STATIC',{'base64Candidates':entries,'separateWasm':records['package/dist/jolt-physics.wasm.wasm'],'markerCounts':markers,'status':'STATIC_CANDIDATE_ONLY' if entries else 'ENCODING_UNRESOLVED','limitation':'No JS interpretation, WASM validation/execution or build provenance inferred.'})
-              notice_needles=['Copyright 2021 Jorrit Rouwe','Copyright (c) 2022-2024 Jorrit Rouwe','Permission is hereby granted','University of Illinois','NCSA','SPDX-License-Identifier','Apache License','Emscripten','LLVM','libc++','musl','third-party','third party']
-              scan=['package/LICENSE','package/README.md','package/dist/jolt-physics.wasm-compat.js','package/dist/jolt-physics.wasm.js','package/dist/jolt-physics.wasm.wasm']
-              emit('PH04_C3_NOTICE_SCAN',{'literalCounts':{n:{x:read(n).lower().count(x.lower().encode()) for x in notice_needles} for n in scan},'licenseCopyright':[l for l in read('package/LICENSE').decode('utf-8').splitlines() if 'Copyright' in l],'sourceNativeLicenseBlob':'4f0976848529e8243687918193e0742032aef7dc','limitation':'Literal presence/absence is not a complete bundled-license audit. Source native license and wrapper license have different copyright notices.'})
-              wrapper=read('package/dist/jolt-physics.wasm-compat.d.ts').decode('utf-8')
-              source=read('package/dist/types.d.ts').decode('utf-8')
-              classes=set('JoltInterface JoltSettings PhysicsSystem PhysicsSettings BodyInterface BodyCreationSettings Body SphereShape BoxShape RVec3 Vec3 Quat HingeConstraintSettings SliderConstraintSettings HingeConstraint SliderConstraint MotorSettings StateRecorderImpl ContactListenerJS ContactListener ObjectLayerPairFilterTable BroadPhaseLayerInterfaceTable ObjectVsBroadPhaseLayerFilterTable'.split())
-              methods=set('Step GetPhysicsSystem GetBodyInterface CreateBody AddBody RemoveBody DestroyBody AddConstraint RemoveConstraint SetContactListener GetMotionQuality SetMotionQuality GetTotalLambdaMotor GetMotorSettings SetMotorState SetTargetAngularVelocity SetTargetVelocity SaveState RestoreState SetGravity GetPosition GetRotation GetLinearVelocity SetLinearVelocity GetAngularVelocity SetAngularVelocity GetPhysicsSettings SetPhysicsSettings GetRefCount AddRef Release GetLinearCastThreshold SetLinearCastThreshold GetLinearCastMaxPenetration SetLinearCastMaxPenetration'.split())
-              global_names=set('destroy castObject wrapPointer getPointer MotionQuality_LinearCast MotionQuality_Discrete EActivation_Activate EMotionType_Dynamic'.split())
-              hits=[]; owner=None
-              for i,line in enumerate(source.splitlines(),1):
-                  m=re.match(r'^\s*(?:export\s+)?(?:declare\s+)?class\s+(\w+)\b',line)
-                  if m:
-                      owner=m.group(1)
-                      if owner in classes: hits.append([i,owner,line.strip()])
-                      continue
-                  if re.match(r'^\s*}\s*;?\s*$',line): owner=None
-                  names=set(re.findall(r'\b[A-Za-z_][A-Za-z0-9_]*\b',line))
-                  if (owner in classes and ('constructor(' in line or names & methods or 'mLinearCast' in line)) or names & global_names:
-                      hits.append([i,owner,line.strip()])
-              require(len(hits)<=250 and all(len(x[2])<1000 for x in hits),'declaration-output-limit')
-              emit('PH04_C3_DECLARATION_LINES',{'entry':wrapper,'typesSha256':records['package/dist/types.d.ts']['sha256'],'lines':hits,'classHits':sorted({x[1] for x in hits if x[1] in classes}),'limitation':'Static declaration lines only, no runtime parity, units or ownership inferred.'})
-          
-          def static_binary_detail(raw, records, offsets):
-              def read(name):
-                  a,b=offsets[name]; return raw[a:b]
-              js=read('package/dist/jolt-physics.wasm-compat.js')
-              wasm=read('package/dist/jolt-physics.wasm.wasm')
-              def uleb(data, pos, end):
-                  result=0
-                  for shift in range(0,35,7):
-                      require(pos<end,'wasm-leb-truncated')
-                      b=data[pos]; pos+=1
-                      require(shift!=28 or b<=15,'wasm-leb-overflow')
-                      result|=(b&127)<<shift
-                      if b<128: return result,pos
-                  raise ValueError('wasm-leb-overflow')
-              def sections(data):
-                  require(data[:8]==b'\0asm\1\0\0\0','wasm-header')
-                  pos=8; out=[]
-                  while pos<len(data):
-                      require(len(out)<1024,'wasm-section-count')
-                      kind=data[pos]; pos+=1
-                      require(kind<=13,'wasm-section-id')
-                      n,pos=uleb(data,pos,len(data))
-                      end=pos+n
-                      require(end<=len(data),'wasm-section-boundary')
-                      row={'id':kind,'size':n,'sha256':hashlib.sha256(memoryview(data)[pos:end]).hexdigest()}
-                      if kind==0:
-                          k,p=uleb(data,pos,end)
-                          require(k<=256 and p+k<=end,'wasm-custom-name')
-                          name=data[p:p+k].decode('utf-8')
-                          row['name']=name
-                          if name in ('producers','target_features'):
-                              require(end-p-k<=4096,'wasm-custom-metadata-limit')
-                              row['payloadHex']=data[p+k:end].hex()
-                      out.append(row); pos=end
-                  require(pos==len(data),'wasm-trailing')
-                  return out
-              require(sections(b'\0asm\1\0\0\0')==[],'wasm-empty-control')
-              require(sections(b'\0asm\1\0\0\0\0\2\1x')[0]['name']=='x','wasm-custom-control')
-              for bad in (b'bad',b'\0asm\1\0\0\0\1\x80',b'\0asm\1\0\0\0\1\x04x',b'\0asm\1\0\0\0\0\2\2x'):
-                  try: sections(bad)
-                  except ValueError: pass
-                  else: raise ValueError('wasm-invalid-admitted')
-              emit('PH04_C3_WASM_SECTIONS',{'status':'STATIC_FRAMING_ONLY','controls':6,'sections':sections(wasm),'limitation':'Not instruction validation, runtime, provenance or license acceptance.'})
-              def excerpts(data, token, limit=3):
-                  hits=[]
-                  for m in re.finditer(re.escape(token),data):
-                      if len(hits)>=limit: break
-                      hits.append({'offset':m.start(),'context':data[max(0,m.start()-64):m.start()+len(token)+96].decode('utf-8','backslashreplace')})
-                  return hits
-              tokens=[b'AGFzbQ',b'\\0asm',b'\\x00asm',b'\\u0000asm',b'\0asm',b'atob',b'charCodeAt',b'Uint8Array',b'WebAssembly.instantiate',b'SPDX-License-Identifier',b'Copyright',b'wasmBinary',b'base64',b'fromCharCode',b'decode']
-              emit('PH04_C3_GLUE_MARKERS',{'size':len(js),'markers':{t.decode('utf-8','backslashreplace'): {'count':js.count(t),'samples':excerpts(js,t)} for t in tokens},'limitation':'Bounded lexical samples; no JS execution.'})
-              # Decoder discovered by the prior lexical run; do not invoke the JS
-              # function. Read its exact source shape and one exact string call as data.
-              glue=b'function caa(a){for(var b=0,d=a.length,c=new Uint8Array(d),f;b<d;++b)f=a.charCodeAt(b),c[b]=~f>>8&f;return c}'
-              call=b"na??=caa('"
-              def decode_caa(data):
-                  require(data.count(glue)==1 and data.count(call)==1,'caa-shape')
-                  begin=data.index(call)+len(call)
-                  end=begin
-                  while end<len(data) and end-begin<=MAX_FILE:
-                      if data[end]==39: break
-                      end+=2 if data[end]==92 else 1
-                  require(end>begin and end<len(data) and end-begin<=MAX_FILE,'caa-boundary')
-                  require(data[end:end+2]==b"')",'caa-boundary-suffix-'+data[end:end+12].hex())
-                  try: source=data[begin:end].decode('utf-8')
-                  except UnicodeError: raise ValueError('caa-utf8') from None
-                  units=[]; pos=0
-                  escapes={'0':0,'n':10,'r':13,'t':9,'b':8,'f':12,'v':11,"'":39,'"':34,'\\':92}
-                  while pos<len(source):
-                      ch=source[pos]; pos+=1
-                      require(ch not in ('\n','\r'),'caa-raw-literal')
-                      if ch!='\\':
-                          n=ord(ch)
-                      else:
-                          require(pos<len(source),'caa-escape-end')
-                          e=source[pos]; pos+=1
-                          if e in ('x','u'):
-                              k=2 if e=='x' else 4
-                              h=source[pos:pos+k]
-                              require(len(h)==k and re.fullmatch(r'[0-9a-fA-F]+',h) is not None,'caa-escape-hex')
-                              n=int(h,16); pos+=k
-                          else:
-                              require(e in escapes,'caa-escape')
-                              if e=='0': require(pos==len(source) or source[pos] not in '0123456789','caa-octal')
-                              n=escapes[e]
-                      require(n<=65535 and not 0xd800<=n<=0xdfff and len(units)<MAX_FILE,'caa-codeunit-bound')
-                      units.append(chr(n))
-                  points=''.join(units)
-                  # Independent formulations of byte coercion. No eval, JS parser,
-                  # module load or WASM validation/execution.
-                  a=bytes((~ord(x)>>8 & ord(x)) &255 for x in points)
-                  b=bytes((ord(x)&255) & (255-(ord(x)>>8)) for x in points)
-                  require(a==b,'caa-decoder-disagreement')
-                  return a,begin,end
-              example=bytes([0,1,127,128,255,10,13,39,92])
-              points=''.join(chr(x) for x in [0,1,127,128,255,266,525,2087,348])
-              require(decode_caa(glue+b';'+call+points.encode('utf-8')+b"')")[0]==example,'caa-positive')
-              synthetic=glue+b';'+call+b'\0asm\1\0\0\0'+b"')"
-              require(decode_caa(synthetic)[0]==b'\0asm\1\0\0\0','caa-header-control')
-              escaped=glue+b';'+call+b"\\'\\\\\\x0a\\u000d"+b"')"
-              require(decode_caa(escaped)[0]==bytes([39,92,10,13]),'caa-escape-control')
-              for bad in (synthetic+synthetic,synthetic.replace(glue,b'wrong'),synthetic[:-2],synthetic.replace(b'asm',b'a\\sm'),synthetic.replace(b'asm',b'a\nsm'),synthetic.replace(b'asm',b'a\xffsm'),synthetic.replace(b'asm','😀'.encode('utf-8'))):
-                  try: decode_caa(bad)
-                  except ValueError: pass
-                  else: raise ValueError('caa-invalid-admitted')
-              payload,begin,end=decode_caa(js)
-              rows=sections(payload)
-              refrows=sections(wasm)
-              emit('PH04_C3_CAA_BYTES',{'controls':10,'encodedBytes':end-begin,'literalOffset':begin,'decodedBytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest(),'separateSha256':hashlib.sha256(wasm).hexdigest(),'sameAsSeparate':payload==wasm,'sectionCount':len(rows),'sameSectionInventory':rows==refrows,'status':'EXACT_BYTE_MATCH' if payload==wasm else 'DISTINCT_WASM_BYTES','limitation':'Static exact source shape and two equivalent arithmetic decoders; no runtime selection, build provenance, license completeness or validation claim.'})
-          
-          def run():
-              emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
-              controls()
-              with tempfile.TemporaryDirectory(prefix='ph04-c3-',dir=os.environ['RUNNER_TEMP']) as scratch:
-                  root=Path(scratch)
-                  data=get(META,root/'metadata.json',MIB)
-                  expected,sri=metadata(data)
-                  emit('PH04_C3_A01',{'status':'PASS','version':'1.1.2','sri':sri,'metadataSha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)})
-                  archive=get(ARCH,root/'archive.tgz',MAX_COMP)
-                  digest=integrity(archive,expected)
-                  require(digest=='83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19','archive-revision-drift')
-                  secondary=subprocess.check_output(['sha512sum',str(root/'archive.tgz')],text=True).split()[0]
-                  require(secondary==expected.hex(),'secondary-digest')
-                  emit('PH04_C3_A02',{'status':'PASS','sha512':secondary,'sha256':digest,'bytes':len(archive)})
-                  raw=unpack(archive)
-                  records,offsets=inventory(raw)
-                  require(records==independent_inventory(raw),'inventory-disagreement')
-                  emit('PH04_C3_A03',{'status':'PASS','expandedBytes':len(raw),'memberCount':len(records),'payloadBytes':sum(x['size'] for x in records.values()),'inventory':records})
-                  manifest_inventory(raw,records,offsets)
-                  static_supplement(raw,records,offsets)
-                  static_binary_detail(raw,records,offsets)
-              require(not Path(scratch).exists(),'cleanup')
-              emit('PH04_C3_SCOPE_EXIT',{'exit':0,'scratchRemoved':True,'executedPackage':False,'installedPackage':False,'extractedArchiveToDisk':False,'productionChanged':False,'runtimeGates':'NOT_RUN','licenseCompleteness':'REVIEW_REQUIRED'})
-          
-          try:
-              run()
-          except Exception as e:
-              emit('PH04_C3_STOP',{'error':type(e).__name__,'reason':str(e)[:600]})
-              raise
+          def constant(value):
+              raise ValueError('invalid-number')
+          def parse(data):
+              require(0<len(data)<=MIB,'size')
+              obj=json.loads(data.decode('utf-8'),object_pairs_hook=pairs,parse_constant=constant)
+              require(isinstance(obj,dict) and obj.get('name')=='jolt-physics' and obj.get('version')=='1.1.2','identity')
+              return obj
+          def describe(obj):
+              dist=obj.get('dist')
+              require(isinstance(dist,dict),'dist-shape')
+              require(dist.get('tarball')=='https://registry.npmjs.org/jolt-physics/-/jolt-physics-1.1.2.tgz','tarball-destination')
+              head=obj.get('gitHead')
+              require(head is None or isinstance(head,str) and re.fullmatch('[0-9a-f]{40}',head),'githead-shape')
+              signatures=dist.get('signatures')
+              require(signatures is None or isinstance(signatures,list) and len(signatures)<=32 and all(isinstance(s,dict) for s in signatures),'signature-shape')
+              attest=dist.get('attestations')
+              require(attest is None or isinstance(attest,dict),'attestation-shape')
+              return {'topLevelKeys':sorted(obj),'distKeys':sorted(dist),'gitHead':head,'matchesTag':head==TAG,'registrySignatureCount':len(signatures or []),'signatureKeyIds':[s.get('keyid') for s in signatures or []],'attestationKeys':sorted(attest or {}),'attestationUrlPresent':bool(attest and isinstance(attest.get('url'),str)),'predicateType':(attest or {}).get('provenance',{}).get('predicateType') if isinstance((attest or {}).get('provenance',{}),dict) else None,'npmVersion':obj.get('_npmVersion'),'nodeVersion':obj.get('_nodeVersion'),'license':obj.get('license'),'unpackedSize':dist.get('unpackedSize'),'fileCount':dist.get('fileCount'),'limitations':'Metadata fields only. No signature or attestation verification, linked SDK inventory, provenance proof or runtime approval.'}
+          controls=0
+          sample={'name':'jolt-physics','version':'1.1.2','dist':{'tarball':'https://registry.npmjs.org/jolt-physics/-/jolt-physics-1.1.2.tgz'}}
+          require(describe(parse(json.dumps(sample).encode()))['registrySignatureCount']==0,'positive');controls+=1
+          present=dict(sample,gitHead=TAG,dist=dict(sample['dist'],signatures=[{'keyid':'test'}],attestations={'url':'https://example.invalid','provenance':{'predicateType':'test'}}))
+          require(describe(parse(json.dumps(present).encode()))['matchesTag'],'githead-control');controls+=1
+          require(describe(present)['attestationUrlPresent'] and describe(present)['registrySignatureCount']==1,'presence-control');controls+=1
+          for bad in (b'{"name":"jolt-physics","name":"wrong"}',json.dumps(dict(sample,version='1.1.1')).encode(),json.dumps(dict(sample,gitHead='bad')).encode(),json.dumps(dict(sample,dist=dict(sample['dist'],tarball='https://example.invalid'))).encode(),json.dumps(dict(sample,dist=dict(sample['dist'],signatures={}))).encode()):
+              try: describe(parse(bad))
+              except ValueError: controls+=1
+              else: raise ValueError('negative-control-admitted')
+          with tempfile.TemporaryDirectory(prefix='ph04-c3-provenance-',dir=os.environ['RUNNER_TEMP']) as scratch:
+              p=Path(scratch)/'metadata.json'
+              result=subprocess.run(['curl','-q','--proto','=https','--tlsv1.2','--noproxy','*','--max-redirs','0','--connect-timeout','10','--max-time','60','--max-filesize',str(MIB),'--fail','--silent','--show-error','--output',str(p),'--write-out','%{http_code}',URL],capture_output=True,text=True,timeout=65)
+              require(result.returncode==0 and result.stdout=='200','fetch')
+              require(0<p.stat().st_size<=MIB,'file-size')
+              data=p.read_bytes()
+              actual=hashlib.sha256(data).hexdigest()
+              require(actual==EXPECTED,'metadata-revision-drift')
+              obj=parse(data)
+              report=describe(obj)
+              report.update({'sha256':actual,'bytes':len(data),'controls':controls,'http':200,'githubSha':os.getenv('GITHUB_SHA'),'status':'STATIC_METADATA_ONLY'})
+              print('PH04_C3_PROVENANCE '+json.dumps(report,sort_keys=True,ensure_ascii=True),flush=True)
+          require(not Path(scratch).exists(),'cleanup')
+          print('PH04_C3_PROVENANCE_EXIT '+json.dumps({'exit':0,'scratchRemoved':True,'archiveAcquired':False,'packageInstalled':False,'packageExecuted':False,'attestationFetched':False,'productionChanged':False}),flush=True)
           PY
