@@ -1,4 +1,4 @@
-name: PH04 C2 exploratory integrity probes (temporary)
+name: PH04 C2 exploratory integrity hardening comparison (temporary)
 'on':
   push:
     branches:
@@ -82,7 +82,7 @@ jobs:
           test -z "$(git status --porcelain=v1)"
           git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
           echo PH04_EMISSION_AND_BYTE_CHECK_PASS
-      - name: Isolated exploratory native integrity observations
+      - name: Compare original and hardened disposable projections
         shell: bash
         run: |
           set -euo pipefail
@@ -111,19 +111,46 @@ jobs:
             suffix=suffix.replace(anchor,anchor+'\n'+hook);
           }
           const prefix='\nexport const probeBodies=[],probeColliders=[],probeJoints=[];let probeSwapClass=false;export function armSwapClass(){probeSwapClass=true;}\n';
-          writeFileSync(join(process.env.PH04_PROBE_SCRATCH,'projection.mjs'),raw.slice(0,start)+prefix+suffix);
+          const original=raw.slice(0,start)+prefix+suffix;
+          const scopeStart=original.indexOf('function createPassiveRegistry(');
+          assert.ok(scopeStart>0);
+          let hardened=original.slice(scopeStart);
+          const edits=[
+            ['return passiveReadBody(entry.native, entry.descriptor.kind);','const observed=passiveReadBody(entry.native, entry.descriptor.kind);\n        if(entry.descriptor.kind===\'fixed\' && (simulationNorm(passiveSubtract(observed.pose.position,entry.descriptor.pose.position))>1e-6 || passiveQuaternionChord(observed.pose.rotation,entry.descriptor.pose.rotation)>0.00049)) throw Error(\'Native passive fixed pose mismatch\');\n        return observed;'],
+            ['entry.native.isSensor())','entry.native.isSensor() || entry.native.friction() !== 0)'],
+            ['!(joint instanceof RAPIER.RevoluteImpulseJoint) &&\n                !(joint instanceof RAPIER.PrismaticImpulseJoint)','(descriptor.kind === \'revolute\' ? !(joint instanceof RAPIER.RevoluteImpulseJoint) : !(joint instanceof RAPIER.PrismaticImpulseJoint))']
+          ];
+          for(const [anchor,replacement] of edits){
+            assert.equal(hardened.split(anchor).length,2,anchor);
+            hardened=hardened.replace(anchor,replacement);
+          }
+          let recovered=hardened;
+          for(const [anchor,replacement] of [...edits].reverse()){
+            assert.equal(recovered.split(replacement).length,2);
+            recovered=recovered.replace(replacement,anchor);
+          }
+          assert.equal(recovered,original.slice(scopeStart));
+          hardened=original.slice(0,scopeStart)+hardened;
+          for(const [variant,source] of Object.entries({original,hardened})){
+            writeFileSync(join(process.env.PH04_PROBE_SCRATCH,variant+'.mjs'),source);
+            console.log('PH04_HARDENING_PROJECTION '+JSON.stringify({variant,sha256:createHash('sha256').update(source).digest('hex'),scope:'DISPOSABLE_INSTRUMENTED_JS_ONLY'}));
+          }
           JS
-          node --check "$scratch/projection.mjs"
+          node --check "$scratch/original.mjs"
+          node --check "$scratch/hardened.mjs"
           cat > "$scratch/runner.mjs" <<'JS'
           import assert from 'node:assert/strict';
           import RAPIER from '@dimforge/rapier3d-compat';
-          import * as mod from './projection.mjs';
+          const variant=process.argv[2];
+          assert.ok(['original','hardened'].includes(variant));
+          const mod=await import('./'+variant+'.mjs');
           await mod.prepareRuntime();
           assert.equal(mod.getRuntimeStatus(),'ready');
           const v=(x=0,y=0,z=0)=>({x,y,z});
           const pose=(x=0)=>({position:v(x),rotation:{x:0,y:0,z:0,w:1}});
           const body=(kind,x=0)=>({kind,pose:pose(x),linearVelocityMetersPerSecond:v(),angularVelocityRadiansPerSecond:v()});
           const reports=[];
+          const expectedFaults=new Set(['CONTROL_COLLIDER_SENSOR',...(variant==='hardened'?['F14_FIXED_TRANSLATION','F15_COLLIDER_FRICTION','F16_JOINT_WRAPPER_CLASS']:[])]);
           const survivor=mod.createOwnedPassiveJointWorld({substeps:1});
           const survivorRef=survivor.createBody(body('dynamic')).body;
           const survivorBefore=survivor.readBodyState(survivorRef);
@@ -134,7 +161,10 @@ jobs:
             try {
               observation=fn(w,base);
               const status=w.status();
-              if(status==='faulted')assert.throws(()=>w.counts(),/Passive world not ready/);
+              const expectedFault=expectedFaults.has(id);
+              assert.equal(status,expectedFault?'faulted':'ready',id);
+              assert.equal(observation.outcome,expectedFault?'THREW':'RETURNED',id);
+              if(expectedFault){assert.equal(observation.message,'Passive world integrity fault');for(const op of [()=>w.config(),()=>w.counts(),()=>w.step(),()=>w.createBody(body('fixed'))])assert.throws(op,/Passive world not ready/);}
               reports.push({id,status,observation});
             }finally{
               w.dispose();
@@ -201,14 +231,40 @@ jobs:
               return result;
             });
             probe('F16_JOINT_WRAPPER_CLASS',(w,i)=>joint(w,true,i));
-            assert.equal(reports.length,6);
-            for(const r of reports)console.log('PH04_INTEGRITY_PROBE '+JSON.stringify(r));
-            console.log('PH04_INTEGRITY_PROBE_DISPOSITION '+JSON.stringify({scope:'EXPLORATORY_NODE_NATIVE_AND_WRAPPER_PERTURBATION_ONLY',observations:6,approval:'NONE',qualification:'UNCHANGED',survivor:'PASS'}));
+            probe('CONTROL_PRISMATIC_CLASS',(w,i)=>{
+              const a=w.createBody(body('fixed',0)).body;
+              const b=w.createBody(body('dynamic',2)).body;
+              const ref=w.createJoint({kind:'prismatic',bodyA:a,bodyB:b,bodyFromJointA:pose(1),bodyFromJointB:pose(-1),contactsEnabled:false,limits:{minMeters:-.2,maxMeters:.3}});
+              const j=mod.probeJoints[i.j];
+              assert.equal(j.type(),RAPIER.JointType.Prismatic);
+              assert.ok(j instanceof RAPIER.PrismaticImpulseJoint);
+              assert.equal(w.step().stepIndex,1);
+              return {outcome:'RETURNED',value:w.readJointState(ref).descriptor.kind};
+            });
+            probe('CONTROL_FIXED_SIGN_EQUIVALENCE',(w,i)=>{
+              const ref=w.createBody(body('fixed')).body;
+              const native=mod.probeBodies[i.b];
+              native.setRotation({x:0,y:0,z:0,w:-1},true);
+              const observed=w.readBodyState(ref);
+              assert.equal(Math.abs(observed.pose.rotation.w),1);
+              return {outcome:'RETURNED',value:observed.pose};
+            });
+            probe('CONTROL_FIXED_WITHIN_TOLERANCE',(w,i)=>{
+              const ref=w.createBody(body('fixed')).body;
+              mod.probeBodies[i.b].setTranslation(v(5e-7),true);
+              const observed=w.readBodyState(ref);
+              assert.ok(observed.pose.position.x>0&&observed.pose.position.x<=1e-6);
+              return {outcome:'RETURNED',value:observed.pose};
+            });
+            assert.equal(reports.length,9);
+            for(const r of reports)console.log('PH04_HARDENING_PROBE '+JSON.stringify({variant,...r}));
+            console.log('PH04_HARDENING_DISPOSITION '+JSON.stringify({variant,scope:'DISPOSABLE_JS_EXPERIMENT_NOT_SOURCE_IMPLEMENTATION',observations:9,detected:reports.filter(r=>r.id.startsWith('F')&&r.status==='faulted').length,controls:6,approval:'NONE',qualification:'UNCHANGED',survivor:'PASS'}));
           }finally{survivor.dispose();assert.equal(survivor.status(),'disposed');}
           JS
-          timeout 120s node "$scratch/runner.mjs"
+          timeout 120s node "$scratch/runner.mjs" original
+          timeout 120s node "$scratch/runner.mjs" hardened
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git diff --exit-code
           test -z "$(git status --porcelain=v1)"
-          echo PH04_INTEGRITY_PROBES_CLEAN_EXIT_0
+          echo PH04_HARDENING_COMPARISON_CLEAN_EXIT_0
