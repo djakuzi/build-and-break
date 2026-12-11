@@ -582,11 +582,13 @@ function inspect(root, required, compare) {
     ],
     [
       'union',
-      ['object',
+      [
+        'object',
         ['kind', ['string', 'revolute']],
         ['limits', ['object', ['minRadians', ['number', -0.2]], ['maxRadians', ['number', 0.3]]]],
       ],
-      ['object',
+      [
+        'object',
         ['kind', ['string', 'prismatic']],
         ['limits', ['object', ['minMeters', ['number', -0.2]], ['maxMeters', ['number', 0.3]]]],
       ],
