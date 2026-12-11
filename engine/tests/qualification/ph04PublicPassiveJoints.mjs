@@ -368,6 +368,7 @@ async function qualifyAdmissionCounters(reference) {
   const { result, counters } = report;
   assert.equal(result.error, null);
   assert.deepEqual(result.cleanupErrors, []);
+  assert.equal(result.ownedRemaining, 0);
   assert.equal(result.worlds, reference.worlds);
   assert.equal(result.steps, reference.steps);
   assert.equal(result.admissionWorlds, reference.admissionWorlds);
@@ -450,6 +451,8 @@ function qualifyPassiveDeclarationPolicy() {
 
 let browser;
 let server;
+let disposition;
+const failures = [];
 try {
   assert.equal(process.versions.node, '24.23.0');
   assert.equal(ts.version, '6.0.3');
@@ -467,10 +470,15 @@ try {
       p.startsWith('engine/src/physics/world/') ||
       p === 'engine/src/physics/index.d.ts',
   );
-  assert.equal(publicDecl.length, 4);
+  assert.deepEqual(publicDecl.map(([path]) => path).sort(), [
+    'engine/src/index.d.ts',
+    'engine/src/physics/index.d.ts',
+    'engine/src/physics/world/createPhysicsWorld.d.ts',
+    'engine/src/physics/world/world.types.d.ts',
+  ]);
   for (const [path, content] of publicDecl)
     assert.ok(
-      !/rapier|backend|qualificationWorld|iOwnedWorld|iBodyRef\b|iColliderRef\b|iJointRef\b/.test(
+      !/rapier|backend|qualificationWorld|\bcreateOwned\w*|\biOwnedWorld\b|\btPassiveNativeJoint\b|\biPassive(?:Body|Collider|Joint)Entry\b|\biBodyRef\b|\biColliderRef\b|\biJointRef\b/.test(
         content,
       ),
       path,
@@ -603,6 +611,7 @@ try {
   for (const [label, report] of [['NODE', node], ['BROWSER', result]]) {
     assert.equal(report.error, null, label + ': ' + report.error);
     assert.deepEqual(report.cleanupErrors, [], label + ' cleanup');
+    assert.equal(report.ownedRemaining, 0, label + ' owned remaining');
     assert.equal(report.worlds, 24, label + ' motion worlds');
     assert.equal(report.steps, 1680, label + ' motion steps');
     assert.equal(report.admissionWorlds, 3, label + ' supplemental worlds');
@@ -623,16 +632,43 @@ try {
   assert.deepEqual(external, []);
   await qualifyAdmissionCounters(node);
   await qualifyFaults();
-  emit('DISPOSITION', {
+  disposition = {
     status: 'PASS',
     scope: 'PH04_PUBLIC_TYPES_AND_GAME_MATRIX_ONLY',
     checksPerRuntime: node.checks.length,
     faults: 'PASS_INJECTED_NODE_ONLY',
     nativeMutationCounters: 'PASS_INSTRUMENTED_NODE_ONLY',
     fullQualification: 'INCOMPLETE',
-  });
+  };
+} catch (error) {
+  failures.push(error);
 } finally {
-  if (browser) await browser.close();
-  if (server) await new Promise((ok) => server.close(ok));
-  rmSync(scratch, { recursive: true, force: true });
+  // Attempt every cleanup even if a previous operation fails.
+  // Never publish the overall PASS before resource cleanup succeeds.
+  try {
+    if (browser) await browser.close();
+  } catch (error) {
+    failures.push(new Error('PH04 browser cleanup failed', { cause: error }));
+  }
+  try {
+    if (server?.listening) {
+      await new Promise((ok, reject) => {
+        server.close((error) => error ? reject(error) : ok());
+        server.closeAllConnections();
+      });
+    }
+  } catch (error) {
+    failures.push(new Error('PH04 server cleanup failed', { cause: error }));
+  }
+  try {
+    rmSync(scratch, { recursive: true, force: true });
+  } catch (error) {
+    failures.push(new Error('PH04 scratch cleanup failed', { cause: error }));
+  }
 }
+if (failures.length) {
+  emit('DISPOSITION', { status: 'FAIL', errors: failures.map(String), fullQualification: 'INCOMPLETE' });
+  throw new AggregateError(failures, 'PH04 runner failed');
+}
+assert.ok(disposition);
+emit('DISPOSITION', disposition);

@@ -614,5 +614,5 @@ export async function runPublicPassiveJoints(readMutationCounters?: () => unknow
       controlObservations.length === 48);
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   finally { for (const world of owned) release(world); }
-  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, mutationDenials, controlWorlds, controlSteps, controlObservations, error, cleanupErrors };
+  return { checks, observations, steps, worlds, admissionWorlds, admissionSteps, denials, mutationDenials, controlWorlds, controlSteps, controlObservations, error, cleanupErrors, ownedRemaining: owned.size };
 }
