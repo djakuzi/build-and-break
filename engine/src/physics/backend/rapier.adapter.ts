@@ -1966,9 +1966,15 @@ function simulationObserve(
 export interface iPassiveJointConfig {
   readonly substeps: 1 | 2 | 4;
 }
-export interface iPassiveBodyRef { readonly kind: 'passive-body'; }
-export interface iPassiveColliderRef { readonly kind: 'passive-collider'; }
-export interface iPassiveJointRef { readonly kind: 'passive-joint'; }
+export interface iPassiveBodyRef {
+  readonly kind: 'passive-body';
+}
+export interface iPassiveColliderRef {
+  readonly kind: 'passive-collider';
+}
+export interface iPassiveJointRef {
+  readonly kind: 'passive-joint';
+}
 export interface iPassiveBodyDescriptor {
   readonly kind: 'fixed' | 'dynamic';
   readonly pose: iGeometryPose;
@@ -1982,12 +1988,20 @@ export type iPassiveJointDescriptor = {
   readonly bodyFromJointB: iGeometryPose;
   readonly contactsEnabled: false;
 } & (
-  | { readonly kind: 'revolute'; readonly limits: {
-      readonly minRadians: -0.2; readonly maxRadians: 0.3;
-    } }
-  | { readonly kind: 'prismatic'; readonly limits: {
-      readonly minMeters: -0.2; readonly maxMeters: 0.3;
-    } }
+  | {
+      readonly kind: 'revolute';
+      readonly limits: {
+        readonly minRadians: -0.2;
+        readonly maxRadians: 0.3;
+      };
+    }
+  | {
+      readonly kind: 'prismatic';
+      readonly limits: {
+        readonly minMeters: -0.2;
+        readonly maxMeters: 0.3;
+      };
+    }
 );
 export interface iPassiveBodyState {
   readonly kind: 'fixed' | 'dynamic';
@@ -2044,8 +2058,7 @@ function passiveConfig(value: iPassiveJointConfig): iPassiveJointConfig {
   try {
     passiveKeys(value, ['substeps']);
     const { substeps } = value;
-    if (substeps !== 1 && substeps !== 2 && substeps !== 4)
-      throw Error('Invalid passive substeps');
+    if (substeps !== 1 && substeps !== 2 && substeps !== 4) throw Error('Invalid passive substeps');
     return Object.freeze({ substeps });
   } catch {
     throw Error('Invalid passive config');
@@ -2073,16 +2086,27 @@ function passivePose(value: iGeometryPose, cap: number): iGeometryPose {
 
 function passiveBody(value: iPassiveBodyDescriptor): iPassiveBodyDescriptor {
   try {
-    passiveKeys(value, ['kind', 'pose', 'linearVelocityMetersPerSecond', 'angularVelocityRadiansPerSecond']);
+    passiveKeys(value, [
+      'kind',
+      'pose',
+      'linearVelocityMetersPerSecond',
+      'angularVelocityRadiansPerSecond',
+    ]);
     const { kind, pose, linearVelocityMetersPerSecond, angularVelocityRadiansPerSecond } = value;
     if (kind !== 'fixed' && kind !== 'dynamic') throw Error('Invalid passive body kind');
     const linear = passiveVector(linearVelocityMetersPerSecond, 0.2);
     const angular = passiveVector(angularVelocityRadiansPerSecond, 0.2);
     // Compare squared norms directly; a square root can round an excess down.
     const rateSquaredLimit = 0.2 * 0.2;
-    if (passiveDot(linear, linear) > rateSquaredLimit || passiveDot(angular, angular) > rateSquaredLimit)
+    if (
+      passiveDot(linear, linear) > rateSquaredLimit ||
+      passiveDot(angular, angular) > rateSquaredLimit
+    )
       throw Error('Invalid passive initial rate');
-    if (kind === 'fixed' && (!simulationMatches(linear, 0, 0, 0) || !simulationMatches(angular, 0, 0, 0)))
+    if (
+      kind === 'fixed' &&
+      (!simulationMatches(linear, 0, 0, 0) || !simulationMatches(angular, 0, 0, 0))
+    )
       throw Error('Invalid passive fixed rate');
     return Object.freeze({
       kind,
@@ -2097,7 +2121,15 @@ function passiveBody(value: iPassiveBodyDescriptor): iPassiveBodyDescriptor {
 
 function passiveJoint(value: iPassiveJointDescriptor): iPassiveJointDescriptor {
   try {
-    passiveKeys(value, ['kind', 'bodyA', 'bodyB', 'bodyFromJointA', 'bodyFromJointB', 'contactsEnabled', 'limits']);
+    passiveKeys(value, [
+      'kind',
+      'bodyA',
+      'bodyB',
+      'bodyFromJointA',
+      'bodyFromJointB',
+      'contactsEnabled',
+      'limits',
+    ]);
     const { kind, bodyA, bodyB, bodyFromJointA, bodyFromJointB, contactsEnabled, limits } = value;
     if (contactsEnabled !== false) throw Error('Invalid passive contacts');
     const a = passivePose(bodyFromJointA, 10);
@@ -2136,12 +2168,14 @@ function passiveCross(a: iGeometryVector, b: iGeometryVector): iGeometryVector {
 }
 
 function passiveProduct(a: iGeometryQuaternion, b: iGeometryQuaternion): iGeometryQuaternion {
-  return Object.freeze(geometryQuaternion({
-    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-  }));
+  return Object.freeze(
+    geometryQuaternion({
+      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+    }),
+  );
 }
 
 function passiveCompose(parent: iGeometryPose, local: iGeometryPose): iGeometryPose {
@@ -2159,8 +2193,10 @@ function passiveFrameCompatible(a: iGeometryPose, b: iGeometryPose): boolean {
   const dy = qa.y - sign * qb.y;
   const dz = qa.z - sign * qb.z;
   const dw = qa.w - sign * qb.w;
-  return simulationNorm(passiveSubtract(a.position, b.position)) <= 1e-5 &&
-    (dx * dx + dy * dy + dz * dz + dw * dw) ** 0.5 <= 0.00049;
+  return (
+    simulationNorm(passiveSubtract(a.position, b.position)) <= 1e-5 &&
+    (dx * dx + dy * dy + dz * dz + dw * dw) ** 0.5 <= 0.00049
+  );
 }
 
 function passiveAdd(a: iGeometryVector, b: iGeometryVector): iGeometryVector {
@@ -2185,7 +2221,10 @@ function passiveQuaternionChord(a: iGeometryQuaternion, b: iGeometryQuaternion):
 }
 
 // Native readback is not a user descriptor: copy only the supported numeric fields.
-function passiveNativePose(position: iGeometryVector, rotation: iGeometryQuaternion): iGeometryPose {
+function passiveNativePose(
+  position: iGeometryVector,
+  rotation: iGeometryQuaternion,
+): iGeometryPose {
   return Object.freeze({
     position: simulationVector(position, 100),
     rotation: Object.freeze(geometryQuaternion(rotation)),
@@ -2382,7 +2421,10 @@ interface iPassiveJointEntry {
   readonly descriptor: iPassiveJointDescriptor;
 }
 
-function passiveVerifyMembership<T>(expected: ReadonlyMap<number, T>, actual: readonly number[]): void {
+function passiveVerifyMembership<T>(
+  expected: ReadonlyMap<number, T>,
+  actual: readonly number[],
+): void {
   if (
     actual.length !== expected.size ||
     new Set(actual).size !== actual.length ||
@@ -2433,7 +2475,14 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
   function readJoint(entry: iPassiveJointEntry): iPassiveJointState {
     const a = bodyEntry(entry.descriptor.bodyA);
     const b = bodyEntry(entry.descriptor.bodyB);
-    return passiveReadJoint(entry.native, entry.descriptor, a.native, b.native, readBody(a), readBody(b));
+    return passiveReadJoint(
+      entry.native,
+      entry.descriptor,
+      a.native,
+      b.native,
+      readBody(a),
+      readBody(b),
+    );
   }
 
   function verify(): void {
@@ -2454,9 +2503,15 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
     const actualBodies: number[] = [];
     const actualColliders: number[] = [];
     const actualJoints: number[] = [];
-    passiveWorld.bodies.forEach((item) => { actualBodies.push(item.handle); });
-    passiveWorld.colliders.forEach((item) => { actualColliders.push(item.handle); });
-    passiveWorld.impulseJoints.forEach((item) => { actualJoints.push(item.handle); });
+    passiveWorld.bodies.forEach((item) => {
+      actualBodies.push(item.handle);
+    });
+    passiveWorld.colliders.forEach((item) => {
+      actualColliders.push(item.handle);
+    });
+    passiveWorld.impulseJoints.forEach((item) => {
+      actualJoints.push(item.handle);
+    });
     passiveVerifyMembership(bodyHandles, actualBodies);
     passiveVerifyMembership(colliderHandles, actualColliders);
     passiveVerifyMembership(jointHandles, actualJoints);
@@ -2495,7 +2550,8 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
         entry.native.handle !== entry.handle ||
         !entry.native.isValid() ||
         bodyA === bodyB ||
-        (bodyEntry(bodyA).descriptor.kind === 'fixed' && bodyEntry(bodyB).descriptor.kind === 'fixed') ||
+        (bodyEntry(bodyA).descriptor.kind === 'fixed' &&
+          bodyEntry(bodyB).descriptor.kind === 'fixed') ||
         pairs.get(bodyA)?.has(bodyB) ||
         pairs.get(bodyB)?.has(bodyA)
       )
@@ -2540,14 +2596,27 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
     if (
       simulationNorm(passiveSubtract(observed.pose.position, descriptor.pose.position)) > 1e-6 ||
       passiveQuaternionChord(observed.pose.rotation, descriptor.pose.rotation) > 0.00049 ||
-      simulationNorm(passiveSubtract(observed.linearVelocityMetersPerSecond, descriptor.linearVelocityMetersPerSecond)) > 1e-7 ||
-      simulationNorm(passiveSubtract(observed.angularVelocityRadiansPerSecond, descriptor.angularVelocityRadiansPerSecond)) > 1e-7
+      simulationNorm(
+        passiveSubtract(
+          observed.linearVelocityMetersPerSecond,
+          descriptor.linearVelocityMetersPerSecond,
+        ),
+      ) > 1e-7 ||
+      simulationNorm(
+        passiveSubtract(
+          observed.angularVelocityRadiansPerSecond,
+          descriptor.angularVelocityRadiansPerSecond,
+        ),
+      ) > 1e-7
     )
       throw Error('Native passive initial body mismatch');
     return Object.freeze({ body: ref, collider: colliderRef });
   }
 
-  function addJoint(descriptor: iPassiveJointDescriptor, nativeJoint: tPassiveNativeJoint): iPassiveJointRef {
+  function addJoint(
+    descriptor: iPassiveJointDescriptor,
+    nativeJoint: tPassiveNativeJoint,
+  ): iPassiveJointRef {
     const jointHandle = nativeJoint.handle;
     if (
       !Number.isFinite(jointHandle) ||
@@ -2583,7 +2652,9 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
   function removeBody(ref: iPassiveBodyRef): void {
     const entry = bodyEntry(ref);
     verify();
-    const incident = [...joints].filter(([, j]) => j.descriptor.bodyA === ref || j.descriptor.bodyB === ref);
+    const incident = [...joints].filter(
+      ([, j]) => j.descriptor.bodyA === ref || j.descriptor.bodyB === ref,
+    );
     const owned = [...colliders].filter(([, c]) => c.body === ref);
     passiveWorld.removeRigidBody(entry.native);
     if (entry.native.isValid()) throw Error('Native passive body retirement mismatch');
@@ -2608,8 +2679,18 @@ function createPassiveRegistry(passiveWorld: RAPIER.World, config: iPassiveJoint
   }
 
   return {
-    bodyEntry, jointEntry, counts, hasPair, readBody, readJoint, verify,
-    addBody, addJoint, removeJoint, removeBody, clear,
+    bodyEntry,
+    jointEntry,
+    counts,
+    hasPair,
+    readBody,
+    readJoint,
+    verify,
+    addBody,
+    addJoint,
+    removeJoint,
+    removeBody,
+    clear,
   };
 }
 
@@ -2670,10 +2751,7 @@ function createPassiveWorld(
       let collider: RAPIER.Collider | null = null;
       if (descriptor.kind === 'dynamic') {
         collider = passiveWorld.createCollider(
-          RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5)
-            .setDensity(2)
-            .setFriction(0)
-            .setRestitution(0),
+          RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5).setDensity(2).setFriction(0).setRestitution(0),
           body,
         );
         body.recomputeMassPropertiesFromColliders();
@@ -2709,13 +2787,13 @@ function createPassiveWorld(
       const localA = descriptor.bodyFromJointA;
       const localB = descriptor.bodyFromJointB;
       const axis = { x: 1, y: 0, z: 0 };
-      const data = descriptor.kind === 'revolute'
-        ? RAPIER.JointData.revolute(localA.position, localB.position, axis)
-        : RAPIER.JointData.prismatic(localA.position, localB.position, axis);
+      const data =
+        descriptor.kind === 'revolute'
+          ? RAPIER.JointData.revolute(localA.position, localB.position, axis)
+          : RAPIER.JointData.prismatic(localA.position, localB.position, axis);
       const joint = passiveWorld.createImpulseJoint(data, a.native, b.native, true);
-      const expected = descriptor.kind === 'revolute'
-        ? RAPIER.JointType.Revolute
-        : RAPIER.JointType.Prismatic;
+      const expected =
+        descriptor.kind === 'revolute' ? RAPIER.JointType.Revolute : RAPIER.JointType.Prismatic;
       if (!joint.isValid() || joint.type() !== expected)
         throw Error('Native passive joint creation mismatch');
       // The exact native declaration/class identity must be qualified on the
@@ -2807,7 +2885,9 @@ function createPassiveWorld(
   });
 }
 
-export function createOwnedPassiveJointWorld(value: iPassiveJointConfig): iPhysicsPassiveJointWorld {
+export function createOwnedPassiveJointWorld(
+  value: iPassiveJointConfig,
+): iPhysicsPassiveJointWorld {
   if (readiness !== 'ready') throw Error('Physics runtime not ready');
   const config = passiveConfig(value);
   let acquired: RAPIER.World | undefined;
