@@ -69,7 +69,13 @@ function compile(path, emitDeclarations = false) {
 // Instrument only exact, AST-identified PH04 statements in a disposable copy.
 // No production instrumentation, native mock, or changes to the old profiles.
 function instrumentPassive(projection) {
-  const source = ts.createSourceFile('projection.js', projection, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  const source = ts.createSourceFile(
+    'projection.js',
+    projection,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.JS,
+  );
   assert.deepEqual(source.parseDiagnostics, [], 'Invalid PH04 projection syntax');
   const start = projection.indexOf('function createPassiveRegistry(');
   assert.ok(start > 0);
@@ -97,20 +103,20 @@ function instrumentPassive(projection) {
   ]);
   const found = new Map();
   function expressionSite(expression) {
-    if (ts.isCallExpression(expression))
-      return expression.expression.getText(source);
+    if (ts.isCallExpression(expression)) return expression.expression.getText(source);
     if (
       ts.isBinaryExpression(expression) &&
       expression.operatorToken.kind === ts.SyntaxKind.EqualsToken
     ) {
       const target = expression.left.getText(source);
-      if (target === 'acquired' && ts.isNewExpression(expression.right) &&
-          expression.right.expression.getText(source) === 'RAPIER.World')
+      if (
+        target === 'acquired' &&
+        ts.isNewExpression(expression.right) &&
+        expression.right.expression.getText(source) === 'RAPIER.World'
+      )
         return 'new RAPIER.World';
-      if (target === 'stepIndex' && expression.right.getText(source) !== 'next')
-        return null;
-      if (ts.isCallExpression(expression.right))
-        return expression.right.expression.getText(source);
+      if (target === 'stepIndex' && expression.right.getText(source) !== 'next') return null;
+      if (ts.isCallExpression(expression.right)) return expression.right.expression.getText(source);
       return target + ' =';
     }
     return null;
@@ -126,7 +132,11 @@ function instrumentPassive(projection) {
       if (name !== undefined) {
         assert.ok(!found.has(name), 'Ambiguous PH04 site ' + name);
         assert.ok(ts.isBlock(node.parent), 'PH04 site must be a block statement: ' + name);
-        found.set(name, { start: node.getStart(source), end: node.end, statement: node.getText(source) });
+        found.set(name, {
+          start: node.getStart(source),
+          end: node.end,
+          statement: node.getText(source),
+        });
       }
     }
     ts.forEachChild(node, visit);
@@ -134,13 +144,21 @@ function instrumentPassive(projection) {
   visit(source);
   assert.equal(found.size, sites.size, 'Missing PH04 instrumentation site');
   let result = projection;
-  const edits = [...found].sort((a,b) => b[1].start - a[1].start);
+  const edits = [...found].sort((a, b) => b[1].start - a[1].start);
   let previousStart = projection.length;
   for (const [name, site] of edits) {
     assert.ok(site.end <= previousStart, 'Overlapping PH04 instrumentation sites');
     previousStart = site.start;
-    result = result.slice(0,site.start) + 'ph04Before(' + JSON.stringify(name) + ');\n' +
-      site.statement + '\nph04After(' + JSON.stringify(name) + ');' + result.slice(site.end);
+    result =
+      result.slice(0, site.start) +
+      'ph04Before(' +
+      JSON.stringify(name) +
+      ');\n' +
+      site.statement +
+      '\nph04After(' +
+      JSON.stringify(name) +
+      ');' +
+      result.slice(site.end);
   }
   const harness = [
     'export const ph04Attempts = Object.create(null), ph04Completed = Object.create(null);',
@@ -169,11 +187,13 @@ async function qualifyFaults() {
   assert.equal(ownerSuffix.split(seedAnchor).length, 2, 'PH04 step seed anchor');
   // Only the overflow child loads this synthetic near-exhausted counter.
   // This is a guard test, not evidence of executing 2^53 physical steps.
-  const seeded = ownerPrefix + ownerSuffix.replace(seedAnchor,
-    'let stepIndex = ph04TakeSeed();');
-  put('ph04-overflow.mjs',
+  const seeded = ownerPrefix + ownerSuffix.replace(seedAnchor, 'let stepIndex = ph04TakeSeed();');
+  put(
+    'ph04-overflow.mjs',
     'let ph04Seed = 0; export function ph04SetSeed(value){ph04Seed=value;}\n' +
-    'function ph04TakeSeed(){const value=ph04Seed;ph04Seed=0;return value;}\n' + seeded);
+      'function ph04TakeSeed(){const value=ph04Seed;ph04Seed=0;return value;}\n' +
+      seeded,
+  );
   const child = String.raw`
 import assert from 'node:assert/strict';
 const id = process.argv[2];
@@ -308,26 +328,37 @@ try {
 }
 console.log('PH04_FAULT_RESULT '+JSON.stringify({id,baseline,final:counters(),status:'PASS',nativeFreeIncomplete:id==='F11'||id==='F13'}));
 `;
-  put('ph04-fault-child.mjs',child);
+  put('ph04-fault-child.mjs', child);
   const cases = [];
-  const ids = [...Array.from({length:13},(_,i)=>'F'+String(i+1).padStart(2,'0')), 'A01'];
+  const ids = [
+    ...Array.from({ length: 13 }, (_, i) => 'F' + String(i + 1).padStart(2, '0')),
+    'A01',
+  ];
   for (const id of ids) {
-    const result=spawnSync(process.execPath,[join(scratch,'ph04-fault-child.mjs'),id],{
-      cwd:scratch,encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024,
+    const result = spawnSync(process.execPath, [join(scratch, 'ph04-fault-child.mjs'), id], {
+      cwd: scratch,
+      encoding: 'utf8',
+      timeout: 30000,
+      maxBuffer: 2 * 1024 * 1024,
     });
-    assert.equal(result.error,undefined,id);
-    assert.equal(result.signal,null,id);
-    assert.equal(result.status,0,id+'\n'+result.stdout+'\n'+result.stderr);
-    const lines=result.stdout.split('\n').filter(line=>line.startsWith('PH04_FAULT_RESULT '));
-    assert.equal(lines.length,1,id);
-    const report=JSON.parse(lines[0].slice('PH04_FAULT_RESULT '.length));
-    assert.equal(report.id,id);
-    assert.equal(report.status,'PASS');
-    assert.equal(report.nativeFreeIncomplete, id==='F11'||id==='F13');
+    assert.equal(result.error, undefined, id);
+    assert.equal(result.signal, null, id);
+    assert.equal(result.status, 0, id + '\n' + result.stdout + '\n' + result.stderr);
+    const lines = result.stdout.split('\n').filter((line) => line.startsWith('PH04_FAULT_RESULT '));
+    assert.equal(lines.length, 1, id);
+    const report = JSON.parse(lines[0].slice('PH04_FAULT_RESULT '.length));
+    assert.equal(report.id, id);
+    assert.equal(report.status, 'PASS');
+    assert.equal(report.nativeFreeIncomplete, id === 'F11' || id === 'F13');
     cases.push(report);
   }
-  assert.equal(cases.length,14);
-  emit('FAULTS',{status:'PASS',scope:'INJECTED_NODE_ORCHESTRATION_ONLY',sites:instrumented.sites,cases});
+  assert.equal(cases.length, 14);
+  emit('FAULTS', {
+    status: 'PASS',
+    scope: 'INJECTED_NODE_ORCHESTRATION_ONLY',
+    sites: instrumented.sites,
+    cases,
+  });
 }
 
 // Re-run the same public Game fixture with a test-only counter reader.
@@ -341,8 +372,8 @@ async function qualifyAdmissionCounters(reference) {
   const code = [
     "import {runPublicPassiveJoints} from './" + fixture + "';",
     "import {ph04Attempts,ph04Completed} from './" + relativeProjection + "';",
-    "const snapshot=()=>({attempts:{...ph04Attempts},completed:{...ph04Completed}});",
-    "export async function runCounters(){const result=await runPublicPassiveJoints(snapshot);return {result,counters:snapshot()};}",
+    'const snapshot=()=>({attempts:{...ph04Attempts},completed:{...ph04Completed}});',
+    'export async function runCounters(){const result=await runPublicPassiveJoints(snapshot);return {result,counters:snapshot()};}',
   ].join('\n');
   put(entry, code);
   let report;
@@ -361,7 +392,9 @@ async function qualifyAdmissionCounters(reference) {
         rollupOptions: { output: { entryFileNames: 'counter.mjs' } },
       },
     });
-    report = await import(pathToFileURL(join(scratch, 'counter-node/counter.mjs'))).then(m => m.runCounters());
+    report = await import(pathToFileURL(join(scratch, 'counter-node/counter.mjs'))).then((m) =>
+      m.runCounters(),
+    );
   } finally {
     put(relativeProjection, original);
   }
@@ -380,27 +413,47 @@ async function qualifyAdmissionCounters(reference) {
   // 5 motion denials in each of 24 worlds, plus 54 supplemental denials.
   assert.equal(result.mutationDenials.length, 174);
   assert.equal(new Set(result.mutationDenials).size, 174);
-  assert.equal(result.mutationDenials.filter(x=>x.startsWith('admission/')).length, 54);
-  assert.deepEqual(result.checks.filter(x=>!x.endsWith('/no native mutation')), reference.checks);
-  assert.deepEqual(result.checks.filter(x=>x.endsWith('/no native mutation')),
-    result.mutationDenials.map(x=>x+'/no native mutation'));
+  assert.equal(result.mutationDenials.filter((x) => x.startsWith('admission/')).length, 54);
+  assert.deepEqual(
+    result.checks.filter((x) => !x.endsWith('/no native mutation')),
+    reference.checks,
+  );
+  assert.deepEqual(
+    result.checks.filter((x) => x.endsWith('/no native mutation')),
+    result.mutationDenials.map((x) => x + '/no native mutation'),
+  );
   // Positive controls: all expected successful calls must hit the same counters.
   // PH01 foreign-token fixture is outside the scoped PH04 instrumentation.
   const expected = {
-    acquire:75,dt:75,solver:75,ccd:75,
-    body:255,collider:203,mass:203,
-    joint:204,frame1:204,frame2:204,contacts:204,limits:204,
-    removeJoint:26,removeBody:26,step:11763,publishStep:11763,disposeFree:75,
+    acquire: 75,
+    dt: 75,
+    solver: 75,
+    ccd: 75,
+    body: 255,
+    collider: 203,
+    mass: 203,
+    joint: 204,
+    frame1: 204,
+    frame2: 204,
+    contacts: 204,
+    limits: 204,
+    removeJoint: 26,
+    removeBody: 26,
+    step: 11763,
+    publishStep: 11763,
+    disposeFree: 75,
   };
   // Do not assume counters from plan arithmetic alone: fail on any difference.
   assert.deepEqual(counters.attempts, counters.completed);
   assert.deepEqual(counters.completed, expected);
-  emit('ADMISSION_COUNTERS',{
-    status:'PASS',scope:'INSTRUMENTED_NODE_PH04_NATIVE_CALL_AND_PUBLICATION_SITES_ONLY',
-    sites:instrumented.sites,denials:result.mutationDenials,counters,
+  emit('ADMISSION_COUNTERS', {
+    status: 'PASS',
+    scope: 'INSTRUMENTED_NODE_PH04_NATIVE_CALL_AND_PUBLICATION_SITES_ONLY',
+    sites: instrumented.sites,
+    denials: result.mutationDenials,
+    counters,
   });
 }
-
 
 // These are scratch-only authored-contract mutations. The private source and
 // generated outputs stay identical, so failure must come from the exact alias
@@ -419,25 +472,41 @@ function qualifyPassiveDeclarationPolicy() {
   const cases = [
     ['mutable endpoint', 'readonly bodyA:', 'bodyA:'],
     ['optional endpoint', 'readonly bodyB:', 'readonly bodyB?:'],
-    ['foreign endpoint type', 'readonly bodyA: iPassiveBodyRef;', 'readonly bodyA: iGeometryBodyRef;'],
-    ['widened contacts flag', 'readonly contactsEnabled: false;', 'readonly contactsEnabled: boolean;'],
+    [
+      'foreign endpoint type',
+      'readonly bodyA: iPassiveBodyRef;',
+      'readonly bodyA: iGeometryBodyRef;',
+    ],
+    [
+      'widened contacts flag',
+      'readonly contactsEnabled: false;',
+      'readonly contactsEnabled: boolean;',
+    ],
     ['wrong discriminant', "readonly kind: 'prismatic';", "readonly kind: 'fixed';"],
     ['widened lower limit', 'readonly minRadians: -0.2;', 'readonly minRadians: number;'],
     ['changed upper limit', 'readonly maxMeters: 0.3;', 'readonly maxMeters: 0.4;'],
-    ['extra field', 'readonly contactsEnabled: false;', 'readonly contactsEnabled: false; readonly motor: false;'],
+    [
+      'extra field',
+      'readonly contactsEnabled: false;',
+      'readonly contactsEnabled: false; readonly motor: false;',
+    ],
   ];
   assert.equal(inspectPrivateRapier(scratch, true).status, 'PASS');
   const controls = [];
   for (const [label, anchor, replacement] of cases) {
     assert.equal(alias.split(anchor).length, 2, label);
-    const mutant = original.slice(0, start) + alias.replace(anchor, replacement) + original.slice(end);
+    const mutant =
+      original.slice(0, start) + alias.replace(anchor, replacement) + original.slice(end);
     assert.notEqual(mutant, original, label);
     put(path, mutant);
     try {
       const result = inspectPrivateRapier(scratch, true);
       assert.equal(result.status, 'FAIL', label);
-      assert.deepEqual(result.issues.map(x => x.code), ['PRIVATE_DECLARATION_LEAK'],
-        label + ': ' + JSON.stringify(result.issues));
+      assert.deepEqual(
+        result.issues.map((x) => x.code),
+        ['PRIVATE_DECLARATION_LEAK'],
+        label + ': ' + JSON.stringify(result.issues),
+      );
       controls.push(label);
     } finally {
       put(path, original);
@@ -446,7 +515,7 @@ function qualifyPassiveDeclarationPolicy() {
   assert.equal(readFileSync(join(scratch, path), 'utf8'), original);
   assert.equal(inspectPrivateRapier(scratch, true).status, 'PASS');
   assert.equal(controls.length, 8);
-  emit('DECLARATION_POLICY', {status: 'PASS', controls, recovery: true});
+  emit('DECLARATION_POLICY', { status: 'PASS', controls, recovery: true });
 }
 
 let browser;
@@ -509,13 +578,13 @@ try {
     [
       "import {createPhysicsPassiveJointWorld} from '@engine';",
       "import type {iPassiveJointDescriptor,iPassiveBodyState,iPassiveJointState,iPassiveJointConfig,iPassiveStepObservation} from '@engine';",
-      "declare const d:iPassiveJointDescriptor, b:iPassiveBodyState, j:iPassiveJointState, c:iPassiveJointConfig, s:iPassiveStepObservation;",
-      "c.substeps=2;",
-      "b.pose.position.x=0;",
-      "j.descriptor.contactsEnabled=false;",
-      "s.stepIndex=1;",
+      'declare const d:iPassiveJointDescriptor, b:iPassiveBodyState, j:iPassiveJointState, c:iPassiveJointConfig, s:iPassiveStepObservation;',
+      'c.substeps=2;',
+      'b.pose.position.x=0;',
+      'j.descriptor.contactsEnabled=false;',
+      's.stepIndex=1;',
       "if(d.kind==='revolute') d.limits.minMeters;",
-      "else d.limits.maxRadians;",
+      'else d.limits.maxRadians;',
       "createPhysicsPassiveJointWorld('ph04-passive-joint-v1',{substeps:3});",
     ].join('\n'),
   );
@@ -608,7 +677,10 @@ try {
   await page.waitForFunction(() => window.result !== undefined, undefined, { timeout: 30000 });
   const result = await page.evaluate(() => window.result);
   emit('BROWSER', { browser: browser.version(), result, errors, external });
-  for (const [label, report] of [['NODE', node], ['BROWSER', result]]) {
+  for (const [label, report] of [
+    ['NODE', node],
+    ['BROWSER', result],
+  ]) {
     assert.equal(report.error, null, label + ': ' + report.error);
     assert.deepEqual(report.cleanupErrors, [], label + ' cleanup');
     assert.equal(report.ownedRemaining, 0, label + ' owned remaining');
@@ -653,7 +725,7 @@ try {
   try {
     if (server?.listening) {
       await new Promise((ok, reject) => {
-        server.close((error) => error ? reject(error) : ok());
+        server.close((error) => (error ? reject(error) : ok()));
         server.closeAllConnections();
       });
     }
@@ -667,7 +739,11 @@ try {
   }
 }
 if (failures.length) {
-  emit('DISPOSITION', { status: 'FAIL', errors: failures.map(String), fullQualification: 'INCOMPLETE' });
+  emit('DISPOSITION', {
+    status: 'FAIL',
+    errors: failures.map(String),
+    fullQualification: 'INCOMPLETE',
+  });
   throw new AggregateError(failures, 'PH04 runner failed');
 }
 assert.ok(disposition);
