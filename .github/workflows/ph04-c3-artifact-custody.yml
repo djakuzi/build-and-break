@@ -411,6 +411,41 @@ jobs:
                       candidates.append(row)
               emit('PH04_C3_LITERAL_PROBE',{'controls':7,'candidates':candidates,'status':'EXACT_BYTE_MATCH' if any(x.get('sameAsSeparate') for x in candidates) else 'UNRESOLVED','limitation':'Restricted byte-string decoder, no JS evaluation; equality does not prove which runtime code selects bytes.'})
           
+              # Decoder discovered by the prior lexical run; do not invoke the JS
+              # function. Read its exact source shape and one exact string call as data.
+              glue=b'function caa(a){for(var b=0,d=a.length,c=new Uint8Array(d),f;b<d;++b)f=a.charCodeAt(b),c[b]=~f>>8&f;return c}'
+              call=b"na??=caa('"
+              def decode_caa(data):
+                  require(data.count(glue)==1 and data.count(call)==1,'caa-shape')
+                  begin=data.index(call)+len(call)
+                  end=data.find(b"'",begin)
+                  require(end>begin and data[end:end+2]==b"')",'caa-boundary')
+                  literal=data[begin:end]
+                  require(not any(x in literal for x in (b'\\',b'\n',b'\r')),'caa-raw-literal')
+                  require(len(literal)<=MAX_FILE,'caa-encoded-bound')
+                  try: points=literal.decode('utf-8')
+                  except UnicodeError: raise ValueError('caa-utf8') from None
+                  require(len(points)<=MAX_FILE and all(ord(x)<=65535 for x in points),'caa-codeunit-bound')
+                  # Independent formulations of byte coercion. No eval, JS parser,
+                  # module load or WASM validation/execution.
+                  a=bytes((~ord(x)>>8 & ord(x)) &255 for x in points)
+                  b=bytes((ord(x)&255) & (255-(ord(x)>>8)) for x in points)
+                  require(a==b,'caa-decoder-disagreement')
+                  return a,begin,end
+              example=bytes([0,1,127,128,255,10,13,39,92])
+              points=''.join(chr(x) for x in [0,1,127,128,255,266,525,551,348])
+              require(decode_caa(glue+b';'+call+points.encode('utf-8')+b"')")[0]==example,'caa-positive')
+              synthetic=glue+b';'+call+b'\0asm\1\0\0\0'+b"')"
+              require(decode_caa(synthetic)[0]==b'\0asm\1\0\0\0','caa-header-control')
+              for bad in (synthetic+synthetic,synthetic.replace(glue,b'wrong'),synthetic[:-2],synthetic.replace(b'asm',b'a\\sm'),synthetic.replace(b'asm',b'a\nsm'),synthetic.replace(b'asm',b'a\xffsm'),synthetic.replace(b'asm','😀'.encode('utf-8'))):
+                  try: decode_caa(bad)
+                  except ValueError: pass
+                  else: raise ValueError('caa-invalid-admitted')
+              payload,begin,end=decode_caa(js)
+              rows=sections(payload)
+              refrows=sections(wasm)
+              emit('PH04_C3_CAA_BYTES',{'controls':9,'encodedBytes':end-begin,'literalOffset':begin,'decodedBytes':len(payload),'sha256':hashlib.sha256(payload).hexdigest(),'separateSha256':hashlib.sha256(wasm).hexdigest(),'sameAsSeparate':payload==wasm,'sectionCount':len(rows),'sameSectionInventory':rows==refrows,'status':'EXACT_BYTE_MATCH' if payload==wasm else 'DISTINCT_WASM_BYTES','limitation':'Static exact source shape and two equivalent arithmetic decoders; no runtime selection, build provenance, license completeness or validation claim.'})
+          
           def run():
               emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
               controls()
