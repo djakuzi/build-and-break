@@ -98,6 +98,48 @@ jobs:
             if test -r "$p"; then printf '%s=' "$p"; cat "$p"; fi
           done
           if unshare --user --map-root-user true; then echo PH04_USERNS_AVAILABLE; else echo PH04_USERNS_UNAVAILABLE; fi
+          # Permit user namespaces only for the pinned, root-owned browser on this ephemeral runner.
+          # Do not change global AppArmor sysctls or disable Chromium's sandbox.
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          browser_root="$(sudo mktemp -d /opt/rivet-ph04-browser.XXXXXXXX)"
+          profile_loaded=0
+          cleanup_browser_profile() {
+            local rc=$?
+            trap - EXIT
+            if test "$profile_loaded" = 1; then
+              sudo apparmor_parser -R "$browser_root/ph04.apparmor" || rc=1
+            fi
+            sudo rm -rf -- "$browser_root" || rc=1
+            exit "$rc"
+          }
+          trap cleanup_browser_profile EXIT
+          sudo chmod 755 "$browser_root"
+          sudo cp -a "$HOME/.cache/ms-playwright/chromium_headless_shell-1255" "$browser_root/"
+          sudo chown -R root:root "$browser_root"
+          sudo chmod -R go-w "$browser_root"
+          binary="$browser_root/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"
+          test "$(realpath "$binary")" = "$binary"
+          test "$(stat -c '%u' "$binary")" = 0
+          test -x "$binary"
+          sha256sum "$binary"
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile rivet-ph04-browser %s flags=(unconfined) {\n  userns,\n}\n' "$binary" | sudo tee "$browser_root/ph04.apparmor" >/dev/null
+          sudo apparmor_parser -a "$browser_root/ph04.apparmor"
+          profile_loaded=1
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          if unshare --user --map-root-user true; then echo 'Unexpected unrestricted userns'; exit 1; fi
+          export PLAYWRIGHT_BROWSERS_PATH="$browser_root"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { chromium } from '@playwright/test';
+          const browser = await chromium.launch({headless:true,chromiumSandbox:true});
+          try {
+            assert.equal(browser.version(),'159.0.8154.6');
+            const page=await browser.newPage();
+            await page.setContent('<title>PH04 sandbox preflight</title>');
+            assert.equal(await page.title(),'PH04 sandbox preflight');
+            console.log('PH04_BROWSER_PREFLIGHT_PASS '+browser.version());
+          } finally { await browser.close(); }
+          JS
           runner_exit=0
           timeout 600s node engine/tests/qualification/ph04PublicPassiveJoints.mjs 2>&1 | tee "$RUNNER_TEMP/ph04-public.log" || runner_exit=$?
           echo "PH04_CANONICAL_RUNNER_EXIT $runner_exit"
@@ -130,4 +172,5 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
           test "$(git rev-parse HEAD)" = "78bd96c65092b669e9c544f176a49b918bc68a72"
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
           echo PH04_DRAFT_PUBLIC_RUN_COMPLETE_NOT_FULL_QUALIFICATION
