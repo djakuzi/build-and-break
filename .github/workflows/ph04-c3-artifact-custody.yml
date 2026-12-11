@@ -1,4 +1,4 @@
-name: PH04 C3 registry provenance metadata only
+name: PH04 C3 bounded SLSA bundle inspection
 on:
   push:
     branches:
@@ -7,29 +7,37 @@ permissions: {}
 jobs:
   provenance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 5
     env:
       PYTHONNOUSERSITE: '1'
       PYTHONDONTWRITEBYTECODE: '1'
       LC_ALL: C.UTF-8
     steps:
-      - name: Read exact authorized registry metadata without acquiring or executing package
+      - name: Static registry attestation and signature inspection
         shell: bash
         run: |
           set -euo pipefail
           python3 -I - <<'PY'
-          import hashlib, json, os, re, resource, subprocess, tempfile
+          import base64, hashlib, json, os, re, resource, subprocess, tempfile
           from pathlib import Path
           MIB=1024*1024
+          LIMIT=4*MIB
           resource.setrlimit(resource.RLIMIT_AS,(1536*MIB,1536*MIB))
-          resource.setrlimit(resource.RLIMIT_FSIZE,(MIB,MIB))
+          resource.setrlimit(resource.RLIMIT_FSIZE,(LIMIT,LIMIT))
           resource.setrlimit(resource.RLIMIT_CPU,(120,120))
           os.umask(0o077)
-          URL='https://registry.npmjs.org/jolt-physics/1.1.2'
-          EXPECTED='2ffac4bd86eb84169b051fc86cb0d3c42cdc9aac5d6ed446c807e828ce353654'
+          META='https://registry.npmjs.org/jolt-physics/1.1.2'
+          ATTEST='https://registry.npmjs.org/-/npm/v1/attestations/jolt-physics@1.1.2'
+          KEYS='https://registry.npmjs.org/-/npm/v1/keys'
+          META_SHA='2ffac4bd86eb84169b051fc86cb0d3c42cdc9aac5d6ed446c807e828ce353654'
+          SHA256='83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19'
+          SHA512='ae4c086326a0bb53bb2a5e0b6de51c7e86032801d770197a2ae2445e318b70f593ad63bcd6c081e4838c9cc922223a60afe1e756a700c9200a9d89555b998a5e'
           TAG='4a180925b90660a19b75ae576bd8abca6673bf71'
+          PRED='https://slsa.dev/provenance/v1'
           def require(x,label):
               if not x: raise ValueError(label)
+          def emit(label,value):
+              print(label,json.dumps(value,ensure_ascii=True,sort_keys=True),flush=True)
           def pairs(items):
               result={}
               for k,v in items:
@@ -39,43 +47,103 @@ jobs:
           def constant(value):
               raise ValueError('invalid-number')
           def parse(data):
-              require(0<len(data)<=MIB,'size')
+              require(0<len(data)<=LIMIT,'json-size')
               obj=json.loads(data.decode('utf-8'),object_pairs_hook=pairs,parse_constant=constant)
-              require(isinstance(obj,dict) and obj.get('name')=='jolt-physics' and obj.get('version')=='1.1.2','identity')
+              require(isinstance(obj,dict),'json-object')
               return obj
-          def describe(obj):
-              dist=obj.get('dist')
-              require(isinstance(dist,dict),'dist-shape')
-              require(dist.get('tarball')=='https://registry.npmjs.org/jolt-physics/-/jolt-physics-1.1.2.tgz','tarball-destination')
-              head=obj.get('gitHead')
-              require(head is None or isinstance(head,str) and re.fullmatch('[0-9a-f]{40}',head),'githead-shape')
-              signatures=dist.get('signatures')
-              require(signatures is None or isinstance(signatures,list) and len(signatures)<=32 and all(isinstance(s,dict) for s in signatures),'signature-shape')
-              attest=dist.get('attestations')
-              require(attest is None or isinstance(attest,dict),'attestation-shape')
-              return {'topLevelKeys':sorted(obj),'distKeys':sorted(dist),'gitHead':head,'matchesTag':head==TAG,'registrySignatureCount':len(signatures or []),'signatureKeyIds':[s.get('keyid') for s in signatures or []],'attestationKeys':sorted(attest or {}),'attestationUrlPresent':bool(attest and isinstance(attest.get('url'),str)),'predicateType':(attest or {}).get('provenance',{}).get('predicateType') if isinstance((attest or {}).get('provenance',{}),dict) else None,'npmVersion':obj.get('_npmVersion'),'nodeVersion':obj.get('_nodeVersion'),'license':obj.get('license'),'unpackedSize':dist.get('unpackedSize'),'fileCount':dist.get('fileCount'),'limitations':'Metadata fields only. No signature or attestation verification, linked SDK inventory, provenance proof or runtime approval.'}
-          controls=0
-          sample={'name':'jolt-physics','version':'1.1.2','dist':{'tarball':'https://registry.npmjs.org/jolt-physics/-/jolt-physics-1.1.2.tgz'}}
-          require(describe(parse(json.dumps(sample).encode()))['registrySignatureCount']==0,'positive');controls+=1
-          present=dict(sample,gitHead=TAG,dist=dict(sample['dist'],signatures=[{'keyid':'test'}],attestations={'url':'https://example.invalid','provenance':{'predicateType':'test'}}))
-          require(describe(parse(json.dumps(present).encode()))['matchesTag'],'githead-control');controls+=1
-          require(describe(present)['attestationUrlPresent'] and describe(present)['registrySignatureCount']==1,'presence-control');controls+=1
-          for bad in (b'{"name":"jolt-physics","name":"wrong"}',json.dumps(dict(sample,version='1.1.1')).encode(),json.dumps(dict(sample,gitHead='bad')).encode(),json.dumps(dict(sample,dist=dict(sample['dist'],tarball='https://example.invalid'))).encode(),json.dumps(dict(sample,dist=dict(sample['dist'],signatures={}))).encode()):
-              try: describe(parse(bad))
+          def b64(s):
+              require(isinstance(s,str) and len(s)<=LIMIT,'base64-size')
+              d=base64.b64decode(s,validate=True)
+              require(base64.b64encode(d).decode()==s,'base64-canonical')
+              return d
+          def get(url,path):
+              require(url in (META,ATTEST,KEYS),'url-allowlist')
+              result=subprocess.run(['curl','-q','--proto','=https','--tlsv1.2','--noproxy','*','--max-redirs','0','--connect-timeout','10','--max-time','60','--max-filesize',str(LIMIT),'--fail','--silent','--show-error','--output',str(path),'--write-out','%{http_code}',url],capture_output=True,text=True,timeout=65)
+              emit('PH04_C3_FETCH',{'url':url,'exit':result.returncode,'http':result.stdout})
+              require(result.returncode==0 and result.stdout=='200','fetch')
+              require(0<path.stat().st_size<=LIMIT,'file-size')
+              data=path.read_bytes()
+              emit('PH04_C3_METADATA_DIGEST',{'url':url,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
+              return data
+          def subject_check(statement):
+              require(statement.get('_type')=='https://in-toto.io/Statement/v1' and statement.get('predicateType')==PRED,'statement-type')
+              subjects=statement.get('subject')
+              require(isinstance(subjects,list) and 0<len(subjects)<=32,'subjects')
+              out=[]
+              for subject in subjects:
+                  require(isinstance(subject,dict) and isinstance(subject.get('name'),str) and isinstance(subject.get('digest'),dict),'subject-shape')
+                  name=subject['name']; dig=subject['digest']
+                  matching=name in ('pkg:npm/jolt-physics@1.1.2','jolt-physics-1.1.2.tgz')
+                  exact=(dig.get('sha512')==SHA512 or dig.get('sha256')==SHA256)
+                  conflict=any(k in dig and dig[k]!=v for k,v in [('sha512',SHA512),('sha256',SHA256)])
+                  out.append({'name':name[:400],'digest':dig,'nameMatch':matching,'digestMatch':exact and not conflict})
+              require(any(x['nameMatch'] and x['digestMatch'] for x in out),'subject-mismatch')
+              return out
+          sample={'_type':'https://in-toto.io/Statement/v1','predicateType':PRED,'subject':[{'name':'pkg:npm/jolt-physics@1.1.2','digest':{'sha512':SHA512}}]}
+          require(subject_check(sample)[0]['digestMatch'],'positive')
+          controls=1
+          for bad in (dict(sample,predicateType='wrong'),dict(sample,subject=[]),dict(sample,subject=[{'name':'wrong','digest':{'sha512':SHA512}}]),dict(sample,subject=[{'name':'pkg:npm/jolt-physics@1.1.2','digest':{'sha512':'00'}}]),dict(sample,subject=[{'name':'pkg:npm/jolt-physics@1.1.2','digest':{'sha512':SHA512,'sha256':'00'}}])):
+              try: subject_check(bad)
               except ValueError: controls+=1
               else: raise ValueError('negative-control-admitted')
-          with tempfile.TemporaryDirectory(prefix='ph04-c3-provenance-',dir=os.environ['RUNNER_TEMP']) as scratch:
-              p=Path(scratch)/'metadata.json'
-              result=subprocess.run(['curl','-q','--proto','=https','--tlsv1.2','--noproxy','*','--max-redirs','0','--connect-timeout','10','--max-time','60','--max-filesize',str(MIB),'--fail','--silent','--show-error','--output',str(p),'--write-out','%{http_code}',URL],capture_output=True,text=True,timeout=65)
-              require(result.returncode==0 and result.stdout=='200','fetch')
-              require(0<p.stat().st_size<=MIB,'file-size')
-              data=p.read_bytes()
-              actual=hashlib.sha256(data).hexdigest()
-              require(actual==EXPECTED,'metadata-revision-drift')
-              obj=parse(data)
-              report=describe(obj)
-              report.update({'sha256':actual,'bytes':len(data),'controls':controls,'http':200,'githubSha':os.getenv('GITHUB_SHA'),'status':'STATIC_METADATA_ONLY'})
-              print('PH04_C3_PROVENANCE '+json.dumps(report,sort_keys=True,ensure_ascii=True),flush=True)
+          with tempfile.TemporaryDirectory(prefix='ph04-c3-attest-',dir=os.environ['RUNNER_TEMP']) as scratch:
+              root=Path(scratch)
+              data=get(META,root/'meta.json')
+              require(hashlib.sha256(data).hexdigest()==META_SHA,'metadata-revision')
+              meta=parse(data); dist=meta['dist']
+              require(meta['name']=='jolt-physics' and meta['version']=='1.1.2' and meta['gitHead']==TAG,'identity')
+              require(dist['integrity']=='sha512-'+base64.b64encode(bytes.fromhex(SHA512)).decode(),'integrity')
+              actual_url=dist['attestations']['url']
+              emit('PH04_C3_ATTEST_URL',{'value':actual_url,'allowed':actual_url==ATTEST})
+              require(actual_url==ATTEST,'attestation-destination')
+              att=parse(get(ATTEST,root/'attestation.json'))
+              entries=att.get('attestations')
+              require(isinstance(entries,list) and 0<len(entries)<=16,'attestations-shape')
+              selected=[a for a in entries if isinstance(a,dict) and a.get('predicateType')==PRED]
+              require(len(selected)==1,'provenance-count')
+              bundle=selected[0]['bundle']; envelope=bundle['dsseEnvelope']
+              require(envelope.get('payloadType')=='application/vnd.in-toto+json','payload-type')
+              payload=b64(envelope['payload'])
+              statement=parse(payload)
+              subjects=subject_check(statement)
+              pred=statement['predicate']
+              require(isinstance(pred,dict),'predicate-shape')
+              definition=pred.get('buildDefinition',{})
+              details=pred.get('runDetails',{})
+              require(isinstance(definition,dict) and isinstance(details,dict),'predicate-fields')
+              material=bundle.get('verificationMaterial',{})
+              report={'controls':controls,'subjects':subjects,'payloadSha256':hashlib.sha256(payload).hexdigest(),'bundleMediaType':bundle.get('mediaType'),'envelopeSignatureCount':len(envelope.get('signatures',[])),'verificationMaterialKeys':sorted(material),'builder':details.get('builder'),'metadata':details.get('metadata'),'buildType':definition.get('buildType'),'externalParameters':definition.get('externalParameters'),'resolvedDependencies':definition.get('resolvedDependencies'),'internalParameterKeys':sorted(definition.get('internalParameters') or {}),'status':'UNVERIFIED_STATEMENT_SUBJECT_MATCH'}
+              require(len(json.dumps(report))<24000,'report-bound')
+              emit('PH04_C3_SLSA_STATEMENT',report)
+              # Check registry signatures against current HTTPS registry keys.
+              # This is not independent Sigstore trust or publisher attestation verification.
+              keys=parse(get(KEYS,root/'keys.json')).get('keys')
+              require(isinstance(keys,list) and 0<len(keys)<=32,'keys-shape')
+              sigs=dist.get('signatures')
+              require(isinstance(sigs,list) and 0<len(sigs)<=32,'signatures')
+              message=('jolt-physics@1.1.2:'+dist['integrity']).encode()
+              (root/'message').write_bytes(message)
+              results=[]
+              for i,sig in enumerate(sigs):
+                  matches=[k for k in keys if k.get('keyid')==sig.get('keyid')]
+                  row={'index':i,'keyid':sig.get('keyid'),'matches':len(matches)}
+                  if len(matches)==1:
+                      k=matches[0]
+                      der=b64(k['key'])
+                      fingerprint='SHA256:'+base64.b64encode(hashlib.sha256(der).digest()).decode().rstrip('=')
+                      row.update({'fingerprintMatch':fingerprint==k['keyid'],'expires':k.get('expires'),'scheme':k.get('scheme')})
+                      if row['fingerprintMatch'] and k.get('scheme')=='ecdsa-sha2-nistp256':
+                          (root/'key.der').write_bytes(der); (root/'sig.der').write_bytes(b64(sig['sig']))
+                          p=subprocess.run(['openssl','dgst','-sha256','-keyform','DER','-verify',str(root/'key.der'),'-signature',str(root/'sig.der'),str(root/'message')],capture_output=True,text=True,timeout=10)
+                          row['verified']=p.returncode==0
+                          row['exit']=p.returncode
+                          if p.returncode==0:
+                              (root/'changed').write_bytes(message+b'X')
+                              n=subprocess.run(['openssl','dgst','-sha256','-keyform','DER','-verify',str(root/'key.der'),'-signature',str(root/'sig.der'),str(root/'changed')],capture_output=True,text=True,timeout=10)
+                              require(n.returncode!=0,'altered-message-admitted')
+                              row['alteredMessageRejected']=True
+                  results.append(row)
+              emit('PH04_C3_REGISTRY_SIGNATURES',{'results':results,'status':'HTTPS_REGISTRY_KEY_CHECK_ONLY','openssl':subprocess.check_output(['openssl','version'],text=True).strip(),'limitation':'Not independent key trust, timestamp verification or Sigstore bundle verification.'})
           require(not Path(scratch).exists(),'cleanup')
-          print('PH04_C3_PROVENANCE_EXIT '+json.dumps({'exit':0,'scratchRemoved':True,'archiveAcquired':False,'packageInstalled':False,'packageExecuted':False,'attestationFetched':False,'productionChanged':False}),flush=True)
+          emit('PH04_C3_ATTEST_EXIT',{'exit':0,'scratchRemoved':True,'packageInstalled':False,'packageExecuted':False,'archiveAcquired':False,'sigstoreVerified':False})
           PY
