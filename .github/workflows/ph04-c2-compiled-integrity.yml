@@ -1,4 +1,4 @@
-name: PH04 C2 compiler-produced integrity comparison (temporary)
+name: PH04 C2 approved committed compiler integrity comparison (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 796e6410dad077022369f31818400260028c3c2e
+          ref: 77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "796e6410dad077022369f31818400260028c3c2e"
+          test "$(git rev-parse HEAD)" = "77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -69,16 +69,19 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.adapter.ts)" = ecb82a6bb1f7734a8531ae00847e3bc421693a2f
-          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 33c4e351bb9db5a3d139b6ead1945734dd838c25
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 4382eb09c2d067aaa22a1b75331a6299742b0304
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = d1f383b9bca8851cac8d3c5af8fd66da43623f11
+          node tests/architecture/private-rapier.mjs --check
           node tests/architecture/private-rapier.mjs --emit
           node tests/architecture/private-rapier.mjs --check
-          test "$(git diff --name-only --no-renames)" = engine/src/physics/backend/rapier.generated.js
+          git diff --exit-code
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
           test -z "$(git diff --cached --name-only)"
           test -z "$(git ls-files --others --exclude-standard)"
           sha256sum -c "$RUNNER_TEMP/ph01-before.sha"
           git diff --check
           sha256sum engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts > "$RUNNER_TEMP/ph04-projections.sha"
+          printf '%s\n' 'cca04317afb4e7c6c248d6d887907852d85d7c3fff22cb9f5e415fc13e13f76f  engine/src/physics/backend/rapier.generated.js' 'b257f486ca0f0d8f7ec1296c22f2c1b16f88c20ff5b399d763dac60ae3abe120  engine/src/physics/backend/rapier.generated.d.ts' | cmp "$RUNNER_TEMP/ph04-projections.sha" -
           cat "$RUNNER_TEMP/ph04-projections.sha"
           git status --porcelain=v1 > "$RUNNER_TEMP/ph04-status"
           npm run format:check
@@ -255,7 +258,7 @@ jobs:
             });
             assert.equal(reports.length,9);
             for(const r of reports)console.log('PH04_HARDENING_PROBE '+JSON.stringify({variant,...r}));
-            console.log('PH04_HARDENING_DISPOSITION '+JSON.stringify({variant,scope:'COMPILER_EMITTED_JS_WITH_REVERSIBLE_TEST_HOOKS',observations:9,detected:reports.filter(r=>r.id.startsWith('F')&&r.status==='faulted').length,controls:6,approval:'NONE',qualification:'UNCHANGED',survivor:'PASS'}));
+            console.log('PH04_HARDENING_DISPOSITION '+JSON.stringify({variant,scope:'COMPILER_EMITTED_JS_WITH_REVERSIBLE_TEST_HOOKS',observations:9,detected:reports.filter(r=>r.id.startsWith('F')&&r.status==='faulted').length,controls:6,approval:'OWNER_DECISION_RECORDED_SEPARATELY',qualification:'SUPPLEMENTARY_PROBE_ONLY',survivor:'PASS'}));
           }finally{survivor.dispose();assert.equal(survivor.status(),'disposed');}
           JS
           timeout 120s node "$scratch/runner.mjs" original
@@ -264,5 +267,5 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/ph04-projections.sha"
           git diff --check
           git status --porcelain=v1 | cmp "$RUNNER_TEMP/ph04-status" -
-          test "$(git rev-parse HEAD)" = 796e6410dad077022369f31818400260028c3c2e
+          test "$(git rev-parse HEAD)" = 77cf536bf6c4dc478c1c01d78e6c1f3dabb8ad0d
           echo PH04_COMPILED_INTEGRITY_COMPARISON_CLEAN_EXIT_0
