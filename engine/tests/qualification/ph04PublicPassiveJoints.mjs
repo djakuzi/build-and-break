@@ -495,6 +495,28 @@ try {
     hidden.diagnostics.map((d) => d.code),
     [2305, 2305, 2307],
   );
+  assert.deepEqual(hidden.platform, []);
+  put(
+    negativePath,
+    [
+      "import {createPhysicsPassiveJointWorld} from '@engine';",
+      "import type {iPassiveJointDescriptor,iPassiveBodyState,iPassiveJointState,iPassiveJointConfig,iPassiveStepObservation} from '@engine';",
+      "declare const d:iPassiveJointDescriptor, b:iPassiveBodyState, j:iPassiveJointState, c:iPassiveJointConfig, s:iPassiveStepObservation;",
+      "c.substeps=2;",
+      "b.pose.position.x=0;",
+      "j.descriptor.contactsEnabled=false;",
+      "s.stepIndex=1;",
+      "if(d.kind==='revolute') d.limits.minMeters;",
+      "else d.limits.maxRadians;",
+      "createPhysicsPassiveJointWorld('ph04-passive-joint-v1',{substeps:3});",
+    ].join('\n'),
+  );
+  const invalidContract = compile(negativePath);
+  assert.deepEqual(
+    invalidContract.diagnostics.map((d) => d.code),
+    [2540, 2540, 2540, 2540, 2339, 2339, 2322],
+  );
+  assert.deepEqual(invalidContract.platform, []);
   rmSync(join(scratch, negativePath));
   emit('TYPES', {
     positive: positive.diagnostics,
@@ -502,6 +524,7 @@ try {
     declarations: publicDecl.map(([path]) => path),
     wrong: wrong.diagnostics,
     hidden: hidden.diagnostics,
+    invalidContract: invalidContract.diagnostics,
   });
   const alias = { '@engine': join(scratch, 'engine/src/index.ts') };
   await build({
