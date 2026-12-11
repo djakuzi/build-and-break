@@ -92,7 +92,7 @@ jobs:
             function visit(n){
               const children=[];
               ts.forEachChild(n,c=>{children.push(visit(c));});
-              const leaf=typeof n.text==='string'?n.text:children.length===0?n.getText(sf):null;
+              const leaf=children.length>0?null:typeof n.text==='string'?n.text:n.getText(sf);
               return [n.kind,typeof n.operator==='number'?n.operator:null,leaf,children];
             }
             return sha(JSON.stringify(visit(sf)));
