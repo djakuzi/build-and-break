@@ -272,7 +272,7 @@ export interface iPhysicsSimulationWorld {
   dispose(): void;
 }
 
-// PH04 passive qualification profile: unapproved candidate, not reexported.
+// PH04 passive qualification profile: unapproved draft, reexported only in this candidate.
 // Reference authority requires runtime identity checks, not structural shape.
 export interface iPassiveJointConfig {
   readonly substeps: 1 | 2 | 4;

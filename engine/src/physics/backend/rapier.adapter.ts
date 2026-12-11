@@ -1962,7 +1962,7 @@ function simulationObserve(
   });
 }
 
-// PH04 unapproved private structural contract; no native registry or factory yet.
+// PH04 unapproved private structural mirror for the passive joint draft.
 export interface iPassiveJointConfig {
   readonly substeps: 1 | 2 | 4;
 }
