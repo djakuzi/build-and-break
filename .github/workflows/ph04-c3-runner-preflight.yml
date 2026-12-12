@@ -168,6 +168,13 @@ jobs:
             while(fscanf(f,"%79s %ld",k,&v)==2)if(!strcmp(k,"nr_throttled"))ret=v;
             fclose(f);return ret;
           }
+          static long oom_count(void) {
+            FILE *f=fopen("/sys/fs/cgroup/memory.events","r");
+            if(!f)return -1;
+            char k[80];long v,ret=-1;
+            while(fscanf(f,"%79s %ld",k,&v)==2)if(!strcmp(k,"oom_kill"))ret=v;
+            fclose(f);return ret;
+          }
           int main(int argc,char **argv) {
             if(argc<2)return 2;
             if(!strcmp(argv[1],"fd")) {
@@ -206,6 +213,24 @@ jobs:
               for(int i=0;i<n;i++){int s;if(waitpid(children[i],&s,0)!=children[i]||!WIFSIGNALED(s)||WTERMSIG(s)!=SIGTERM)clean=0;}
               printf("PID children=%d errno=%d reaped=%d\n",n,err,clean);
               return !(n==7 && err==EAGAIN && clean);
+            }
+            if(!strcmp(argv[1],"memory_child")) {
+              long a=oom_count();int st;
+              if(a<0)return 2;
+              pid_t p=fork();
+              if(p<0)return 2;
+              if(p==0){for(;;)pause();}
+              if(kill(p,SIGKILL)||waitpid(p,&st,0)!=p||!WIFSIGNALED(st)||WTERMSIG(st)!=SIGKILL)return 2;
+              long b=oom_count();
+              printf("OOM_SIGNAL_CONTROL before=%ld after=%ld\n",a,b);fflush(stdout);
+              if(a!=b)return 2;
+              p=fork();
+              if(p<0)return 2;
+              if(p==0){char *args[]={argv[0],"memory",NULL};execv(argv[0],args);_exit(2);}
+              if(waitpid(p,&st,0)!=p)return 2;
+              long c=oom_count();
+              printf("OOM_KERNEL before=%ld after=%ld signal=%d\n",b,c,WIFSIGNALED(st)?WTERMSIG(st):0);
+              return !(c==b+1 && WIFSIGNALED(st) && WTERMSIG(st)==SIGKILL);
             }
             if(!strcmp(argv[1],"memory")) {
               size_t n=160UL*1024*1024;
@@ -265,7 +290,11 @@ jobs:
                   return json.loads(out('docker','inspect',cid))[0]['State']
               def run(mode,*args,pids=32,oom=False):
                   cid=create(mode,*args,pids=pids)
+                  since=str(int(time.time())-1)
                   p=cmd('docker','start','-a',cid,timeout=20,check=False)
+                  if oom:
+                      events=out('docker','events','--since',since,'--until',str(int(time.time())+1),'--filter','container='+cid,'--format','{{json .}}')
+                      print('OOM_DOCKER_EVENTS',[json.loads(x).get('Action') for x in events.splitlines() if x],flush=True)
                   print(p.stdout.strip(),flush=True)
                   s=state(cid)
                   print('STATE',mode,p.returncode,s['ExitCode'],s['OOMKilled'],s['Running'],flush=True)
@@ -302,6 +331,7 @@ jobs:
               require(len(accepted)==2,'host_service_no_worker_accept')
               stop.set();thread.join(2);server.close();server=None
               run('pid',pids=8)
+              run('memory_child')
               run('memory',oom=True)
               run('cpu')
               run('scratch')
