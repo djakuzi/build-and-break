@@ -71,7 +71,7 @@ jobs:
           PY
   custody:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - name: Exact package custody without installation
         shell: bash
@@ -153,7 +153,34 @@ jobs:
               for i,d in enumerate(items):
                   folder=root/str(i);folder.mkdir()
                   say('CUSTODY_EXPECTED',d)
-                  cmd('apt-get','-o','Acquire::Retries=0','-o','Acquire::http::Timeout=25','-o','Acquire::https::Timeout=25','download',d['Package']+'='+d['Version'],cwd=folder,timeout=60)
+                  try:
+                      cmd('apt-get','-o','Acquire::Retries=0','-o','Acquire::http::Timeout=25','-o','Acquire::https::Timeout=25','download',d['Package']+'='+d['Version'],cwd=folder,timeout=60)
+                  except RuntimeError as err:
+                      if '404  Not Found' not in str(err) or list(folder.iterdir()):
+                          raise
+                      say('CUSTODY_APT_404',d['Package'],str(err))
+                      # No version substitution. Only fixed official archive locations;
+                      # metadata, digest, size and dpkg control checks below remain mandatory.
+                      origins=('https://archive.ubuntu.com/ubuntu/',
+                               'https://snapshot.ubuntu.com/ubuntu/20261129T000000Z/',
+                               'https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/')
+                      dest=folder/'fallback.deb'
+                      for origin in origins:
+                          url=origin+d['Filename']
+                          p=subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error',
+                                            '--fail','--connect-timeout','10','--max-time','45',
+                                            '--max-filesize',d['Size'],'--output',str(dest),
+                                            '--write-out','%{http_code}',url],
+                                           text=True,capture_output=True,timeout=50,
+                                           env={**os.environ,'LC_ALL':'C'})
+                          say('CUSTODY_FALLBACK',d['Package'],origin,'exit',p.returncode,'http',p.stdout)
+                          if p.returncode==0 and p.stdout=='200':
+                              break
+                          dest.unlink(missing_ok=True)
+                          if p.returncode!=22 or p.stdout!='404':
+                              raise RuntimeError('fallback transport failure '+d['Package']+': '+p.stderr[-800:])
+                      else:
+                          raise RuntimeError('exact package absent from fixed official archives '+d['Package'])
                   files=list(folder.iterdir())
                   if len(files)!=1 or not files[0].is_file() or files[0].is_symlink():raise RuntimeError('download inventory')
                   deb=files[0]
