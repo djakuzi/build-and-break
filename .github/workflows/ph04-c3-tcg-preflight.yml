@@ -717,7 +717,10 @@ jobs:
                   '--location','--max-redirs','4','--silent','--show-error','--fail',
                   '--connect-timeout','10','--max-time','90','--max-filesize','200000000',
                   '--output',str(archive),'--write-out','%{http_code} %{url_effective}',url,timeout=100))
+              if archive.stat().st_size!=131851262 or digest(archive)!='77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458':
+                  raise RuntimeError('Chromium archive receipt drift')
               say('CHROMIUM_ARCHIVE',digest(archive),archive.stat().st_size)
+              bundled={}
               seen=set();total=0
               with zipfile.ZipFile(archive) as z:
                   infos=z.infolist()
@@ -738,6 +741,10 @@ jobs:
                       if not 0<=i.file_size<=350000000 or total>650000000:raise RuntimeError('expanded size cap')
                       h=hashlib.sha256();count=0
                       target=root/'browser.elf' if n==selected else None
+                      if re.fullmatch(r'lib[A-Za-z0-9_.+-]+\.so(?:\.[0-9]+)*',p.name) and p.parent==pathlib.PurePosixPath(prefix):
+                          if p.name in bundled:raise RuntimeError('duplicate bundled library')
+                          target=root/p.name
+                          bundled[p.name]=target
                       with z.open(i) as src:
                           out=target.open('xb') if target else None
                           try:
@@ -766,7 +773,46 @@ jobs:
               for soname in needed:
                   paths=sorted(str(p) for p in cache.get(soname,set()) if p.is_file())
                   say('CHROMIUM_HOST_CANDIDATES',soname,paths)
-              say('CHROMIUM_CUSTODY_COMPLETE',len(infos),'members',total,'expanded bytes; historical executable match only; archive provenance and guest dependency closure pending')
+              # Inventory recursive DT_NEEDED for executable and bundled DSOs.
+              # Include known dynamically loaded NSS modules explicitly; not a claim
+              # that static ELF inspection discovers arbitrary runtime dlopen.
+              dynamic_roots=('libnssckbi.so','libsoftokn3.so','libfreeblpriv3.so')
+              queue=[(elf,'browser',selected)]+[(p,'bundle',n) for n,p in sorted(bundled.items())]
+              aliases={}
+              for n in dynamic_roots:
+                  paths={p for p in cache.get(n,set()) if p.is_file()}
+                  if len(paths)!=1:raise RuntimeError('missing or ambiguous NSS root '+n)
+                  q=next(iter(paths))
+                  aliases[n]=q
+                  queue.append((q,'host',n))
+              visited=set()
+              while queue:
+                  p,origin,label=queue.pop(0)
+                  if p in visited:continue
+                  visited.add(p)
+                  if len(visited)>256:raise RuntimeError('browser ELF graph cap')
+                  h=cmd('readelf','-h',str(p))
+                  if 'ELF64' not in h or 'Advanced Micro Devices X86-64' not in h:
+                      raise RuntimeError('browser dependency architecture '+label)
+                  d=cmd('readelf','-dW',str(p))
+                  deps=re.findall(r'\(NEEDED\).*?\[([^]]+)\]',d)
+                  paths=re.findall(r'\((?:RPATH|RUNPATH)\).*?\[([^]]+)\]',d)
+                  say('CHROMIUM_GRAPH_NODE',origin,label,str(p) if origin=='host' else p.name,digest(p),p.stat().st_size,'needed',deps,'search',paths)
+                  for n in deps:
+                      if not re.fullmatch(r'[A-Za-z0-9_.+-]+',n):raise RuntimeError('invalid soname')
+                      if n in bundled:
+                          queue.append((bundled[n],'bundle',n))
+                      else:
+                          candidates={q for q in cache.get(n,set()) if q.is_file()}
+                          if len(candidates)!=1:raise RuntimeError('missing or ambiguous dependency '+n)
+                          q=next(iter(candidates))
+                          if n in aliases and aliases[n]!=q:raise RuntimeError('inconsistent alias '+n)
+                          aliases[n]=q
+                          queue.append((q,'host',n))
+              for n,q in sorted(aliases.items()):
+                  say('CHROMIUM_GUEST_LIB',n,str(q),digest(q),q.stat().st_size)
+              say('CHROMIUM_GRAPH_COMPLETE',len(visited),'ELF nodes',len(aliases),'host aliases',len(bundled),'bundled roots')
+              say('CHROMIUM_CUSTODY_COMPLETE',len(infos),'members',total,'expanded bytes; pinned archive and static closure only; runtime loader and guest sandbox pending')
           if root.exists():raise RuntimeError('cleanup')
           say('CHROMIUM_CLEANUP PASS')
           PY
