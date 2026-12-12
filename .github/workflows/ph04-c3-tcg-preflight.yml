@@ -69,3 +69,96 @@ jobs:
               say('TCG_DISPOSITION', 'DEPENDENCY_PLAN_AVAILABLE_NOT_APPROVED' if s.returncode==0 and records else 'DEPENDENCY_PLAN_UNAVAILABLE')
           say('TCG_COMPLETE read-only inventory; no install or guest execution')
           PY
+  custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Exact package custody without installation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, subprocess, tempfile
+          pins={
+              'ipxe-qemu':'1.21.1+git-20220113.fbbdc3926-0ubuntu2',
+              'libbrlapi0.8':'6.6-4ubuntu5',
+              'libpcsclite1':'2.0.3-1build1',
+              'libcacard0':'1:2.8.0-3build4',
+              'libdaxctl1':'77-2ubuntu2',
+              'libndctl6':'77-2ubuntu2',
+              'libpmem1':'1.13.1-1.1ubuntu2',
+              'librdmacm1t64':'50.0-2ubuntu0.2',
+              'liburing2':'2.5-1build1',
+              'libusbredirparser1t64':'0.13.0-2.1build1',
+              'qemu-system-common':'1:8.2.2+ds-0ubuntu1.18',
+              'qemu-system-data':'1:8.2.2+ds-0ubuntu1.18',
+              'libfdt1':'1.7.0-2build1',
+              'seabios':'1.16.3-2',
+              'qemu-system-x86':'1:8.2.2+ds-0ubuntu1.18',
+          }
+          def cmd(*args,cwd=None,timeout=60):
+              p=subprocess.run(args,cwd=cwd,text=True,capture_output=True,timeout=timeout,env={**os.environ,'LC_ALL':'C'})
+              if p.returncode:raise RuntimeError(f'{args[0]} exit={p.returncode}: {p.stderr[-1800:]}')
+              return p.stdout
+          def say(*a):print(*a,flush=True)
+          def digest(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
+              return h.hexdigest()
+          def records(raw):
+              for stanza in raw.strip().split('\n\n'):
+                  yield dict(x.split(': ',1) for x in stanza.splitlines() if ': ' in x and not x.startswith(' '))
+          def meta(name,ver):
+              rs=[x for x in records(cmd('apt-cache','show',name+'='+ver)) if x.get('Package')==name and x.get('Version')==ver and x.get('Architecture') in ('amd64','all')]
+              keys=('Package','Version','Architecture','SHA256','Size','Filename')
+              unique={tuple(x.get(k) for k in keys) for x in rs}
+              if len(unique)!=1:raise RuntimeError('ambiguous package '+name)
+              d=dict(zip(keys,unique.pop()))
+              if not re.fullmatch('[a-f0-9]{64}',d['SHA256'] or '') or not re.fullmatch(r'pool/[A-Za-z0-9._+~/\-]+\.deb',d['Filename'] or '') or '..' in d['Filename'].split('/'):raise RuntimeError('bad metadata '+name)
+              if not 0<int(d['Size'])<=128*1024*1024:raise RuntimeError('package size '+name)
+              return d
+          # Freeze guest kernel candidate from the exact current virtual image meta-package.
+          p=cmd('apt-cache','policy','linux-image-virtual')
+          match=re.search(r'^\s*Candidate:\s+(\S+)',p,re.M)
+          if not match or match[1]=='(none)':raise RuntimeError('no virtual kernel meta')
+          mv=match[1]
+          ms=[x for x in records(cmd('apt-cache','show','linux-image-virtual='+mv)) if x.get('Package')=='linux-image-virtual' and x.get('Version')==mv]
+          deps={x.get('Depends','') for x in ms}
+          if len(deps)!=1:raise RuntimeError('ambiguous kernel meta dependencies')
+          km=re.findall(r'\b(linux-image-[0-9][A-Za-z0-9.+~-]*-generic)\s*\(=\s*([^) ]+)\)',deps.pop())
+          if len(km)!=1:raise RuntimeError('kernel dependency not uniquely pinned')
+          kernel,kv=km[0]
+          say('CUSTODY_KERNEL_SELECTED',mv,kernel,kv)
+          allpins={**pins,kernel:kv}
+          items=[meta(n,v) for n,v in allpins.items()]
+          if next(x['SHA256'] for x in items if x['Package']=='qemu-system-x86')!='14602e262627adac030329d2cecfee5f6c0938b34566ff2ea2d4c9a9eb02430d':raise RuntimeError('QEMU prior hash mismatch')
+          total=sum(int(x['Size']) for x in items)
+          if total>192*1024*1024:raise RuntimeError('aggregate download cap')
+          say('CUSTODY_PLAN',len(items),'bytes',total)
+          # APT verifies package downloads against cached repository metadata.
+          # This job does not independently verify cached InRelease/index signatures.
+          with tempfile.TemporaryDirectory(prefix='ph04-tcg-custody-') as td:
+              root=pathlib.Path(td)
+              for i,d in enumerate(items):
+                  folder=root/str(i);folder.mkdir()
+                  say('CUSTODY_EXPECTED',d)
+                  cmd('apt-get','-o','Acquire::Retries=0','-o','Acquire::http::Timeout=25','-o','Acquire::https::Timeout=25','download',d['Package']+'='+d['Version'],cwd=folder,timeout=60)
+                  files=list(folder.iterdir())
+                  if len(files)!=1 or not files[0].is_file() or files[0].is_symlink():raise RuntimeError('download inventory')
+                  deb=files[0]
+                  actual=digest(deb)
+                  if deb.stat().st_size!=int(d['Size']) or actual!=d['SHA256']:raise RuntimeError('digest/size mismatch '+d['Package'])
+                  for field in ('Package','Version','Architecture'):
+                      if cmd('dpkg-deb','-f',str(deb),field).strip()!=d[field]:raise RuntimeError('control identity '+field)
+                  say('CUSTODY_VERIFIED',d['Package'],d['Version'],actual,deb.stat().st_size)
+                  if d['Package']==kernel:
+                      listing=cmd('dpkg-deb','-c',str(deb))
+                      entries=[x for x in listing.splitlines() if '/boot/vmlinuz-' in x]
+                      say('CUSTODY_KERNEL_MEMBERS',entries)
+                      if len(entries)!=1 or not entries[0].startswith('-'):raise RuntimeError('kernel member missing')
+              say('CUSTODY_MATCHED',len(items),'of',len(items))
+          if root.exists():raise RuntimeError('cleanup')
+          say('CUSTODY_CLEANUP PASS')
+          say('CUSTODY_COMPLETE package byte/metadata matches only; no install or guest boot')
+          PY
