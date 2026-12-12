@@ -1,0 +1,118 @@
+name: PH04 C3 trusted inert OCI preflight
+on:
+  push:
+    branches: [stage11/ph04-c3-runner-preflight-v1]
+    paths: [.github/workflows/ph04-c3-runner-preflight.yml]
+permissions: {}
+jobs:
+  inert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Trusted canary only; no checkout or candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          work="$(mktemp -d)"
+          image=""
+          good=""
+          bad=""
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            set +e
+            clean=0
+            for cid in "$good" "$bad"; do
+              if [ -n "$cid" ]; then
+                docker rm -f "$cid" >/dev/null || clean=1
+                if docker container inspect "$cid" >/dev/null 2>&1; then clean=1; fi
+              fi
+            done
+            if [ -n "$image" ]; then
+              docker image rm "$image" >/dev/null || clean=1
+              if docker image inspect "$image" >/dev/null 2>&1; then clean=1; fi
+            fi
+            rm -rf -- "$work" || clean=1
+            test ! -e "$work" || clean=1
+            echo "PREFLIGHT_CLEANUP exit=$clean"
+            if [ "$rc" -ne 0 ]; then exit "$rc"; fi
+            exit "$clean"
+          }
+          trap cleanup EXIT
+          echo "PREFLIGHT_HOST"
+          uname -m
+          grep '^PRETTY_NAME=' /etc/os-release
+          gcc --version | head -n 1
+          docker version --format '{{.Client.Version}} {{.Server.Version}}'
+          docker info --format 'cgroup={{.CgroupVersion}} driver={{.Driver}} security={{json .SecurityOptions}}'
+          mkdir -p "$work/root/probe" "$work/root/scratch"
+          chmod 0777 "$work/root/probe"
+          touch "$work/host-sentinel"
+          chmod 0644 "$work/host-sentinel"
+          test -r "$work/host-sentinel"
+          echo "HOST_SENTINEL_POSITIVE PASS"
+          cat > "$work/canary.c" <<'C'
+          #include <errno.h>
+          #include <fcntl.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+          #include <unistd.h>
+          static int status(const char *key, unsigned long long expected, int base) {
+            FILE *f=fopen("/proc/self/status","r");
+            if(!f) return 0;
+            char line[256]; int ok=0;
+            while(fgets(line,sizeof line,f)) {
+              if(strncmp(line,key,strlen(key))==0) {
+                char *end; unsigned long long n=strtoull(line+strlen(key),&end,base);
+                ok=(end!=line+strlen(key) && n==expected); break;
+              }
+            }
+            fclose(f); return ok;
+          }
+          static int check(const char *name,int ok) {
+            printf("CANARY %s %s\n",name,ok?"PASS":"FAIL"); return !ok;
+          }
+          int main(int argc,char **argv) {
+            int fail=0;
+            if(argc!=2) return 2;
+            fail+=check("nonroot",getuid()==65534 && geteuid()==65534 && getgid()==65534);
+            fail+=check("capabilities",status("CapEff:",0,16)&&status("CapPrm:",0,16)&&status("CapBnd:",0,16));
+            fail+=check("nnp",status("NoNewPrivs:",1,10));
+            fail+=check("seccomp_filter_mode",status("Seccomp:",2,10));
+            int fd=open(argv[1],O_RDONLY|O_CLOEXEC); int e=errno;
+            if(fd>=0)close(fd);
+            fail+=check("host_sentinel_not_visible",fd<0 && (e==ENOENT || e==EACCES));
+            fd=open("/probe/write",O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC,0600); e=errno;
+            if(fd>=0)close(fd);
+            fail+=check("readonly_rootfs",fd<0 && e==EROFS);
+            fd=open("/scratch/roundtrip",O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC,0600);
+            char buf[3]={0}; int ok=0;
+            if(fd>=0) {
+              ok=write(fd,"ok",2)==2 && lseek(fd,0,SEEK_SET)==0 && read(fd,buf,2)==2 && !strcmp(buf,"ok");
+              if(close(fd)!=0 || unlink("/scratch/roundtrip")!=0)ok=0;
+            }
+            fail+=check("scratch_roundtrip",ok);
+            return fail?1:0;
+          }
+          C
+          gcc -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -O2 -static "$work/canary.c" -o "$work/root/canary"
+          file "$work/root/canary"
+          sha256sum "$work/canary.c" "$work/root/canary"
+          tar --numeric-owner --owner=0 --group=0 -C "$work/root" -cf "$work/root.tar" .
+          sha256sum "$work/root.tar"
+          image="$(docker import "$work/root.tar")"
+          [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "PREFLIGHT_IMAGE $image"
+          create_canary() {
+            docker create --pull=never --network=none --user=65534:65534 --cap-drop=ALL --security-opt=no-new-privileges --memory=128m --memory-swap=128m --pids-limit=32 --cpus=0.5 --tmpfs /scratch:rw,noexec,nosuid,nodev,size=4m,mode=1777 "$@" "$image" /canary "$work/host-sentinel"
+          }
+          bad="$(create_canary)"
+          test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$bad")" = false
+          echo "PREFLIGHT_NEGATIVE_READONLY_CONFIG_REJECT PASS (not started)"
+          good="$(create_canary --read-only)"
+          docker inspect --format 'CONFIG readonly={{.HostConfig.ReadonlyRootfs}} net={{.HostConfig.NetworkMode}} user={{.Config.User}} capdrop={{json .HostConfig.CapDrop}} security={{json .HostConfig.SecurityOpt}} memory={{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} pids={{.HostConfig.PidsLimit}} cpu={{.HostConfig.NanoCpus}} mounts={{json .Mounts}}' "$good"
+          test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}} {{.Config.User}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.PidsLimit}} {{.HostConfig.NanoCpus}}' "$good")" = "true none 65534:65534 134217728 134217728 32 500000000"
+          timeout 30s docker start -a "$good"
+          test "$(docker inspect --format '{{.State.ExitCode}} {{.State.Running}} {{.State.OOMKilled}}' "$good")" = '0 false false'
+          echo "PREFLIGHT_INERT_MECHANISMS PASS (not full runner qualification)"
