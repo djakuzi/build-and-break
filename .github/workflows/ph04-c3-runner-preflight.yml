@@ -476,3 +476,45 @@ jobs:
               tmp.cleanup()
               require(clean and not work.exists(),'cleanup')
           PY
+  virtualization-inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read-only virtualization capability inventory
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import errno, fcntl, os, pathlib, shutil, stat
+          print("VIRT kernel",os.uname().release,os.uname().machine,flush=True)
+          cpu=pathlib.Path('/proc/cpuinfo').read_text()
+          flags=next((x.split(':',1)[1].split() for x in cpu.splitlines() if x.startswith('flags') and ':' in x),[])
+          print("VIRT cpu_flags", {x:x in flags for x in ('vmx','svm','hypervisor')},flush=True)
+          for tool in ('qemu-system-x86_64','qemu-img','firecracker','cloud-hypervisor','kvmtool','busybox'):
+              print('VIRT tool',tool,shutil.which(tool) or 'ABSENT',flush=True)
+          p=pathlib.Path('/dev/kvm')
+          if not p.exists():
+              print('VIRT_DISPOSITION DEVICE_ABSENT',flush=True)
+          else:
+              s=p.stat()
+              print('VIRT device',stat.S_ISCHR(s.st_mode),oct(stat.S_IMODE(s.st_mode)),s.st_uid,s.st_gid,'readwrite',os.access(p,os.R_OK|os.W_OK),flush=True)
+              if not stat.S_ISCHR(s.st_mode):
+                  raise RuntimeError('unexpected KVM device type')
+              try:
+                  fd=os.open(p,os.O_RDWR|os.O_CLOEXEC)
+              except OSError as e:
+                  print('VIRT_DISPOSITION DEVICE_OPEN_DENIED',e.errno,flush=True)
+              else:
+                  try:
+                      api=fcntl.ioctl(fd,0xAE00,0)
+                      print('VIRT KVM_API_VERSION',api,flush=True)
+                      if api!=12:raise RuntimeError('unexpected KVM API version')
+                      caps={}
+                      for label,number in [('USER_MEMORY',3),('NR_VCPUS',9),('MAX_VCPUS',66),('IRQCHIP',0)]:
+                          caps[label]=fcntl.ioctl(fd,0xAE03,number)
+                      print('VIRT KVM_CAPABILITIES',caps,flush=True)
+                      print('VIRT_DISPOSITION API_AVAILABLE_VM_NOT_RUN',flush=True)
+                  finally:
+                      os.close(fd)
+          print('VIRT_COMPLETE inventory only; no VM or policy changes',flush=True)
+          PY
