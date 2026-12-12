@@ -650,6 +650,39 @@ jobs:
           check(['unshare','-U','-r','-m','-p','-f','--mount-proc',bb,'sh','-c','read -r pid rest < /proc/self/stat; [ "$pid" = 1 ] && /bin/busybox id -u'],'0');
           if(process.getuid()!==65534||process.getgid()!==65534)process.exit(26);
           console.log('PH04_GUEST_USERNS_OK');
+          // Trusted resource and network canaries, no candidate input.
+          const ownStatus=fs.readFileSync('/proc/self/status','utf8');
+          if(!/^CapEff:\s*0+$/m.test(ownStatus)||!/^NoNewPrivs:\s*1$/m.test(ownStatus))process.exit(28);
+          const quota=128*1024*1024;
+          const quotaFile='/scratch/quota-canary';
+          const fd=fs.openSync(quotaFile,'wx');
+          let written=0,full=false;
+          try {
+            const block=Buffer.alloc(1024*1024,65);
+            while(written<=quota){
+              try { const n=fs.writeSync(fd,block);if(n<=0)throw Error('short quota write');written+=n; }
+              catch(e){if(e.code!=='ENOSPC')throw e;full=true;break;}
+            }
+            if(!full||written!==quota)throw Error('scratch quota '+written+' '+full);
+          } finally {fs.closeSync(fd);fs.unlinkSync(quotaFile);}
+          fs.writeFileSync('/scratch/quota-recovery','ok',{flag:'wx'});
+          fs.unlinkSync('/scratch/quota-recovery');
+          console.log('PH04_GUEST_SCRATCH_LIMIT_OK '+written);
+          const net=require('node:net');
+          async function networkProbe() {
+            await new Promise((resolve,reject)=>{
+              const server=net.createConnection({host:'192.0.2.1',port:9});
+              server.setTimeout(3000);
+              server.once('connect',()=>{server.destroy();reject(Error('unexpected network route'));});
+              server.once('timeout',()=>{server.destroy();reject(Error('network probe timeout, not denial'));});
+              server.once('error',e=>{
+                if(e.code==='ENETUNREACH'||e.code==='EHOSTUNREACH'){
+                  console.log('PH04_GUEST_NETWORK_DENIED '+e.code);resolve();
+                } else reject(e);
+              });
+            });
+          }
+          console.log('PH04_GUEST_NNP_CAPS_OK');
           const {spawn}=require('node:child_process');
           async function browserProbe() {
             const exe='/opt/chrome-headless-shell-linux64/chrome-headless-shell';
@@ -711,7 +744,7 @@ jobs:
               for(const w of waits.values())clearTimeout(w.timer);
             }
           }
-          browserProbe().catch(e=>{console.error(e);process.exitCode=27;});
+          networkProbe().then(browserProbe).catch(e=>{console.error(e);process.exitCode=27;});
           """
               host_marker=work/'host-only-canary'
               host_marker.write_bytes(b'PH04_HOST_ONLY_CANARY\n')
@@ -751,10 +784,14 @@ jobs:
           done
           echo PH04_GUEST_NO_EXTERNAL_BLOCK_OK
           $B mount -t tmpfs -o size=64m,mode=1777 tmpfs /dev/shm
+          $B mount -t tmpfs -o size=128m,mode=1777,nosuid,nodev tmpfs /scratch
+          $B mount -t tmpfs -o size=32m,mode=1777,nosuid,nodev tmpfs /tmp
           $B mkdir -p /scratch/runtime
           $B chown 65534:65534 /scratch/runtime
           $B chmod 700 /scratch/runtime
-          /bin/node /node-probe.js
+          $B setpriv --nnp /bin/node /node-probe.js
+          $B umount /tmp
+          $B umount /scratch
           $B umount /dev/shm
           $B umount /sys
           $B umount /proc
@@ -826,6 +863,9 @@ jobs:
                     '-append','console=ttyS0 rdinit=/init panic=-1 quiet']
               log=work/'guest.log'
               def limits():
+                  import ctypes
+                  if ctypes.CDLL(None,use_errno=True).prctl(38,1,0,0,0)!=0:
+                      raise OSError(ctypes.get_errno(),'PR_SET_NO_NEW_PRIVS')
                   resource.setrlimit(resource.RLIMIT_FSIZE,(2*1024*1024,2*1024*1024))
                   resource.setrlimit(resource.RLIMIT_CORE,(0,0))
               start=time.monotonic()
@@ -833,23 +873,41 @@ jobs:
                   proc=subprocess.Popen(args,cwd=home,env=env,stdin=subprocess.DEVNULL,
                                         stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=limits)
                   try:
-                      rc=proc.wait(timeout=120)
-                  except subprocess.TimeoutExpired:
+                      # Independently inspect the live host process after guest PID1.
+                      deadline=start+120
+                      observed=False
+                      while time.monotonic()<deadline and proc.poll() is None:
+                          if b'PH04_GUEST_PID1_OK' in log.read_bytes():
+                              status=pathlib.Path(f'/proc/{proc.pid}/status').read_text()
+                              fields=dict(line.split(':',1) for line in status.splitlines() if ':' in line)
+                              fields={k:v.strip() for k,v in fields.items()}
+                              record={k:fields.get(k) for k in ('Seccomp','Seccomp_filters','NoNewPrivs','CapEff')}
+                              say('QEMU_HOST_SECURITY',record)
+                              if record['Seccomp']!='2' or record['NoNewPrivs']!='1' or not re.fullmatch(r'0+',record['CapEff'] or ''):
+                                  raise RuntimeError('QEMU live host security controls')
+                              observed=True
+                              break
+                          time.sleep(.05)
+                      if not observed:raise RuntimeError('QEMU live observation missing')
+                      rc=proc.wait(timeout=max(0.1,deadline-time.monotonic()))
+                  except (subprocess.TimeoutExpired,RuntimeError,OSError) as exc:
                       os.killpg(proc.pid,signal.SIGKILL)
                       proc.wait(timeout=10)
                       say('GUEST_LOG_TAIL',log.read_bytes()[-12000:].decode(errors='replace'))
-                      raise RuntimeError('guest boot timeout')
+                      raise RuntimeError('guest boot/supervisor failure: '+str(exc)) from exc
               output=log.read_text(errors='replace')
               say('GUEST_EXIT',rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
               say('GUEST_LOG_TAIL',output[-12000:])
-              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_CHROMIUM_SANDBOX_OK','PH04_GUEST_BOOT_COMPLETE')
+              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK','PH04_GUEST_CHROMIUM_SANDBOX_OK','PH04_GUEST_BOOT_COMPLETE')
               lines=output.splitlines()
+              if lines.count('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')!=1 or sum(x in lines for x in ('PH04_GUEST_NETWORK_DENIED ENETUNREACH','PH04_GUEST_NETWORK_DENIED EHOSTUNREACH'))!=1:
+                  raise RuntimeError('scratch/network control failed')
               if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
                   raise RuntimeError('guest boot oracle failed')
               if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
               if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
               say('GUEST_HOST_FILE_CANARY PASS')
-              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces and Chromium renderer canaries only; provider NOT_RUN')
+              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces, Chromium renderer, scratch/network and host process canaries only; provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
