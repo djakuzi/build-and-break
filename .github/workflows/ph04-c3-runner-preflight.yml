@@ -298,7 +298,10 @@ jobs:
                   print(p.stdout.strip(),flush=True)
                   s=state(cid)
                   print('STATE',mode,p.returncode,s['ExitCode'],s['OOMKilled'],s['Running'],flush=True)
-                  require(not s['Running'] and (p.returncode==137 and s['ExitCode']==137 and s['OOMKilled'] if oom else p.returncode==0 and s['ExitCode']==0 and not s['OOMKilled']),mode)
+                  if mode=='memory_child':
+                      require(not s['Running'] and p.returncode==0 and s['ExitCode']==0 and 'OOM_SIGNAL_CONTROL before=0 after=0' in p.stdout and 'OOM_KERNEL before=0 after=1 signal=9' in p.stdout,mode)
+                  else:
+                      require(not s['Running'] and (p.returncode==137 and s['ExitCode']==137 and s['OOMKilled'] if oom else p.returncode==0 and s['ExitCode']==0 and not s['OOMKilled']),mode)
               sentinel=work/'sentinel';sentinel.touch()
               with sentinel.open('rb') as f:
                   s=os.fstat(f.fileno())
