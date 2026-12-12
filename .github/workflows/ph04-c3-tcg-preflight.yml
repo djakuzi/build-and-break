@@ -1,0 +1,71 @@
+name: PH04 C3 TCG tooling inventory
+on:
+  push:
+    branches: [stage11/ph04-c3-tcg-preflight-v1]
+    paths: [.github/workflows/ph04-c3-tcg-preflight.yml]
+permissions: {}
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Read-only package and guest boot prerequisites
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, shutil, subprocess
+          def cmd(*args,timeout=40):
+              p=subprocess.run(args,text=True,capture_output=True,timeout=timeout,env={**os.environ,'LC_ALL':'C'})
+              return p
+          def sha(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
+              return h.hexdigest()
+          def say(*a):print(*a,flush=True)
+          release=os.uname().release
+          say('TCG_HOST',release,os.uname().machine)
+          for name in ('qemu-system-x86_64','busybox','cpio','gzip','ldd','dpkg-deb'):
+              say('TCG_TOOL',name,shutil.which(name) or 'ABSENT')
+          k=pathlib.Path('/boot/vmlinuz-'+release)
+          cfg=pathlib.Path('/boot/config-'+release)
+          say('TCG_KERNEL',k.name,'exists',k.is_file(),'readable',os.access(k,os.R_OK))
+          if k.is_file() and os.access(k,os.R_OK):say('TCG_KERNEL_SHA256',sha(k))
+          keys=('CONFIG_BLK_DEV_INITRD','CONFIG_RD_GZIP','CONFIG_USER_NS','CONFIG_PID_NS','CONFIG_NET_NS','CONFIG_SECCOMP','CONFIG_SECCOMP_FILTER','CONFIG_DEVTMPFS','CONFIG_SERIAL_8250_CONSOLE','CONFIG_BINFMT_ELF','CONFIG_TMPFS')
+          if cfg.is_file() and os.access(cfg,os.R_OK):
+              lines=cfg.read_text().splitlines()
+              for key in keys:
+                  say('TCG_KERNEL_CONFIG',key,next((x.split('=',1)[1] for x in lines if x.startswith(key+'=')),'UNSET'))
+          else:say('TCG_KERNEL_CONFIG UNAVAILABLE')
+          bb=shutil.which('busybox')
+          if bb:
+              p=cmd('file',bb)
+              say('TCG_BUSYBOX_FILE',p.stdout.strip(),'exit',p.returncode)
+              p=cmd(bb,'--list')
+              applets=set(p.stdout.splitlines())
+              say('TCG_BUSYBOX_APPLETS', {x:x in applets for x in ('sh','mount','umount','mkdir','poweroff','unshare','id','cat')})
+          pkg='qemu-system-x86'
+          p=cmd('apt-cache','policy',pkg)
+          say('TCG_APT_POLICY',p.stdout.strip(),'exit',p.returncode)
+          m=re.search(r'^\s*Candidate:\s+(\S+)',p.stdout,re.M)
+          if p.returncode or not m or m[1]=='(none)':
+              say('TCG_DISPOSITION PACKAGE_METADATA_UNAVAILABLE')
+          else:
+              v=m[1]
+              q=cmd('apt-cache','show',pkg+'='+v)
+              stanzas=q.stdout.strip().split('\n\n')
+              records=[]
+              for stanza in stanzas:
+                  d=dict(x.split(': ',1) for x in stanza.splitlines() if ': ' in x and not x.startswith(' '))
+                  if d.get('Package')==pkg and d.get('Version')==v:
+                      records.append({k:d.get(k) for k in ('Package','Version','Architecture','SHA256','Size','Filename')})
+              say('TCG_PACKAGE_RECORDS',records,'exit',q.returncode)
+              s=cmd('apt-get','-s','--no-install-recommends','install',pkg+'='+v,timeout=60)
+              say('TCG_APT_SIMULATION_EXIT',s.returncode)
+              for line in s.stdout.splitlines():
+                  if line.startswith(('Inst ','Remv ','Conf ')) or re.search(r'\d+ upgraded,',line):say('TCG_PLAN',line)
+              if s.stderr:say('TCG_APT_SIMULATION_STDERR',s.stderr[-1600:])
+              say('TCG_DISPOSITION', 'DEPENDENCY_PLAN_AVAILABLE_NOT_APPROVED' if s.returncode==0 and records else 'DEPENDENCY_PLAN_UNAVAILABLE')
+          say('TCG_COMPLETE read-only inventory; no install or guest execution')
+          PY
