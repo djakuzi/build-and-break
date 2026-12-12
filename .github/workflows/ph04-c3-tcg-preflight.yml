@@ -511,6 +511,60 @@ jobs:
               }
               for rel,digest in firmware_pins.items():
                   if sha(inside(root,root/rel))!=digest:raise RuntimeError('firmware receipt drift '+rel)
+              # Reuse the exact Node archive and selected host library receipts
+              # from OCI runtime-preflight run 48971565733 / job 150623381125.
+              # No npm install, package import, or candidate execution.
+              import tarfile
+              node_archive=work/'node-v24.23.0-linux-x64.tar.xz'
+              node_size=32290768
+              run('curl','--disable','--proto','=https','--silent','--show-error','--fail',
+                  '--connect-timeout','10','--max-time','90','--max-filesize',str(node_size),
+                  '--output',str(node_archive),
+                  'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz',timeout=100)
+              if node_archive.stat().st_size!=node_size or sha(node_archive)!='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369':
+                  raise RuntimeError('Node archive receipt mismatch')
+              with tarfile.open(node_archive,'r:xz') as tf:
+                  members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+                  if len(members)!=1 or not members[0].isfile() or not 0<members[0].size<=128*1024*1024:
+                      raise RuntimeError('Node member identity or bounds')
+                  with tf.extractfile(members[0]) as src:
+                      node_bytes=src.read(members[0].size+1)
+                  if len(node_bytes)!=members[0].size or hashlib.sha256(node_bytes).hexdigest()!='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7':
+                      raise RuntimeError('Node binary receipt mismatch')
+              node_archive.unlink()
+              say('GUEST_NODE_INPUT',hashlib.sha256(node_bytes).hexdigest(),len(node_bytes))
+              node_libs={
+                  'lib/x86_64-linux-gnu/libc.so.6':'755a371e86cc9f564ab54f66140747700fb0a103f698f659f2060f707897e09a',
+                  'lib/x86_64-linux-gnu/libdl.so.2':'4dbcca3c01ca84d092b5b7b2610f5835b55fc70a0288dd9d766b40ac9386e2d9',
+                  'lib/x86_64-linux-gnu/libgcc_s.so.1':'d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb',
+                  'lib/x86_64-linux-gnu/libm.so.6':'5dcc4d25466e29ca390ed6fabb371c69b65dff6fa4e91c34561057a020d6994a',
+                  'lib/x86_64-linux-gnu/libpthread.so.0':'cd34f895c9d2aa669d5d2654bed6b71210fc9003c3a1e96bb5311a40feb86039',
+                  'lib/x86_64-linux-gnu/libstdc++.so.6':'1fd75fe70354a416d75aef22bcae68c47bd25d20e2d0568c30b1a9838cf62f11',
+                  'lib64/ld-linux-x86-64.so.2':'5fc0940888e9d2e1a00e66d6b1a559c36364ee867683652e1074fa576952cc3f',
+              }
+              lib_bytes={}
+              for rel,digest in node_libs.items():
+                  data=pathlib.Path('/'+rel).read_bytes()
+                  if hashlib.sha256(data).hexdigest()!=digest:raise RuntimeError('Node guest library receipt drift '+rel)
+                  lib_bytes[rel]=data
+                  say('GUEST_NODE_LIB',rel,digest,len(data))
+              node_probe=b"""'use strict';
+          const fs=require('node:fs');
+          if(process.version!=='v24.23.0'||process.arch!=='x64')process.exit(21);
+          process.setgroups([]);
+          process.setgid(65534);
+          process.setuid(65534);
+          if(process.getuid()!==65534||process.getgid()!==65534||process.getgroups().some(x=>x!==65534))process.exit(22);
+          let denied=false;
+          try { fs.accessSync('/init',fs.constants.W_OK); } catch(e) { if(e.code==='EACCES'||e.code==='EPERM')denied=true;else throw e; }
+          if(!denied)process.exit(23);
+          fs.writeFileSync('/scratch/node-canary','PH04_NODE_PRIVATE',{flag:'wx'});
+          if(fs.readFileSync('/scratch/node-canary','utf8')!=='PH04_NODE_PRIVATE')process.exit(24);
+          fs.unlinkSync('/scratch/node-canary');
+          const bytes=Uint8Array.of(0,97,115,109,1,0,0,0);
+          new WebAssembly.Instance(new WebAssembly.Module(bytes));
+          console.log('PH04_GUEST_NODE_WASM_OK');
+          """
               host_marker=work/'host-only-canary'
               host_marker.write_bytes(b'PH04_HOST_ONLY_CANARY\n')
               guest_only=work/'guest-only-canary'
@@ -548,6 +602,7 @@ jobs:
               esac
           done
           echo PH04_GUEST_NO_EXTERNAL_BLOCK_OK
+          /bin/node /node-probe.js
           $B umount /sys
           $B umount /proc
           echo PH04_GUEST_BOOT_COMPLETE
@@ -567,19 +622,24 @@ jobs:
                   payload.extend(b'\0'*((-len(payload))%4))
                   payload.extend(data)
                   payload.extend(b'\0'*((-len(payload))%4))
-              for name in ('bin','dev','proc','sys'):
+              for name in ('bin','dev','proc','sys','lib','lib/x86_64-linux-gnu','lib64'):
                   entry(name,stat.S_IFDIR|0o755)
+              entry('scratch',stat.S_IFDIR|0o1777)
+              entry('bin/node',stat.S_IFREG|0o555,node_bytes)
+              entry('node-probe.js',stat.S_IFREG|0o444,node_probe)
+              for rel,data in sorted(lib_bytes.items()):
+                  entry(rel,stat.S_IFREG|0o555,data)
               entry('dev/console',stat.S_IFCHR|0o600,major=5,minor=1)
               entry('dev/null',stat.S_IFCHR|0o666,major=1,minor=3)
               entry('bin/busybox',stat.S_IFREG|0o755,bb.read_bytes())
               entry('init',stat.S_IFREG|0o755,init)
               entry('TRAILER!!!',0)
               ramdisk=work/'initramfs.cpio.gz'
-              ramdisk.write_bytes(gzip.compress(bytes(payload),mtime=0))
+              ramdisk.write_bytes(gzip.compress(bytes(payload),compresslevel=3,mtime=0))
               say('GUEST_INIT_SHA256',hashlib.sha256(init).hexdigest())
               say('GUEST_INITRAMFS_SHA256',sha(ramdisk),ramdisk.stat().st_size)
               args=[*prefix,str(exe),'-no-user-config','-nodefaults','-machine','pc,accel=tcg',
-                    '-cpu','qemu64','-smp','1','-m','512','-nic','none','-display','none',
+                    '-cpu','max','-smp','1','-m','768','-nic','none','-display','none',
                     '-monitor','none','-serial','stdio','-no-reboot',
                     '-sandbox','on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny',
                     '-L',str(root/'usr/share/qemu'),'-bios',str(root/'usr/share/seabios/bios-256k.bin'),
@@ -603,14 +663,14 @@ jobs:
               output=log.read_text(errors='replace')
               say('GUEST_EXIT',rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
               say('GUEST_LOG_TAIL',output[-12000:])
-              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_BOOT_COMPLETE')
+              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_BOOT_COMPLETE')
               lines=output.splitlines()
               if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
                   raise RuntimeError('guest boot oracle failed')
               if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
               if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
               say('GUEST_HOST_FILE_CANARY PASS')
-              say('GUEST_BOOT_COMPLETE trusted guest file/block canaries only; comprehensive isolation and provider NOT_RUN')
+              say('GUEST_BOOT_COMPLETE trusted guest file/block and Node/WASM canaries only; comprehensive isolation and provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
