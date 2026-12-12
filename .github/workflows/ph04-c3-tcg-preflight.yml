@@ -126,9 +126,19 @@ jobs:
           ms=[x for x in records(cmd('apt-cache','show','linux-image-virtual='+mv)) if x.get('Package')=='linux-image-virtual' and x.get('Version')==mv]
           deps={x.get('Depends','') for x in ms}
           if len(deps)!=1:raise RuntimeError('ambiguous kernel meta dependencies')
-          km=re.findall(r'\b(linux-image-[0-9][A-Za-z0-9.+~-]*-generic)\s*\(=\s*([^) ]+)\)',deps.pop())
-          if len(km)!=1:raise RuntimeError('kernel dependency not uniquely pinned')
-          kernel,kv=km[0]
+          dependency=deps.pop()
+          say('CUSTODY_KERNEL_META_DEPENDS',dependency)
+          terms=[x.strip() for x in dependency.split(',') if re.search(r'\blinux-image-[0-9]',x)]
+          if len(terms)!=1:raise RuntimeError('kernel dependency not unique')
+          km=re.fullmatch(r'(linux-image-[0-9][A-Za-z0-9.+~-]*-generic)(?:\s*\(=\s*([^) ]+)\))?',terms[0])
+          if not km:raise RuntimeError('unsupported kernel dependency')
+          kernel,kv=km.groups()
+          if kv is None:
+              kp=cmd('apt-cache','policy',kernel)
+              candidate=re.search(r'^\s*Candidate:\s+(\S+)',kp,re.M)
+              if not candidate or candidate[1]=='(none)':raise RuntimeError('kernel ABI candidate unavailable')
+              kv=candidate[1]
+              say('CUSTODY_KERNEL_VERSION_SOURCE ABI-specific package candidate frozen before download')
           say('CUSTODY_KERNEL_SELECTED',mv,kernel,kv)
           allpins={**pins,kernel:kv}
           items=[meta(n,v) for n,v in allpins.items()]
