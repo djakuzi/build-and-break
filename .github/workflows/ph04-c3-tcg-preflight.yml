@@ -199,3 +199,123 @@ jobs:
           say('CUSTODY_CLEANUP PASS')
           say('CUSTODY_COMPLETE package byte/metadata matches only; no install or guest boot')
           PY
+  signed-index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify historical Ubuntu signed index against exact custody receipts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, re, subprocess, tempfile, lzma, datetime, email.utils
+          # Exact receipts from run 48979435297, job 150648451415.
+          keys=('Package','Version','Architecture','SHA256','Size','Filename')
+          expected=[
+              ("ipxe-qemu","1.21.1+git-20220113.fbbdc3926-0ubuntu2","all","1f1612934b6ddaf4dd633760dfe5ef2a79ea2507341fd5efe394ff589a044707","1564600","pool/main/i/ipxe/ipxe-qemu_1.21.1+git-20220113.fbbdc3926-0ubuntu2_all.deb"),
+              ("libbrlapi0.8","6.6-4ubuntu5","amd64","82272b3090c912e45d92ff7ed200de289c47e504513559377a6f6c5a372cbcf5","31388","pool/main/b/brltty/libbrlapi0.8_6.6-4ubuntu5_amd64.deb"),
+              ("libpcsclite1","2.0.3-1build1","amd64","703bacc9204a7ecc24486ac8c96d15d0b9e2c91c385388e132ad4fd8f56f035a","21432","pool/main/p/pcsc-lite/libpcsclite1_2.0.3-1build1_amd64.deb"),
+              ("libcacard0","1:2.8.0-3build4","amd64","7a75de14b0fdff2828a3d218a49e7fe4da2df533185ba9ccbabd0647db05e33c","36546","pool/main/libc/libcacard/libcacard0_2.8.0-3build4_amd64.deb"),
+              ("libdaxctl1","77-2ubuntu2","amd64","c6629b49c79343fb11ae404aeaa3156f051168da6c6d3d9d8d516acd94705061","21404","pool/main/n/ndctl/libdaxctl1_77-2ubuntu2_amd64.deb"),
+              ("libndctl6","77-2ubuntu2","amd64","4eab53588a8fa9e3192635e118c2d91bc069cde46a4a3785c77a0bb1ae001d02","62750","pool/main/n/ndctl/libndctl6_77-2ubuntu2_amd64.deb"),
+              ("libpmem1","1.13.1-1.1ubuntu2","amd64","8f1be1cc834a98f0cf5c0950153f7f939a0c2c92095e98cd7bb40c752c545c1b","84760","pool/main/p/pmdk/libpmem1_1.13.1-1.1ubuntu2_amd64.deb"),
+              ("librdmacm1t64","50.0-2ubuntu0.2","amd64","7b7cc2fa16564bf301751b43d05d16f0846288b080d9a25a92a691d0df33fc68","70698","pool/main/r/rdma-core/librdmacm1t64_50.0-2ubuntu0.2_amd64.deb"),
+              ("liburing2","2.5-1build1","amd64","c2aef62accee92a06263c3ad4ef46132c13e409b54296c44792a20491830a7b0","21092","pool/main/libu/liburing/liburing2_2.5-1build1_amd64.deb"),
+              ("libusbredirparser1t64","0.13.0-2.1build1","amd64","78be9176f05512bcac369fcada499686b1dd34320965d27e3405c7aacbc4e461","16508","pool/main/u/usbredir/libusbredirparser1t64_0.13.0-2.1build1_amd64.deb"),
+              ("qemu-system-common","1:8.2.2+ds-0ubuntu1.18","amd64","0a0b744f31e87d72dd0465436b8dfbb1ef9f574ecd0d5a2e9dd8c5cb7d0fef1f","1255316","pool/main/q/qemu/qemu-system-common_8.2.2+ds-0ubuntu1.18_amd64.deb"),
+              ("qemu-system-data","1:8.2.2+ds-0ubuntu1.18","all","a14b88d864859bd61c8a3274971da4ecb7da6cec15be6c265d0d411f783d5f2e","1796342","pool/main/q/qemu/qemu-system-data_8.2.2+ds-0ubuntu1.18_all.deb"),
+              ("libfdt1","1.7.0-2build1","amd64","274d20dfab9d6b216b5de85446a93f6ce5b2cd82c847b8dfdc508577f76eb96a","20128","pool/main/d/device-tree-compiler/libfdt1_1.7.0-2build1_amd64.deb"),
+              ("seabios","1.16.3-2","all","cac4e59a66c834d19cae751c22ab3a0391c22f78010fd11aa2e3fe630e6bc0e0","174648","pool/main/s/seabios/seabios_1.16.3-2_all.deb"),
+              ("qemu-system-x86","1:8.2.2+ds-0ubuntu1.18","amd64","14602e262627adac030329d2cecfee5f6c0938b34566ff2ea2d4c9a9eb02430d","11222476","pool/main/q/qemu/qemu-system-x86_8.2.2+ds-0ubuntu1.18_amd64.deb"),
+              ("linux-image-6.8.0-151-generic","6.8.0-151.151","amd64","0100b9df02a44fd4038bf4f0b98e3f8699bfb6c398d8eeac3c607af34f96a2f8","14889294","pool/main/l/linux-signed/linux-image-6.8.0-151-generic_6.8.0-151.151_amd64.deb"),
+          ]
+          anchor='F6ECB3762474EDA9D21B7022871920D1991BC93C'
+          keyring='/usr/share/keyrings/ubuntu-archive-keyring.gpg'
+          snapshot='https://snapshot.ubuntu.com/ubuntu/20261129T000000Z/'
+          cutoff=datetime.datetime(2026,11,29,tzinfo=datetime.timezone.utc)
+          def say(*a):print(*a,flush=True)
+          def run(*args,timeout=60):
+              p=subprocess.run(args,text=True,capture_output=True,timeout=timeout)
+              if p.returncode:raise RuntimeError(f'{args[0]} exit {p.returncode}: {p.stderr[-1800:]}')
+              return p.stdout
+          def get(url,dest,cap):
+              run('curl','--disable','--proto','=https','--fail','--silent','--show-error',
+                  '--connect-timeout','10','--max-time','60','--max-filesize',str(cap),
+                  '--output',str(dest),url,timeout=70)
+              if not 0<dest.stat().st_size<=cap:raise RuntimeError('download size')
+          def sha(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+              return h.hexdigest()
+          def records(lines):
+              d={}
+              for line in lines:
+                  line=line.rstrip('\r\n')
+                  if not line:
+                      if d:yield d
+                      d={}
+                  elif not line.startswith((' ','\t')) and ': ' in line:
+                      k,v=line.split(': ',1)
+                      if k in d:raise RuntimeError('duplicate index field '+k)
+                      d[k]=v
+              if d:yield d
+          wanted={r[:3]:r for r in expected}
+          if len(wanted)!=16:raise RuntimeError('receipt count')
+          found=set()
+          with tempfile.TemporaryDirectory(prefix='ph04-signed-index-') as td:
+              root=pathlib.Path(td)
+              home=root/'gnupg';home.mkdir(mode=0o700)
+              say('SIGNED_KEYRING_SHA256',sha(pathlib.Path(keyring)))
+              for suite in ('noble','noble-updates','noble-security'):
+                  folder=root/suite;folder.mkdir()
+                  signed=folder/'InRelease'; release=folder/'Release'
+                  base=snapshot+'dists/'+suite+'/'
+                  get(base+'InRelease',signed,2*1024*1024)
+                  status=run('gpgv','--homedir',str(home),'--keyring',keyring,
+                             '--status-fd','1','--output',str(release),str(signed))
+                  signatures=[line.split() for line in status.splitlines() if line.startswith('[GNUPG:] VALIDSIG ')]
+                  if not signatures or any(len(s)<12 or s[2]!=anchor or s[9] not in ('8','9','10') for s in signatures):
+                      raise RuntimeError('unexpected signer or digest')
+                  if any(re.search(r'\b(BADSIG|ERRSIG|EXPKEYSIG|REVKEYSIG|EXPSIG|KEYEXPIRED|SIGEXPIRED)\b',line) for line in status.splitlines()):
+                      raise RuntimeError('bad signature status')
+                  lines=release.read_text(encoding='utf-8').splitlines()
+                  headers=dict(x.split(': ',1) for x in lines if ': ' in x and not x.startswith((' ','\t')))
+                  if headers.get('Origin')!='Ubuntu' or headers.get('Suite')!=suite or headers.get('Codename')!='noble':
+                      raise RuntimeError('release identity '+suite)
+                  date=email.utils.parsedate_to_datetime(headers['Date'])
+                  if date.tzinfo is None or date>cutoff:raise RuntimeError('release date outside snapshot')
+                  # Historical archive evidence only; not a current freshness assertion.
+                  say('SIGNED_RELEASE',suite,sha(signed),date.isoformat(),'valid-until',headers.get('Valid-Until','absent'),anchor)
+                  path='main/binary-amd64/Packages.xz'
+                  matches=[]
+                  section=None
+                  for line in lines:
+                      if not line.startswith((' ','\t')):
+                          section=line.rstrip(':') if line.endswith(':') else None
+                      elif section=='SHA256':
+                          parts=line.split()
+                          if len(parts)==3 and parts[2]==path:matches.append(parts)
+                  if len(matches)!=1:raise RuntimeError('index hash missing/ambiguous '+suite)
+                  digest,size,_=matches[0]
+                  if not re.fullmatch('[a-f0-9]{64}',digest) or not 0<int(size)<=64*1024*1024:
+                      raise RuntimeError('index bounds')
+                  idx=folder/'Packages.xz'
+                  get(base+path,idx,int(size))
+                  if idx.stat().st_size!=int(size) or sha(idx)!=digest:raise RuntimeError('signed index mismatch')
+                  say('SIGNED_INDEX',suite,path,digest,size)
+                  with lzma.open(idx,'rt',encoding='utf-8',errors='strict') as inp:
+                      for row in records(inp):
+                          identity=tuple(row.get(k) for k in keys[:3])
+                          if identity not in wanted:continue
+                          actual=tuple(row.get(k) for k in keys)
+                          if actual!=wanted[identity]:raise RuntimeError('receipt mismatch '+str(identity))
+                          found.add(identity)
+                          say('SIGNED_RECEIPT_MATCH',suite,*identity,actual[3])
+              missing=set(wanted)-found
+              if missing:raise RuntimeError('missing exact receipts '+str(sorted(missing)))
+              say('SIGNED_MATCHED',len(found),'of',len(wanted))
+          if root.exists():raise RuntimeError('cleanup')
+          say('SIGNED_CLEANUP PASS')
+          say('SIGNED_COMPLETE historical package provenance only; no install or guest execution')
+          PY
