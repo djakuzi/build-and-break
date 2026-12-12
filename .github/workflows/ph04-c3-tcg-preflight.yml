@@ -448,9 +448,10 @@ jobs:
               resolved=set()
               for line in listing.splitlines():
                   if re.fullmatch(r'\s*linux-vdso\.so\.1\s+\(0x[0-9a-f]+\)\s*',line):continue
-                  m=re.fullmatch(r'\s*(?:[A-Za-z0-9_.+-]+\s+=>\s+)?(/\S+)\s+\(0x[0-9a-f]+\)\s*',line)
+                  m=re.fullmatch(r'\s*(?:([A-Za-z0-9_.+-]+|/lib64/ld-linux-x86-64\.so\.2)\s+=>\s+)?(/\S+)\s+\(0x[0-9a-f]+\)\s*',line)
                   if not m:raise RuntimeError('unrecognized loader line '+line)
-                  q=pathlib.Path(m[1]).resolve(strict=True)
+                  q=pathlib.Path(m[2]).resolve(strict=True)
+                  if m[1]==interp[0] and q!=loader:raise RuntimeError('unexpected interpreter target')
                   if q not in seen:raise RuntimeError('unexpected runtime library '+str(q))
                   resolved.add(q)
                   say('LOADER_RESOLVED',str(q.relative_to(root)) if q.is_relative_to(root) else str(q),sha(q))
