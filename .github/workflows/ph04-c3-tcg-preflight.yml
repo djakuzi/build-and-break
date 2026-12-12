@@ -472,6 +472,32 @@ jobs:
               if not firmware:raise RuntimeError('firmware inventory empty')
               say('FIRMWARE_COUNT',len(firmware))
               say('LOADER_COMPLETE trusted QEMU version and runtime closure')
+              # QEMU was extracted rather than installed: its compiled-in module path
+              # does not locate the authenticated package modules in this scratch root.
+              modules=sorted(root.rglob('accel-tcg-x86_64.so'))
+              if len(modules)!=1:raise RuntimeError('missing or ambiguous extracted TCG module '+str(modules))
+              tcg=inside(root,modules[0])
+              if not tcg.parent.is_relative_to(root/'usr/lib'):raise RuntimeError('unexpected TCG module location')
+              mh=run('readelf','-h',str(tcg))
+              if 'ELF64' not in mh or 'Advanced Micro Devices X86-64' not in mh or 'DYN' not in mh:
+                  raise RuntimeError('unexpected TCG ELF header')
+              md=run('readelf','-dW',str(tcg))
+              deps=re.findall(r'\(NEEDED\).*?\[([^]]+)\]',md)
+              if re.search(r'\((?:RPATH|RUNPATH)\)',md):raise RuntimeError('TCG module has unreviewed search path')
+              for soname in deps:
+                  candidates=local.get(soname,set())
+                  if not candidates:
+                      candidates={p.resolve(strict=True) for p in cache.get(soname,[]) if p.is_file()}
+                  if len(candidates)!=1 or not candidates.issubset(resolved):
+                      raise RuntimeError('TCG module dependency outside reconciled closure '+soname)
+              say('TCG_MODULE',str(tcg.relative_to(root)),sha(tcg),tcg.stat().st_size,'needed',deps)
+              module_dir=work/'qemu-modules';module_dir.mkdir()
+              selected=module_dir/tcg.name
+              selected.write_bytes(tcg.read_bytes())
+              selected.chmod(0o444)
+              if sha(selected)!=sha(tcg):raise RuntimeError('TCG module staging mismatch')
+              env['QEMU_MODULE_DIR']=str(module_dir)
+              say('TCG_MODULE_PATH selected authenticated module only; dynamic load not yet verified')
               # Only the trusted kernel, pinned host BusyBox and authored inert init.
               # No provider binary, repository checkout, disks, guest NIC or host mounts.
               import gzip, resource, signal, stat, time
