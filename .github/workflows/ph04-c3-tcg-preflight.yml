@@ -686,3 +686,87 @@ jobs:
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
+  chromium-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Pinned historical Chromium executable and nonexecuting archive inventory
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, re, stat, subprocess, tempfile, zipfile
+          url='https://cdn.playwright.dev/builds/cft/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip'
+          prefix='chrome-headless-shell-linux64/'
+          selected=prefix+'chrome-headless-shell'
+          pinned='24eb0a14de64ab0c9c2e283a5512ca817db64af8fd853cdb4d818f19a8e23b9b'
+          def say(*x):print(*x,flush=True)
+          def digest(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
+              return h.hexdigest()
+          def cmd(*args,timeout=30):
+              return subprocess.run(args,capture_output=True,text=True,timeout=timeout,check=True).stdout
+          with tempfile.TemporaryDirectory(prefix='ph04-chromium-custody-') as td:
+              root=pathlib.Path(td)
+              archive=root/'chromium.zip'
+              # Historical C2 download origin, never an installer or executable.
+              # Explicit HTTPS redirects are permitted for the CDN; no credentials.
+              say('CHROMIUM_FETCH',cmd('curl','--disable','--proto','=https','--proto-redir','=https',
+                  '--location','--max-redirs','4','--silent','--show-error','--fail',
+                  '--connect-timeout','10','--max-time','90','--max-filesize','200000000',
+                  '--output',str(archive),'--write-out','%{http_code} %{url_effective}',url,timeout=100))
+              say('CHROMIUM_ARCHIVE',digest(archive),archive.stat().st_size)
+              seen=set();total=0
+              with zipfile.ZipFile(archive) as z:
+                  infos=z.infolist()
+                  if not 1<=len(infos)<=1000:raise RuntimeError('member count bound')
+                  for i in infos:
+                      n=i.filename
+                      p=pathlib.PurePosixPath(n)
+                      mode=i.external_attr>>16
+                      if not n.startswith(prefix) or '\\' in n or p.is_absolute() or '..' in p.parts or n in seen or i.flag_bits&1:
+                          raise RuntimeError('unsafe/duplicate/encrypted member '+n)
+                      if not re.fullmatch(r'[A-Za-z0-9_./+ -]+',n):raise RuntimeError('unsafe member characters')
+                      seen.add(n)
+                      if i.is_dir():
+                          if i.file_size or stat.S_IFMT(mode) not in (0,stat.S_IFDIR):raise RuntimeError('directory type')
+                          continue
+                      if stat.S_IFMT(mode) not in (0,stat.S_IFREG):raise RuntimeError('nonregular member')
+                      total+=i.file_size
+                      if not 0<=i.file_size<=350000000 or total>650000000:raise RuntimeError('expanded size cap')
+                      h=hashlib.sha256();count=0
+                      target=root/'browser.elf' if n==selected else None
+                      with z.open(i) as src:
+                          out=target.open('xb') if target else None
+                          try:
+                              for data in iter(lambda:src.read(1024*1024),b''):
+                                  count+=len(data)
+                                  if count>i.file_size:raise RuntimeError('member size drift')
+                                  h.update(data)
+                                  if out:out.write(data)
+                          finally:
+                              if out:out.close()
+                      if count!=i.file_size:raise RuntimeError('member size mismatch')
+                      say('CHROMIUM_MEMBER',n,count,h.hexdigest(),oct(mode))
+                  if selected not in seen or digest(root/'browser.elf')!=pinned:raise RuntimeError('historical browser hash mismatch')
+              elf=root/'browser.elf'
+              header=cmd('readelf','-h',str(elf))
+              if 'ELF64' not in header or 'Advanced Micro Devices X86-64' not in header:raise RuntimeError('browser ELF architecture')
+              dynamic=cmd('readelf','-dW',str(elf))
+              needed=re.findall(r'\(NEEDED\).*?\[([^]]+)\]',dynamic)
+              search=re.findall(r'\((?:RPATH|RUNPATH)\).*?\[([^]]+)\]',dynamic)
+              say('CHROMIUM_ELF',pinned,'needed',needed,'search',search)
+              say('CHROMIUM_INTERPRETER',cmd('readelf','-lW',str(elf)).split('Requesting program interpreter: ')[-1].split(']')[0])
+              cache={}
+              for line in cmd('ldconfig','-p').splitlines():
+                  m=re.match(r'\s*(\S+)\s+\([^)]*x86-64[^)]*\)\s+=>\s+(/\S+)',line)
+                  if m:cache.setdefault(m[1],set()).add(pathlib.Path(m[2]).resolve())
+              for soname in needed:
+                  paths=sorted(str(p) for p in cache.get(soname,set()) if p.is_file())
+                  say('CHROMIUM_HOST_CANDIDATES',soname,paths)
+              say('CHROMIUM_CUSTODY_COMPLETE',len(infos),'members',total,'expanded bytes; historical executable match only; archive provenance and guest dependency closure pending')
+          if root.exists():raise RuntimeError('cleanup')
+          say('CHROMIUM_CLEANUP PASS')
+          PY
