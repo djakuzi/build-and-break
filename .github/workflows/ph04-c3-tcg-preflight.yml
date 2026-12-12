@@ -319,3 +319,115 @@ jobs:
           say('SIGNED_CLEANUP PASS')
           say('SIGNED_COMPLETE historical package provenance only; no install or guest execution')
           PY
+  binary-inventory:
+    needs: [custody, signed-index]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Static ELF closure and exact extracted guest inputs
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, subprocess, tempfile
+          expected=[
+              ("ipxe-qemu","1.21.1+git-20220113.fbbdc3926-0ubuntu2","all","1f1612934b6ddaf4dd633760dfe5ef2a79ea2507341fd5efe394ff589a044707","1564600","pool/main/i/ipxe/ipxe-qemu_1.21.1+git-20220113.fbbdc3926-0ubuntu2_all.deb"),
+              ("libbrlapi0.8","6.6-4ubuntu5","amd64","82272b3090c912e45d92ff7ed200de289c47e504513559377a6f6c5a372cbcf5","31388","pool/main/b/brltty/libbrlapi0.8_6.6-4ubuntu5_amd64.deb"),
+              ("libpcsclite1","2.0.3-1build1","amd64","703bacc9204a7ecc24486ac8c96d15d0b9e2c91c385388e132ad4fd8f56f035a","21432","pool/main/p/pcsc-lite/libpcsclite1_2.0.3-1build1_amd64.deb"),
+              ("libcacard0","1:2.8.0-3build4","amd64","7a75de14b0fdff2828a3d218a49e7fe4da2df533185ba9ccbabd0647db05e33c","36546","pool/main/libc/libcacard/libcacard0_2.8.0-3build4_amd64.deb"),
+              ("libdaxctl1","77-2ubuntu2","amd64","c6629b49c79343fb11ae404aeaa3156f051168da6c6d3d9d8d516acd94705061","21404","pool/main/n/ndctl/libdaxctl1_77-2ubuntu2_amd64.deb"),
+              ("libndctl6","77-2ubuntu2","amd64","4eab53588a8fa9e3192635e118c2d91bc069cde46a4a3785c77a0bb1ae001d02","62750","pool/main/n/ndctl/libndctl6_77-2ubuntu2_amd64.deb"),
+              ("libpmem1","1.13.1-1.1ubuntu2","amd64","8f1be1cc834a98f0cf5c0950153f7f939a0c2c92095e98cd7bb40c752c545c1b","84760","pool/main/p/pmdk/libpmem1_1.13.1-1.1ubuntu2_amd64.deb"),
+              ("librdmacm1t64","50.0-2ubuntu0.2","amd64","7b7cc2fa16564bf301751b43d05d16f0846288b080d9a25a92a691d0df33fc68","70698","pool/main/r/rdma-core/librdmacm1t64_50.0-2ubuntu0.2_amd64.deb"),
+              ("liburing2","2.5-1build1","amd64","c2aef62accee92a06263c3ad4ef46132c13e409b54296c44792a20491830a7b0","21092","pool/main/libu/liburing/liburing2_2.5-1build1_amd64.deb"),
+              ("libusbredirparser1t64","0.13.0-2.1build1","amd64","78be9176f05512bcac369fcada499686b1dd34320965d27e3405c7aacbc4e461","16508","pool/main/u/usbredir/libusbredirparser1t64_0.13.0-2.1build1_amd64.deb"),
+              ("qemu-system-common","1:8.2.2+ds-0ubuntu1.18","amd64","0a0b744f31e87d72dd0465436b8dfbb1ef9f574ecd0d5a2e9dd8c5cb7d0fef1f","1255316","pool/main/q/qemu/qemu-system-common_8.2.2+ds-0ubuntu1.18_amd64.deb"),
+              ("qemu-system-data","1:8.2.2+ds-0ubuntu1.18","all","a14b88d864859bd61c8a3274971da4ecb7da6cec15be6c265d0d411f783d5f2e","1796342","pool/main/q/qemu/qemu-system-data_8.2.2+ds-0ubuntu1.18_all.deb"),
+              ("libfdt1","1.7.0-2build1","amd64","274d20dfab9d6b216b5de85446a93f6ce5b2cd82c847b8dfdc508577f76eb96a","20128","pool/main/d/device-tree-compiler/libfdt1_1.7.0-2build1_amd64.deb"),
+              ("seabios","1.16.3-2","all","cac4e59a66c834d19cae751c22ab3a0391c22f78010fd11aa2e3fe630e6bc0e0","174648","pool/main/s/seabios/seabios_1.16.3-2_all.deb"),
+              ("qemu-system-x86","1:8.2.2+ds-0ubuntu1.18","amd64","14602e262627adac030329d2cecfee5f6c0938b34566ff2ea2d4c9a9eb02430d","11222476","pool/main/q/qemu/qemu-system-x86_8.2.2+ds-0ubuntu1.18_amd64.deb"),
+              ("linux-image-6.8.0-151-generic","6.8.0-151.151","amd64","0100b9df02a44fd4038bf4f0b98e3f8699bfb6c398d8eeac3c607af34f96a2f8","14889294","pool/main/l/linux-signed/linux-image-6.8.0-151-generic_6.8.0-151.151_amd64.deb"),
+          ]
+          base='https://snapshot.ubuntu.com/ubuntu/20261129T000000Z/'
+          def say(*a):print(*a,flush=True)
+          def run(*args,timeout=60):
+              p=subprocess.run(args,text=True,capture_output=True,timeout=timeout,env={**os.environ,'LC_ALL':'C'})
+              if p.returncode:raise RuntimeError(f'{args[0]} exit {p.returncode}: {p.stderr[-1500:]}')
+              return p.stdout
+          def sha(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+              return h.hexdigest()
+          def inside(root,p):
+              q=p.resolve(strict=True)
+              if not q.is_relative_to(root) or not q.is_file():raise RuntimeError('invalid extracted path '+str(p))
+              return q
+          with tempfile.TemporaryDirectory(prefix='ph04-tcg-static-') as td:
+              work=pathlib.Path(td)
+              root=work/'root';root.mkdir()
+              for i,(name,version,arch,digest,size,filename) in enumerate(expected):
+                  deb=work/(str(i)+'.deb')
+                  run('curl','--disable','--proto','=https','--silent','--show-error','--fail',
+                      '--connect-timeout','10','--max-time','60','--max-filesize',size,
+                      '--output',str(deb),base+filename,timeout=70)
+                  if deb.stat().st_size!=int(size) or sha(deb)!=digest:raise RuntimeError('archive mismatch '+name)
+                  for k,v in (('Package',name),('Version',version),('Architecture',arch)):
+                      if run('dpkg-deb','-f',str(deb),k).strip()!=v:raise RuntimeError('control mismatch '+name)
+                  # Authenticated package data only, no maintainer scripts or installation.
+                  run('dpkg-deb','-x',str(deb),str(root))
+                  say('ELF_ARCHIVE',name,version,digest)
+                  deb.unlink()
+              exe=inside(root,root/'usr/bin/qemu-system-x86_64')
+              kernel=inside(root,root/'boot/vmlinuz-6.8.0-151-generic')
+              bb=pathlib.Path('/usr/bin/busybox').resolve(strict=True)
+              say('ELF_INPUT qemu',sha(exe),exe.stat().st_size)
+              say('ELF_INPUT kernel',sha(kernel),kernel.stat().st_size)
+              say('ELF_INPUT busybox_host',sha(bb),bb.stat().st_size,run('file',str(bb)).strip())
+              header=run('readelf','-h',str(exe))
+              if 'ELF64' not in header or 'Advanced Micro Devices X86-64' not in header:raise RuntimeError('unexpected executable architecture')
+              phdr=run('readelf','-lW',str(exe))
+              interp=re.findall(r'Requesting program interpreter: ([^]]+)',phdr)
+              if len(interp)!=1 or interp[0]!='/lib64/ld-linux-x86-64.so.2':raise RuntimeError('unexpected interpreter')
+              loader=pathlib.Path(interp[0]).resolve(strict=True)
+              say('ELF_INTERPRETER',str(loader),sha(loader))
+              # Static dependency inventory, not a proof of runtime loader resolution.
+              cache={}
+              for line in run('ldconfig','-p').splitlines():
+                  m=re.match(r'\s*(\S+)\s+\([^)]*x86-64[^)]*\)\s+=>\s+(/\S+)',line)
+                  if m:cache.setdefault(m[1],[]).append(pathlib.Path(m[2]))
+              local={}
+              for prefix in ('lib','usr/lib'):
+                  d=root/prefix
+                  if not d.exists():continue
+                  for p in d.rglob('*.so*'):
+                      if not p.is_file():continue
+                      q=inside(root,p)
+                      local.setdefault(p.name,set()).add(q)
+              queue=[(exe,'archive')]
+              seen=set()
+              while queue:
+                  elf,origin=queue.pop(0)
+                  if elf in seen:continue
+                  seen.add(elf)
+                  if len(seen)>256:raise RuntimeError('ELF graph cap')
+                  dynamic=run('readelf','-dW',str(elf))
+                  needed=re.findall(r'\(NEEDED\).*?\[([^]]+)\]',dynamic)
+                  search=re.findall(r'\((?:RPATH|RUNPATH)\).*?\[([^]]+)\]',dynamic)
+                  say('ELF_NODE',origin,str(elf.relative_to(root)) if origin=='archive' else str(elf),sha(elf),'needed',needed,'search',search)
+                  for soname in needed:
+                      if not re.fullmatch(r'[A-Za-z0-9_.+-]+',soname):raise RuntimeError('invalid soname')
+                      candidates=local.get(soname,set())
+                      if len(candidates)>1:raise RuntimeError('ambiguous archive library '+soname)
+                      if candidates:
+                          q=next(iter(candidates));src='archive'
+                      else:
+                          paths={x.resolve(strict=True) for x in cache.get(soname,[]) if x.is_file()}
+                          if len(paths)!=1:raise RuntimeError('missing or ambiguous host library '+soname+' '+str(paths))
+                          q=next(iter(paths));src='host'
+                      queue.append((q,src))
+              say('ELF_STATIC_GRAPH',len(seen),'nodes')
+              say('ELF_COMPLETE static candidate only; dynamic modules, firmware and loader execution NOT_RUN')
+          if work.exists():raise RuntimeError('cleanup')
+          say('ELF_CLEANUP PASS')
+          PY
