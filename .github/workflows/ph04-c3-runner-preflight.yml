@@ -116,3 +116,219 @@ jobs:
           timeout 30s docker start -a "$good"
           test "$(docker inspect --format '{{.State.ExitCode}} {{.State.Running}} {{.State.OOMKilled}}' "$good")" = '0 false false'
           echo "PREFLIGHT_INERT_MECHANISMS PASS (not full runner qualification)"
+  enforcement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Bounded trusted enforcement canaries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, socket, subprocess, tempfile, threading, time
+          def cmd(*args, timeout=30, check=True):
+              p=subprocess.run(args, text=True, capture_output=True, timeout=timeout)
+              if check and p.returncode:
+                  raise RuntimeError(f'{args[0]} exit={p.returncode}: {p.stderr[-1200:]}')
+              return p
+          def out(*args):
+              return cmd(*args).stdout.strip()
+          def require(ok,label):
+              print('ENFORCEMENT',label,'PASS' if ok else 'FAIL',flush=True)
+              if not ok: raise RuntimeError(label)
+          def digest(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          src=r"""
+          #define _GNU_SOURCE
+          #include <arpa/inet.h>
+          #include <dirent.h>
+          #include <errno.h>
+          #include <fcntl.h>
+          #include <signal.h>
+          #include <stdint.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+          #include <sys/mman.h>
+          #include <sys/resource.h>
+          #include <sys/socket.h>
+          #include <sys/stat.h>
+          #include <sys/wait.h>
+          #include <time.h>
+          #include <unistd.h>
+          static double now(void) {
+            struct timespec t;
+            if(clock_gettime(CLOCK_MONOTONIC,&t))exit(2);
+            return t.tv_sec+t.tv_nsec/1e9;
+          }
+          static long throttle(void) {
+            FILE *f=fopen("/sys/fs/cgroup/cpu.stat","r");
+            if(!f)return -1;
+            char k[80]; long v,ret=-1;
+            while(fscanf(f,"%79s %ld",k,&v)==2)if(!strcmp(k,"nr_throttled"))ret=v;
+            fclose(f);return ret;
+          }
+          int main(int argc,char **argv) {
+            if(argc<2)return 2;
+            if(!strcmp(argv[1],"fd")) {
+              DIR *d=opendir("/proc/self/fd");if(!d)return 2;
+              int self=dirfd(d),extra=0,matched=0;struct dirent *e;
+              while((e=readdir(d))) {
+                char *end;long n=strtol(e->d_name,&end,10);
+                if(*end || n<3 || n==self)continue;
+                extra++;
+                if(argc==5 && n==atoi(argv[2])) {
+                  struct stat s;
+                  if(fstat((int)n,&s)==0 && (unsigned long long)s.st_dev==strtoull(argv[3],0,10) && (unsigned long long)s.st_ino==strtoull(argv[4],0,10))matched++;
+                }
+              }
+              closedir(d);printf("FD extra=%d sentinel=%d\n",extra,matched);
+              return argc==5 ? !(extra==1 && matched==1) : !(argc==2 && extra==0);
+            }
+            if(!strcmp(argv[1],"net") && argc==4) {
+              int fd=socket(AF_INET,SOCK_STREAM|SOCK_CLOEXEC,0);
+              if(fd<0)return 2;
+              struct sockaddr_in a={.sin_family=AF_INET,.sin_port=htons((unsigned short)atoi(argv[3]))};
+              if(inet_pton(AF_INET,argv[2],&a.sin_addr)!=1)return 2;
+              int rc=connect(fd,(struct sockaddr*)&a,sizeof a),err=errno;
+              close(fd);printf("NET connect=%d errno=%d\n",rc,err);
+              return !(rc<0 && (err==ENETUNREACH||err==EHOSTUNREACH||err==ECONNREFUSED||err==ETIMEDOUT||err==EACCES));
+            }
+            if(!strcmp(argv[1],"pid")) {
+              pid_t children[12];int n=0,err=0,clean=1;
+              for(;n<12;n++) {
+                pid_t p=fork();
+                if(p<0){err=errno;break;}
+                if(p==0){for(;;)pause();}
+                children[n]=p;
+              }
+              for(int i=0;i<n;i++)if(kill(children[i],SIGTERM))clean=0;
+              for(int i=0;i<n;i++){int s;if(waitpid(children[i],&s,0)!=children[i]||!WIFSIGNALED(s)||WTERMSIG(s)!=SIGTERM)clean=0;}
+              printf("PID children=%d errno=%d reaped=%d\n",n,err,clean);
+              return !(n==7 && err==EAGAIN && clean);
+            }
+            if(!strcmp(argv[1],"memory")) {
+              size_t n=160UL*1024*1024;
+              volatile unsigned char *p=mmap(0,n,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+              if(p==MAP_FAILED)return 3;
+              puts("MEMORY touch_start");fflush(stdout);
+              for(size_t i=0;i<n;i+=4096)p[i]=1;
+              puts("MEMORY unexpected_full_touch");fflush(stdout);
+              return 4;
+            }
+            if(!strcmp(argv[1],"cpu")) {
+              long a=throttle();struct rusage r0,r1;
+              if(a<0||getrusage(RUSAGE_SELF,&r0))return 2;
+              double start=now();volatile uint64_t v=1;
+              while(now()-start<2.5)for(int j=0;j<10000;j++)v=v*1664525u+1013904223u;
+              long b=throttle();if(getrusage(RUSAGE_SELF,&r1))return 2;
+              double cpu=(r1.ru_utime.tv_sec-r0.ru_utime.tv_sec)+(r1.ru_utime.tv_usec-r0.ru_utime.tv_usec)/1e6+(r1.ru_stime.tv_sec-r0.ru_stime.tv_sec)+(r1.ru_stime.tv_usec-r0.ru_stime.tv_usec)/1e6;
+              printf("CPU wall=%.6f cpu=%.6f throttle_delta=%ld checksum=%llu\n",now()-start,cpu,b-a,(unsigned long long)v);
+              return !(b>a && cpu>=0.3 && cpu<=1.65);
+            }
+            if(!strcmp(argv[1],"scratch")) {
+              int fd=open("/scratch/fill",O_CREAT|O_EXCL|O_WRONLY|O_CLOEXEC,0600);
+              if(fd<0)return 2;
+              char buf[65536]={0};size_t total=0;int err=0;
+              while(total<5UL*1024*1024){ssize_t n=write(fd,buf,sizeof buf);if(n<0){err=errno;break;}if(!n)break;total+=(size_t)n;}
+              int clean=close(fd)==0 && unlink("/scratch/fill")==0;
+              printf("SCRATCH bytes=%zu errno=%d clean=%d\n",total,err,clean);
+              return !(total==4UL*1024*1024 && err==ENOSPC && clean);
+            }
+            if(!strcmp(argv[1],"sleep")) {puts("SLEEP ready");fflush(stdout);sleep(20);return 5;}
+            return 2;
+          }
+          """
+          ids=[];image=None;server=None;thread=None;stop=threading.Event()
+          rootdir=tempfile.TemporaryDirectory(prefix="ph04-inert-")
+          work=pathlib.Path(rootdir.name)
+          try:
+              root=work/'root';root.mkdir();(root/'scratch').mkdir()
+              source=work/'canary.c';source.write_text(src)
+              binary=root/'canary'
+              cmd('gcc','-std=c11','-Wall','-Wextra','-Werror','-O2','-static',str(source),'-o',str(binary))
+              print('ENFORCEMENT_SOURCE_SHA256',digest(source),'BINARY_SHA256',digest(binary),flush=True)
+              tar=work/'root.tar'
+              cmd('tar','--numeric-owner','--owner=0','--group=0','-C',str(root),'-cf',str(tar),'.')
+              image=out('docker','import',str(tar))
+              if not re.fullmatch(r'sha256:[0-9a-f]{64}',image):raise RuntimeError('invalid image')
+              print('ENFORCEMENT_IMAGE',image,'TAR_SHA256',digest(tar),flush=True)
+              def create(mode,*args,pids=32):
+                  cid=out('docker','create','--pull=never','--network=none','--read-only','--user=65534:65534','--cap-drop=ALL','--security-opt=no-new-privileges','--memory=128m','--memory-swap=128m',f'--pids-limit={pids}','--cpus=0.5','--tmpfs','/scratch:rw,noexec,nosuid,nodev,size=4m,mode=1777',image,'/canary',mode,*args)
+                  ids.append(cid)
+                  cfg=json.loads(out('docker','inspect',cid))[0]
+                  h=cfg['HostConfig']
+                  if not(h['ReadonlyRootfs'] and h['NetworkMode']=='none' and cfg['Config']['User']=='65534:65534' and h['Memory']==134217728 and h['MemorySwap']==134217728 and h['PidsLimit']==pids and h['NanoCpus']==500000000 and h['CapDrop']==['ALL'] and 'no-new-privileges' in h['SecurityOpt'] and not cfg['Mounts']):
+                      raise RuntimeError('config mismatch')
+                  return cid
+              def state(cid):
+                  return json.loads(out('docker','inspect',cid))[0]['State']
+              def run(mode,*args,pids=32,oom=False):
+                  cid=create(mode,*args,pids=pids)
+                  p=cmd('docker','start','-a',cid,timeout=20,check=False)
+                  print(p.stdout.strip(),flush=True)
+                  s=state(cid)
+                  print('STATE',mode,p.returncode,s['ExitCode'],s['OOMKilled'],s['Running'],flush=True)
+                  require(not s['Running'] and (p.returncode==137 and s['ExitCode']==137 and s['OOMKilled'] if oom else p.returncode==0 and s['ExitCode']==0 and not s['OOMKilled']),mode)
+              sentinel=work/'sentinel';sentinel.touch()
+              with sentinel.open('rb') as f:
+                  s=os.fstat(f.fileno())
+                  p=subprocess.run([str(binary),'fd',str(f.fileno()),str(s.st_dev),str(s.st_ino)],pass_fds=(f.fileno(),),capture_output=True,text=True,timeout=5)
+                  print(p.stdout.strip(),flush=True)
+                  require(p.returncode==0,'fd_positive')
+              run('fd')
+              bridge=json.loads(out('docker','network','inspect','bridge'))[0]
+              gateway=next(x['Gateway'] for x in bridge['IPAM']['Config'] if ':' not in x['Gateway'])
+              server=socket.socket();server.bind((gateway,0));server.listen(4);server.settimeout(.2)
+              port=server.getsockname()[1];accepted=[]
+              def serve():
+                  while not stop.is_set():
+                      try:
+                          c,_=server.accept()
+                      except socket.timeout:continue
+                      except OSError:break
+                      with c:
+                          accepted.append(1)
+                          try:c.sendall(b'ph04-canary')
+                          except OSError:pass
+              thread=threading.Thread(target=serve,daemon=True);thread.start()
+              with socket.create_connection((gateway,port),timeout=2) as c:
+                  c.settimeout(2)
+                  require(c.recv(64)==b'ph04-canary','host_service_positive')
+              run('net',gateway,str(port))
+              with socket.create_connection((gateway,port),timeout=2) as c:
+                  c.settimeout(2)
+                  require(c.recv(64)==b'ph04-canary','host_service_recovery')
+              require(len(accepted)==2,'host_service_no_worker_accept')
+              stop.set();thread.join(2);server.close();server=None
+              run('pid',pids=8)
+              run('memory',oom=True)
+              run('cpu')
+              run('scratch')
+              cid=create('sleep')
+              cmd('docker','start',cid)
+              end=time.monotonic()+3
+              while time.monotonic()<end and 'SLEEP ready' not in out('docker','logs',cid):time.sleep(.05)
+              require('SLEEP ready' in out('docker','logs',cid) and state(cid)['Running'],'timeout_ready')
+              start=time.monotonic()
+              expired=False
+              try:cmd('docker','wait',cid,timeout=2)
+              except subprocess.TimeoutExpired:expired=True
+              elapsed=time.monotonic()-start
+              require(expired and 1.8<=elapsed<=4 and state(cid)['Running'],'wall_timeout_trigger')
+              cmd('docker','kill',cid)
+              s=state(cid)
+              require(not s['Running'] and s['ExitCode']==137 and not s['OOMKilled'],'wall_timeout_reap')
+          finally:
+              stop.set()
+              if server is not None:server.close()
+              if thread is not None:thread.join(2)
+              clean=True
+              for cid in ids:
+                  if cmd('docker','rm','-f',cid,check=False).returncode or cmd('docker','container','inspect',cid,check=False).returncode==0:clean=False
+              if image:
+                  if cmd('docker','image','rm',image,check=False).returncode or cmd('docker','image','inspect',image,check=False).returncode==0:clean=False
+              rootdir.cleanup()
+              require(clean and not work.exists(),'cleanup')
+          print('ENFORCEMENT_COMPLETE trusted-canaries-only',flush=True)
+          PY
