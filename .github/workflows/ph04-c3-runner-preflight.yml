@@ -332,3 +332,147 @@ jobs:
               require(clean and not work.exists(),'cleanup')
           print('ENFORCEMENT_COMPLETE trusted-canaries-only',flush=True)
           PY
+  runtime-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Trusted Node toolchain and nested namespace feasibility
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, shutil, subprocess, tarfile, tempfile
+          def cmd(*args, timeout=60, check=True):
+              p=subprocess.run(args,text=True,capture_output=True,timeout=timeout)
+              if check and p.returncode:
+                  raise RuntimeError(f'{args[0]} exit={p.returncode}: {p.stderr[-1000:]}')
+              return p
+          def out(*args):
+              return cmd(*args).stdout.strip()
+          def require(ok,label):
+              print('RUNTIME_PREFLIGHT',label,'PASS' if ok else 'FAIL',flush=True)
+              if not ok:raise RuntimeError(label)
+          def digest(p):
+              h=hashlib.sha256()
+              with p.open('rb') as f:
+                  for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
+              return h.hexdigest()
+          def get(url,dst,cap):
+              cmd('curl','--proto','=https','--tlsv1.2','--fail','--silent','--show-error','--connect-timeout','15','--max-time','90','--max-filesize',str(cap),'--output',str(dst),url,timeout=100)
+              require(0<dst.stat().st_size<=cap,'bounded_download')
+          ids=[];image=None;tmp=tempfile.TemporaryDirectory(prefix='ph04-tools-')
+          work=pathlib.Path(tmp.name)
+          try:
+              root=work/'root';root.mkdir();(root/'scratch').mkdir()
+              base='https://nodejs.org/dist/v24.23.0/'
+              filename='node-v24.23.0-linux-x64.tar.xz'
+              sums=work/'SHASUMS256.txt';archive=work/filename
+              get(base+'SHASUMS256.txt',sums,256*1024)
+              matches=re.findall(r'^([0-9a-f]{64})  '+re.escape(filename)+r'$',sums.read_text(),re.M)
+              require(len(matches)==1,'official_checksum_unique')
+              get(base+filename,archive,64*1024*1024)
+              actual=digest(archive)
+              require(actual==matches[0],'node_archive_checksum')
+              print('NODE_CUSTODY checksum_manifest_sha256='+digest(sums),'archive_sha256='+actual,'archive_bytes='+str(archive.stat().st_size),flush=True)
+              prefix='node-v24.23.0-linux-x64/'
+              seen=set();count=total=selected=0
+              with tarfile.open(archive,'r:xz') as tf:
+                  for m in tf:
+                      count+=1;total+=m.size
+                      if count>30000 or total>384*1024*1024 or m.size>128*1024*1024:raise RuntimeError('archive bounds')
+                      n=m.name
+                      if n==prefix.rstrip('/') and m.isdir():continue
+                      if not n.startswith(prefix):raise RuntimeError('archive root')
+                      rel=n[len(prefix):]
+                      parts=rel.split('/')
+                      if not rel or any(x in ('','.','..') for x in parts) or n in seen:raise RuntimeError('archive path')
+                      seen.add(n)
+                      if not (rel=='bin/node' or rel.startswith('lib/node_modules/npm/')):continue
+                      if m.isdir():continue
+                      if not m.isfile():raise RuntimeError('selected nonregular member')
+                      dst=root/'opt/node'/rel
+                      dst.parent.mkdir(parents=True,exist_ok=True)
+                      with tf.extractfile(m) as src,dst.open('xb') as dstfile:
+                          shutil.copyfileobj(src,dstfile,1024*1024)
+                      if dst.stat().st_size!=m.size:raise RuntimeError('member length')
+                      dst.chmod(0o555 if rel=='bin/node' else 0o444)
+                      selected+=1
+              node=root/'opt/node/bin/node';npm=root/'opt/node/lib/node_modules/npm/bin/npm-cli.js'
+              require(node.is_file() and npm.is_file(),'selected_entries')
+              print('NODE_SELECTED members='+str(count),'expanded='+str(total),'selected='+str(selected),'node_sha256='+digest(node),'npm_cli_sha256='+digest(npm),flush=True)
+              # Tool archive verified against official HTTPS checksum, not a signed release verification.
+              libs=out('ldd',str(node))
+              if 'not found' in libs:raise RuntimeError('unresolved node library')
+              libpaths=set()
+              for line in libs.splitlines():
+                  match=re.search(r'(?:=>\s+|^\s*)(/[^\s]+)\s+\(',line)
+                  if match:libpaths.add(match[1])
+              require(bool(libpaths),'node_library_inventory')
+              for name in sorted(libpaths):
+                  p=pathlib.Path(name)
+                  if not p.is_file():raise RuntimeError('missing library')
+                  dst=root/name.lstrip('/')
+                  dst.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copyfile(p,dst);dst.chmod(0o555)
+                  print('NODE_LIB',name,digest(dst),flush=True)
+              (root/'etc').mkdir()
+              (root/'etc/passwd').write_text('nobody:x:65534:65534:canary:/scratch:/bin/false\n')
+              (root/'etc/group').write_text('nogroup:x:65534:\n')
+              src=work/'namespace.c'
+              src.write_text(r"""
+          #define _GNU_SOURCE
+          #include <errno.h>
+          #include <sched.h>
+          #include <stdio.h>
+          #include <string.h>
+          #include <unistd.h>
+          int main(void) {
+            char a[128],b[128];
+            ssize_t n=readlink("/proc/self/ns/user",a,sizeof(a)-1);
+            if(n<=0)return 2;
+            a[n]=0;
+            int rc=unshare(CLONE_NEWUSER),err=errno;
+            if(rc<0){printf("NESTED_USERNS denied errno=%d\n",err);return (err==EPERM||err==EACCES||err==EINVAL||err==ENOSYS)?42:2;}
+            n=readlink("/proc/self/ns/user",b,sizeof(b)-1);
+            if(n<=0)return 2;
+            b[n]=0;
+            printf("NESTED_USERNS changed=%d\n",strcmp(a,b)!=0);
+            return strcmp(a,b)==0?2:0;
+          }
+          """)
+              canary=root/'namespace'
+              cmd('gcc','-std=c11','-Wall','-Wextra','-Werror','-static','-O2',str(src),'-o',str(canary))
+              print('NAMESPACE_CANARY source_sha256='+digest(src),'binary_sha256='+digest(canary),flush=True)
+              tar=work/'root.tar'
+              cmd('tar','--numeric-owner','--owner=0','--group=0','-C',str(root),'-cf',str(tar),'.')
+              image=out('docker','import',str(tar))
+              if not re.fullmatch(r'sha256:[0-9a-f]{64}',image):raise RuntimeError('invalid image')
+              print('RUNTIME_IMAGE',image,'tar_sha256='+digest(tar),flush=True)
+              def run(label,*args,expected=(0,)):
+                  cid=out('docker','create','--pull=never','--network=none','--read-only','--user=65534:65534','--cap-drop=ALL','--security-opt=no-new-privileges','--memory=512m','--memory-swap=512m','--pids-limit=64','--cpus=0.5','--tmpfs','/scratch:rw,noexec,nosuid,nodev,size=16m,mode=1777','--env','HOME=/scratch','--env','PATH=/opt/node/bin','--env','npm_config_cache=/scratch/npm','--env','npm_config_update_notifier=false','--env','npm_config_offline=true',image,*args)
+                  ids.append(cid)
+                  cfg=json.loads(out('docker','inspect',cid))[0];h=cfg['HostConfig']
+                  require(h['ReadonlyRootfs'] and h['NetworkMode']=='none' and cfg['Config']['User']=='65534:65534' and h['CapDrop']==['ALL'] and 'no-new-privileges' in h['SecurityOpt'] and h['Memory']==536870912 and h['MemorySwap']==536870912 and h['PidsLimit']==64 and h['NanoCpus']==500000000 and not cfg['Mounts'],label+'_config')
+                  p=cmd('docker','start','-a',cid,timeout=30,check=False)
+                  print('RUNTIME_STDOUT',label,p.stdout.strip(),flush=True)
+                  if p.stderr:print('RUNTIME_STDERR',label,p.stderr[-1500:],flush=True)
+                  s=json.loads(out('docker','inspect',cid))[0]['State']
+                  require(p.returncode in expected and s['ExitCode']==p.returncode and not s['Running'] and not s['OOMKilled'],label+'_exit')
+                  return p
+              exe='/opt/node/bin/node'
+              require(run('node_version',exe,'--version').stdout.strip()=='v24.23.0','exact_node_version')
+              require(run('npm_version',exe,'/opt/node/lib/node_modules/npm/bin/npm-cli.js','--version').stdout.strip()=='11.21.3','exact_npm_version')
+              js="const fs=require('node:fs');const s=fs.readFileSync('/proc/self/status','utf8');if(process.getuid()!==65534||!/^NoNewPrivs:\\s+1$/m.test(s)||!/^Seccomp:\\s+2$/m.test(s)||!/^CapEff:\\s+0+$/m.test(s))process.exit(2);const b=Uint8Array.of(0,97,115,109,1,0,0,0);new WebAssembly.Instance(new WebAssembly.Module(b));console.log('TRUSTED_EMPTY_WASM_OK');"
+              require(run('empty_wasm',exe,'-e',js).stdout.strip()=='TRUSTED_EMPTY_WASM_OK','trusted_empty_wasm')
+              p=run('nested_userns','/namespace',expected=(0,42))
+              print('BROWSER_FEASIBILITY', 'USERNS_MECHANISM_AVAILABLE_NOT_ADMITTED' if p.returncode==0 else 'HOLD_NESTED_USERNS_DENIED',flush=True)
+              print('RUNTIME_PREFLIGHT_COMPLETE trusted-tools-only; chromium and Jolt NOT_RUN',flush=True)
+          finally:
+              clean=True
+              for cid in ids:
+                  if cmd('docker','rm','-f',cid,check=False).returncode or cmd('docker','container','inspect',cid,check=False).returncode==0:clean=False
+              if image:
+                  if cmd('docker','image','rm',image,check=False).returncode or cmd('docker','image','inspect',image,check=False).returncode==0:clean=False
+              tmp.cleanup()
+              require(clean and not work.exists(),'cleanup')
+          PY
