@@ -324,7 +324,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - name: Static ELF closure and trusted QEMU loader/version probe
+      - name: Static ELF closure, trusted QEMU loader and inert TCG guest boot
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -471,7 +471,90 @@ jobs:
                           say('FIRMWARE_FILE',str(p.relative_to(root)),sha(q),q.stat().st_size)
               if not firmware:raise RuntimeError('firmware inventory empty')
               say('FIRMWARE_COUNT',len(firmware))
-              say('LOADER_COMPLETE trusted QEMU version only; guest boot and isolation NOT_RUN')
+              say('LOADER_COMPLETE trusted QEMU version and runtime closure')
+              # Only the trusted kernel, pinned host BusyBox and authored inert init.
+              # No provider binary, repository checkout, disks, guest NIC or host mounts.
+              import gzip, resource, signal, stat, time
+              if sha(bb)!='dbac288c29ba568459550a2da9e7ae0ded6b1fc728ee9fad3044c44e62d6ac14':
+                  raise RuntimeError('BusyBox receipt drift')
+              firmware_pins={
+                  'usr/share/seabios/bios-256k.bin':'1a9ea4f17bcfb27bda5728e2c21d9fa074cf7947b9b4910bb28213a735c96735',
+                  'usr/share/qemu/linuxboot.bin':'1ecfb26c19da9dc00cdec0d0d738db69aeea4f1231c0c0ffc483ff69b3cda6ce',
+                  'usr/share/qemu/linuxboot_dma.bin':'d2f20622ebfea0a0222005452fd6a7747e1634395ed682272b38e17ad2334512',
+              }
+              for rel,digest in firmware_pins.items():
+                  if sha(inside(root,root/rel))!=digest:raise RuntimeError('firmware receipt drift '+rel)
+              init=b"""#!/bin/busybox sh
+          set -eu
+          B=/bin/busybox
+          $B mount -t proc proc /proc
+          $B mount -t sysfs sysfs /sys
+          [ "$" = 1 ]
+          [ "$($B uname -m)" = x86_64 ]
+          [ "$($B uname -r)" = 6.8.0-151-generic ]
+          set -- /sys/class/net/*
+          [ "$#" = 1 ] && [ "$1" = /sys/class/net/lo ]
+          echo PH04_GUEST_PID1_OK
+          echo PH04_GUEST_KERNEL_OK
+          echo PH04_GUEST_LOOPBACK_ONLY
+          $B umount /sys
+          $B umount /proc
+          echo PH04_GUEST_BOOT_COMPLETE
+          $B poweroff -f
+          """
+              # Deterministic newc initramfs; no filesystem extraction on host.
+              payload=bytearray();ino=0
+              def entry(name,mode,data=b'',major=0,minor=0):
+                  global ino
+                  ino+=1
+                  n=name.encode()+b'\0'
+                  fields=(ino,mode,0,0,2 if stat.S_ISDIR(mode) else 1,0,len(data),0,0,major,minor,len(n),0)
+                  payload.extend(b'070701'+b''.join(f'{v:08x}'.encode() for v in fields)+n)
+                  payload.extend(b'\0'*((-len(payload))%4))
+                  payload.extend(data)
+                  payload.extend(b'\0'*((-len(payload))%4))
+              for name in ('bin','dev','proc','sys'):
+                  entry(name,stat.S_IFDIR|0o755)
+              entry('dev/console',stat.S_IFCHR|0o600,major=5,minor=1)
+              entry('dev/null',stat.S_IFCHR|0o666,major=1,minor=3)
+              entry('bin/busybox',stat.S_IFREG|0o755,bb.read_bytes())
+              entry('init',stat.S_IFREG|0o755,init)
+              entry('TRAILER!!!',0)
+              ramdisk=work/'initramfs.cpio.gz'
+              ramdisk.write_bytes(gzip.compress(bytes(payload),mtime=0))
+              say('GUEST_INIT_SHA256',hashlib.sha256(init).hexdigest())
+              say('GUEST_INITRAMFS_SHA256',sha(ramdisk),ramdisk.stat().st_size)
+              args=[*prefix,str(exe),'-no-user-config','-nodefaults','-machine','pc,accel=tcg',
+                    '-cpu','qemu64','-smp','1','-m','512','-nic','none','-display','none',
+                    '-monitor','none','-serial','stdio','-no-reboot',
+                    '-sandbox','on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny',
+                    '-L',str(root/'usr/share/qemu'),'-bios',str(root/'usr/share/seabios/bios-256k.bin'),
+                    '-kernel',str(kernel),'-initrd',str(ramdisk),
+                    '-append','console=ttyS0 rdinit=/init panic=-1 quiet']
+              log=work/'guest.log'
+              def limits():
+                  resource.setrlimit(resource.RLIMIT_FSIZE,(2*1024*1024,2*1024*1024))
+                  resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+              start=time.monotonic()
+              with log.open('wb') as out:
+                  proc=subprocess.Popen(args,cwd=home,env=env,stdin=subprocess.DEVNULL,
+                                        stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=limits)
+                  try:
+                      rc=proc.wait(timeout=90)
+                  except subprocess.TimeoutExpired:
+                      os.killpg(proc.pid,signal.SIGKILL)
+                      proc.wait(timeout=10)
+                      say('GUEST_LOG_TAIL',log.read_bytes()[-12000:].decode(errors='replace'))
+                      raise RuntimeError('guest boot timeout')
+              output=log.read_text(errors='replace')
+              say('GUEST_EXIT',rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
+              say('GUEST_LOG_TAIL',output[-12000:])
+              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_BOOT_COMPLETE')
+              lines=output.splitlines()
+              if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
+                  raise RuntimeError('guest boot oracle failed')
+              if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
+              say('GUEST_BOOT_COMPLETE trusted inert guest only; isolation enforcement and provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
