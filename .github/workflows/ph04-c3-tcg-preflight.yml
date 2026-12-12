@@ -320,7 +320,7 @@ jobs:
           say('SIGNED_COMPLETE historical package provenance only; no install or guest execution')
           PY
   binary-inventory:
-    needs: [custody, signed-index]
+    needs: [custody, signed-index, chromium-custody]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -548,7 +548,81 @@ jobs:
                   if hashlib.sha256(data).hexdigest()!=digest:raise RuntimeError('Node guest library receipt drift '+rel)
                   lib_bytes[rel]=data
                   say('GUEST_NODE_LIB',rel,digest,len(data))
-              node_probe=b"""'use strict';
+              # Exact independent Chromium graph receipts from run 48987757947.
+              chrome_libs=[
+                  ("ld-linux-x86-64.so.2","/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2","5fc0940888e9d2e1a00e66d6b1a559c36364ee867683652e1074fa576952cc3f",236616),
+                  ("libX11.so.6","/usr/lib/x86_64-linux-gnu/libX11.so.6.4.0","edd2ddf6e00a81c40b8645f7dbb6d6603c6a0a78d583bdbe7491d8a84de6e3b6",1302184),
+                  ("libXau.so.6","/usr/lib/x86_64-linux-gnu/libXau.so.6.0.0","8040da3f8516c1acfe39f04ff022480cdb273705ba5e7a4ca70bbdb1527cd67a",18696),
+                  ("libXcomposite.so.1","/usr/lib/x86_64-linux-gnu/libXcomposite.so.1.0.0","675c78d8d5b088a59ad4f8eb15419d0842b17caca3317a5e9f68573171ec5d61",14464),
+                  ("libXdamage.so.1","/usr/lib/x86_64-linux-gnu/libXdamage.so.1.1.0","6ff910fbde851ede163b9066671e1740e374df414591015d90770b99d5b3de4a",14488),
+                  ("libXdmcp.so.6","/usr/lib/x86_64-linux-gnu/libXdmcp.so.6.0.0","667d97d6da16016400ab10de9f83ef4ab209ceb6adf68ff9650225ec13e723b0",26776),
+                  ("libXext.so.6","/usr/lib/x86_64-linux-gnu/libXext.so.6.4.0","2907e6a996465de5b32a0dd10534d4416b87f1dee5670aaa7b19301a1fc93f44",77512),
+                  ("libXfixes.so.3","/usr/lib/x86_64-linux-gnu/libXfixes.so.3.1.0","89e5897f438456013d2297850a7558cd28c9ad1f6978447197568949fb6a0fd9",26800),
+                  ("libXi.so.6","/usr/lib/x86_64-linux-gnu/libXi.so.6.1.0","d40e6cd58598fef862020fc64da6a27cd2a5c81fd62664800e046e900beba402",76320),
+                  ("libXrandr.so.2","/usr/lib/x86_64-linux-gnu/libXrandr.so.2.2.0","bc6120a734d52e7f5e3611334e9f3cff0b3ce1b129bb20b6412ce8f0f62c049d",47504),
+                  ("libXrender.so.1","/usr/lib/x86_64-linux-gnu/libXrender.so.1.3.0","5cabe611491af463891e31f1fe339aa9d596ab67a742ad43fcc9b4badb202af8",43600),
+                  ("libasound.so.2","/usr/lib/x86_64-linux-gnu/libasound.so.2.0.0","11e50c3dab9c0cd11cc1c78591299f830d41aaa1a76d45384aae48b65ddcd0b0",1088240),
+                  ("libatk-1.0.so.0","/usr/lib/x86_64-linux-gnu/libatk-1.0.so.0.25209.1","d312f3dbed8f19037bf4d8581f0e41ddfe53796dc7abbc9b7f253495d472a923",170064),
+                  ("libatk-bridge-2.0.so.0","/usr/lib/x86_64-linux-gnu/libatk-bridge-2.0.so.0.0.0","366fcd2f2cd9a77767855a7c25b00ffce57e6b55109a2bf800872f0337a28415",243912),
+                  ("libatspi.so.0","/usr/lib/x86_64-linux-gnu/libatspi.so.0.0.1","4af877d2d235b7eaab015abe6d81b82c82fe506a5d71403b9bbdfcbce99e8141",235904),
+                  ("libblkid.so.1","/usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0","9c3860ffab5422410ff9e073d3e82267f00bc68ff1248cbb191640ee2ff045bc",236592),
+                  ("libbsd.so.0","/usr/lib/x86_64-linux-gnu/libbsd.so.0.12.1","e86cd4f0019f42c2ba5e60602e0edc8694d2948377d98c3654d0f6bddb5254bb",80888),
+                  ("libc.so.6","/usr/lib/x86_64-linux-gnu/libc.so.6","755a371e86cc9f564ab54f66140747700fb0a103f698f659f2060f707897e09a",2129424),
+                  ("libcap.so.2","/usr/lib/x86_64-linux-gnu/libcap.so.2.66","6ac6abc86ac891c6e13486470e26f1d939f47fda9e6b5d5508a7f5ec881adc84",51536),
+                  ("libdbus-1.so.3","/usr/lib/x86_64-linux-gnu/libdbus-1.so.3.32.4","a6ae7b4ef48562b40d7b9ba8efd2e49f6528b7cc6364bea382dcee4b473b5413",317752),
+                  ("libdl.so.2","/usr/lib/x86_64-linux-gnu/libdl.so.2","4dbcca3c01ca84d092b5b7b2610f5835b55fc70a0288dd9d766b40ac9386e2d9",14408),
+                  ("libdrm.so.2","/usr/lib/x86_64-linux-gnu/libdrm.so.2.125.0","ff39219aa058421e46afd36851342370cd1932d2557eb22f54e129755642bf67",92760),
+                  ("libexpat.so.1","/usr/lib/x86_64-linux-gnu/libexpat.so.1.9.1","072ae554df205fdea5da6491ad04d431253b6c311610a039a9293e8c3c50f717",190728),
+                  ("libffi.so.8","/usr/lib/x86_64-linux-gnu/libffi.so.8.1.4","00f593fe192f2851b8ce23b25cec2488d769beb5a8f63e8c9e563071e1075153",47672),
+                  ("libfreeblpriv3.so","/usr/lib/x86_64-linux-gnu/libfreeblpriv3.so","2192cfdb1c367e8ad322528ed5ed40632b5cf83a2ec86ba3f88ca8eb6ac57425",833688),
+                  ("libgbm.so.1","/usr/lib/x86_64-linux-gnu/libgbm.so.1.0.0","0064d527c71ea5929f76f0e4503fd53b2c910172c9969d2274baff97dc08d8ad",22976),
+                  ("libgcc_s.so.1","/usr/lib/x86_64-linux-gnu/libgcc_s.so.1","d93224d2b0dab4247598be683adca02f5cf00586f99c187579cd7e92058fb7cb",183024),
+                  ("libgcrypt.so.20","/usr/lib/x86_64-linux-gnu/libgcrypt.so.20.4.3","6ad6d7007ee1ad8319eb18ba9a512cf09dda49396a303774c68b47477020bad4",1345072),
+                  ("libgio-2.0.so.0","/usr/lib/x86_64-linux-gnu/libgio-2.0.so.0.8000.0","373801faa40cd4eb46a40ce02bd0945b4905160a59894b600636e0fadfb78f2b",1887632),
+                  ("libglib-2.0.so.0","/usr/lib/x86_64-linux-gnu/libglib-2.0.so.0.8000.0","448d9d271e77a7f6c4d057336df40c34b02c794f551caf8fa03b5122f25e601b",1343056),
+                  ("libgmodule-2.0.so.0","/usr/lib/x86_64-linux-gnu/libgmodule-2.0.so.0.8000.0","1d3459ce2cd1a1fd276b08f75aa191597ece3e44bbe12ddd6bf0fe1dc8c27181",22736),
+                  ("libgobject-2.0.so.0","/usr/lib/x86_64-linux-gnu/libgobject-2.0.so.0.8000.0","2bf396b14b469ca2eed46a785b3bc0bd1fd979261c6bf505bc4debdcd0a6870a",399752),
+                  ("libgpg-error.so.0","/usr/lib/x86_64-linux-gnu/libgpg-error.so.0.34.0","6cb18a007bfcb623029f4528a36b46578fea7dc34c2b505b8e6e0d99e6348cd1",149760),
+                  ("liblz4.so.1","/usr/lib/x86_64-linux-gnu/liblz4.so.1.9.4","40bffd0a098387368b16b992abd5f7cf43c0fa2f05cabe5a6d483719554adfda",137440),
+                  ("liblzma.so.5","/usr/lib/x86_64-linux-gnu/liblzma.so.5.4.5","26b37d25f7ca2a2d348de8ecabacda12e921cd933b21fa069a179760db77219d",202904),
+                  ("libm.so.6","/usr/lib/x86_64-linux-gnu/libm.so.6","5dcc4d25466e29ca390ed6fabb371c69b65dff6fa4e91c34561057a020d6994a",952616),
+                  ("libmd.so.0","/usr/lib/x86_64-linux-gnu/libmd.so.0.1.0","423e18586b6ea740f4465afd64f7a9a4cb7264ed979c8e7256f9085af5345fef",55536),
+                  ("libmount.so.1","/usr/lib/x86_64-linux-gnu/libmount.so.1.1.0","7472255ae5799059b37ddd544788f5665dbd3e1cb78259f52180293039efc2a5",309960),
+                  ("libnspr4.so","/usr/lib/x86_64-linux-gnu/libnspr4.so","c32583a53640c144757419b977a76976ee3dbda7b905a0af1046ace3c570ae98",246248),
+                  ("libnss3.so","/usr/lib/x86_64-linux-gnu/libnss3.so","e02cd7ae23536d20588e6f0a3e1cfa93e7591cbca2408a090a147769dd3e3f7d",1229736),
+                  ("libnssckbi.so","/usr/lib/x86_64-linux-gnu/libnssckbi.so","f5480fbce00d49d5d623de0ee7b1b9468dd01c9e2fdc54047c9fa2b5038aea9f",584336),
+                  ("libnssutil3.so","/usr/lib/x86_64-linux-gnu/libnssutil3.so","8be78576227541c877d6ab17b49efe9ed7635b75039ea9810c8ccd030380f6e3",199128),
+                  ("libpcre2-8.so.0","/usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.11.2","6075a70c30fd7216b9214ae50f2def0ce835092b034088ed9bd64c6a376c740f",625344),
+                  ("libplc4.so","/usr/lib/x86_64-linux-gnu/libplc4.so","f68520b4a9ba6190c67ce96511192f9af31dd96d91f18fd64cca48ffe08f7deb",22784),
+                  ("libplds4.so","/usr/lib/x86_64-linux-gnu/libplds4.so","403f3c1ec489de93d04b5a386d2e659af6da0a41e09ffb90a280b6d68eeb1617",14624),
+                  ("libpthread.so.0","/usr/lib/x86_64-linux-gnu/libpthread.so.0","cd34f895c9d2aa669d5d2654bed6b71210fc9003c3a1e96bb5311a40feb86039",14408),
+                  ("libselinux.so.1","/usr/lib/x86_64-linux-gnu/libselinux.so.1","0ec0843463f90e227b0e138e1f379774f50b5514bd7f5dbd4c8a87aca0aa6670",174472),
+                  ("libsoftokn3.so","/usr/lib/x86_64-linux-gnu/libsoftokn3.so","6a25299c9b9f7a254b6288bd4fc59f75946326480973f508d79d1e2cb95e295d",358016),
+                  ("libsqlite3.so.0","/usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6","cd3e4e63e95dad04bbfb8e4ad5cc632eda97a8ed61bef8ab7fb945a5bf3e722a",1468440),
+                  ("libsystemd.so.0","/usr/lib/x86_64-linux-gnu/libsystemd.so.0.38.0","b5a4dfe246bfe8a13a465791369e754cd90e6e2bfcc86f69f874e884e2b1e64a",910592),
+                  ("libudev.so.1","/usr/lib/x86_64-linux-gnu/libudev.so.1.7.8","c9ec54d4aac342ad4e068de632dd8a9451a8d7302b7d4756b29c985989f2c02d",207288),
+                  ("libxcb.so.1","/usr/lib/x86_64-linux-gnu/libxcb.so.1.1.0","7958a0136b121bdc4c708968569ad152a9ed208ab026e2537b1005dde64ca440",162392),
+                  ("libxkbcommon.so.0","/usr/lib/x86_64-linux-gnu/libxkbcommon.so.0.0.0","3eb6c7315985803a7c72cb81aa3293b763e6cfc907b70b7b2f641c2827cd90f9",293432),
+                  ("libz.so.1","/usr/lib/x86_64-linux-gnu/libz.so.1.3","f61677c7bdb7c2aa2a243ea781bfd16afcb361cede7b4ef76127a9d8eb9a5242",113000),
+                  ("libzstd.so.1","/usr/lib/x86_64-linux-gnu/libzstd.so.1.5.5","0a2128bc10841fb29e76d08d945864dfb0b6a66da5df6df5d8299197439e54bb",755864),
+              ]
+              for name,source,digest,size in chrome_libs:
+                  data=pathlib.Path(source).read_bytes()
+                  if len(data)!=size or hashlib.sha256(data).hexdigest()!=digest:
+                      raise RuntimeError('Chromium guest library drift '+name)
+                  rel='lib/x86_64-linux-gnu/'+name
+                  if rel in lib_bytes and lib_bytes[rel]!=data:raise RuntimeError('conflicting guest alias '+name)
+                  lib_bytes[rel]=data
+              import zipfile
+              chrome_archive=work/'chromium.zip'
+              run('curl','--disable','--proto','=https','--silent','--show-error','--fail',
+                  '--connect-timeout','10','--max-time','90','--max-filesize','131851262',
+                  '--output',str(chrome_archive),
+                  'https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-headless-shell-linux64.zip',timeout=100)
+              if chrome_archive.stat().st_size!=131851262 or sha(chrome_archive)!='77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458':
+                  raise RuntimeError('Chromium archive drift')
+              say('GUEST_CHROMIUM_INPUT',sha(chrome_archive),len(chrome_libs),'host library aliases')
+              node_probe=br"""'use strict';
           const fs=require('node:fs');
           if(process.version!=='v24.23.0'||process.arch!=='x64')process.exit(21);
           process.setgroups([]);
@@ -576,6 +650,68 @@ jobs:
           check(['unshare','-U','-r','-m','-p','-f','--mount-proc',bb,'sh','-c','read -r pid rest < /proc/self/stat; [ "$pid" = 1 ] && /bin/busybox id -u'],'0');
           if(process.getuid()!==65534||process.getgid()!==65534)process.exit(26);
           console.log('PH04_GUEST_USERNS_OK');
+          const {spawn}=require('node:child_process');
+          async function browserProbe() {
+            const exe='/opt/chrome-headless-shell-linux64/chrome-headless-shell';
+            const child=spawn(exe,['--remote-debugging-pipe','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--user-data-dir=/scratch/chrome','about:blank'],{
+              env:{PATH:'/bin',LC_ALL:'C',HOME:'/scratch',TMPDIR:'/tmp',XDG_RUNTIME_DIR:'/scratch/runtime'},
+              stdio:['ignore','ignore','pipe','pipe','pipe']
+            });
+            let stderr='',pending='',next=0,ended=false,exitCode=null;
+            const waits=new Map();
+            child.stderr.on('data',d=>{stderr=(stderr+d.toString()).slice(-8000);});
+            const done=new Promise(resolve=>{
+              child.once('error',e=>{ended=true;resolve({error:e.message});});
+              child.once('exit',(code,signal)=>{ended=true;exitCode=code;resolve({code,signal});});
+            });
+            child.stdio[4].on('data',data=>{
+              pending+=data.toString();
+              if(pending.length>1048576){child.kill('SIGKILL');return;}
+              let pos;
+              while((pos=pending.indexOf(String.fromCharCode(0)))>=0){
+                const raw=pending.slice(0,pos);pending=pending.slice(pos+1);
+                const msg=JSON.parse(raw);
+                const w=waits.get(msg.id);
+                if(w){waits.delete(msg.id);clearTimeout(w.timer);msg.error?w.reject(Error(JSON.stringify(msg.error))):w.resolve(msg.result);}
+              }
+            });
+            function cdp(method,params={},sessionId) {
+              return new Promise((resolve,reject)=>{
+                if(ended){reject(Error('browser exited'));return;}
+                const id=++next;
+                const timer=setTimeout(()=>{waits.delete(id);reject(Error('CDP timeout '+method));},15000);
+                waits.set(id,{resolve,reject,timer});
+                child.stdio[3].write(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})})+String.fromCharCode(0));
+              });
+            }
+            try {
+              const version=await cdp('Browser.getVersion');
+              console.log('PH04_GUEST_CHROMIUM_VERSION '+JSON.stringify(version));
+              if(!version.product.endsWith('/159.0.8154.6'))throw Error('version mismatch');
+              const {targetId}=await cdp('Target.createTarget',{url:'about:blank'});
+              const {sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true});
+              const result=await cdp('Runtime.evaluate',{expression:'new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.of(0,97,115,109,1,0,0,0))) instanceof WebAssembly.Instance',returnByValue:true},sessionId);
+              if(result.exceptionDetails||result.result.value!==true)throw Error('browser Wasm failed');
+              const info=await cdp('SystemInfo.getProcessInfo');
+              const renderers=info.processInfo.filter(p=>p.type==='renderer');
+              if(!renderers.length)throw Error('no renderer reported');
+              for(const p of renderers){
+                const status=fs.readFileSync('/proc/'+p.id+'/status','utf8');
+                const fields=Object.fromEntries(status.split(String.fromCharCode(10)).map(x=>{const i=x.indexOf(':');return i<0?['','']:[x.slice(0,i),x.slice(i+1).trim()];}));
+                console.log('PH04_GUEST_RENDERER '+JSON.stringify({pid:p.id,Seccomp:fields.Seccomp,NoNewPrivs:fields.NoNewPrivs,NSpid:fields.NSpid,CapEff:fields.CapEff}));
+                if(fields.Seccomp!=='2'||fields.NoNewPrivs!=='1'||!/^0+$/.test(fields.CapEff)||fields.NSpid.split(/ +|\t+/).length<2)throw Error('renderer sandbox status');
+              }
+              await cdp('Browser.close').catch(e=>{if(!ended)throw e;});
+              const resultExit=await Promise.race([done,new Promise(resolve=>setTimeout(()=>resolve({timeout:true}),5000))]);
+              if(resultExit.code!==0)throw Error('browser close '+JSON.stringify(resultExit));
+              console.log('PH04_GUEST_CHROMIUM_SANDBOX_OK');
+            } finally {
+              if(!ended)child.kill('SIGKILL');
+              console.log('PH04_GUEST_CHROMIUM_STDERR '+stderr);
+              for(const w of waits.values())clearTimeout(w.timer);
+            }
+          }
+          browserProbe().catch(e=>{console.error(e);process.exitCode=27;});
           """
               host_marker=work/'host-only-canary'
               host_marker.write_bytes(b'PH04_HOST_ONLY_CANARY\n')
@@ -614,7 +750,12 @@ jobs:
               esac
           done
           echo PH04_GUEST_NO_EXTERNAL_BLOCK_OK
+          $B mount -t tmpfs -o size=64m,mode=1777 tmpfs /dev/shm
+          $B mkdir -p /scratch/runtime
+          $B chown 65534:65534 /scratch/runtime
+          $B chmod 700 /scratch/runtime
           /bin/node /node-probe.js
+          $B umount /dev/shm
           $B umount /sys
           $B umount /proc
           echo PH04_GUEST_BOOT_COMPLETE
@@ -634,15 +775,41 @@ jobs:
                   payload.extend(b'\0'*((-len(payload))%4))
                   payload.extend(data)
                   payload.extend(b'\0'*((-len(payload))%4))
-              for name in ('bin','dev','proc','sys','lib','lib/x86_64-linux-gnu','lib64'):
+              for name in ('bin','dev','dev/shm','proc','sys','lib','lib/x86_64-linux-gnu','lib64','opt','etc'):
                   entry(name,stat.S_IFDIR|0o755)
               entry('scratch',stat.S_IFDIR|0o1777)
+              entry('tmp',stat.S_IFDIR|0o1777)
+              entry('etc/passwd',stat.S_IFREG|0o444,b'root:x:0:0:root:/root:/bin/sh\nnobody:x:65534:65534:nobody:/scratch:/bin/sh\n')
+              entry('etc/group',stat.S_IFREG|0o444,b'root:x:0:\nnogroup:x:65534:\n')
+              with zipfile.ZipFile(chrome_archive) as z:
+                  dirs={'opt'}
+                  for i in sorted(z.infolist(),key=lambda i:i.filename):
+                      name='opt/'+i.filename.rstrip('/')
+                      p=pathlib.PurePosixPath(name)
+                      if not name.startswith('opt/chrome-headless-shell-linux64') or '..' in p.parts:
+                          raise RuntimeError('browser member boundary')
+                      for parent in reversed(p.parents):
+                          rel=str(parent)
+                          if rel not in ('.','opt') and rel not in dirs:
+                              entry(rel,stat.S_IFDIR|0o755)
+                              dirs.add(rel)
+                      if i.is_dir():
+                          if name not in dirs:entry(name,stat.S_IFDIR|0o755);dirs.add(name)
+                      else:
+                          data=z.read(i)
+                          if len(data)!=i.file_size:raise RuntimeError('browser member size')
+                          mode=0o555 if (i.external_attr>>16)&0o111 else 0o444
+                          entry(name,stat.S_IFREG|mode,data)
+              chrome_archive.unlink()
               entry('bin/node',stat.S_IFREG|0o555,node_bytes)
               entry('node-probe.js',stat.S_IFREG|0o444,node_probe)
               for rel,data in sorted(lib_bytes.items()):
                   entry(rel,stat.S_IFREG|0o555,data)
               entry('dev/console',stat.S_IFCHR|0o600,major=5,minor=1)
               entry('dev/null',stat.S_IFCHR|0o666,major=1,minor=3)
+              entry('dev/zero',stat.S_IFCHR|0o666,major=1,minor=5)
+              entry('dev/random',stat.S_IFCHR|0o444,major=1,minor=8)
+              entry('dev/urandom',stat.S_IFCHR|0o444,major=1,minor=9)
               entry('bin/busybox',stat.S_IFREG|0o755,bb.read_bytes())
               entry('init',stat.S_IFREG|0o755,init)
               entry('TRAILER!!!',0)
@@ -651,7 +818,7 @@ jobs:
               say('GUEST_INIT_SHA256',hashlib.sha256(init).hexdigest())
               say('GUEST_INITRAMFS_SHA256',sha(ramdisk),ramdisk.stat().st_size)
               args=[*prefix,str(exe),'-no-user-config','-nodefaults','-machine','pc,accel=tcg',
-                    '-cpu','max','-smp','1','-m','768','-nic','none','-display','none',
+                    '-cpu','max','-smp','2','-m','2048','-nic','none','-display','none',
                     '-monitor','none','-serial','stdio','-no-reboot',
                     '-sandbox','on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny',
                     '-L',str(root/'usr/share/qemu'),'-bios',str(root/'usr/share/seabios/bios-256k.bin'),
@@ -666,7 +833,7 @@ jobs:
                   proc=subprocess.Popen(args,cwd=home,env=env,stdin=subprocess.DEVNULL,
                                         stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=limits)
                   try:
-                      rc=proc.wait(timeout=90)
+                      rc=proc.wait(timeout=120)
                   except subprocess.TimeoutExpired:
                       os.killpg(proc.pid,signal.SIGKILL)
                       proc.wait(timeout=10)
@@ -675,14 +842,14 @@ jobs:
               output=log.read_text(errors='replace')
               say('GUEST_EXIT',rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
               say('GUEST_LOG_TAIL',output[-12000:])
-              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_BOOT_COMPLETE')
+              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_CHROMIUM_SANDBOX_OK','PH04_GUEST_BOOT_COMPLETE')
               lines=output.splitlines()
               if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
                   raise RuntimeError('guest boot oracle failed')
               if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
               if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
               say('GUEST_HOST_FILE_CANARY PASS')
-              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM and userns canaries only; Chromium sandbox and provider NOT_RUN')
+              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces and Chromium renderer canaries only; provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
