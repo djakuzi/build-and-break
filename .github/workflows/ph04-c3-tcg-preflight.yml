@@ -746,6 +746,51 @@ jobs:
           }
           networkProbe().then(browserProbe).catch(e=>{console.error(e);process.exitCode=27;});
           """
+              resource_probe=br"""'use strict';
+          const {spawn}=require('node:child_process');
+          process.setgroups([]);
+          process.setgid(65534);
+          process.setuid(65534);
+          if(process.getuid()!==65534||process.getgid()!==65534)process.exit(41);
+          const mode=process.argv[2];
+          if(mode==='small'){
+            const b=Buffer.alloc(8*1024*1024,73);
+            if(b[0]!==73||b[b.length-1]!==73)process.exit(42);
+            console.log('PH04_RESOURCE_SMALL_OK');
+          } else if(mode==='memory'){
+            const blocks=[];
+            console.log('PH04_RESOURCE_MEMORY_START');
+            for(let i=0;i<32;i++)blocks.push(Buffer.alloc(8*1024*1024,73));
+            console.error('memory limit not enforced',blocks.length);
+            process.exit(43);
+          } else if(mode==='cpu'){
+            const start=process.hrtime.bigint();
+            let x=0;
+            while(process.hrtime.bigint()-start<3000000000n)x=(x+1)|0;
+            console.log('PH04_RESOURCE_CPU_DONE '+x);
+          } else if(mode==='pids'){
+            async function probe(){
+              const children=[];
+              let accepted=0,denied=0;
+              try {
+                for(let i=0;i<32;i++){
+                  const p=spawn('/bin/busybox',['sleep','30'],{stdio:'ignore',env:{PATH:'/bin'}});
+                  const closed=new Promise(resolve=>p.once('close',resolve));
+                  children.push({p,closed});
+                  const e=await new Promise(resolve=>{p.once('spawn',()=>resolve(null));p.once('error',resolve);});
+                  if(e){if(e.code!=='EAGAIN')throw e;denied++;break;}
+                  accepted++;
+                }
+                if(accepted<1||denied!==1)throw Error('PID cap oracle '+accepted+' '+denied);
+                console.log('PH04_RESOURCE_PID_COUNTS '+accepted+' '+denied);
+              } finally {
+                for(const {p} of children)if(p.pid&&p.exitCode===null)p.kill('SIGKILL');
+                await Promise.all(children.map(x=>x.closed));
+              }
+            }
+            probe().catch(e=>{console.error(e);process.exitCode=44;});
+          } else process.exit(45);
+          """
               host_marker=work/'host-only-canary'
               host_marker.write_bytes(b'PH04_HOST_ONLY_CANARY\n')
               guest_only=work/'guest-only-canary'
@@ -789,7 +834,70 @@ jobs:
           $B mkdir -p /scratch/runtime
           $B chown 65534:65534 /scratch/runtime
           $B chmod 700 /scratch/runtime
-          $B setpriv --nnp /bin/node /node-probe.js
+          # PID 1 remains outside all worker cgroups and reads kernel counters.
+          $B mount -t cgroup2 none /cg
+          for controller in cpu memory pids; do
+              $B grep -qw "$controller" /cg/cgroup.controllers
+          done
+          echo '+cpu +memory +pids' > /cg/cgroup.subtree_control
+          $B mkdir /cg/probe /cg/worker
+          echo 134217728 > /cg/probe/memory.max
+          echo 0 > /cg/probe/memory.swap.max
+          echo 24 > /cg/probe/pids.max
+          counter() { $B awk -v key="$2" '$1==key {print $2; found=1} END {if(!found)exit 1}' "$1"; }
+          run_group() (
+              group="$1"; shift
+              read -r cgpid rest < /proc/self/stat
+              [ "$cgpid" != 1 ] || exit 46
+              echo "$cgpid" > "$group/cgroup.procs" || exit 47
+              exec $B setpriv --nnp /bin/node "$@"
+          )
+          run_group /cg/probe /resource-probe.js small
+          before=$($B cat /cg/probe/pids.current)
+          [ "$before" = 0 ]
+          before=$(counter /cg/probe/pids.events max)
+          run_group /cg/probe /resource-probe.js pids
+          after=$(counter /cg/probe/pids.events max)
+          [ "$after" -gt "$before" ]
+          [ "$($B cat /cg/probe/pids.current)" = 0 ]
+          echo PH04_RESOURCE_PIDS_OK "$before" "$after"
+          echo '25000 100000' > /cg/probe/cpu.max
+          before=$(counter /cg/probe/cpu.stat nr_throttled)
+          run_group /cg/probe /resource-probe.js cpu
+          after=$(counter /cg/probe/cpu.stat nr_throttled)
+          [ "$after" -gt "$before" ]
+          echo PH04_RESOURCE_CPU_OK "$before" "$after"
+          echo 'max 100000' > /cg/probe/cpu.max
+          before=$(counter /cg/probe/memory.events oom_kill)
+          if run_group /cg/probe /resource-probe.js memory; then
+              echo PH04_RESOURCE_MEMORY_UNEXPECTED_SUCCESS
+              exit 48
+          else
+              rc=$?
+          fi
+          after=$(counter /cg/probe/memory.events oom_kill)
+          [ "$rc" = 137 ]
+          [ "$after" -eq "$((before+1))" ]
+          [ "$($B cat /cg/probe/pids.current)" = 0 ]
+          echo PH04_RESOURCE_MEMORY_OK "$rc" "$before" "$after"
+          $B rmdir /cg/probe
+          echo 536870912 > /cg/worker/memory.max
+          echo 0 > /cg/worker/memory.swap.max
+          echo 128 > /cg/worker/pids.max
+          echo '100000 100000' > /cg/worker/cpu.max
+          [ "$($B cat /cg/worker/memory.max)" = 536870912 ]
+          [ "$($B cat /cg/worker/pids.max)" = 128 ]
+          [ "$($B cat /cg/worker/cpu.max)" = '100000 100000' ]
+          run_group /cg/worker /node-probe.js
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+              [ "$($B cat /cg/worker/pids.current)" = 0 ] && break
+              $B sleep .2
+          done
+          [ "$($B cat /cg/worker/pids.current)" = 0 ]
+          [ "$(counter /cg/worker/memory.events oom_kill)" = 0 ]
+          echo PH04_RESOURCE_WORKER_OK memory_peak "$($B cat /cg/worker/memory.peak)" pids_current "$($B cat /cg/worker/pids.current)"
+          $B rmdir /cg/worker
+          $B umount /cg
           $B umount /tmp
           $B umount /scratch
           $B umount /dev/shm
@@ -812,7 +920,7 @@ jobs:
                   payload.extend(b'\0'*((-len(payload))%4))
                   payload.extend(data)
                   payload.extend(b'\0'*((-len(payload))%4))
-              for name in ('bin','dev','dev/shm','proc','sys','lib','lib/x86_64-linux-gnu','lib64','opt','etc'):
+              for name in ('bin','dev','dev/shm','proc','sys','lib','lib/x86_64-linux-gnu','lib64','opt','etc','cg'):
                   entry(name,stat.S_IFDIR|0o755)
               entry('scratch',stat.S_IFDIR|0o1777)
               entry('tmp',stat.S_IFDIR|0o1777)
@@ -840,6 +948,7 @@ jobs:
               chrome_archive.unlink()
               entry('bin/node',stat.S_IFREG|0o555,node_bytes)
               entry('node-probe.js',stat.S_IFREG|0o444,node_probe)
+              entry('resource-probe.js',stat.S_IFREG|0o444,resource_probe)
               for rel,data in sorted(lib_bytes.items()):
                   entry(rel,stat.S_IFREG|0o555,data)
               entry('dev/console',stat.S_IFCHR|0o600,major=5,minor=1)
@@ -902,12 +1011,15 @@ jobs:
               lines=output.splitlines()
               if lines.count('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')!=1 or sum(x in lines for x in ('PH04_GUEST_NETWORK_DENIED ENETUNREACH','PH04_GUEST_NETWORK_DENIED EHOSTUNREACH'))!=1:
                   raise RuntimeError('scratch/network control failed')
+              resource_markers=('PH04_RESOURCE_SMALL_OK','PH04_RESOURCE_MEMORY_START')
+              if any(lines.count(m)!=1 for m in resource_markers) or any(sum(x.startswith(m+' ') for x in lines)!=1 for m in ('PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK','PH04_RESOURCE_MEMORY_OK','PH04_RESOURCE_WORKER_OK')):
+                  raise RuntimeError('resource control markers missing or duplicated')
               if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
                   raise RuntimeError('guest boot oracle failed')
               if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
               if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
               say('GUEST_HOST_FILE_CANARY PASS')
-              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces, Chromium renderer, scratch/network and host process canaries only; provider NOT_RUN')
+              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces, Chromium renderer, scratch/network, host process and guest cgroup canaries only; provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
