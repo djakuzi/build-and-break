@@ -489,11 +489,13 @@ jobs:
           B=/bin/busybox
           $B mount -t proc proc /proc
           $B mount -t sysfs sysfs /sys
-          [ "$" = 1 ]
+          read -r pid rest < /proc/self/stat
+          [ "$pid" = 1 ]
           [ "$($B uname -m)" = x86_64 ]
           [ "$($B uname -r)" = 6.8.0-151-generic ]
           set -- /sys/class/net/*
-          [ "$#" = 1 ] && [ "$1" = /sys/class/net/lo ]
+          [ "$#" = 1 ]
+          [ "$1" = /sys/class/net/lo ]
           echo PH04_GUEST_PID1_OK
           echo PH04_GUEST_KERNEL_OK
           echo PH04_GUEST_LOOPBACK_ONLY
