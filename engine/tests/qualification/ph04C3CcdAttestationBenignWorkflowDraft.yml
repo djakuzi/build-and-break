@@ -30,6 +30,11 @@ jobs:
           with p.open("xb") as f:
               f.write(json.dumps(data,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii"))
           PY
+          test "$(wc -c < ph04-attest-a.json)" -le 256
+          printf 'PH04_ATTEST_PUBLIC_FIXTURE_A '
+          cat ph04-attest-a.json
+          printf '\n'
+          sha256sum ph04-attest-a.json
       - name: Attest only exact nonsecret fixture
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
@@ -39,15 +44,6 @@ jobs:
           push-to-registry: false
           create-storage-record: false
           show-summary: false
-      - name: Publish only independently reconstructable public fixture
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          test "$(wc -c < ph04-attest-a.json)" -le 256
-          printf 'PH04_ATTEST_PUBLIC_FIXTURE_A '
-          cat ph04-attest-a.json
-          printf '\n'
-          sha256sum ph04-attest-a.json
   attest-b:
     if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-attestation-benign-v1' && github.run_attempt == 1 }}
     runs-on: ubuntu-24.04
@@ -70,6 +66,11 @@ jobs:
           with p.open("xb") as f:
               f.write(json.dumps(data,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii"))
           PY
+          test "$(wc -c < ph04-attest-b.json)" -le 256
+          printf 'PH04_ATTEST_PUBLIC_FIXTURE_B '
+          cat ph04-attest-b.json
+          printf '\n'
+          sha256sum ph04-attest-b.json
       - name: Attest only exact nonsecret fixture
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
@@ -79,12 +80,3 @@ jobs:
           push-to-registry: false
           create-storage-record: false
           show-summary: false
-      - name: Publish only independently reconstructable public fixture
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          test "$(wc -c < ph04-attest-b.json)" -le 256
-          printf 'PH04_ATTEST_PUBLIC_FIXTURE_B '
-          cat ph04-attest-b.json
-          printf '\n'
-          sha256sum ph04-attest-b.json
