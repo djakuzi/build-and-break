@@ -1,0 +1,84 @@
+name: PH04 verifier payload custody read-only diagnostic
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-verifier-payload-readonly-v1]
+    paths: [.github/workflows/ph04-c3-ccd-verifier-payload-readonly.yml]
+permissions: {}
+jobs:
+  payload-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Hash pinned archive payload without extraction to filesystem or execution
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          python3 -I - <<'PY'
+          import hashlib, json, pathlib, re, resource, struct, subprocess, tarfile
+          archive="gh_2.107.0_linux_amd64.tar.gz"
+          sha="3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270"
+          prefix="gh_2.107.0_linux_amd64"
+          target=prefix+"/bin/gh"
+          limit=128*1024*1024
+          def need(ok,reason):
+              if not ok: raise SystemExit("PH04_PAYLOAD_DENIED "+reason)
+          resource.setrlimit(resource.RLIMIT_FSIZE,(64*1024*1024,64*1024*1024))
+          resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+          env={"PATH":"/usr/bin:/bin","LC_ALL":"C","HOME":str(pathlib.Path.cwd())}
+          subprocess.run(["/usr/bin/curl","-q","--fail","--silent","--show-error",
+              "--location","--max-redirs","4","--proto","=https","--proto-redir","=https",
+              "--noproxy","*","--connect-timeout","10","--max-time","60",
+              "--max-filesize",str(64*1024*1024),"--output",archive,
+              "https://github.com/cli/cli/releases/download/v2.107.0/"+archive],
+              env=env,check=True,timeout=65)
+          p=pathlib.Path(archive)
+          need(p.stat().st_size==15217140,"archive-size")
+          with p.open("rb") as f:actual=hashlib.file_digest(f,"sha256").hexdigest()
+          need(actual==sha,"archive-sha")
+          seen=set(); records=[]; total=0; payload=None
+          with tarfile.open(p,mode="r|gz",errorlevel=2) as t:
+              for m in t:
+                  n=m.name
+                  parts=n.split("/")
+                  need(len(seen)<512,"member-count")
+                  need(len(n)<=256 and parts[0]==prefix and all(re.fullmatch(r"[A-Za-z0-9._+-]+",x) and x not in (".","..") for x in parts),"member-path")
+                  need(n not in seen,"duplicate-member");seen.add(n)
+                  need(m.type in (tarfile.REGTYPE,tarfile.AREGTYPE,tarfile.DIRTYPE),"member-type")
+                  need(not m.issparse() and not m.linkname,"sparse-or-link")
+                  need(not(m.mode&0o7000),"special-mode")
+                  need(type(m.size) is int and 0<=m.size<=limit,"member-size")
+                  total+=m.size
+                  need(total<=limit,"total-size")
+                  if m.isdir():
+                      need(m.size==0,"directory-size")
+                      records.append({"path":n,"type":"dir","size":0})
+                      continue
+                  f=t.extractfile(m);need(f is not None,"member-read")
+                  h=hashlib.sha256();read=0;header=b""
+                  with f:
+                      while True:
+                          b=f.read(1024*1024)
+                          if not b:break
+                          if read==0:header=b[:64]
+                          read+=len(b);need(read<=m.size,"member-overrun");h.update(b)
+                  need(read==m.size,"member-truncated")
+                  records.append({"path":n,"type":"file","size":read,"sha256":h.hexdigest()})
+                  if n==target:
+                      need(payload is None and read>=64 and bool(m.mode&0o111),"payload-unique-executable")
+                      need(header[:7]==b"\x7fELF\x02\x01\x01","elf64-little-endian")
+                      fields=struct.unpack_from("<HHIQQQIHHHHHH",header,16)
+                      kind,machine,version,entry,phoff,shoff,flags,ehsize,phentsize,phnum,shentsize,shnum,shstrndx=fields
+                      need(machine==62 and kind in (2,3) and version==1 and ehsize==64 and entry>0,"elf-amd64-header")
+                      need(phentsize==56 and 0<phnum<1024 and 64<=phoff<=read and phoff+phentsize*phnum<=read,"elf-program-header-bounds")
+                      payload={"path":n,"bytes":read,"sha256":h.hexdigest(),"elf_class":64,"machine":machine,"elf_type":kind}
+          need(payload is not None,"payload-missing")
+          manifest=json.dumps(sorted(records,key=lambda r:r["path"]),sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii")
+          print("PH04_PAYLOAD_ARCHIVE",sha,"members="+str(len(seen)),"uncompressedMemberBytes="+str(total),flush=True)
+          print("PH04_PAYLOAD_MANIFEST_SHA256",hashlib.sha256(manifest).hexdigest(),flush=True)
+          print("PH04_PAYLOAD_BINARY",json.dumps(payload,sort_keys=True,separators=(",",":")),flush=True)
+          print("PH04_PAYLOAD_READONLY PASS memberStreamOnly=true filesystemExtraction=false payloadExecuted=false",flush=True)
+          PY
