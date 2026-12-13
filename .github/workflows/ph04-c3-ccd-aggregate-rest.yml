@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 36abfa8c95c5b5b4d50ee7658d07922118f6d7e2
+          ref: f33f46f306b10fb74b1878319cae6b7106f84864
           persist-credentials: false
       - name: Acquire exact previously qualified Node binary
         shell: bash
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 36abfa8c95c5b5b4d50ee7658d07922118f6d7e2
+          test "$(git rev-parse HEAD)" = f33f46f306b10fb74b1878319cae6b7106f84864
           cd engine/tests/qualification
           test "$(git hash-object ph04C3CcdKinematicReference.mjs)" = a6825ee6e9cea15af33a9e7d3d22107fd7575af8
           node --check ph04C3CcdKinematicReference.mjs
@@ -80,10 +80,10 @@ jobs:
           test "$(git hash-object ph04C3CcdZipCustodyDraftControls.py)" = e1057bf71316449cd4f54f1c15ff38a9715abe8d
           python3 -c 'import ast,pathlib; [compile(ast.parse(pathlib.Path(p).read_bytes()),p,"exec") for p in ("ph04C3CcdZipCustodyDraft.py","ph04C3CcdZipCustodyDraftControls.py")]'
           test "$(git hash-object ph04C3CcdArtifactInventoryDraft.py)" = 885f4ede8b5148bfbec13370c20e695feeeb4e64
-          test "$(git hash-object ph04C3CcdArtifactCollectDraft.py)" = cd823cdf06515a5eb246f52640e7fea092068cb7
-          test "$(git hash-object ph04C3CcdArtifactCollectDraftControls.py)" = c4423a4b5c844a7145d4f16f857a65f4d4d17b1f
+          test "$(git hash-object ph04C3CcdArtifactCollectDraft.py)" = 52c1e569de5747d92c57229e93f8d2d7121db44f
+          test "$(git hash-object ph04C3CcdArtifactCollectDraftControls.py)" = 6f75ccf18dc2752080c483f8647c7f0940d91458
           python3 -c 'import ast,pathlib; [compile(ast.parse(pathlib.Path(p).read_bytes()),p,"exec") for p in ("ph04C3CcdArtifactInventoryDraft.py","ph04C3CcdArtifactCollectDraft.py","ph04C3CcdArtifactCollectDraftControls.py")]'
-          test "$(git hash-object ph04C3CcdRawLogTransportDraft.py)" = 9bbd4e3c029e0fcd6678337da7b9b8285ebefd51
+          test "$(git hash-object ph04C3CcdRawLogTransportDraft.py)" = 753e0034f53a0a1ca90dc09ea2b0c53070814397
           test "$(git hash-object ph04C3CcdRawLogTransportDraftControls.py)" = 8385fd4942f9d7eb15f01bf458c37633c9fdf09a
           python3 -B ph04C3CcdRawLogTransportDraftControls.py
           echo 'PH04_CCD_REFERENCE_CUSTODY PASS 22/22'
@@ -146,7 +146,7 @@ jobs:
                 const r=JSON.parse(p.stdout);
                 assert.equal(r.status,'PASS');
                 assert.equal(r.nativeQualification,'NOT_RUN');
-                assert.equal(r.checks.length,57);
+                assert.equal(r.checks.length,87);
                 assert.equal(r.staged,path.join(work,'collected','staged'));
                 assert.equal(r.bound,path.join(work,'collected','bound.json'));
                 const b=JSON.parse(fs.readFileSync(r.bound,'ascii'));
@@ -161,7 +161,7 @@ jobs:
             assert.equal(campaign.checks.length,54);
             return {status:'PASS',checks,nativeQualification:'NOT_RUN'};
           }
-          const sets=[['kinematics',95,runReferenceControls],['mock-ownership',491,runNativeDraftControls],['host-report',199,runHostReportControls],['transport',212,runTransportControls],['guest-frame',636,runGuestCaseControls],['supervisor-bridge',471,runSupervisorBridgeControls],['receipt',323,runReceiptControls],['campaign',54,runCampaignControls],['zip-custody',61,runZipControls],['external-custody',58,runExternalControls]];
+          const sets=[['kinematics',95,runReferenceControls],['mock-ownership',491,runNativeDraftControls],['host-report',199,runHostReportControls],['transport',212,runTransportControls],['guest-frame',636,runGuestCaseControls],['supervisor-bridge',471,runSupervisorBridgeControls],['receipt',323,runReceiptControls],['campaign',54,runCampaignControls],['zip-custody',61,runZipControls],['external-custody',88,runExternalControls]];
           const all=[];
           assert.equal(process.version,'v24.23.0');
           assert.equal(process.arch,'x64');
@@ -178,9 +178,9 @@ jobs:
             all.push(...r.checks.map(x=>({...x,suite:name})));
             console.log('PH04_CCD_REFERENCE_SUITE',name,count+'/'+count,'repeat=identical');
           }
-          assert.equal(all.length,2600);
+          assert.equal(all.length,2630);
           const digest=crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex');
-          console.log('PH04_CCD_REFERENCE_PASS 2600/2600',digest);
+          console.log('PH04_CCD_REFERENCE_PASS 2630/2630',digest);
           console.log('PH04_CCD_REFERENCE_SCOPE syntheticOnly=true nativeExecuted=false productionChanged=false CCD=NOT_RUN Q02=OPEN Q03=OPEN');
           JS
           test -z "$(git status --porcelain --untracked-files=all)"
