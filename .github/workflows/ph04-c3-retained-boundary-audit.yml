@@ -110,7 +110,17 @@ jobs:
               return ns;
             }
             for(const p of ['PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK']){
-              const [before,after]=counts(p,new RegExp('^'+p+' (\\d+) (\\d+)
+              const [before,after]=counts(p,new RegExp("^"+p+" ([0-9]+) ([0-9]+)$"));
+              assert(after>before,'counter-increase:'+p);
+            }
+            const [rc,mb,ma]=counts('PH04_RESOURCE_MEMORY_OK',/^PH04_RESOURCE_MEMORY_OK (\d+) (\d+) (\d+)$/);
+            assert(rc===137&&ma===mb+1,'oom-probe');
+            const [peak,after]=counts('PH04_RESOURCE_WORKER_OK',/^PH04_RESOURCE_WORKER_OK memory_peak (\d+) pids_current (\d+)$/);
+            assert(peak===o.peakBytes&&peak>0&&peak<=536870912&&after===0&&after===o.afterCleanup,'worker-counters');
+            assert(!lines.includes('PH04_GUEST_BOOT_FAILED')&&!lines.includes('PH04_RESOURCE_MEMORY_UNEXPECTED_SUCCESS')&&!/Kernel panic|BUG:|Oops:/.test(lines.join('\n')),'fault-marker');
+          }
+          let negatives=0;
+          for(const i of [0,49]){
             const d='case-'+String(i).padStart(2,'0')+'/',req=json(d+'request.json'),r=json(d+'record.json'),v=json(d+'verdict.json'),receipt=json(d+'receipt.json'),o=r.observation;
             assert(requestKey(req)===requestKey(expected[i])&&requestKey(r.request)===requestKey(req),'case binding');
             assert(receipt.caseIndex===i,'index');
@@ -155,33 +165,4 @@ jobs:
           }
           assert(negatives===29,'negative count');
           console.log('RETAINED_BOUNDARY_AUDIT PASS 2/2 negative=29/29; SYNTHETIC_VM_ONLY; hostLiveChecks=NOT_REPLAYABLE; nativeGates=NOT_RUN');
-          JS
-));
-              assert(after>before,'counter-increase:'+p);
-            }
-            const [rc,mb,ma]=counts('PH04_RESOURCE_MEMORY_OK',/^PH04_RESOURCE_MEMORY_OK (\d+) (\d+) (\d+)$/);
-            assert(rc===137&&ma===mb+1,'oom-probe');
-            const [peak,after]=counts('PH04_RESOURCE_WORKER_OK',/^PH04_RESOURCE_WORKER_OK memory_peak (\d+) pids_current (\d+)$/);
-            assert(peak===o.peakBytes&&peak>0&&peak<=536870912&&after===0&&after===o.afterCleanup,'worker-counters');
-            assert(!lines.includes('PH04_GUEST_BOOT_FAILED')&&!lines.includes('PH04_RESOURCE_MEMORY_UNEXPECTED_SUCCESS')&&!/Kernel panic|BUG:|Oops:/.test(lines.join('\n')),'fault-marker');
-          }
-          let negatives=0;
-          for(const i of [0,49]){
-            const d='case-'+String(i).padStart(2,'0')+'/',req=json(d+'request.json'),r=json(d+'record.json'),v=json(d+'verdict.json'),receipt=json(d+'receipt.json'),o=r.observation;
-            assert(requestKey(req)===requestKey(expected[i])&&requestKey(r.request)===requestKey(req),'case binding');
-            assert(receipt.caseIndex===i,'index');
-            for(const [key,file] of [['serialSha256','serial.log'],['reportSha256','report.json'],['recordSha256','record.json'],['verdictSha256','verdict.json']])assert(receipt[key]===hash(read(d+file)),'receipt '+key);
-            assert(receipt.serialSha256===known[i],'independent prior log digest');
-            assert(Buffer.from(r.raw,'ascii').equals(read(d+'report.json')),'raw frame');
-            const verdict=inspectCase(expected[i],o,r.raw);
-            assert(verdict.status==='PASS'&&JSON.stringify(verdict)===JSON.stringify(v),'case oracle');
-            const lines=read(d+'serial.log').toString('utf8').split(/\r?\n/);
-            const one=(s)=>lines.filter(x=>x===s).length===1;
-            const rootMarker='PH04_B02_WORKER_OBSERVATION '+[req.runtime,o.workerExit,o.remainingTasks,o.oomKills,o.afterCleanup,o.peakBytes].join(' ');
-            const frame='PH04_WORLD_REPORT '+r.raw;
-            assert(one(rootMarker)&&one(frame)&&one('PH04_GUEST_BOOT_COMPLETE')&&one('PH04_GUEST_UID_BOUNDARY_OK')&&one('PH04_GUEST_ROOT_SUPERVISOR_OK'),'serial markers');
-            assert(lines.indexOf('PH04_GUEST_UID_BOUNDARY_OK')<lines.indexOf('PH04_GUEST_ROOT_SUPERVISOR_OK')&&lines.indexOf('PH04_GUEST_ROOT_SUPERVISOR_OK')<lines.indexOf(frame)&&lines.indexOf(frame)<lines.indexOf(rootMarker)&&lines.indexOf(rootMarker)<lines.indexOf('PH04_GUEST_BOOT_COMPLETE'),'serial order');
-            console.log('VM_ARTIFACT_CASE_PASS',i,req.runtime,req.gate,o.elapsedMs,o.peakBytes,receipt.reportSha256);
-          }
-          console.log('VM_ARTIFACT_REVIEW PASS 2/2; SYNTHETIC_VM_ONLY; nativeGates=NOT_RUN');
           JS
