@@ -57,22 +57,28 @@ def verify_snapshot(scope,snapshot,request,now):
     need(request['run_id']==scope['run_id'] and request['attempt']=='1' and
          type(request['job']) is str and request['job'] in JOBS and
          identifier(request['job_id']) and instance(request['instance']))
-    jobs=snapshot['jobs'];need(type(jobs) is list and len(jobs)==len(JOBS))
+    jobs=snapshot['jobs'];need(type(jobs) is list and 0<len(jobs)<=len(JOBS))
     indexed={};ids=set();instances=set()
     for row in jobs:
         need(type(row) is dict and set(row)==JOB_KEYS)
         name=row['name'];need(type(name) is str and name in JOBS and name not in indexed)
         need(identifier(row['id']) and row['id'] not in ids and
-             instance(row['instance']) and row['instance'] not in instances)
+             (row['instance'] is None or (instance(row['instance']) and row['instance'] not in instances)))
         need(row['run_id']==scope['run_id'] and row['attempt']=='1')
         need((row['status'] in ('queued','in_progress') and row['conclusion'] is None) or
              (row['status']=='completed' and row['conclusion']=='success'))
-        indexed[name]=row;ids.add(row['id']);instances.add(row['instance'])
+        indexed[name]=row;ids.add(row['id'])
+        if row['instance'] is not None:instances.add(row['instance'])
+    need(request['job'] in indexed)
     current=indexed[request['job']]
     need(current['id']==request['job_id'] and current['instance']==request['instance'] and
          current['status']=='in_progress')
     if request['job']=='binary-inventory':
-        need(all(indexed[n]['status']=='completed' and indexed[n]['conclusion']=='success' for n in ROOTS))
+        need(ROOTS<=indexed.keys() and all(indexed[n]['status']=='completed' and
+             indexed[n]['conclusion']=='success' and instance(indexed[n]['instance']) for n in ROOTS))
+    else:
+        dependent=indexed.get('binary-inventory')
+        need(dependent is None or dependent['status']=='queued')
     return indexed
 
 
@@ -88,12 +94,19 @@ def monotonic(c,now):
     c.execute('INSERT INTO observer_clock VALUES(?,?) ON CONFLICT(operation) DO UPDATE SET last_seen=excluded.last_seen',(OPERATION,now))
 
 
+def bind_known_permits(c,indexed):
+    # Partial visibility never hides an already issued job or changes its identity.
+    # An unmaterialized, never-issued job has no synthetic record.
+    for name,jid,binding in c.execute('SELECT job,job_id,instance FROM observer_permit WHERE operation=?',(OPERATION,)):
+        need(name in indexed and indexed[name]['id']==jid and indexed[name]['instance']==binding)
+
+
 def issue_fixture(path,scope,snapshot,request,nonce,now):
     """Atomically bind permit to one execution instance; nonce is fixture-only."""
     indexed=verify_snapshot(scope,snapshot,request,now)
     value=canonical(scope);job=request['job']
     def write(c):
-        active(c,value,now);monotonic(c,now)
+        active(c,value,now);monotonic(c,now);bind_known_permits(c,indexed)
         claimed=c.execute('SELECT scope,claimed_at FROM claim_record WHERE operation=?',(OPERATION,)).fetchone()
         need(claimed is not None and claimed[0]==value and now>=claimed[1])
         need(c.execute('SELECT 1 FROM job_record WHERE operation=? AND job=?',(OPERATION,job)).fetchone() is None)
@@ -124,7 +137,7 @@ def consume_fixture(path,scope,snapshot,request,receipt,now):
     digest=permit_digest(scope,request,receipt['nonce'],expires)
     value=canonical(scope);job=request['job']
     def write(c):
-        active(c,value,now);monotonic(c,now)
+        active(c,value,now);monotonic(c,now);bind_known_permits(c,indexed)
         row=c.execute('SELECT job_id,instance,digest,expires,consumed FROM observer_permit WHERE operation=? AND job=?',(OPERATION,job)).fetchone()
         need(row is not None and row[:2]==(request['job_id'],request['instance']) and
              hmac.compare_digest(row[2],digest) and row[3:]==(expires,0))
