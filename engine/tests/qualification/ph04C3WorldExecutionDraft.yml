@@ -2170,7 +2170,7 @@ jobs:
               evidence=pathlib.Path(os.environ['RUNNER_TEMP'])/('ph04-world-evidence-'+str(shard))
               evidence.mkdir(mode=0o700,exist_ok=False)
               evidence.joinpath('plan.json').write_text(json.dumps(plan,separators=(',',':')),encoding='ascii')
-              evidence.joinpath('manifest.json').write_text(json.dumps({'shard':shard,'ramdiskSha256':ramdisk_digest,'candidateSha256':'c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e','helpers':{n:d for n,d,_ in world_helpers}},separators=(',',':')),encoding='ascii')
+              evidence.joinpath('manifest.json').write_text(json.dumps({'shard':shard,'ramdiskSha256':ramdisk_digest,'candidateSha256':'c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e','helpers':{n:d for n,d,_ in world_helpers},'runId':os.environ['GITHUB_RUN_ID'],'runAttempt':os.environ['GITHUB_RUN_ATTEMPT'],'headSha':os.environ['GITHUB_SHA']},separators=(',',':')),encoding='ascii')
               results=[]
               for case_index in range(5*shard,5*shard+5):
                   request=plan[case_index]
@@ -2289,6 +2289,35 @@ jobs:
           path: ${{ runner.temp }}/ph04-world-evidence-${{ matrix.shard }}/
           if-no-files-found: warn
           retention-days: 7
+  aggregate:
+    # Review-only. Do not activate without exact executable disposition.
+    if: ${{ false }}
+    needs: [binary-inventory]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 73c56740d7c6e0632097e954af9d9ca849a4fada
+          persist-credentials: false
+          path: trusted-world-checker
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: ph04-world-shard-*
+          path: ${{ runner.temp }}/ph04-world-aggregate
+          merge-multiple: false
+      - name: Independently recheck all case receipts and reports
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd trusted-world-checker
+          node --input-type=module - <<'JS'
+          import {aggregate} from './engine/tests/qualification/ph04C3WorldCampaignDraft.mjs';
+          const result=aggregate(process.env.RUNNER_TEMP+'/ph04-world-aggregate',{runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,headSha:process.env.GITHUB_SHA});
+          console.log('WORLD_CAMPAIGN',JSON.stringify({status:result.status,shards:result.shards,cases:result.cases,c01:result.c01,c02:result.c02}));
+          JS
   chromium-custody:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
