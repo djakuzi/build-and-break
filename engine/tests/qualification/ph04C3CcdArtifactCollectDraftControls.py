@@ -6,6 +6,9 @@ import hashlib
 import json
 import pathlib
 import sys
+import signal
+import subprocess
+import time
 from unittest.mock import patch
 import ph04C3CcdArtifactCollectDraft as aggregate
 from ph04C3CcdArtifactCollectDraft import collect, complete_list, decode_json
@@ -126,11 +129,13 @@ def run(source, work, supplied):
     # Verify the default dispatch, rather than only the injected fetch seam.
     # All data remain synthetic; no network or candidate execution.
     legacy_calls, raw_calls = [], []
-    def legacy(url,p,cap):
+    def legacy(url,p,cap,*,timeout=60):
+        if not 0<timeout<=60:raise AssertionError('legacy timeout')
         if '/jobs/' in url:raise AssertionError('legacy log fallback')
         legacy_calls.append(url)
         fetch(url,p,cap)
-    def raw_log(url,p,cap):
+    def raw_log(url,p,cap,*,timeout=60):
+        if not 0<timeout<=60:raise AssertionError('raw timeout')
         if not url.endswith('/logs') or cap!=aggregate.MAX_LOG:raise AssertionError('raw route')
         raw_calls.append(url)
         fetch(url,p,cap)
@@ -150,17 +155,87 @@ def run(source, work, supplied):
         check('invalid-route-no-fetch',len(raw_calls)==n and len(legacy_calls)==m and not (work/'invalid').exists())
     for i in (0,11,22):
         legacy_calls.clear();raw_calls.clear()
-        def fail_log(url,p,cap):
+        def fail_log(url,p,cap,*,timeout=60):
             if url==expected_logs[i]:
                 raw_calls.append(url)
                 raise ValueError('synthetic-raw-unavailable')
-            raw_log(url,p,cap)
+            raw_log(url,p,cap,timeout=timeout)
         failed=work/f'failed-log-{i}'
         with patch.object(aggregate,'get',legacy),patch.object(aggregate,'get_job_log',fail_log):
             deny(f'raw-failure-{i}',lambda:collect(failed,env))
         check(f'raw-no-fallback-{i}',raw_calls==expected_logs[:i+1] and legacy_calls==expected_legacy[:3])
         check(f'raw-no-anchor-{i}',not (failed/'bound.json').exists() and not (failed/'staged').exists() and
               not any((failed/'archives').iterdir()) and not list(failed.glob('api-*')))
+    # Global deadline tests use a deterministic fake monotonic clock.
+    class Clock:
+        def __init__(self):self.now=1000.0
+        def __call__(self):return self.now
+    clock=Clock(); budget=aggregate.Deadline(clock)
+    check('deadline-initial',budget.remaining()==720 and budget.request_timeout()==60)
+    clock.now+=707.5
+    check('deadline-clamp',budget.request_timeout()==12.5)
+    clock.now+=12.5
+    deny('deadline-exact',budget.remaining)
+    clock=Clock();budget=aggregate.Deadline(clock);clock.now-=1
+    deny('deadline-clock-reverse',budget.remaining)
+    deny('deadline-clock-nan',lambda:aggregate.Deadline(lambda:float('nan')))
+    deny('deadline-clock-infinity',lambda:aggregate.Deadline(lambda:float('inf')))
+    # Verify both real default routes receive the decreasing timeout.
+    clock=Clock();limits=[];calls=[]
+    def budgeted(url,p,cap,*,timeout=60):
+        limits.append(timeout);calls.append(url);fetch(url,p,cap)
+        if len(calls)==2:clock.now+=650
+        elif len(calls)==3:clock.now+=15
+        elif len(calls)==48:clock.now+=42.5
+    with patch.object(aggregate,'get',budgeted),patch.object(aggregate,'get_job_log',budgeted):
+        out=work/'budget-success'
+        check('deadline-complete',collect(out,env,clock=clock)==result)
+        check('deadline-route-timeouts',len(limits)==49 and limits[:3]==[60,60,60] and
+              limits[3:48]==[55]*45 and limits[-1]==12.5)
+        check('deadline-result-parity',(out/'bound.json').read_bytes()==(collected/'bound.json').read_bytes())
+    # Fail on expiration following a metadata, log or archive request.
+    for stop in (1,26,49):
+        clock=Clock();calls=[]
+        def slow(url,p,cap):
+            calls.append(url);fetch(url,p,cap)
+            if len(calls)==stop:clock.now+=720
+        out=work/f'deadline-fetch-{stop}'
+        deny(f'deadline-fetch-{stop}',lambda:collect(out,env,slow,clock=clock))
+        check(f'deadline-stop-{stop}',len(calls)==stop and not (out/'bound.json').exists() and
+              not (out/'staged').exists() and not list(out.glob('api-*')))
+    original_stage=aggregate.stage_campaign
+    clock=Clock()
+    def slow_stage(*args):
+        r=original_stage(*args);clock.now+=720;return r
+    out=work/'deadline-stage'
+    with patch.object(aggregate,'stage_campaign',slow_stage):
+        deny('deadline-stage',lambda:collect(out,env,fetch,clock=clock))
+    check('deadline-stage-rollback',not (out/'staged').exists() and not (out/'bound.json').exists())
+    original_dump=aggregate.json.dump
+    clock=Clock()
+    def slow_dump(*args,**kwargs):
+        original_dump(*args,**kwargs);clock.now+=720
+    out=work/'deadline-anchor'
+    with patch.object(aggregate.json,'dump',slow_dump):
+        deny('deadline-anchor',lambda:collect(out,env,fetch,clock=clock))
+    check('deadline-anchor-rollback',not (out/'staged').exists() and not (out/'bound.json').exists())
+    # Real main-thread alarm interrupts local work and restores the handler.
+    old=signal.getsignal(signal.SIGALRM);begin=time.monotonic()
+    def alarm():
+        with aggregate.hard_deadline(0.03):time.sleep(5)
+    deny('deadline-real-alarm',alarm)
+    check('deadline-alarm-restored',time.monotonic()-begin<2 and signal.getsignal(signal.SIGALRM)==old and
+          signal.getitimer(signal.ITIMER_REAL)==(0.0,0.0))
+    with aggregate.hard_deadline(10):
+        deny('deadline-nested-alarm',lambda:alarm())
+    check('deadline-nested-restored',signal.getsignal(signal.SIGALRM)==old and signal.getitimer(signal.ITIMER_REAL)==(0.0,0.0))
+    from ph04C3CcdRawLogTransportDraft import _worker_bytes
+    def worker(args,**kw):
+        check('deadline-raw-worker-clamp',kw['timeout']==12.5)
+        return subprocess.CompletedProcess(args,0,b'abc')
+    check('deadline-raw-worker-result',_worker_bytes(expected_logs[0],8,'fixture-token',worker,timeout=12.5)==b'abc')
+    for bad in (0,-1,61,float('nan'),True):
+        deny('deadline-invalid-worker-'+str(bad),lambda:_worker_bytes(expected_logs[0],8,'fixture-token',worker,timeout=bad))
     return {'status':'PASS','checks':checks,'staged':str(collected/'staged'),
             'bound':str(collected/'bound.json'),'nativeQualification':'NOT_RUN'}
 
