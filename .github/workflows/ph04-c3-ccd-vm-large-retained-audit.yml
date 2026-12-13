@@ -1,0 +1,184 @@
+name: PH04 CCD large mock-only VM retained audit and enum controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-vm-large-retained-audit-v1]
+    paths: [.github/workflows/ph04-c3-ccd-vm-large-retained-audit.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 2ef81660b18fd57c2da200e2a7300cb5708f398b
+          persist-credentials: false
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Verify exact completed synthetic run and retained ZIP bytes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = 2ef81660b18fd57c2da200e2a7300cb5708f398b
+          python3 -B - <<'PY'
+          import hashlib, io, json, os, pathlib, resource, stat, subprocess, zipfile
+          def need(v,label):
+              if not v:raise RuntimeError(label)
+          def fetch(endpoint,cap):
+              def limit():
+                  resource.setrlimit(resource.RLIMIT_FSIZE,(cap,cap))
+                  resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+              p=root/'response'
+              with p.open('xb') as f:
+                  subprocess.run(['gh','api','--method','GET',endpoint],stdin=subprocess.DEVNULL,stdout=f,stderr=subprocess.DEVNULL,timeout=45,check=True,preexec_fn=limit)
+              data=p.read_bytes()
+              p.unlink()
+              need(0<len(data)<=cap,'response cap')
+              return data
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-smoke-retained'
+          root.mkdir(mode=0o700,exist_ok=False)
+          prefix='repos/djakuzi/build-and-break/actions'
+          rid=49163899075;aid=16696768422;head='b5ed184b230382900a1358ff6a0ce0e426842200'
+          archive_sha='65fa9278fc624dbc1e933b7fbc90ec988cb41b1b8b5539bfd2bd9eccbeb794e8'
+          r=json.loads(fetch(prefix+'/runs/'+str(rid),2097152))
+          need(r['id']==rid and r['head_sha']==head and r['run_attempt']==1 and r['status']=='completed' and r['conclusion']=='success' and r['event']=='push' and r['path']=='.github/workflows/ph04-c3-ccd-vm-large-smoke.yml' and r['head_branch']=='stage11/ph04-c3-ccd-vm-large-smoke-v1' and r['repository']['full_name']=='djakuzi/build-and-break','run binding')
+          jobs=json.loads(fetch(prefix+'/runs/'+str(rid)+'/attempts/1/jobs?per_page=100',2097152))
+          need(jobs['total_count']==len(jobs['jobs'])==5 and {j['name'] for j in jobs['jobs']}=={'inventory','custody','signed-index','chromium-custody','binary-inventory'} and all(j['run_id']==rid and j['head_sha']==head and j['run_attempt']==1 and j['status']=='completed' and j['conclusion']=='success' for j in jobs['jobs']),'job binding')
+          need(next(j['id'] for j in jobs['jobs'] if j['name']=='binary-inventory')==151239248107,'job id')
+          a=json.loads(fetch(prefix+'/runs/'+str(rid)+'/artifacts?per_page=100',2097152))
+          need(a['total_count']==len(a['artifacts'])==1,'artifact inventory')
+          m=a['artifacts'][0]
+          need(m['id']==aid and m['name']=='ph04-ccd-synthetic-large-vm-smoke' and m['expired'] is False and m['size_in_bytes']==16644 and m['digest']=='sha256:'+archive_sha and m['workflow_run']['id']==rid and m['workflow_run']['head_sha']==head,'artifact binding')
+          raw=fetch(prefix+'/artifacts/'+str(aid)+'/zip',16644)
+          need(len(raw)==16644 and sha(raw)==archive_sha,'archive digest')
+          rows=json.loads('[[48,"node","SCOPED_KINEMATIC_FAIL","575a90f26cb41ffddaab291b647cba4775ec7e464b41a4c6e96a9852681501c1","f120ab31bc112b9f61cb86b79807fd5814f6b2966ef090b612a35829e6a01ba0",32121,33084,18275,156823552],[117,"chromium","SCOPED_KINEMATIC_FAIL","143654d336f9bba19a280b02235aaa1cc792ed4ff5138f4b42553d106cf7adde","500288a3a3670690477f01d96aa4b153064e1475e3720eb3212d4201bb9e4c2b",32121,34271,30555,156893184]]')
+          caps={'request.json':1024,'serial.log':2097152,'report.json':262144,'record.json':528384,'verdict.json':65536,'receipt.json':4096}
+          expected={'manifest.json':8192,'plan.json':65536}
+          dirs=set()
+          for row in rows:
+              d=f'case-{row[0]:03d}/';dirs.add(d)
+              expected.update({d+k:v for k,v in caps.items()})
+          out=root/'staged';out.mkdir(mode=0o700)
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              members=z.infolist()
+              need(len(members)<=16 and len({m.filename for m in members})==len(members),'member count')
+              need({m.filename for m in members if not m.is_dir()}==set(expected),'file inventory')
+              for m in members:
+                  n=m.filename;k=stat.S_IFMT(m.external_attr>>16)
+                  need(n==m.orig_filename and m.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED) and not m.flag_bits&(1|32|64|8192),'member format')
+                  if m.is_dir():
+                      need(n in dirs and k in (0,stat.S_IFDIR) and m.file_size==0,'dir')
+                  else:
+                      need(n in expected and k in (0,stat.S_IFREG) and 0<m.file_size<=expected[n],'file')
+              for d in dirs:(out/d).mkdir(mode=0o700)
+              for m in members:
+                  if m.is_dir():continue
+                  with z.open(m) as f:
+                      data=f.read(m.file_size+1)
+                      need(len(data)==m.file_size and not f.read(1),'read')
+                  fd=os.open(out/m.filename,os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW|os.O_WRONLY,0o600)
+                  with os.fdopen(fd,'wb') as f:f.write(data)
+          for i,mode,status,receipt,serial,report_size,serial_size,ms,peak in rows:
+              d=out/f'case-{i:03d}'
+              need(sha((d/'receipt.json').read_bytes())==receipt,'external receipt')
+              need(sha((d/'serial.log').read_bytes())==serial and (d/'serial.log').stat().st_size==serial_size,'external serial')
+              need((d/'report.json').stat().st_size==report_size,'report size')
+          (root/'anchors.json').write_text(json.dumps(rows,separators=(',',':')),encoding='ascii')
+          print('CCD_SMOKE_ZIP PASS 14/14 '+archive_sha,flush=True)
+          PY
+      - name: Independently replay mock-only reports and retained guest boundaries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {requests} from './engine/tests/qualification/ph04C3CcdCaseTransportDraft.mjs';
+          import {replayCaseFiles,fileCaps} from './engine/tests/qualification/ph04C3CcdReceiptDraft.mjs';
+          import {auditCcdBoundary} from './engine/tests/qualification/ph04C3CcdCampaignDraft.mjs';
+          assert.equal(process.version,'v24.23.0');
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-ccd-smoke-retained'),dir=path.join(root,'staged');
+          const rows=JSON.parse(fs.readFileSync(path.join(root,'anchors.json'),'ascii')),plan=requests();
+          const context={runId:'49163899075',head:'b5ed184b230382900a1358ff6a0ce0e426842200',enumEvidenceSha256:'0'.repeat(64)};
+          const enums={node:{discrete:0,linearCast:1},chromium:{discrete:0,linearCast:1}};
+          const manifest={scope:'SYNTHETIC_VM_ONLY',candidateDownloaded:false,candidateExecuted:false,candidateHashInRecord:'SCHEMA_FIXTURE_ONLY',caseIndices:[48,117],ramdiskSha256:'8280785cf4cfc6d9a32ce7b4fd966e5e721751b34cfb329a712fcee4ba3aaef7',mockSourceGitBlob:'f9a2ffa2cace932e5cd7b2d9cf9570594598642d',mockSha256:'fa119386a32370550d65c0df299bc0cf75f48512c1b1f8f300ec0dac1c3c2394',runId:context.runId,runAttempt:'1',headSha:context.head,enumEvidenceSha256:context.enumEvidenceSha256,enumMap:enums};
+          assert.equal(fs.readFileSync(path.join(dir,'manifest.json'),'ascii'),JSON.stringify(manifest));
+          assert.equal(fs.readFileSync(path.join(dir,'plan.json'),'ascii'),JSON.stringify(plan));
+          const results=[];
+          for(const [i,mode,status,receipt,serial,reportBytes,serialBytes,elapsedMs,peakBytes] of rows){
+            const q=plan[i],d=path.join(dir,'case-'+String(i).padStart(3,'0'));
+            assert.equal(q.runtime,mode);
+            const files=Object.fromEntries(Object.keys(fileCaps).map(n=>[n,fs.readFileSync(path.join(d,n))]));
+            const r=replayCaseFiles(q,context,enums,receipt,files);
+            auditCcdBoundary(files['serial.log'],r.record);
+            assert.equal(r.verdict.status,status);
+            assert.equal(r.record.observation.elapsedMs,elapsedMs);
+            assert.equal(r.record.observation.peakBytes,peakBytes);
+            assert.equal(r.nativeQualification,'NOT_ESTABLISHED');
+            results.push({i,mode,status,receipt});
+            console.log('CCD_SMOKE_REPLAY_CASE',i,mode,status);
+          }
+          assert.equal(results.length,2);
+          console.log('CCD_SMOKE_RETAINED_REPLAY PASS 2/2 syntheticOnly=true nativeExecuted=false liveHostChecks=NOT_REPLAYABLE');
+          JS
+      - name: Verify pinned enum probe synthetic ESM controls
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs)" = b39896425b9e79f4166c0283bc5ccfb72da3a1c9
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs)" = b8ef7668899627a9b07fce9e832f36f06cc185a8
+          node --check engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs
+          node --check engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import {runEnumControls} from './engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs';
+          assert.equal(process.version,'v24.23.0');
+          const a=await runEnumControls(),b=await runEnumControls();
+          assert.deepEqual(a,b);
+          assert.equal(a.status,'PASS');
+          assert.equal(a.nativeQualification,'NOT_RUN');
+          assert.equal(a.checks.length,57);
+          assert.equal(new Set(a.checks.map(x=>x.name)).size,57);
+          assert(a.checks.every(x=>x.pass===true));
+          console.log('CCD_ENUM_SYNTHETIC PASS 57/57 repeat=identical nativeExecuted=false');
+          JS
+      - name: Remove temporary evidence and Node binary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph04-ccd-smoke-retained" "$RUNNER_TEMP/ph04-ccd-node24"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-smoke-retained"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-node24"
+          echo CCD_SMOKE_RETAINED_CLEANUP PASS
