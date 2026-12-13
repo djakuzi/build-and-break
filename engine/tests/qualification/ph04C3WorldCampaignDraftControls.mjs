@@ -9,7 +9,7 @@ import {requests,inspectCase} from "./ph04C3WorldHostReportDraft.mjs";
 import {aggregate} from "./ph04C3WorldCampaignDraft.mjs";
 const hash=x=>crypto.createHash("sha256").update(x).digest("hex");
 const identity={runId:"12345",runAttempt:"1",headSha:"a".repeat(40)};
-const helpers={"ph04C3WorldLifecycleOracle.mjs":"69060994c602f6826a696749acfe7c9701e91e35","ph04C3WorldLifecycleDraft.mjs":"d592496743d94d0548cab11129f98482f081465e","ph04C3WorldCaseDraft.mjs":"644552f18d1b151f2359e57755cfc2ab28fd45f0","ph04C3WorldHostReportDraft.mjs":"ce05f55edaa8a23ebc7a01df6d67094a2fdd8913"};
+const helpers={"ph04C3WorldLifecycleOracle.mjs":"69060994c602f6826a696749acfe7c9701e91e35","ph04C3WorldLifecycleDraft.mjs":"377430230e53ad6663e324ff64cc795aa7c7529f","ph04C3WorldCaseDraft.mjs":"644552f18d1b151f2359e57755cfc2ab28fd45f0","ph04C3WorldHostReportDraft.mjs":"ce05f55edaa8a23ebc7a01df6d67094a2fdd8913"};
 const write=(p,x)=>fs.writeFileSync(p,JSON.stringify(x));
 export async function syntheticCampaignControls(){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"ph04-world-synthetic-")),results=[];
