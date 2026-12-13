@@ -686,6 +686,8 @@ jobs:
           const {spawn}=require('node:child_process');
           // Trusted same-byte, three-file ESM graph. No candidate/provider bytes.
           const esmRoot='/opt/ph04-esm/';
+          const runtime=process.argv[2];
+          if(runtime!=='node'&&runtime!=='chromium')process.exit(29);
           const expectedEsm={"distinct":true,"first":73,"second":0,"bytes":65536};
           function verifyEsm(value){
             if(JSON.stringify(value)!==JSON.stringify(expectedEsm))throw Error('trusted ESM oracle failed');
@@ -762,15 +764,18 @@ jobs:
               const {sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true});
               const result=await cdp('Runtime.evaluate',{expression:'new WebAssembly.Instance(new WebAssembly.Module(Uint8Array.of(0,97,115,109,1,0,0,0))) instanceof WebAssembly.Instance',returnByValue:true},sessionId);
               if(result.exceptionDetails||result.result.value!==true)throw Error('browser Wasm failed');
-              const info=await cdp('SystemInfo.getProcessInfo');
-              const renderers=info.processInfo.filter(p=>p.type==='renderer');
-              if(!renderers.length)throw Error('no renderer reported');
-              for(const p of renderers){
-                const status=fs.readFileSync('/proc/'+p.id+'/status','utf8');
-                const fields=Object.fromEntries(status.split(String.fromCharCode(10)).map(x=>{const i=x.indexOf(':');return i<0?['','']:[x.slice(0,i),x.slice(i+1).trim()];}));
-                console.log('PH04_GUEST_RENDERER '+JSON.stringify({pid:p.id,Seccomp:fields.Seccomp,NoNewPrivs:fields.NoNewPrivs,NSpid:fields.NSpid,CapEff:fields.CapEff}));
-                if(fields.Seccomp!=='2'||fields.NoNewPrivs!=='1'||!/^0+$/.test(fields.CapEff)||fields.NSpid.split(/ +|\t+/).length<2)throw Error('renderer sandbox status');
+              async function verifyRenderers(phase){
+                const info=await cdp('SystemInfo.getProcessInfo');
+                const renderers=info.processInfo.filter(p=>p.type==='renderer');
+                if(!renderers.length)throw Error('no renderer reported');
+                for(const p of renderers){
+                  const status=fs.readFileSync('/proc/'+p.id+'/status','utf8');
+                  const fields=Object.fromEntries(status.split(String.fromCharCode(10)).map(x=>{const i=x.indexOf(':');return i<0?['','']:[x.slice(0,i),x.slice(i+1).trim()];}));
+                  console.log('PH04_GUEST_RENDERER '+JSON.stringify({phase,pid:p.id,Seccomp:fields.Seccomp,NoNewPrivs:fields.NoNewPrivs,NSpid:fields.NSpid,CapEff:fields.CapEff}));
+                  if(fields.Seccomp!=='2'||fields.NoNewPrivs!=='1'||!/^0+$/.test(fields.CapEff)||fields.NSpid.split(/ +|\t+/).length<2)throw Error('renderer sandbox status');
+                }
               }
+              await verifyRenderers('before');
               // Fulfill exact virtual-origin responses via CDP pipe, not sockets.
               // No network access, no certificate or file-origin bypass flags.
               await cdp('Page.enable',{},sessionId);
@@ -790,6 +795,7 @@ jobs:
               if(routeFailure||esm.exceptionDetails||esm.result?.value?.denied!==true)throw Error('offline ESM routing failed');
               verifyEsm(esm.result.value.v);
               if(requested.size!==5||[...routes.keys(),origin+'/deny'].some(u=>requested.get(u)!==1))throw Error('offline ESM request count mismatch');
+              await verifyRenderers('after');
               console.log('PH04_GUEST_CHROMIUM_ESM_OK');
               console.log('PH04_GUEST_ESM_ROUTE_COUNTS 4 1');
               await cdp('Browser.close').catch(e=>{if(!ended)throw e;});
@@ -802,7 +808,7 @@ jobs:
               for(const w of waits.values())clearTimeout(w.timer);
             }
           }
-          networkProbe().then(nodeEsmProbe).then(browserProbe).catch(e=>{console.error(e);process.exitCode=27;});
+          networkProbe().then(()=>runtime==='node'?nodeEsmProbe():browserProbe()).catch(e=>{console.error(e);process.exitCode=27;});
           """
               resource_probe=br"""'use strict';
           const {spawn}=require('node:child_process');
@@ -869,6 +875,12 @@ jobs:
           echo PH04_GUEST_PID1_OK
           echo PH04_GUEST_KERNEL_OK
           echo PH04_GUEST_LOOPBACK_ONLY
+          case " $($B cat /proc/cmdline) " in
+              *" ph04_worker=node "*) mode=node ;;
+              *" ph04_worker=chromium "*) mode=chromium ;;
+              *) exit 49 ;;
+          esac
+          echo PH04_GUEST_RUNTIME "$mode"
           # Exact host path is supplied as inert text, never a mounted resource.
           [ ! -e '__HOST_MARKER__' ]
           [ ! -e '__GUEST_ONLY__' ]
@@ -946,7 +958,7 @@ jobs:
           [ "$($B cat /cg/worker/memory.max)" = 536870912 ]
           [ "$($B cat /cg/worker/pids.max)" = 128 ]
           [ "$($B cat /cg/worker/cpu.max)" = '100000 100000' ]
-          run_group /cg/worker /node-probe.js
+          run_group /cg/worker /node-probe.js "$mode"
           for i in 1 2 3 4 5 6 7 8 9 10; do
               [ "$($B cat /cg/worker/pids.current)" = 0 ] && break
               $B sleep .2
@@ -1029,64 +1041,92 @@ jobs:
               ramdisk.write_bytes(gzip.compress(bytes(payload),compresslevel=3,mtime=0))
               say('GUEST_INIT_SHA256',hashlib.sha256(init).hexdigest())
               say('GUEST_INITRAMFS_SHA256',sha(ramdisk),ramdisk.stat().st_size)
-              args=[*prefix,str(exe),'-no-user-config','-nodefaults','-machine','pc,accel=tcg',
+              base_args=[*prefix,str(exe),'-no-user-config','-nodefaults','-machine','pc,accel=tcg',
                     '-cpu','max','-smp','2','-m','2048','-nic','none','-display','none',
                     '-monitor','none','-serial','stdio','-no-reboot',
                     '-sandbox','on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny',
                     '-L',str(root/'usr/share/qemu'),'-bios',str(root/'usr/share/seabios/bios-256k.bin'),
                     '-kernel',str(kernel),'-initrd',str(ramdisk),
-                    '-append','console=ttyS0 rdinit=/init panic=-1 quiet']
-              log=work/'guest.log'
+                    '-append']
+              ramdisk_digest=sha(ramdisk)
               def limits():
                   import ctypes
                   if ctypes.CDLL(None,use_errno=True).prctl(38,1,0,0,0)!=0:
                       raise OSError(ctypes.get_errno(),'PR_SET_NO_NEW_PRIVS')
                   resource.setrlimit(resource.RLIMIT_FSIZE,(2*1024*1024,2*1024*1024))
                   resource.setrlimit(resource.RLIMIT_CORE,(0,0))
-              start=time.monotonic()
-              with log.open('wb') as out:
-                  proc=subprocess.Popen(args,cwd=home,env=env,stdin=subprocess.DEVNULL,
-                                        stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=limits)
+              workers=[]
+              for mode in ('node','chromium'):
+                  if sha(ramdisk)!=ramdisk_digest:raise RuntimeError('ramdisk preimage drift')
+                  args=[*base_args,'console=ttyS0 rdinit=/init panic=-1 quiet ph04_worker='+mode]
+                  log=work/('guest-'+mode+'.log')
+                  start=time.monotonic()
+                  with log.open('wb') as out:
+                      proc=subprocess.Popen(args,cwd=home,env=env,stdin=subprocess.DEVNULL,
+                                            stdout=out,stderr=subprocess.STDOUT,start_new_session=True,preexec_fn=limits)
+                      try:
+                          # Independently inspect the live host process after guest PID1.
+                          deadline=start+120
+                          observed=False
+                          while time.monotonic()<deadline and proc.poll() is None:
+                              if b'PH04_GUEST_PID1_OK' in log.read_bytes():
+                                  status=pathlib.Path(f'/proc/{proc.pid}/status').read_text()
+                                  fields=dict(line.split(':',1) for line in status.splitlines() if ':' in line)
+                                  fields={k:v.strip() for k,v in fields.items()}
+                                  record={k:fields.get(k) for k in ('Seccomp','Seccomp_filters','NoNewPrivs','CapEff')}
+                                  say('QEMU_HOST_SECURITY',mode,record)
+                                  if record['Seccomp']!='2' or record['NoNewPrivs']!='1' or not re.fullmatch(r'0+',record['CapEff'] or ''):
+                                      raise RuntimeError('QEMU live host security controls')
+                                  observed=True
+                                  break
+                              time.sleep(.05)
+                          if not observed:raise RuntimeError('QEMU live observation missing')
+                          rc=proc.wait(timeout=max(0.1,deadline-time.monotonic()))
+                      except (subprocess.TimeoutExpired,RuntimeError,OSError) as exc:
+                          os.killpg(proc.pid,signal.SIGKILL)
+                          proc.wait(timeout=10)
+                          say('GUEST_LOG_TAIL',log.read_bytes()[-12000:].decode(errors='replace'))
+                          raise RuntimeError('guest boot/supervisor failure: '+str(exc)) from exc
+                  output=log.read_text(errors='replace')
+                  say('GUEST_EXIT',mode,rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
+                  say('GUEST_LOG_TAIL',mode,output[-12000:])
+                  common=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_RUNTIME '+mode,'PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK')
+                  node_markers=('PH04_GUEST_NODE_ESM_OK',)
+                  browser_markers=('PH04_GUEST_CHROMIUM_ESM_OK','PH04_GUEST_ESM_ROUTE_COUNTS 4 1','PH04_GUEST_CHROMIUM_SANDBOX_OK')
+                  own,foreign=(node_markers,browser_markers) if mode=='node' else (browser_markers,node_markers)
+                  markers=common+own+('PH04_GUEST_BOOT_COMPLETE',)
+                  lines=output.splitlines()
+                  if any(m in lines for m in foreign):raise RuntimeError('cross-worker marker')
+                  if lines.count('PH04_GUEST_RUNTIME '+mode)!=1 or any(x.startswith('PH04_GUEST_RUNTIME ') and x!='PH04_GUEST_RUNTIME '+mode for x in lines):raise RuntimeError('worker identity')
+                  if lines.count('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')!=1 or sum(x in lines for x in ('PH04_GUEST_NETWORK_DENIED ENETUNREACH','PH04_GUEST_NETWORK_DENIED EHOSTUNREACH'))!=1:
+                      raise RuntimeError('scratch/network control failed')
+                  if mode=='chromium':
+                      import json
+                      renderer_records=[json.loads(x.split(' ',1)[1]) for x in lines if x.startswith('PH04_GUEST_RENDERER ')]
+                      for phase in ('before','after'):
+                          group=[r for r in renderer_records if r.get('phase')==phase]
+                          if not group or any(r.get('Seccomp')!='2' or r.get('NoNewPrivs')!='1' or not re.fullmatch(r'0+',r.get('CapEff','')) or len(r.get('NSpid','').split())<2 for r in group):raise RuntimeError('renderer phase oracle')
+                  elif any(x.startswith('PH04_GUEST_RENDERER ') for x in lines):raise RuntimeError('renderer in node worker')
+                  resource_markers=('PH04_RESOURCE_SMALL_OK','PH04_RESOURCE_MEMORY_START')
+                  if any(lines.count(m)!=1 for m in resource_markers) or any(sum(x.startswith(m+' ') for x in lines)!=1 for m in ('PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK','PH04_RESOURCE_MEMORY_OK','PH04_RESOURCE_WORKER_OK')):
+                      raise RuntimeError('resource control markers missing or duplicated')
+                  if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
+                      raise RuntimeError('guest boot oracle failed')
+                  if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
+                  if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
                   try:
-                      # Independently inspect the live host process after guest PID1.
-                      deadline=start+120
-                      observed=False
-                      while time.monotonic()<deadline and proc.poll() is None:
-                          if b'PH04_GUEST_PID1_OK' in log.read_bytes():
-                              status=pathlib.Path(f'/proc/{proc.pid}/status').read_text()
-                              fields=dict(line.split(':',1) for line in status.splitlines() if ':' in line)
-                              fields={k:v.strip() for k,v in fields.items()}
-                              record={k:fields.get(k) for k in ('Seccomp','Seccomp_filters','NoNewPrivs','CapEff')}
-                              say('QEMU_HOST_SECURITY',record)
-                              if record['Seccomp']!='2' or record['NoNewPrivs']!='1' or not re.fullmatch(r'0+',record['CapEff'] or ''):
-                                  raise RuntimeError('QEMU live host security controls')
-                              observed=True
-                              break
-                          time.sleep(.05)
-                      if not observed:raise RuntimeError('QEMU live observation missing')
-                      rc=proc.wait(timeout=max(0.1,deadline-time.monotonic()))
-                  except (subprocess.TimeoutExpired,RuntimeError,OSError) as exc:
+                      os.killpg(proc.pid,0)
+                  except ProcessLookupError:
+                      pass
+                  else:
                       os.killpg(proc.pid,signal.SIGKILL)
-                      proc.wait(timeout=10)
-                      say('GUEST_LOG_TAIL',log.read_bytes()[-12000:].decode(errors='replace'))
-                      raise RuntimeError('guest boot/supervisor failure: '+str(exc)) from exc
-              output=log.read_text(errors='replace')
-              say('GUEST_EXIT',rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
-              say('GUEST_LOG_TAIL',output[-12000:])
-              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK','PH04_GUEST_NODE_ESM_OK','PH04_GUEST_CHROMIUM_ESM_OK','PH04_GUEST_CHROMIUM_SANDBOX_OK','PH04_GUEST_BOOT_COMPLETE')
-              lines=output.splitlines()
-              if lines.count('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')!=1 or sum(x in lines for x in ('PH04_GUEST_NETWORK_DENIED ENETUNREACH','PH04_GUEST_NETWORK_DENIED EHOSTUNREACH'))!=1:
-                  raise RuntimeError('scratch/network control failed')
-              if lines.count('PH04_GUEST_ESM_ROUTE_COUNTS 4 1')!=1:raise RuntimeError('trusted ESM route oracle failed')
-              resource_markers=('PH04_RESOURCE_SMALL_OK','PH04_RESOURCE_MEMORY_START')
-              if any(lines.count(m)!=1 for m in resource_markers) or any(sum(x.startswith(m+' ') for x in lines)!=1 for m in ('PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK','PH04_RESOURCE_MEMORY_OK','PH04_RESOURCE_WORKER_OK')):
-                  raise RuntimeError('resource control markers missing or duplicated')
-              if rc!=0 or any(lines.count(m)!=1 for m in markers) or [lines.index(m) for m in markers]!=sorted(lines.index(m) for m in markers):
-                  raise RuntimeError('guest boot oracle failed')
-              if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
-              if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
-              say('GUEST_HOST_FILE_CANARY PASS')
-              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces, Chromium renderer, scratch/network, host process and guest cgroup and offline trusted ESM canaries only; provider NOT_RUN')
+                      raise RuntimeError('QEMU process group remained')
+                  if sha(ramdisk)!=ramdisk_digest:raise RuntimeError('immutable ramdisk drift')
+                  say('GUEST_HOST_FILE_CANARY PASS',mode)
+                  say('GUEST_WORKER_COMPLETE',mode,'trusted ESM only; provider NOT_RUN')
+                  workers.append(mode)
+              if workers!=['node','chromium']:raise RuntimeError('worker completeness')
+              say('GUEST_SPLIT_WORKERS_COMPLETE',workers,'fresh sequential VMs; trusted ESM only; provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
