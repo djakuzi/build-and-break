@@ -1,0 +1,58 @@
+name: PH06 analytic reference qualification only
+'on':
+  push:
+    branches: [stage11/ph06-analytic-ci-v1]
+    paths: [.github/workflows/ph06-analytic-reference.yml]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 437e0d4febcc7317b3a81e00bb4ff08cd2e58f9b
+          persist-credentials: false
+      - name: Verify exact four reference leaves
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 437e0d4febcc7317b3a81e00bb4ff08cd2e58f9b
+          cd game/tests/qualification
+          test "$(git hash-object ph06ClosedContinuityReference.mjs)" = a628ce3a4ef9675e90a709010d4753f9c4f5b171
+          test "$(git hash-object ph06SpatialContinuityReference.mjs)" = 37ca8961d7b6b2a5e1f9a10e9ad04ade37502bea
+          test "$(git hash-object ph06AngularContinuityReference.mjs)" = ab2478013d7e5ab436c6678f495d55b58cb22c3b
+          test "$(git hash-object ph06MergeAdmissionReference.mjs)" = 756b364f79b6837560b06d2e7b46f6c09a7f5c94
+          for f in ph06{ClosedContinuity,SpatialContinuity,AngularContinuity,MergeAdmission}Reference.mjs; do
+            node --check "$f"
+          done
+          echo 'PH06_REFERENCE_CUSTODY PASS 4/4'
+      - name: Execute actual ESM reference controls twice
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {verifyClosedReference} from './game/tests/qualification/ph06ClosedContinuityReference.mjs';
+          import {verifySpatialReference} from './game/tests/qualification/ph06SpatialContinuityReference.mjs';
+          import {verifyAngularReference} from './game/tests/qualification/ph06AngularContinuityReference.mjs';
+          import {verifyMergeAdmissionReference} from './game/tests/qualification/ph06MergeAdmissionReference.mjs';
+          const sets=[['closed',34,verifyClosedReference],['spatial',39,verifySpatialReference],['angular',41,verifyAngularReference],['admission',58,verifyMergeAdmissionReference]];
+          const all=[];
+          console.log('PH06_REFERENCE_RUNTIME',process.version,process.arch,process.platform);
+          for(const [name,count,run] of sets){
+            const r=run(),r2=run();
+            assert.equal(r.length,count);
+            assert.equal(new Set(r.map(x=>x.name)).size,count);
+            assert(r.every(x=>typeof x.name==='string'&&x.name.length>0&&x.pass===true),JSON.stringify(r.filter(x=>x.pass!==true)));
+            assert.deepEqual(r,r2);
+            all.push(...r.map(x=>({...x,suite:name})));
+            console.log('PH06_REFERENCE_SUITE',name,count+'/'+count,'repeat=identical');
+          }
+          assert.equal(all.length,172);
+          console.log('PH06_REFERENCE_PASS 172/172',crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex'));
+          console.log('PH06_REFERENCE_SCOPE analyticOnly=true nativeExecuted=false productionChanged=false Q02=OPEN PH06=NOT_RUN');
+          JS
+          test -z "$(git status --porcelain --untracked-files=all)"
