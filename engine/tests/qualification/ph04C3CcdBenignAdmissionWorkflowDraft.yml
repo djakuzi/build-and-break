@@ -1,0 +1,60 @@
+# NONACTIVE REVIEW TEMPLATE. Never copy into .github/workflows without reviewed
+# exact activation revision and verified pre-existing protection. All jobs held.
+name: PH04 benign admission qualification
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-admission-benign-v1]
+    paths: [.github/workflows/ph04-c3-ccd-admission-benign-v1.yml]
+permissions: {}
+jobs:
+  inventory:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-admission-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: ph04-benign-v1-inventory
+    steps:
+      - name: Fixed benign marker
+        shell: bash
+        run: printf '%s\n' 'CCD_BENIGN_MARKER inventory'
+  custody:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-admission-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: ph04-benign-v1-custody
+    steps:
+      - name: Fixed benign marker
+        shell: bash
+        run: printf '%s\n' 'CCD_BENIGN_MARKER custody'
+  signed-index:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-admission-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: ph04-benign-v1-signed-index
+    steps:
+      - name: Fixed benign marker
+        shell: bash
+        run: printf '%s\n' 'CCD_BENIGN_MARKER signed-index'
+  chromium-custody:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-admission-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: ph04-benign-v1-chromium-custody
+    steps:
+      - name: Fixed benign marker
+        shell: bash
+        run: printf '%s\n' 'CCD_BENIGN_MARKER chromium-custody'
+  binary-inventory:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-admission-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    environment: ph04-benign-v1-binary-inventory
+    needs: [inventory, custody, signed-index, chromium-custody]
+    steps:
+      - name: Fixed benign marker
+        shell: bash
+        run: printf '%s\n' 'CCD_BENIGN_MARKER binary-inventory'
