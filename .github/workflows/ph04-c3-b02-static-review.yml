@@ -1,0 +1,100 @@
+name: PH04 C3 B02 draft syntax only
+'on':
+  push:
+    branches: [stage11/ph04-c3-b02-static-review-v1]
+    paths: [.github/workflows/ph04-c3-b02-static-review.yml]
+permissions:
+  contents: read
+jobs:
+  syntax-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 082b947d2609860e6963875e2c38f8aa623bf141
+          persist-credentials: false
+      - name: Parse only, no candidate download or execution
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 082b947d2609860e6963875e2c38f8aa623bf141
+          test -z "$(git status --porcelain=v1)"
+          python3 - <<'PY'
+          import ast, hashlib, pathlib, re, subprocess, tempfile, sys
+          import yaml
+          path=pathlib.Path('engine/tests/qualification/ph04C3B02ExecutionDraft.yml')
+          data=path.read_bytes()
+          def blob(data):
+              return hashlib.sha1(b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
+          assert blob(data)=='4081c115a9120e3e408475f5f2ea9ed82e82c0a6'
+          text=data.decode('utf-8')
+          # BaseLoader keeps 'on' as a string, without YAML 1.1 bool coercion.
+          class StrictLoader(yaml.BaseLoader):
+              pass
+          def mapping(loader,node):
+              result={}
+              for k,v in node.value:
+                  key=loader.construct_object(k,deep=True)
+                  assert key not in result, 'duplicate YAML key'
+                  result[key]=loader.construct_object(v,deep=True)
+              return result
+          StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,mapping)
+          doc=yaml.load(text,Loader=StrictLoader)
+          assert set(doc['on'])=={'workflow_dispatch'}
+          assert doc['permissions']=={}
+          assert set(doc['jobs'])=={'inventory','custody','signed-index','binary-inventory','chromium-custody'}
+          assert doc['jobs']['binary-inventory']['if']=='$'+'{{ false }}'
+          assert not any('uses' in step for job in doc['jobs'].values() for step in job['steps'])
+          print('B02_STATIC_ENV',sys.version.split()[0],yaml.__version__,subprocess.check_output(['node','--version'],text=True).strip(),flush=True)
+          print('B02_STATIC_YAML PASS',flush=True)
+          scripts=[]
+          with tempfile.TemporaryDirectory(prefix='ph04-b02-syntax-') as td:
+              root=pathlib.Path(td)
+              def syntax(name,source,cmd):
+                  p=root/name
+                  p.write_bytes(source)
+                  subprocess.run([*cmd,str(p)],check=True,timeout=15)
+              for name,job in doc['jobs'].items():
+                  assert len(job['steps'])==1 and job['steps'][0]['shell']=='bash'
+                  shell=job['steps'][0]['run']
+                  syntax(name+'.sh',shell.encode(),['bash','-n'])
+                  m=re.search(r"^python3 - <<'PY'\n([\s\S]*)^PY\s*$",shell,re.M)
+                  assert m, name
+                  source=m[1]
+                  tree=ast.parse(source,filename=name+'.py')
+                  compile(tree,name+'.py','exec')
+                  scripts.append(tree)
+                  print('B02_STATIC_SHELL_PY PASS',name,flush=True)
+                  if name=='binary-inventory':
+                      assignments={}
+                      for n in ast.walk(tree):
+                          if isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name):
+                              assignments.setdefault(n.targets[0].id,[]).append(n.value)
+                      for key in ('node_probe','resource_probe','node_entry','init'):
+                          nodes=assignments[key]
+                          # init has a later transformation; check literal only.
+                          values=[n.value for n in nodes if isinstance(n,ast.Constant) and isinstance(n.value,bytes)]
+                          assert len(values)==1, key
+                          suffix='.sh' if key=='init' else '.mjs' if key=='node_entry' else '.cjs'
+                          syntax(key+suffix,values[0],['bash','-n'] if key=='init' else ['node','--check'])
+                          print('B02_STATIC_EMBEDDED PASS',key,flush=True)
+                      expected={'builder':('8d56c61898716d4bbebfe728a3e2545697cd0460','.py'),'checker':('22433a6a3e99c7cda52d0ff9a30ad5a8cb1c8083','.mjs'),'initializer':('b2e4d55fd6484f7e1596b00a4c3907d4ce9025b8','.mjs')}
+                      for key,(digest,suffix) in expected.items():
+                          nodes=assignments[key]
+                          assert len(nodes)==1
+                          n=nodes[0]
+                          assert isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='fromhex' and isinstance(n.func.value,ast.Name) and n.func.value.id=='bytes'
+                          assert len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Constant) and isinstance(n.args[0].value,str)
+                          helper=bytes.fromhex(n.args[0].value)
+                          assert blob(helper)==digest
+                          if suffix=='.py':
+                              compile(ast.parse(helper),key+'.py','exec')
+                          else:
+                              syntax(key+suffix,helper,['node','--check'])
+                          print('B02_STATIC_HELPER PASS',key,digest,flush=True)
+              assert len(scripts)==5
+          assert not root.exists()
+          print('B02_STATIC_COMPLETE yaml=1 shell=5 python=5 embedded=4 helper=3 execution=NOT_RUN cleanup=PASS',flush=True)
+          PY
+          test -z "$(git status --porcelain=v1)"
