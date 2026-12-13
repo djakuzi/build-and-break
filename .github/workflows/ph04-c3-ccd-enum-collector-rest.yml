@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 8e0ee8d4b9c21518db388b90ed591a1bf724fdd5
+          ref: 94ce5a17406f0284fd33bc6968e6577f3371acdf
           persist-credentials: false
       - name: Raw transport isolated negative and credential separation controls
         shell: bash
@@ -82,6 +82,57 @@ jobs:
                   count+=1
               else:raise AssertionError('negative accepted')
           print('CCD_ENUM_RAW_COLLECTOR_SYNTHETIC PASS',count,flush=True)
+          import subprocess,sys,time
+          from ph04C3CcdRawLogTransportDraft import _worker_bytes,TOTAL_TIMEOUT
+          def worker_ok(args,**kw):
+              assert T not in ' '.join(args) and kw['env']=={'GH_TOKEN':T}
+              assert kw['timeout']==TOTAL_TIMEOUT==60 and kw['check'] is True
+              assert kw['stderr']==subprocess.DEVNULL and kw['stdin']==subprocess.DEVNULL
+              assert kw['stdout']==subprocess.PIPE and args[-3:]==['--read-job-log',E,'8']
+              assert args[1:4]==['-E','-s','-B']
+              return subprocess.CompletedProcess(args,0,b'abc')
+          assert _worker_bytes(E,8,T,worker_ok)==b'abc'
+          assert invoke(redirect('https://pipelines.actions.githubusercontent.com/log?sig=mock'),Response())[0]==b'abc'
+          assert invoke(redirect('https://objects.githubusercontent.com/log?sig=mock'),Response())[0]==b'abc'
+          assert invoke(Response(h=headers(Transfer_Encoding='chunked')))[0]==b'abc'
+          added=4
+          duplicate_encoding=headers(Content_Encoding='identity');duplicate_encoding['Content-Encoding']='identity'
+          duplicate_transfer=headers(Transfer_Encoding='chunked');duplicate_transfer['Transfer-Encoding']='chunked'
+          def worker_fail(args,**kw):raise subprocess.CalledProcessError(1,args,output=b'synthetic-sensitive-url')
+          def worker_timeout(args,**kw):raise subprocess.TimeoutExpired(args,kw['timeout'],output=b'synthetic-sensitive-url')
+          def worker_output(value,rc=0):
+              return lambda args,**kw:subprocess.CompletedProcess(args,rc,value)
+          def real_deadline(args,**kw):
+              # Exercise real subprocess timeout/kill without network, at a short test-only duration.
+              return subprocess.run([sys.executable,'-c','import time;time.sleep(10)'],
+                                    timeout=0.1,check=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+          hard_negatives=[
+              lambda:invoke(redirect('https://raw.githubusercontent.com/log?sig=mock')),
+              lambda:invoke(redirect('https://evil.githubusercontent.com/log?sig=mock')),
+              lambda:invoke(redirect('https://a.blob.core.windows.net/log?sig=mock')),
+              lambda:invoke(redirect('https://a-b.blob.core.windows.net/log?sig=mock')),
+              lambda:invoke(redirect('https://a.b.blob.core.windows.net/log?sig=mock')),
+              lambda:invoke(redirect('https://mock.blob.core.windows.net/log')),
+              lambda:invoke(redirect('https://MOCK.blob.core.windows.net/log?sig=mock')),
+              lambda:invoke(redirect(U+'%0a')),lambda:invoke(redirect(U+'%0D')),
+              lambda:invoke(redirect(U+'%00')),lambda:invoke(redirect(U+'%5c')),
+              lambda:invoke(Response(h=duplicate_encoding)),lambda:invoke(Response(h=duplicate_transfer)),
+              lambda:invoke(Response(h=headers(Content_Length=3,Transfer_Encoding='chunked'))),
+              lambda:invoke(Response(h=headers(Transfer_Encoding='gzip'))),
+              lambda:invoke(Response(h=headers(Content_Range='bytes 0-2/3'))),
+              lambda:_worker_bytes(E,8,T,worker_fail),lambda:_worker_bytes(E,8,T,worker_timeout),
+              lambda:_worker_bytes(E,8,T,worker_output(b'')),lambda:_worker_bytes(E,8,T,worker_output(b'123456789')),
+              lambda:_worker_bytes(E,8,T,worker_output('abc')),lambda:_worker_bytes(E,8,T,worker_output(b'abc',1)),
+              lambda:_worker_bytes(E,8,T,real_deadline)]
+          for test in hard_negatives:
+              begin=time.monotonic()
+              try:test()
+              except ValueError as exc:
+                  assert 'synthetic-sensitive-url' not in str(exc) and T not in str(exc)
+                  assert time.monotonic()-begin<3
+                  added+=1
+              else:raise AssertionError('hardening negative accepted')
+          print('CCD_ENUM_RAW_HARDENING_SYNTHETIC PASS',added,flush=True)
           PY
       - name: Acquire exact previously qualified Node binary
         shell: bash
@@ -116,12 +167,12 @@ jobs:
         run: |
           set -Eeuo pipefail
           test "$GITHUB_RUN_ATTEMPT" = 1
-          test "$(git rev-parse HEAD)" = 8e0ee8d4b9c21518db388b90ed591a1bf724fdd5
+          test "$(git rev-parse HEAD)" = 94ce5a17406f0284fd33bc6968e6577f3371acdf
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumMockAuditDraft.mjs)" = 2d23ba7ed36346c59d9db32b7d450642893c2660
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs)" = 4978368fa84680476cc10f398668644823b34b54
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs)" = b39896425b9e79f4166c0283bc5ccfb72da3a1c9
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumCollectDraft.py)" = d8cb8705ef495204d691931d81d4c584885355dd
-          test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraft.py)" = 29c418d475ca473a041ef3ba11a0004b8ef71fdb
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraft.py)" = 9bbd4e3c029e0fcd6678337da7b9b8285ebefd51
           test "$(git hash-object engine/tests/qualification/ph04C3CcdArtifactCollectDraft.py)" = c516316d4057d2d3fd04d083bc7cb3c8906cb1ed
           test "$(git hash-object engine/tests/qualification/ph04C3CcdArtifactInventoryDraft.py)" = 885f4ede8b5148bfbec13370c20e695feeeb4e64
           test "$(git hash-object engine/tests/qualification/ph04C3CcdZipCustodyDraft.py)" = 8b86581f4b963a6afeb8a94ee791df2e4a3dba98
