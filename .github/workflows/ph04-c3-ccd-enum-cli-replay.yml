@@ -1,0 +1,128 @@
+name: PH04 CCD mock enum CLI log equivalence
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-cli-replay-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-cli-replay.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Strict mock-only CLI log decode and independent connector comparison
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REPOSITORY" = djakuzi/build-and-break
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,re,resource,subprocess,tempfile
+          from collections import Counter
+          CAP=4*1024*1024
+          JOB='binary-inventory'
+          STEPS=('Set up job','Trusted mock enum observations in two isolated VMs','Preserve initializer-only evidence even on failure','Complete job')
+          STAMP=r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z'
+          MARK=re.compile(r'^'+STAMP+r' (CCD_ENUM_MOCK_ONLY|GUEST_INITRAMFS_SHA256|QEMU_HOST_SECURITY|GUEST_EXIT|GUEST_LOG_SHA256|B02_ROOT_WORKER|GUEST_HOST_FILE_CANARY|CCD_ENUM_MOCK_MAP|CCD_ENUM_MOCK_RECEIPT|ELF_CLEANUP) ')
+          EXPECTED=["2026-12-13T21:25:16.9778561Z CCD_ENUM_MOCK_ONLY e5a3f09743211ff5136026bde25e6ecc2f5cecce88730645d05be469ded14ef3 97","2026-12-13T21:25:27.8057509Z GUEST_INITRAMFS_SHA256 1cb7552d71ccd236e53469d486f8eb03300e45fd3951bf58d42cffcc328cce16 186139480","2026-12-13T21:25:44.0167126Z QEMU_HOST_SECURITY node {'Seccomp': '2', 'Seccomp_filters': '1', 'NoNewPrivs': '1', 'CapEff': '0000000000000000'}","2026-12-13T21:25:56.7610390Z GUEST_EXIT node 0 elapsed 28.694 bytes 1137","2026-12-13T21:25:56.7613927Z GUEST_LOG_SHA256 node 90f99c8703d17a43682d3725072105899d328a0c80093000ad2e000f7d3638f3 1137","2026-12-13T21:25:56.7618180Z B02_ROOT_WORKER node 0 0 0 0 156090368","2026-12-13T21:25:56.8940315Z GUEST_HOST_FILE_CANARY PASS node","2026-12-13T21:26:13.0741499Z QEMU_HOST_SECURITY chromium {'Seccomp': '2', 'Seccomp_filters': '1', 'NoNewPrivs': '1', 'CapEff': '0000000000000000'}","2026-12-13T21:26:41.0098880Z GUEST_EXIT chromium 0 elapsed 43.984 bytes 2318","2026-12-13T21:26:41.0101866Z GUEST_LOG_SHA256 chromium f6c2052438c17bc921d55123d979f958282b626df9b750361f1efa3f8aacf331 2318","2026-12-13T21:26:41.0103972Z B02_ROOT_WORKER chromium 0 0 0 0 156090368","2026-12-13T21:26:41.1416005Z GUEST_HOST_FILE_CANARY PASS chromium","2026-12-13T21:26:41.2968957Z CCD_ENUM_MOCK_MAP {\"node\":{\"discrete\":0,\"linearCast\":1},\"chromium\":{\"discrete\":0,\"linearCast\":1}}","2026-12-13T21:26:41.2976659Z CCD_ENUM_MOCK_RECEIPT e588ff0094c5466289cdd9c73bd6dd4a70b6d62631445d835a305f7635456832 ENUM_OBSERVATIONS_MATCH_SOURCE","2026-12-13T21:26:41.3619355Z ELF_CLEANUP PASS"]
+          REF_SHA='cea21f4138c2ca2c2a38d05ff2a9de492abfbbb0dfc0e5071ea9bb674c1de478'
+          MARK_SHA='7e2c23cdb7dc71a7997c41edb5965f14738b3115ac4b743d4aa2d782d78239f9'
+          def need(ok,reason):
+              if not ok: raise ValueError(reason)
+          def decode(raw):
+              need(type(raw) is bytes and 0<len(raw)<=CAP,'size')
+              text=raw.decode('utf-8-sig','strict').replace('\r\n','\n')
+              need(text.endswith('\n') and '\r' not in text and '\x00' not in text,'framing')
+              rows=[]; step_ids=[]; last_ts=''
+              for line in text[:-1].split('\n'):
+                  parts=line.split('\t',2)
+                  need(len(parts)==3,'columns')
+                  job,step,body=parts
+                  need(job==JOB and step in STEPS,'job-step')
+                  idx=STEPS.index(step)
+                  m=re.match('^('+STAMP+')(?: |$)',body)
+                  need(m is not None and '\t' not in body,'timestamp')
+                  need(not step_ids or idx>=step_ids[-1],'step-order')
+                  need(m[1]>=last_ts,'time-order')
+                  last_ts=m[1];step_ids.append(idx)
+                  if MARK.match(body):need(idx==1,'marker-step')
+                  need(not re.match('^'+STAMP+r' ##\[error\]',body),'error-annotation')
+                  rows.append(body)
+              need(set(step_ids)==set(range(len(STEPS))),'step-inventory')
+              return rows
+          def marker_check(rows):
+              observed=[x for x in rows if MARK.match(x)]
+              need(observed==EXPECTED,'marker-inventory-or-content')
+              need(hashlib.sha256(('\n'.join(observed)+'\n').encode()).hexdigest()==MARK_SHA,'marker-digest')
+          def sample():
+              def line(step,body):return JOB+'\t'+STEPS[step]+'\t'+body+'\n'
+              return (line(0,'2026-12-13T21:24:51.0000000Z setup')+
+                      ''.join(line(1,x) for x in EXPECTED)+
+                      line(2,'2026-12-13T21:26:42.0000000Z upload')+
+                      line(3,'2026-12-13T21:26:43.0000000Z cleanup')).encode()
+          base=sample()
+          marker_check(decode(base));checks=1
+          variants=[b'',b'x'*(CAP+1),base[:-1],base.replace(b'\n',b'\r',1),base.replace(b'setup',b'\x00',1),
+                    base.replace(b'setup',b'\xff',1),base.replace(b'binary-inventory',b'other',1),
+                    base.replace(b'Set up job',b'UNKNOWN STEP',1),base.replace(b'\t',b' ',1),
+                    base.replace(b'2026-12-13T21:24:51.0000000Z',b'no-time',1),
+                    base.replace(b'2026-12-13T21:24:51.0000000Z',b'2026-12-13T21:27:51.0000000Z',1),
+                    base.replace(STEPS[1].encode(),STEPS[2].encode(),1),
+                    base.replace(b'setup',b'##[error] synthetic',1),
+                    base.replace(b'CCD_ENUM_MOCK_ONLY',b'CCD_ENUM_OTHER_ONLY',1),
+                    base.replace(b'GUEST_EXIT node 0',b'GUEST_EXIT node 1',1),
+                    base.replace(b'ELF_CLEANUP PASS',b'ELF_CLEANUP FAIL',1),
+                    base.replace(b'CCD_ENUM_MOCK_RECEIPT',b'CCD_ENUM_RECEIPT',1),
+                    base.replace(b'GUEST_HOST_FILE_CANARY PASS node',b'GUEST_HOST_FILE_CANARY PASS chromium',1),
+                    b'\n'.join(base.split(b'\n')[1:]),
+                    base.replace(b'\n',b'\textra\n',1)]
+          for v in variants:
+              try:marker_check(decode(v))
+              except (ValueError,UnicodeError):checks+=1
+              else:raise AssertionError('negative accepted')
+          marker_check(decode(b'\xef\xbb\xbf'+base.replace(b'\n',b'\r\n')));checks+=1
+          print('CCD_CLI_SYNTHETIC PASS',checks,flush=True)
+          def limits():
+              resource.setrlimit(resource.RLIMIT_FSIZE,(CAP,CAP))
+              resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+          def get(args,td,name):
+              out=td/name
+              with out.open('xb') as f:
+                  subprocess.run(args,stdout=f,stderr=subprocess.DEVNULL,stdin=subprocess.DEVNULL,check=True,timeout=60,preexec_fn=limits)
+              need(0<out.stat().st_size<=CAP,'output-size')
+              return out.read_bytes()
+          with tempfile.TemporaryDirectory(prefix='ph04-cli-replay-',dir=os.environ['RUNNER_TEMP']) as d:
+              td=pathlib.Path(d)
+              prefix='repos/djakuzi/build-and-break/actions'
+              run=json.loads(get(['gh','api','--method','GET',prefix+'/runs/49165708107'],td,'run'))
+              need(run['id']==49165708107 and run['run_attempt']==1 and run['head_sha']=='0a8545b1d417691f56144a27df74fbdc4f5beba5' and run['status']=='completed' and run['conclusion']=='success' and run['head_branch']=='stage11/ph04-c3-ccd-enum-mock-smoke-v1' and run['path']=='.github/workflows/ph04-c3-ccd-enum-mock-smoke.yml','run')
+              job=json.loads(get(['gh','api','--method','GET',prefix+'/jobs/151245066546'],td,'job'))
+              need(job['id']==151245066546 and job['run_id']==49165708107 and job['head_sha']==run['head_sha'] and job['name']==JOB and job['conclusion']=='success' and job['status']=='completed','job')
+              need(tuple(x['name'] for x in job['steps'])==STEPS and all(x['conclusion']=='success' and x['status']=='completed' for x in job['steps']),'metadata-steps')
+              args=['gh','run','view','49165708107','--repo','djakuzi/build-and-break','--job','151245066546','--log']
+              raw=get(args,td,'cli1')
+              print('CCD_CLI_ACQUIRED',len(raw),hashlib.sha256(raw).hexdigest(),flush=True)
+              raw2=get(args,td,'cli2')
+              need(raw==raw2,'repeat-drift')
+              try:rows=decode(raw)
+              except ValueError as exc:
+                  print('CCD_CLI_FORMAT_REJECT',str(exc),flush=True)
+                  raise
+              marker_check(rows)
+              norm=('\n'.join(rows)+'\n').encode()
+              digest=hashlib.sha256(norm).hexdigest()
+              print('CCD_CLI_MARKERS PASS',len(EXPECTED),MARK_SHA,flush=True)
+              print('CCD_CLI_FULL_COMPARISON',len(rows),digest,'MATCH' if len(rows)==1356 and digest==REF_SHA else 'MISMATCH',flush=True)
+              need(len(rows)==1356 and digest==REF_SHA,'full-connector-equivalence')
+              print('CCD_CLI_MOCK_EQUIVALENCE PASS nativeAdmissionEligible=false rawApiProven=false',flush=True)
+          PY
+      - name: Verify temporary cleanup
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -z "$(find "$RUNNER_TEMP" -maxdepth 1 -name 'ph04-cli-replay-*' -print -quit)"
+          echo CCD_CLI_CLEANUP PASS
