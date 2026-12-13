@@ -12,8 +12,16 @@ const ownData=(object,key)=>Object.getOwnPropertyDescriptor(object,key)?.value;
 class SequenceFault extends Error{
   constructor(stage){super("C01 worker disposal required: "+stage);this.name="SequenceFault";this.stage=stage;}
 }
-function createSequence(initializer){
+// C02: deterministic injection BEFORE a known acquisition/transfer, never inside SDK code.
+const abortStages=Object.freeze(["initialize","pairFilter","layer","broadInterface","broadFilter","worldSettings","world","system","bodyInterface","gravity","shape","position","rotation","bodySettings","body","addBody","velocity","ready"]);
+class ControlledAbort extends Error{
+  constructor(role,stage){super("controlled abort before "+role+":"+stage);this.name="ControlledAbort";this.role=role;this.stage=stage;this.cleanup=null;}
+}
+function createSequence(initializer,failBefore=null){
   if(typeof initializer!=="function")throw TypeError("initializer");
+  if(failBefore!==null&&(!failBefore||typeof failBefore!=="object"||Object.keys(failBefore).sort().join(",")!=="role,stage"||!roles.includes(failBefore.role)||!abortStages.includes(failBefore.stage)))throw TypeError("failure checkpoint");
+  const injection=failBefore===null?null:Object.freeze({role:failBefore.role,stage:failBefore.stage});
+  function checkpoint(w,stage){if(injection?.role===w.role&&injection.stage===stage)throw new ControlledAbort(w.role,stage);}
   const worlds=new Map(),history=[],used=new Set();
   const moduleObjects=new WeakSet(),heapViews=new WeakSet(),heapBuffers=new WeakSet();
   const events=[],steps={A:0,B:0,C:0};
@@ -35,6 +43,7 @@ function createSequence(initializer){
     w.ledger.set(name,{value,state});return value;
   }
   function acquire(w,name,fn,state="OWNED"){
+    checkpoint(w,name);
     const value=pointer(w,native("acquire:"+name,fn),"pointer:"+name);
     return record(w,name,value,state);
   }
@@ -50,6 +59,38 @@ function createSequence(initializer){
     const r=w.ledger.get(name);
     if(r?.state!==state)fault("retire-state:"+name);
     r.value=null;r.state="RELEASED";
+  }
+  // Only for a locally injected pre-call abort. Native exceptions bypass this path.
+  function rollbackPrefix(w){
+    const trace=[];
+    const state=name=>w.ledger.get(name)?.state;
+    const free=name=>{if(state(name)==="OWNED"){destroy(w,name);trace.push("destroy:"+name);}};
+    if(state("body")==="OWNED"){
+      if(w.bodyAdded){
+        native("rollback:remove-body",()=>w.interface.RemoveBody(w.body.GetID()));
+        w.bodyAdded=false;trace.push("remove:body");
+      }
+      native("rollback:destroy-body",()=>w.interface.DestroyBody(w.body.GetID()));
+      retire(w,"body","OWNED");w.body=null;trace.push("destroy:body");
+    }
+    for(const name of ["velocity","bodySettings","rotation","position"])free(name);
+    if(state("shape")==="OWNED"){release(w,"shape",x=>x.Release());trace.push("release:shape");}
+    if(state("shape")==="PENDING_REF")fault("rollback:unknown-shape-ref");
+    for(const name of ["gravity","worldSettings","layer"])free(name);
+    if(state("world")==="OWNED"){
+      if(w.system&&native("rollback:empty-world",()=>w.system.GetNumBodies())!==0)fault("rollback:nonempty-world");
+      for(const name of ["bodyInterface","system"])if(state(name)==="BORROWED")retire(w,name,"BORROWED");
+      w.system=null;w.interface=null;
+      free("world");w.world=null;
+      for(const name of filters){retire(w,name,"TRANSFERRED");trace.push("retire:"+name);}
+    }else{
+      // Until successful world construction the filters remain separately owned.
+      for(const name of ["broadFilter","broadInterface","pairFilter"])free(name);
+    }
+    const remaining=[...w.ledger.values()].filter(r=>r.state!=="RELEASED").length;
+    if(remaining!==0)fault("rollback:remaining-obligations");
+    w.state="DISPOSED";w.module=null;w.view=null;w.buffer=null;
+    return Object.freeze({trace:Object.freeze(trace),remaining});
   }
   function checkedHeap(w){
     const view=ownData(w.module,"HEAPU8");
@@ -78,6 +119,7 @@ function createSequence(initializer){
     const w={role,handle,module:null,ledger:new Map(),state:"CREATING",view:null,buffer:null,bodyAdded:false};
     try{
       refreshHeaps();
+      checkpoint(w,"initialize");
       let J;
       try{J=await initializer();}catch{fault("initialize:"+role);}
       if(!J||typeof J!=="object"||moduleObjects.has(J))fault("module-alias");
@@ -123,15 +165,27 @@ function createSequence(initializer){
       w.body=acquire(w,"body",()=>w.interface.CreateBody(bodySettings));
       destroy(w,"bodySettings");
       // BodyID is a borrowed member: request it immediately before each call.
+      checkpoint(w,"addBody");
       native("add-body",()=>w.interface.AddBody(w.body.GetID(),J.EActivation_Activate));w.bodyAdded=true;
       const velocity=acquire(w,"velocity",()=>new J.Vec3(v,0,0));
       native("set-velocity",()=>w.interface.SetLinearVelocity(w.body.GetID(),velocity));destroy(w,"velocity");
       if(native("body-count",()=>w.system.GetNumBodies())!==1)fault("initial-body-count");
       refreshHeaps();
+      checkpoint(w,"ready");
       w.identity="module-"+(history.length);
       identities[role]=w.identity;w.state="LIVE";worlds.set(handle,w);events.push(role+":create");
       return handle;
-    }catch(e){if(e instanceof SequenceFault)throw e;fault("create:"+role);}
+    }catch(e){
+      if(e instanceof ControlledAbort&&!faulted){
+        try{e.cleanup=rollbackPrefix(w);}catch(cleanupError){
+          if(cleanupError instanceof SequenceFault)throw cleanupError;
+          fault("rollback:"+role);
+        }
+        throw e;
+      }
+      if(e instanceof SequenceFault)throw e;
+      fault("create:"+role);
+    }
     finally{busy=false;}
   }
   function step(handle){
@@ -193,4 +247,4 @@ async function runWorldSequence(initializer,runtime,order,repetition){
   if(errors.length)throw new SequenceFault("oracle:"+errors.join(","));
   return report;
 }
-export {createSequence,runWorldSequence,SequenceFault};
+export {createSequence,runWorldSequence,SequenceFault,ControlledAbort,abortStages};
