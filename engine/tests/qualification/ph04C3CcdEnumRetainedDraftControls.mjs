@@ -92,4 +92,4 @@ async function runEnumRetainedControls(){
   }
   return {status:'PASS',checks,scope:'SYNTHETIC_ENUM_RETAINED_ONLY',nativeQualification:'NOT_RUN'};
 }
-export {runEnumRetainedControls};
+export {runEnumRetainedControls,fixture as createEnumRetainedFixture};
