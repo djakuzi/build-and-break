@@ -1110,7 +1110,7 @@ jobs:
             // The initializer and package run in a separate disposable child.
             // Stdout/stderr are bounded and never echoed as candidate diagnostics.
             const p=spawnSync('/bin/node',['/opt/ph04-b02/node-entry.mjs'],{
-              encoding:'utf8',timeout:60000,maxBuffer:16384,
+              encoding:'utf8',timeout:60000,killSignal:'SIGKILL',maxBuffer:16384,
               env:{PATH:'/bin',LC_ALL:'C',HOME:'/scratch',TMPDIR:'/tmp'},
               stdio:['ignore','pipe','pipe']
             });
@@ -1502,13 +1502,27 @@ jobs:
                       if k in obj:raise RuntimeError('duplicate report key')
                       obj[k]=v
                   return obj
+              def invalid_constant(value):
+                  raise RuntimeError('nonfinite report number')
               def parse_b02(lines,mode):
-                  raw=[x.split(' ',1)[1] for x in lines if x.startswith('PH04_B02_REPORT ')]
-                  if len(raw)!=1 or not 0<len(raw[0])<=16384 or not re.fullmatch(r'[ -~]+',raw[0]):raise RuntimeError('B02 report boundary')
-                  r=json.loads(raw[0],object_pairs_hook=no_duplicates)
-                  if set(r)!= {'runtime','status','stage','initialized','errors','enumValues'} or r['runtime']!=mode or r['status']!='PASS' or r['stage']!='compare' or type(r['initialized']) is not int or r['initialized']!=2 or r['errors']!=[]:raise RuntimeError('B02 report state')
+                  if mode not in ('node','chromium'):raise RuntimeError('B02 runtime identity')
+                  prefix='PH04_B02_REPORT '
+                  reports=[(i,x[len(prefix):]) for i,x in enumerate(lines) if x.startswith(prefix)]
+                  if len(reports)!=1:raise RuntimeError('B02 report count')
+                  pos,raw=reports[0]
+                  if not 0<len(raw)<=16384 or not re.fullmatch(r'[ -~]+',raw):raise RuntimeError('B02 report boundary')
+                  start='PH04_GUEST_NODE_ESM_OK' if mode=='node' else 'PH04_GUEST_ESM_ROUTE_COUNTS 4 1'
+                  end=[i for i,x in enumerate(lines) if x.startswith('PH04_RESOURCE_WORKER_OK ')]
+                  if lines.count(start)!=1 or len(end)!=1 or not lines.index(start)<pos<end[0]:raise RuntimeError('B02 report order')
+                  if mode=='chromium' and (lines.count('PH04_GUEST_CHROMIUM_SANDBOX_OK')!=1 or not pos<lines.index('PH04_GUEST_CHROMIUM_SANDBOX_OK')<end[0]):raise RuntimeError('B02 chromium report order')
+                  try:
+                      r=json.loads(raw,object_pairs_hook=no_duplicates,parse_constant=invalid_constant)
+                  except (ValueError,RecursionError) as exc:
+                      raise RuntimeError('B02 report JSON') from exc
+                  if type(r) is not dict or set(r)!= {'runtime','status','stage','initialized','errors','enumValues'} or r['runtime']!=mode or r['status']!='PASS' or r['stage']!='compare' or type(r['initialized']) is not int or r['initialized']!=2 or r['errors']!=[]:raise RuntimeError('B02 report state')
                   v=r['enumValues']
                   if type(v) is not dict or set(v)!=set(enums) or any(type(x) is not int or abs(x)>9007199254740991 for x in v.values()):raise RuntimeError('B02 enum shape')
+                  if json.dumps(r,ensure_ascii=False,separators=(',',':'),allow_nan=False)!=raw:raise RuntimeError('B02 report canonical')
                   for group in groups:
                       values=[v[k] for k in enums if k.startswith(group)]
                       if len(set(values))!=len(values):raise RuntimeError('B02 enum alias')
@@ -1544,11 +1558,12 @@ jobs:
                       except (subprocess.TimeoutExpired,RuntimeError,OSError) as exc:
                           os.killpg(proc.pid,signal.SIGKILL)
                           proc.wait(timeout=10)
-                          say('GUEST_LOG_TAIL',log.read_bytes()[-12000:].decode(errors='replace'))
+                          say('GUEST_FAILURE_LOG_SHA256',mode,sha(log),log.stat().st_size)
                           raise RuntimeError('guest boot/supervisor failure: '+str(exc)) from exc
                   output=log.read_text(errors='replace')
                   say('GUEST_EXIT',mode,rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
-                  say('GUEST_LOG_TAIL',mode,output[-12000:])
+                  # Never emit raw candidate-controlled serial output into Actions logs.
+                  say('GUEST_LOG_SHA256',mode,sha(log),log.stat().st_size)
                   common=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_RUNTIME '+mode,'PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK')
                   node_markers=('PH04_GUEST_NODE_ESM_OK',)
                   browser_markers=('PH04_GUEST_CHROMIUM_ESM_OK','PH04_GUEST_ESM_ROUTE_COUNTS 4 1','PH04_GUEST_CHROMIUM_SANDBOX_OK')
@@ -1587,7 +1602,7 @@ jobs:
                   workers.append(mode)
               if workers!=['node','chromium']:raise RuntimeError('worker completeness')
               if results['node']!=results['chromium']:raise RuntimeError('B02 cross-runtime enum mismatch')
-              say('B02_INITIALIZER_PAIR_RESULT','PASS','two modules per runtime; no world construction; not aggregate PH04 acceptance')
+              say('B02_REPORTED_ENUM_PARITY','MATCH','untrusted guest claims; not authenticated B02 PASS')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
