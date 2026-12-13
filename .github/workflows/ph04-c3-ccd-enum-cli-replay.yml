@@ -36,13 +36,20 @@ jobs:
               need(type(raw) is bytes and 0<len(raw)<=CAP,'size')
               text=raw.decode('utf-8-sig','strict').replace('\r\n','\n')
               need(text.endswith('\n') and '\r' not in text and '\x00' not in text,'framing')
-              rows=[]; step_ids=[]; last_ts=''
+              rows=[]; step_ids=[]; last_ts=''; bom_steps=[]
               for line in text[:-1].split('\n'):
                   parts=line.split('\t',2)
                   need(len(parts)==3,'columns')
                   job,step,body=parts
                   need(job==JOB and step in STEPS,'job-step')
                   idx=STEPS.index(step)
+                  # CLI concatenates separately BOM-framed step logs.
+                  # Only one U+FEFF at the first row of a new step may be removed.
+                  if body.startswith('\ufeff'):
+                      need(not step_ids or idx>step_ids[-1],'bom-position')
+                      body=body[1:]
+                      bom_steps.append(idx)
+                  need('\ufeff' not in body,'unexpected-bom')
                   m=re.match('^('+STAMP+')(?: |$)',body)
                   need(m is not None and '\t' not in body,'timestamp')
                   need(not step_ids or idx>=step_ids[-1],'step-order')
@@ -52,6 +59,7 @@ jobs:
                   need(not re.match('^'+STAMP+r' ##\[error\]',body),'error-annotation')
                   rows.append(body)
               need(set(step_ids)==set(range(len(STEPS))),'step-inventory')
+              need(bom_steps in ([],list(range(len(STEPS)))),'bom-inventory')
               return rows
           def marker_check(rows):
               observed=[x for x in rows if MARK.match(x)]
@@ -84,6 +92,26 @@ jobs:
               except (ValueError,UnicodeError):checks+=1
               else:raise AssertionError('negative accepted')
           marker_check(decode(b'\xef\xbb\xbf'+base.replace(b'\n',b'\r\n')));checks+=1
+          def step_boms(data):
+              lines=data.splitlines(keepends=True)
+              prior=None; out=[]
+              for line in lines:
+                  job,step,body=line.split(b'\t',2)
+                  if prior!=step:body=b'\xef\xbb\xbf'+body
+                  out.append(b'\t'.join((job,step,body)));prior=step
+              return b''.join(out)
+          framed=step_boms(base)
+          need(decode(framed)==decode(base),'bom-equivalence');checks+=1
+          new_variants=[framed.replace(b'\xef\xbb\xbf',b'',1),
+                        framed.replace(b'\xef\xbb\xbf',b'\xef\xbb\xbf'*2,1),
+                        framed.replace(b'GUEST_EXIT node',b'\xef\xbb\xbfGUEST_EXIT node',1),
+                        framed.replace(b'\t2026-12-13T21:25:56.7610390Z',b'\t\xef\xbb\xbf2026-12-13T21:25:56.7610390Z',1),
+                        framed.replace(b'\xef\xbb\xbf',b'\xe2\x80\x8b',1)]
+          for v in new_variants:
+              need(v!=framed,'negative-fixture')
+              try:marker_check(decode(v))
+              except (ValueError,UnicodeError):checks+=1
+              else:raise AssertionError('bom negative accepted')
           print('CCD_CLI_SYNTHETIC PASS',checks,flush=True)
           def limits():
               resource.setrlimit(resource.RLIMIT_FSIZE,(CAP,CAP))
@@ -119,6 +147,7 @@ jobs:
                         'timestamp_with_tab' if re.match('^'+STAMP,body) and '\t' in body else
                         'timestamp_no_space' if re.match('^'+STAMP,body) else
                         'leading_whitespace' if body[:1].isspace() else
+                        'step_bom' if body.startswith('\ufeff') else
                         'leading_ansi' if body.startswith('\x1b') else
                         'unknown')
                   classes[kind]+=1
@@ -129,6 +158,7 @@ jobs:
               except ValueError as exc:
                   print('CCD_CLI_FORMAT_REJECT',str(exc),flush=True)
                   raise
+              need(classes==Counter({'step_bom':4}),'observed-bom-inventory')
               marker_check(rows)
               norm=('\n'.join(rows)+'\n').encode()
               digest=hashlib.sha256(norm).hexdigest()
