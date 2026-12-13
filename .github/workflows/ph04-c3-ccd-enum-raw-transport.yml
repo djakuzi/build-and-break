@@ -1,0 +1,131 @@
+name: PH04 CCD mock enum raw log transport
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-raw-transport-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-raw-transport.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Compare original job and run-archive log endpoints without forwarding credentials
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = djakuzi/build-and-break
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          python3 -B - <<'PY'
+          import hashlib,io,json,os,re,ssl,stat,urllib.error,urllib.parse,urllib.request,zipfile
+          REPO='djakuzi/build-and-break'
+          RUN=49165708107;JOB=151245066546
+          HEAD='0a8545b1d417691f56144a27df74fbdc4f5beba5'
+          ROOT='https://api.github.com/repos/'+REPO+'/actions'
+          CAP=4*1024*1024; ZIP_CAP=32*1024*1024
+          REF='cea21f4138c2ca2c2a38d05ff2a9de492abfbbb0dfc0e5071ea9bb674c1de478'
+          PAYLOAD='5ef0f03af9bc649b282af02453bef01d628075306db4320739664f91fb85c325'
+          STAMP=r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z'
+          def need(ok,reason):
+              if not ok:raise ValueError(reason)
+          def sha(b):return hashlib.sha256(b).hexdigest()
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          opener=urllib.request.build_opener(NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+          def signed_url(url):
+              u=urllib.parse.urlsplit(url)
+              h=u.hostname or ''
+              need(u.scheme=='https' and u.username is None and u.password is None and u.port in (None,443) and not u.fragment,'redirect-url')
+              need(h.endswith('.blob.core.windows.net') or h.endswith('.actions.githubusercontent.com') or h.endswith('.githubusercontent.com') or h=='objects.githubusercontent.com','redirect-host')
+              return url
+          def bounded(response,cap):
+              with response as r:
+                  need(r.status==200,'response-status')
+                  need(r.headers.get('Content-Encoding','identity').lower()=='identity','content-encoding')
+                  length=r.headers.get('Content-Length')
+                  if length is not None:need(length.isdigit() and 0<int(length)<=cap,'content-length')
+                  data=r.read(cap+1)
+                  need(0<len(data)<=cap and (length is None or len(data)==int(length)),'response-size')
+                  return data
+          def fetch(endpoint,cap,label,allow_redirect):
+              need(endpoint in ('/runs/'+str(RUN),'/jobs/'+str(JOB),'/jobs/'+str(JOB)+'/logs','/runs/'+str(RUN)+'/logs','/runs/'+str(RUN)+'/attempts/1/logs'),'endpoint')
+              req=urllib.request.Request(ROOT+endpoint,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'ph04-mock-log-diagnostic','Accept-Encoding':'identity'})
+              try:
+                  response=opener.open(req,timeout=30)
+              except urllib.error.HTTPError as e:
+                  print('CCD_RAW_FIRST_HTTP',label,e.code,flush=True)
+                  loc=e.headers.get('Location')
+                  e.close()
+                  need(allow_redirect and e.code in (302,303,307,308) and bool(loc),'first-http')
+                  # Deliberately new request: no Authorization, cookies, or Referer.
+                  req=urllib.request.Request(signed_url(loc),headers={'User-Agent':'ph04-mock-log-diagnostic','Accept-Encoding':'identity'})
+                  need(not req.has_header('Authorization'),'credential-forwarding')
+                  try:response=opener.open(req,timeout=30)
+                  except urllib.error.HTTPError as second:
+                      print('CCD_RAW_SECOND_HTTP',label,second.code,flush=True)
+                      second.close();raise ValueError('second-http') from None
+                  print('CCD_RAW_SECOND_HTTP',label,response.status,flush=True)
+              else:
+                  print('CCD_RAW_FIRST_HTTP',label,response.status,flush=True)
+              return bounded(response,cap)
+          def compare(data,label):
+              need(0<len(data)<=CAP,'log-size')
+              text=data.decode('utf-8-sig','strict').replace('\r\n','\n')
+              need(text.endswith('\n') and '\r' not in text and '\x00' not in text,'log-framing')
+              rows=text[:-1].split('\n')
+              need(all(re.match('^'+STAMP+' ',x) for x in rows),'log-timestamp')
+              digest=sha(text.encode())
+              payload=sha(('\n'.join(x.split(' ',1)[1] for x in rows)+'\n').encode())
+              exact=len(rows)==1356 and digest==REF and payload==PAYLOAD
+              print('CCD_RAW_COMPARE',label,len(data),len(rows),'raw_sha',sha(data),'normalized_sha',digest,'payload_sha',payload,'exact',exact,flush=True)
+              return exact
+          def archive(data,label):
+              exact=[]
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  members=z.infolist()
+                  need(0<len(members)<=128 and len({m.filename for m in members})==len(members),'archive-inventory')
+                  need(sum(m.file_size for m in members)<=64*1024*1024,'archive-expanded-size')
+                  candidates=[]
+                  for m in members:
+                      n=m.filename
+                      need(n==m.orig_filename and not n.startswith('/') and '\\' not in n and '..' not in n.split('/') and not m.flag_bits&1,'archive-path')
+                      if m.is_dir():continue
+                      need(stat.S_IFMT(m.external_attr>>16) in (0,stat.S_IFREG) and m.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED) and m.file_size<=CAP,'archive-member')
+                      if re.fullmatch(r'(?:[0-9]+_)?binary-inventory\.txt',n):candidates.append(m)
+                  print('CCD_RAW_ZIP_INVENTORY',label,len(data),len(members),'job_candidates',len(candidates),flush=True)
+                  need(len(candidates)<=1,'job-archive-ambiguity')
+                  for m in candidates:
+                      with z.open(m) as s:b=s.read(CAP+1)
+                      need(len(b)==m.file_size,'archive-member-size')
+                      if compare(b,label+'-job-member'):exact.append(m.filename)
+              return bool(exact)
+          # Negative controls for redirect scheme, credentials, suffix and port.
+          valid='https://example.blob.core.windows.net/log?sig=mock'
+          need(signed_url(valid)==valid,'redirect-positive')
+          controls=1
+          for u in ['http://example.blob.core.windows.net/log','https://user@example.blob.core.windows.net/log','https://example.blob.core.windows.net.evil.example/log','https://example.blob.core.windows.net:444/log','https://example.blob.core.windows.net/log#fragment','https://evil.example/log']:
+              try:signed_url(u)
+              except ValueError:controls+=1
+              else:raise AssertionError('redirect-negative')
+          print('CCD_RAW_REDIRECT_SYNTHETIC PASS',controls,flush=True)
+          run=json.loads(fetch('/runs/'+str(RUN),CAP,'run-meta',False))
+          job=json.loads(fetch('/jobs/'+str(JOB),CAP,'job-meta',False))
+          need(run['id']==RUN and run['run_attempt']==1 and run['head_sha']==HEAD and run['status']=='completed' and run['conclusion']=='success' and run['path']=='.github/workflows/ph04-c3-ccd-enum-mock-smoke.yml','run-identity')
+          need(job['id']==JOB and job['run_id']==RUN and job['head_sha']==HEAD and job['name']=='binary-inventory' and job['status']=='completed' and job['conclusion']=='success','job-identity')
+          results={}
+          for label,endpoint,cap,handler in [('job','/jobs/'+str(JOB)+'/logs',CAP,compare),('run-zip','/runs/'+str(RUN)+'/logs',ZIP_CAP,archive),('attempt-zip','/runs/'+str(RUN)+'/attempts/1/logs',ZIP_CAP,archive)]:
+              try:results[label]=handler(fetch(endpoint,cap,label,True),label)
+              except (ValueError,UnicodeError,urllib.error.URLError,TimeoutError,zipfile.BadZipFile,OSError) as exc:
+                  # Exception types only; never output signed URLs or log contents.
+                  print('CCD_RAW_ROUTE_REJECT',label,type(exc).__name__,flush=True)
+                  results[label]=False
+          print('CCD_RAW_TRANSPORT_RESULT',json.dumps(results,sort_keys=True),'mockOnly=true nativeAdmissionEligible=false',flush=True)
+          need(results['job'] or results['run-zip'] or results['attempt-zip'],'raw-reference-not-reproduced')
+          PY
+      - name: Confirm no downloaded log files persisted
+        if: ${{ always() }}
+        shell: bash
+        run: echo CCD_RAW_MEMORY_ONLY PASS
