@@ -1,0 +1,5 @@
+Owner disposition: Issue #1 comment 7672123561
+Approved PR21: f50610a121ad6b2908872df5db25f0ddffd17a83
+Frozen executable: cf7e43d84931559166a900301cdd34e7775aabe6
+Workflow blob: 07271dbb70e31500a4691d3c0243fc70e05df860
+Scope: 12 C01 + 38 C02; exact criteria preserved; attempt 1 only; no merge or production admission.
