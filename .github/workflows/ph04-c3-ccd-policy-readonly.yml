@@ -1,0 +1,67 @@
+name: PH04 CCD policy visibility read-only audit
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-policy-readonly-v1]
+    paths: [.github/workflows/ph04-c3-ccd-policy-readonly.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Observe existing public repository policy without mutation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          python3 -B - <<'PY'
+          import json,os,urllib.request,urllib.error,ssl
+          assert os.environ['GITHUB_REPOSITORY']=='djakuzi/build-and-break'
+          assert os.environ['GITHUB_REF']=='refs/heads/stage11/ph04-c3-ccd-policy-readonly-v1'
+          assert os.environ['GITHUB_EVENT_NAME']=='push' and os.environ['GITHUB_RUN_ATTEMPT']=='1'
+          token=os.environ['GH_TOKEN']
+          assert token and all(33<=ord(c)<=126 for c in token)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+          root='https://api.github.com/repos/djakuzi/build-and-break/'
+          def get(label,path):
+              request=urllib.request.Request(root+path,method='GET',headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','Accept-Encoding':'identity','X-GitHub-Api-Version':'2022-11-28','User-Agent':'ph04-readonly-policy-audit'})
+              try:
+                  with opener.open(request,timeout=10) as r:
+                      assert r.status==200
+                      raw=r.read(2*1024*1024+1)
+                      assert 0<len(raw)<=2*1024*1024
+                      data=json.loads(raw)
+                      paginated='rel="next"' in r.headers.get('Link','')
+              except urllib.error.HTTPError as error:
+                  code=error.code;error.close()
+                  print('CCD_POLICY_READ '+label+' '+json.dumps({'http':code,'verified':False}),flush=True)
+                  return None
+              except Exception:
+                  print('CCD_POLICY_READ '+label+' '+json.dumps({'verified':False,'transport':'failed'}),flush=True)
+                  return None
+              print('CCD_POLICY_READ '+label+' '+json.dumps({'http':200,'nextPage':paginated}),flush=True)
+              if paginated:return None
+              return data
+          env=get('environments','environments?per_page=100')
+          if isinstance(env,dict) and type(env.get('total_count')) is int and isinstance(env.get('environments'),list) and env['total_count']==len(env['environments']):
+              rows=[]
+              for x in env['environments']:
+                  protection=x.get('protection_rules',[])
+                  rows.append({'reviewRequired':any(p.get('type')=='required_reviewers' for p in protection),'reviewerCount':sum(len(p.get('reviewers',[])) for p in protection if p.get('type')=='required_reviewers'),'preventSelfReview':any(p.get('type')=='required_reviewers' and p.get('prevent_self_review') is True for p in protection),'branchPolicy':x.get('deployment_branch_policy')})
+              print('CCD_POLICY_ENV_SUMMARY '+json.dumps({'count':len(rows),'policies':rows},separators=(',',':')),flush=True)
+          else:print('CCD_POLICY_ENV_SUMMARY UNKNOWN',flush=True)
+          rules=get('rulesets','rulesets?includes_parents=true&per_page=100')
+          if isinstance(rules,list):
+              print('CCD_POLICY_RULESETS_SUMMARY '+json.dumps({'count':len(rules),'enforcement':[x.get('enforcement') for x in rules],'target':[x.get('target') for x in rules]},separators=(',',':')),flush=True)
+          else:print('CCD_POLICY_RULESETS_SUMMARY UNKNOWN',flush=True)
+          active=get('main-active-rules','rules/branches/main?per_page=100')
+          if isinstance(active,list):
+              print('CCD_POLICY_MAIN_RULES_SUMMARY '+json.dumps({'count':len(active),'types':sorted(set(x.get('type','unknown') for x in active))},separators=(',',':')),flush=True)
+          else:print('CCD_POLICY_MAIN_RULES_SUMMARY UNKNOWN',flush=True)
+          print('CCD_POLICY_AUDIT_END readOnly=true settingsChanged=false nativeExecuted=false admissionEligible=false',flush=True)
+          PY
