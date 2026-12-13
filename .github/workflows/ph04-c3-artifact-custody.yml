@@ -327,6 +327,52 @@ jobs:
               require(sum(len(x['lines']) for x in found.values())<=300,'declaration-line-bound')
               emit('PH04_C3_B01_EXACT',{'typesSha256':records[key]['sha256'],'selectedJs':records['package/dist/jolt-physics.wasm-compat.js'],'classCount':len(found),'missingClasses':sorted(set(classes)-set(found)),'globalLines':globals,'classes':found,'limitation':'Exact declaration excerpts only; ownership, runtime parity and safe null detachment not proven.'})
           
+          def b01_binding_detail(raw, records, offsets):
+              key='package/dist/jolt-physics.wasm-compat.js'
+              require(records[key]['sha256']=='c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e','binding-drift')
+              a,b=offsets[key]; src=raw[a:b]
+              # Byte offsets into the exact authenticated member. No JS parser,
+              # evaluation, import, native load or inferred lifetime semantics.
+              names=('GetPosition','GetRotation','GetLinearVelocity','GetAngularVelocity',
+                     'GetID','GetPhysicsSystem','GetBodyInterface','CreateBody','DestroyBody',
+                     'SetContactListener','GetContactListener','GetMotorSettings',
+                     'GetPointer','getPointer','wrapPointer','getCache','destroy',
+                     'AddRef','Release','GetRefCount','HEAPU8','wasmMemory')
+              def excerpts(data, name):
+                  # Token boundaries exclude longer identifiers and generated
+                  # names containing the token merely as an underscore suffix.
+                  pattern=rb'(?<![A-Za-z0-9_$])'+re.escape(name.encode())+rb'(?![A-Za-z0-9_$])'
+                  hits=list(re.finditer(pattern,data))
+                  require(len(hits)<=256,'binding-hit-bound-'+name)
+                  out=[]
+                  for m in hits:
+                      lo=max(0,m.start()-96); hi=min(len(data),m.end()+240)
+                      fragment=data[lo:hi]
+                      out.append({'offset':m.start(),'start':lo,'end':hi,
+                                  'text':fragment.decode('utf-8',errors='replace')})
+                  return out
+              control=excerpts(b'A.prototype.GetPosition=function(){return wrapPointer(p,V)}; A.GetPositionExtra=1; A._GetPosition=0','GetPosition')
+              require(len(control)==1 and control[0]['offset']==12,'binding-selector-control')
+              found={name:excerpts(src,name) for name in names}
+              require(sum(len(x) for x in found.values())<=1200,'binding-total-bound')
+              for name,hits in found.items():
+                  emit('PH04_C3_BINDING_EXCERPTS',{'name':name,'count':len(hits),'memberSha256':records[key]['sha256'],'hits':hits})
+              types='package/dist/types.d.ts'
+              require(records[types]['sha256']=='dc528aa47d9b62bdad5d0243c80573d0df981ab1b2c667c10cdd3fd5b4895ab7','declaration-drift')
+              a,b=offsets[types]; source=raw[a:b].decode('utf-8')
+              # Additional lifecycle enum and body-ID declarations omitted
+              # from the previous capability excerpt, with exact line numbers.
+              lines=[]; owner=None
+              for n,line in enumerate(source.splitlines(),1):
+                  m=re.match(r'^\s*(?:export\s+)?(?:declare\s+)?class\s+(\w+)\b',line)
+                  if m:owner=m.group(1)
+                  if owner=='BodyID' or re.search(r'\b(?:EMotionType_|EActivation_|EMotorState_PositionAndVelocity)\w*\b',line):
+                      lines.append([n,line.strip()])
+                  if re.match(r'^\s*}\s*;?\s*$',line):owner=None
+              require(len(lines)<=100,'lifecycle-declaration-bound')
+              emit('PH04_C3_LIFECYCLE_DECLARATIONS',{'typesSha256':records[types]['sha256'],'lines':lines})
+              emit('PH04_C3_BINDING_SCOPE',{'status':'TEXT_EXCERPTS_ONLY','names':len(names),'hits':sum(len(x) for x in found.values()),'limitation':'Generated glue text is not proof of C++ return ownership, runtime pointer lifetime, or safe listener detachment; independent review remains required.'})
+
           def run():
               emit('PH04_C3_ENV',{'python':sys.version,'platform':sys.platform,'runner':os.getenv('RUNNER_OS'),'image':os.getenv('ImageVersion'),'githubSha':os.getenv('GITHUB_SHA'),'curl':subprocess.check_output(['curl','-q','--version'],text=True).splitlines()[0],'limits':{'compressed':MAX_COMP,'expanded':MAX_EXP,'count':MAX_COUNT,'member':MAX_FILE,'cpuSeconds':120,'addressSpace':1536*MIB}})
               controls()
@@ -347,6 +393,7 @@ jobs:
                   emit('PH04_C3_A03',{'status':'PASS','expandedBytes':len(raw),'memberCount':len(records),'payloadBytes':sum(x['size'] for x in records.values()),'inventory':records})
                   manifest_inventory(raw,records,offsets)
                   b01_detail(raw,records,offsets)
+                  b01_binding_detail(raw,records,offsets)
               require(not Path(scratch).exists(),'cleanup')
               emit('PH04_C3_SCOPE_EXIT',{'exit':0,'scratchRemoved':True,'executedPackage':False,'installedPackage':False,'extractedArchiveToDisk':False,'productionChanged':False,'runtimeGates':'NOT_RUN','licenseCompleteness':'REVIEW_REQUIRED'})
           
