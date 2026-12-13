@@ -1,0 +1,83 @@
+# PH04.6F.2 — initializer-only enum admission draft
+
+Status: HOLD, review preparation only. This document is not a lease, owner
+approval, human review, native qualification or executable activation.
+
+## Scope and pins
+
+- Main baseline: `86b15242199ac0449ed605e9e72b3d3aad590a19`.
+- Reviewed technical input: PR #23 head `c447bf6ebb1e3d25cd5fb0095e55a5f2442d7bea`.
+- Held initializer-only launcher: `ph04C3CcdEnumExecutionDraft.yml`,
+  blob `9efeba42305a2403044df9e5c0b8fe1db17abfe2`, five disabled jobs.
+- Enum probe: `ph04C3CcdEnumEvidenceDraft.mjs`,
+  blob `b39896425b9e79f4166c0283bc5ccfb72da3a1c9`.
+- Independent retained replay: `ph04C3CcdEnumRetainedDraft.mjs`,
+  blob `4978368fa84680476cc10f398668644823b34b54`.
+- Archive/log collector: `ph04C3CcdEnumCollectDraft.py`,
+  blob `9411e8a8087699788251ce3621591bd4df163f3b`.
+- Candidate: published jolt-physics 1.1.2 archive, 12690947 bytes,
+  SHA256 `83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19`;
+  selected JS 3235858 bytes, SHA256
+  `c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e`.
+- Node v24.23.0, Chromium 159.0.8154.6, existing pinned VM custody.
+- Native source commit `1a14e5e68d25c425a70fd1f04dcad21339176615`,
+  MotionQuality.h blob `6d944bda91cbc80741efce4aa406964626816f4e`;
+  binding commit `4a180925b90660a19b75ae576bd8abca6673bf71`,
+  IDL blob `449268b61b88f7456853da7ea639dd043d8ce59b`.
+
+## Permitted proposed operation
+
+One push-triggered attempt, exactly two fresh offline VM boots, one per runtime,
+two distinct namespace initializations per boot, only own numeric descriptors for
+Discrete and LinearCast, repeat reading the first namespace after the second
+initialization. No explicit world, body, constraint, Step, CCD experiment,
+callbacks, solver substitution, production dependency or distribution change.
+No automatic retry, manual dispatch, broadened routes or extra package access.
+
+Keep existing candidate archive and binary custody, UID boundary, host/guest
+canary checks, network denial, browser renderer sandbox, process-group teardown,
+worker memory and task limits, and immutable ramdisk checks. Preserve all failures.
+The existing 120s per boot, 512MiB worker memory, 128 tasks, 1 CPU, zero swap,
+128MiB scratch, 2MiB serial and 4096B report ceilings remain mandatory.
+No physical acceptance follows from this operation.
+
+## Required evidence
+
+1. Exact executable source revision and inverse diff against the held draft.
+   Only explicitly reviewed activation changes may occur, on a dedicated branch
+   with an exact branch/path push trigger, attempt-one guard, nonempty scoped lease.
+   No executable leaf has yet been created for this candidate.
+2. Successful static run 49164825363 and synthetic enum/retained/ZIP run
+   49165449288 (57 + 73 + 52 controls; 2765 cumulative distinct controls).
+3. Mock-only VM rehearsal run 49165708107, workflow commit
+   `0a8545b1d417691f56144a27df74fbdc4f5beba5`, blob
+   `774e40ba78e16b5d00c3e626eaa9a37531cd4f08`.
+   Submitted; no completed VM success or retained archive audit asserted here.
+   Mock archive name, receipt marker and manifest scope deliberately differ
+   from the native path and must never be accepted as native admission evidence.
+4. Actual admitted run: five successful jobs, two successful isolated workers,
+   exact archive/artifact/run/job identity and trusted logs, one eight-file ZIP,
+   externally anchored receipt and serial hashes, bounded extraction,
+   independent replay by the pinned validator.
+5. Expected observations: Discrete=0, LinearCast=1 for both initializations
+   in both environments, distinct namespaces and unchanged first namespace.
+   A mismatch, incomplete run, malformed report, failed boundary or missing
+   external anchor blocks subsequent native CCD admission. Matching source alone
+   is not physical qualification.
+
+## Decision and rollback
+
+Under docs/project/workflow/rules/changeRule.md, material native execution
+requires an exact reviewed decision; previous B02 and C01/C02 one-time exceptions
+are consumed. Ordinary engineering delegation does not itself approve a new
+lease or waive any required human review. Review candidate and exact executable
+diff separately, record owner/role mapping, allowed scope, human-review
+disposition and one-shot conditions before activation. Do not infer approval
+from this draft. Until then keep both native launchers held, PR draft, main
+unchanged. Stop on failure, retain diagnostic evidence, do not rerun or expand
+scope automatically. A successful retained initializer-only result would permit
+consideration of CCD admission, not close Q02/Q03/M02 or PH04.C3.
+
+Owner disposition: NOT RECORDED.
+Executable revision: NOT PREPARED.
+Independent native enum result: NOT_RUN.
