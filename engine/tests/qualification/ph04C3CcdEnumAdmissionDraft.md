@@ -52,7 +52,14 @@ No physical acceptance follows from this operation.
 3. Mock-only VM rehearsal run 49165708107, workflow commit
    `0a8545b1d417691f56144a27df74fbdc4f5beba5`, blob
    `774e40ba78e16b5d00c3e626eaa9a37531cd4f08`.
-   Submitted; no completed VM success or retained archive audit asserted here.
+   Actual SUCCESS: all five jobs and both isolated VM workers; job 151245066546.
+   Node 28.694s, Chromium 43.984s, both peak 156090368 bytes; live host security,
+   root worker counters and cleanup PASS. Mock report map 0/1 in both runtimes.
+   Artifact 16697183644, 4632 bytes, SHA256
+   `4ad378b96205fc9e9e55653c2aecd28f525d60951614f27d7756ff23b0115e40`.
+   Independent mock retained audit submitted: run 49166152997, workflow
+   `017371ce2c2681ec1ac200b3e6d4fc5246e20c0c`.
+   Audit completion is a separate predicate, not inferred from VM success.
    Mock archive name, receipt marker and manifest scope deliberately differ
    from the native path and must never be accepted as native admission evidence.
 4. Actual admitted run: five successful jobs, two successful isolated workers,
