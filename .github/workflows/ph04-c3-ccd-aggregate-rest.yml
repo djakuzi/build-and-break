@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: f33f46f306b10fb74b1878319cae6b7106f84864
+          ref: 2d7e25c7b3138fd2c8e33433ae38136db6c4f464
           persist-credentials: false
       - name: Acquire exact previously qualified Node binary
         shell: bash
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = f33f46f306b10fb74b1878319cae6b7106f84864
+          test "$(git rev-parse HEAD)" = 2d7e25c7b3138fd2c8e33433ae38136db6c4f464
           cd engine/tests/qualification
           test "$(git hash-object ph04C3CcdKinematicReference.mjs)" = a6825ee6e9cea15af33a9e7d3d22107fd7575af8
           node --check ph04C3CcdKinematicReference.mjs
@@ -80,7 +80,7 @@ jobs:
           test "$(git hash-object ph04C3CcdZipCustodyDraftControls.py)" = e1057bf71316449cd4f54f1c15ff38a9715abe8d
           python3 -c 'import ast,pathlib; [compile(ast.parse(pathlib.Path(p).read_bytes()),p,"exec") for p in ("ph04C3CcdZipCustodyDraft.py","ph04C3CcdZipCustodyDraftControls.py")]'
           test "$(git hash-object ph04C3CcdArtifactInventoryDraft.py)" = 885f4ede8b5148bfbec13370c20e695feeeb4e64
-          test "$(git hash-object ph04C3CcdArtifactCollectDraft.py)" = 52c1e569de5747d92c57229e93f8d2d7121db44f
+          test "$(git hash-object ph04C3CcdArtifactCollectDraft.py)" = bcede03ce652fd9796d9979636295779ae215146
           test "$(git hash-object ph04C3CcdArtifactCollectDraftControls.py)" = 6f75ccf18dc2752080c483f8647c7f0940d91458
           python3 -c 'import ast,pathlib; [compile(ast.parse(pathlib.Path(p).read_bytes()),p,"exec") for p in ("ph04C3CcdArtifactInventoryDraft.py","ph04C3CcdArtifactCollectDraft.py","ph04C3CcdArtifactCollectDraftControls.py")]'
           test "$(git hash-object ph04C3CcdRawLogTransportDraft.py)" = 753e0034f53a0a1ca90dc09ea2b0c53070814397
