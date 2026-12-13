@@ -125,7 +125,7 @@ jobs:
           root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-enum-mock-audit'
           work=root/'existing-controls';work.mkdir(mode=0o700)
           result=run(root/'staged',work,json.loads((root/'mock-anchor.json').read_text()))
-          assert result['status']=='PASS' and len(result['checks'])==52 and all(c['pass'] for c in result['checks'])
+          assert result['status']=='PASS' and len(result['checks'])==51 and all(c['pass'] for c in result['checks'])
           print('CCD_ENUM_EXISTING_COLLECTOR_CONTROLS PASS',len(result['checks']),flush=True)
           PY
       - name: Replay retained mock enum reports and reject native eligibility
@@ -148,6 +148,11 @@ jobs:
           assert.equal(r.status,'MOCK_ENUM_RETAINED_REPLAY_PASS');
           assert.equal(r.nativeAdmissionEligible,false);
           assert.equal(r.nativeDecoderRejected,true);
+          const b=JSON.parse(fs.readFileSync(path.join(root,'existing-controls','collected','bound.json'),'ascii'));
+          assert.deepEqual(b.anchor,anchor);
+          const staged=Object.fromEntries(Object.keys(caps).map(n=>[n,fs.readFileSync(path.join(root,'existing-controls','collected','staged',n))]));
+          assert.deepEqual(replayMockEnum(b.anchor,staged),r);
+          console.log('CCD_ENUM_EXISTING_STAGED_REPLAY PASS 1/1 mockOnly=true');
           console.log('CCD_ENUM_MOCK_REPLAY PASS 2/2 '+JSON.stringify(r));
           JS
       - name: Cleanup mock archive and pinned Node
