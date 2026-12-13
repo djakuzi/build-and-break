@@ -1,0 +1,121 @@
+name: PH04 CCD enum ZIP and retained synthetic controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-zip-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-zip-static.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: c447bf6ebb1e3d25cd5fb0095e55a5f2442d7bea
+          persist-credentials: false
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Exact enum source pins and synthetic replay
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = c447bf6ebb1e3d25cd5fb0095e55a5f2442d7bea
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs)" = b39896425b9e79f4166c0283bc5ccfb72da3a1c9
+          node --check engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs)" = b8ef7668899627a9b07fce9e832f36f06cc185a8
+          node --check engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs)" = 4978368fa84680476cc10f398668644823b34b54
+          node --check engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs)" = de11c8591621bd7a25a9de0b155b6041fc40f268
+          node --check engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import {runEnumControls} from './engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs';
+          import {runEnumRetainedControls} from './engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs';
+          assert.equal(process.version,'v24.23.0');
+          for(const [name,count,run] of [['enum',57,runEnumControls],['enum-retained',73,runEnumRetainedControls]]){
+            const a=await run(),b=await run();
+            assert.deepEqual(a,b);assert.equal(a.status,'PASS');assert.equal(a.nativeQualification,'NOT_RUN');
+            assert.equal(a.checks.length,count);assert.equal(new Set(a.checks.map(x=>x.name)).size,count);
+            assert(a.checks.every(x=>x.pass===true));
+            console.log('CCD_ENUM_SYNTHETIC',name,'PASS',count+'/'+count,'repeat=identical');
+          }
+          console.log('CCD_ENUM_RETAINED_SCOPE syntheticOnly=true nativeExecuted=false');
+          JS
+      - name: Bounded ZIP custody with synthetic API and independent ESM replay
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumCollectDraft.py)" = 9411e8a8087699788251ce3621591bd4df163f3b
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumCollectDraftControls.py)" = 21aae6dbe2ad838a89cdfbd6bf9ee3cd5d060806
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdArtifactCollectDraft.py)" = c516316d4057d2d3fd04d083bc7cb3c8906cb1ed
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdArtifactInventoryDraft.py)" = 885f4ede8b5148bfbec13370c20e695feeeb4e64
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdZipCustodyDraft.py)" = 8b86581f4b963a6afeb8a94ee791df2e4a3dba98
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          import {spawnSync} from 'node:child_process';
+          import {createEnumRetainedFixture} from './engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs';
+          import {replayEnumEvidence,caps} from './engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs';
+          assert.equal(process.version,'v24.23.0');
+          async function run(){
+            const root=fs.mkdtempSync(path.join(os.tmpdir(),'ph04-enum-zip-'));
+            try{
+              const source=path.join(root,'source'),work=path.join(root,'work'),input=path.join(root,'anchor.json');
+              fs.mkdirSync(source);fs.mkdirSync(work);
+              const {files,anchor}=await createEnumRetainedFixture();
+              for(const [n,b] of Object.entries(files))fs.writeFileSync(path.join(source,n),b,{flag:'wx'});
+              fs.writeFileSync(input,JSON.stringify(anchor),{flag:'wx'});
+              const p=spawnSync('python3',['-B','engine/tests/qualification/ph04C3CcdEnumCollectDraftControls.py',source,work,input],{encoding:'utf8',timeout:60000,maxBuffer:65536});
+              if(p.error||p.status!==0||p.stderr!=='')throw Error('ZIP controls: '+String(p.error??p.stderr));
+              const r=JSON.parse(p.stdout);
+              assert.equal(r.status,'PASS');assert.equal(r.nativeQualification,'NOT_RUN');
+              assert.equal(r.checks.length,51);assert(r.checks.every(x=>x.pass===true));
+              assert.equal(r.staged,path.join(work,'collected','staged'));
+              assert.equal(r.bound,path.join(work,'collected','bound.json'));
+              const b=JSON.parse(fs.readFileSync(r.bound,'ascii'));
+              assert.deepEqual(b.anchor,anchor);
+              const staged=Object.fromEntries(Object.keys(caps).map(n=>[n,fs.readFileSync(path.join(r.staged,n))]));
+              assert.deepEqual(replayEnumEvidence(b.anchor,staged),replayEnumEvidence(anchor,files));
+              return [...r.checks,{name:'independent-staged-enum-replay',pass:true}];
+            }finally{fs.rmSync(root,{recursive:true,force:true});assert(!fs.existsSync(root));}
+          }
+          const a=await run(),b=await run();
+          assert.deepEqual(a,b);assert.equal(a.length,52);assert.equal(new Set(a.map(x=>x.name)).size,52);
+          console.log('CCD_ENUM_ZIP_SYNTHETIC PASS 52/52 repeat=identical nativeExecuted=false');
+          JS
+      - name: Cleanup pinned Node
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph04-ccd-node24"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-node24"
+          echo CCD_ENUM_CLEANUP PASS
