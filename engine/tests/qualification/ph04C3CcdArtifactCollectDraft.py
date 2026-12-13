@@ -64,11 +64,16 @@ def get(endpoint, target, cap, *, timeout=REQUEST_SECONDS):
     def limit():
         resource.setrlimit(resource.RLIMIT_FSIZE, (cap, cap))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    # Acquire ownership before entering cleanup; never unlink an existing target.
     with target.open('xb') as f:
-        subprocess.run(['gh', 'api', '--method', 'GET', endpoint], stdin=subprocess.DEVNULL,
-                       stdout=f, stderr=subprocess.DEVNULL, timeout=timeout, check=True,
-                       preexec_fn=limit)
-    need(0 < target.stat().st_size <= cap, 'api-file-bound')
+        try:
+            subprocess.run(['gh', 'api', '--method', 'GET', endpoint], stdin=subprocess.DEVNULL,
+                           stdout=f, stderr=subprocess.DEVNULL, timeout=timeout, check=True,
+                           preexec_fn=limit)
+            need(0 < os.fstat(f.fileno()).st_size <= cap, 'api-file-bound')
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
 
 
 def decode_json(raw):
