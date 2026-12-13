@@ -107,6 +107,24 @@ jobs:
               print('CCD_CLI_ACQUIRED',len(raw),hashlib.sha256(raw).hexdigest(),flush=True)
               raw2=get(args,td,'cli2')
               need(raw==raw2,'repeat-drift')
+              # Diagnostic only: fixed structural classes, no log payload or secrets.
+              text=raw.decode('utf-8-sig','strict').replace('\r\n','\n')
+              classes=Counter()
+              for i,line in enumerate(text.splitlines()):
+                  p=line.split('\t',2)
+                  if len(p)!=3:classes['columns']+=1;continue
+                  body=p[2]
+                  if re.match('^'+STAMP+r'(?: |$)',body) and '\t' not in body:continue
+                  kind=('empty' if not body else 'whitespace' if not body.strip() else
+                        'timestamp_with_tab' if re.match('^'+STAMP,body) and '\t' in body else
+                        'timestamp_no_space' if re.match('^'+STAMP,body) else
+                        'leading_whitespace' if body[:1].isspace() else
+                        'leading_ansi' if body.startswith('\x1b') else
+                        'unknown')
+                  classes[kind]+=1
+                  if sum(classes.values())<=12:
+                      print('CCD_CLI_SHAPE',i,STEPS.index(p[1]) if p[1] in STEPS else -1,kind,len(body),flush=True)
+              print('CCD_CLI_SHAPES',json.dumps(classes,sort_keys=True),flush=True)
               try:rows=decode(raw)
               except ValueError as exc:
                   print('CCD_CLI_FORMAT_REJECT',str(exc),flush=True)
