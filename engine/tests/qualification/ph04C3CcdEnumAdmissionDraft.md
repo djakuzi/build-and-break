@@ -16,7 +16,7 @@ approval, human review, native qualification or executable activation.
 - Archive/log collector: `ph04C3CcdEnumCollectDraft.py`,
   proposed replacement blob `d8cb8705ef495204d691931d81d4c584885355dd`.
 - Proposed raw job-log transport: `ph04C3CcdRawLogTransportDraft.py`,
-  blob `9bbd4e3c029e0fcd6678337da7b9b8285ebefd51`.
+  blob `753e0034f53a0a1ca90dc09ea2b0c53070814397` (proposed shared deadline revision).
   Material security review pending; no owner approval is inferred.
 - Candidate: published jolt-physics 1.1.2 archive, 12690947 bytes,
   SHA256 `83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19`;
@@ -94,11 +94,35 @@ canonical HTTPS storage redirect without credentials; no ambient proxy; bounded
 4 MiB response; 60 s parent worker timeout; private exclusive file creation.
 Remaining risks: storage service family allowlist is not an exact account pin;
 trusted runner and Python standard library remain part of the TCB; the output
-cap relies on trusted worker protocol; separate campaign aggregate still uses
-legacy acquisition. No new dependency or resource lease. Exact native workflow,
+cap relies on trusted worker protocol; proposed campaign aggregate shares raw
+job-log acquisition, but metadata and ZIP retrieval remain on legacy GET. No new dependency or resource lease. Exact native workflow,
 owner decision, role mapping and human-review disposition remain pending.
 Rollback: omit this proposal; old held launcher and main remain untouched.
 Standalone controls are qualification-only, not an active workflow.
+
+## Aggregate transport and deadline review (proposal only)
+
+The aggregate default route binds all 23 job logs via the raw worker, retaining
+3 metadata and 23 ZIP requests on existing GET. No log CLI fallback. Exact
+138 receipt anchors and 874 files remain required. Proposed collection budget
+720 seconds, each request at most min(60 seconds, remaining); unchanged
+1200-second workflow limit. Nominal 480-second reserve for setup, replay and
+cleanup is not a measured live guarantee. Main-thread Linux alarm, monotonic
+budget and per-child timeout; no timer replacement; failed staging and bound
+record removed, incomplete individual downloads discarded, pre-existing files
+preserved. Private diagnostic archives remain subject to caller cleanup.
+Pinned aggregate checkout and all five/six hard-held jobs are unchanged;
+future admission requires explicit reviewed checkout/source pins.
+
+Run 49169606358: 2630/2630 reference controls twice identical, including 88
+external custody controls, plus 59 repeated raw transport controls. Run
+49169815827: 30 process assertions, actual immediate child exit/reaping on
+both interruption paths, original mock log and 8/8 ZIP, 51 existing Python
+controls and retained replay, native rejection, cleanup PASS. No additional
+VM or candidate execution. Child cleanup is established only for tested
+immediate children, not arbitrary descendants or all spawn/signal races.
+No native live aggregate completion or actual physics inferred.
+Rollback: omit this stacked proposal; prior draft and main remain untouched.
 
 ## Decision and rollback
 
