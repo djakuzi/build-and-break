@@ -35,7 +35,9 @@ jobs:
           jobs=doc['jobs']
           assert set(jobs)=={'inventory','custody','signed-index','chromium-custody','binary-inventory','aggregate'}
           assert doc['on']=={'workflow_dispatch':''} and doc['permissions']=={}
-          assert all(jobs[k]['if']=='${{ false }}' for k in ('binary-inventory','aggregate'))
+          # Construct the literal expression without Actions interpolating the checker itself.
+          disabled='$'+'{{ false }}'
+          assert all(jobs[k]['if']==disabled for k in ('binary-inventory','aggregate')), 'execution guard mismatch'
           assert jobs['binary-inventory']['strategy']['matrix']['shard']==list(map(str,range(10)))
           assert jobs['aggregate']['needs']==['binary-inventory']
           print('WORLD_STATIC_YAML PASS',blob(raw),flush=True)
