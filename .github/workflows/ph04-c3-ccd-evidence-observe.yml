@@ -1,0 +1,114 @@
+name: PH04 CCD read-only evidence adapter observations
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-evidence-adapter-v1]
+    paths: [.github/workflows/ph04-c3-ccd-evidence-observe.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe-root:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 8f8c2b7a04b61078675b79e1055d875dd44749d3
+          persist-credentials: false
+      - name: Read-only metadata field and visibility observation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 8f8c2b7a04b61078675b79e1055d875dd44749d3
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdMetadataZipTransportDraft.py)" = 4ad34179c07d973f5c3a8aa5c509af99e38e5a05
+          PYTHONPATH=engine/tests/qualification python3 -B - <<'PY'
+          import os,pathlib,tempfile,json,time
+          from ph04C3CcdMetadataZipTransportDraft import get_metadata_zip
+          from ph04C3CcdArtifactCollectDraft import decode_json,complete_list,MAX_API
+          prefix='repos/djakuzi/build-and-break/actions/runs/'
+          def read(endpoint):
+              with tempfile.TemporaryDirectory() as td:
+                  p=pathlib.Path(td)/'response'
+                  get_metadata_zip(endpoint,p,MAX_API)
+                  return decode_json(p.read_bytes())
+          def inspect(rid,label):
+              begin=time.monotonic()
+              r=read(prefix+rid)
+              payload=read(prefix+rid+'/attempts/1/jobs?per_page=100')
+              jobs=complete_list(payload,'jobs')
+              assert r['id']==int(rid) and r['run_attempt']==1
+              assert all(j['run_id']==int(rid) and j['run_attempt']==1 and j['head_sha']==r['head_sha'] for j in jobs)
+              fields=('id','path','head_sha','head_branch','run_attempt','event','status','conclusion','created_at','run_started_at','updated_at')
+              evidence={k:r.get(k) for k in fields}
+              evidence.update(repository=r.get('repository',{}).get('full_name'),head_repository=r.get('head_repository',{}).get('full_name'),head_commit_id=(r.get('head_commit') or {}).get('id'))
+              job_fields=('id','name','run_id','head_sha','run_attempt','status','conclusion','started_at','completed_at')
+              print('CCD_API_FIELD_INVENTORY '+label+' '+json.dumps({'runKeys':sorted(r),'jobKeys':sorted(set().union(*(set(j) for j in jobs))),'run':evidence,'jobs':[{k:j.get(k) for k in job_fields} for j in jobs],'total':payload['total_count'],'elapsedMs':round((time.monotonic()-begin)*1000)},separators=(',',':')),flush=True)
+              return r,jobs
+          if os.environ['GITHUB_JOB']=='observe-root':
+              r,j=inspect('49165708107','HISTORICAL_MOCK')
+              assert r['head_sha']=='0a8545b1d417691f56144a27df74fbdc4f5beba5' and r['status']=='completed' and r['conclusion']=='success'
+              assert len(j)==5 and all(x['conclusion']=='success' for x in j)
+          r,j=inspect(os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_JOB'])
+          assert r['head_sha']==os.environ['GITHUB_SHA'] and r['event']=='push' and r['status']=='in_progress'
+          current=[x for x in j if x['name']==os.environ['GITHUB_JOB']]
+          assert len(current)==1 and current[0]['status']=='in_progress'
+          if os.environ['GITHUB_JOB']=='observe-dependent':
+              predecessor=[x for x in j if x['name']=='observe-root']
+              assert len(predecessor)==1 and predecessor[0]['status']=='completed' and predecessor[0]['conclusion']=='success'
+          print('CCD_API_OBSERVER_DIAGNOSTIC PASS admissionEligible=false nativeExecuted=false',flush=True)
+          PY
+  observe-dependent:
+    needs: observe-root
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 8f8c2b7a04b61078675b79e1055d875dd44749d3
+          persist-credentials: false
+      - name: Read-only metadata field and visibility observation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 8f8c2b7a04b61078675b79e1055d875dd44749d3
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdMetadataZipTransportDraft.py)" = 4ad34179c07d973f5c3a8aa5c509af99e38e5a05
+          PYTHONPATH=engine/tests/qualification python3 -B - <<'PY'
+          import os,pathlib,tempfile,json,time
+          from ph04C3CcdMetadataZipTransportDraft import get_metadata_zip
+          from ph04C3CcdArtifactCollectDraft import decode_json,complete_list,MAX_API
+          prefix='repos/djakuzi/build-and-break/actions/runs/'
+          def read(endpoint):
+              with tempfile.TemporaryDirectory() as td:
+                  p=pathlib.Path(td)/'response'
+                  get_metadata_zip(endpoint,p,MAX_API)
+                  return decode_json(p.read_bytes())
+          def inspect(rid,label):
+              begin=time.monotonic()
+              r=read(prefix+rid)
+              payload=read(prefix+rid+'/attempts/1/jobs?per_page=100')
+              jobs=complete_list(payload,'jobs')
+              assert r['id']==int(rid) and r['run_attempt']==1
+              assert all(j['run_id']==int(rid) and j['run_attempt']==1 and j['head_sha']==r['head_sha'] for j in jobs)
+              fields=('id','path','head_sha','head_branch','run_attempt','event','status','conclusion','created_at','run_started_at','updated_at')
+              evidence={k:r.get(k) for k in fields}
+              evidence.update(repository=r.get('repository',{}).get('full_name'),head_repository=r.get('head_repository',{}).get('full_name'),head_commit_id=(r.get('head_commit') or {}).get('id'))
+              job_fields=('id','name','run_id','head_sha','run_attempt','status','conclusion','started_at','completed_at')
+              print('CCD_API_FIELD_INVENTORY '+label+' '+json.dumps({'runKeys':sorted(r),'jobKeys':sorted(set().union(*(set(j) for j in jobs))),'run':evidence,'jobs':[{k:j.get(k) for k in job_fields} for j in jobs],'total':payload['total_count'],'elapsedMs':round((time.monotonic()-begin)*1000)},separators=(',',':')),flush=True)
+              return r,jobs
+          if os.environ['GITHUB_JOB']=='observe-root':
+              r,j=inspect('49165708107','HISTORICAL_MOCK')
+              assert r['head_sha']=='0a8545b1d417691f56144a27df74fbdc4f5beba5' and r['status']=='completed' and r['conclusion']=='success'
+              assert len(j)==5 and all(x['conclusion']=='success' for x in j)
+          r,j=inspect(os.environ['GITHUB_RUN_ID'],os.environ['GITHUB_JOB'])
+          assert r['head_sha']==os.environ['GITHUB_SHA'] and r['event']=='push' and r['status']=='in_progress'
+          current=[x for x in j if x['name']==os.environ['GITHUB_JOB']]
+          assert len(current)==1 and current[0]['status']=='in_progress'
+          if os.environ['GITHUB_JOB']=='observe-dependent':
+              predecessor=[x for x in j if x['name']=='observe-root']
+              assert len(predecessor)==1 and predecessor[0]['status']=='completed' and predecessor[0]['conclusion']=='success'
+          print('CCD_API_OBSERVER_DIAGNOSTIC PASS admissionEligible=false nativeExecuted=false',flush=True)
+          PY
