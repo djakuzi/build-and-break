@@ -1,0 +1,73 @@
+name: PH04 read-only deployment and job identity observation
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-env-job-mapping-readonly-v1]
+    paths: [.github/workflows/ph04-c3-ccd-env-job-mapping-readonly.yml]
+permissions: {}
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Observe fixed public REST resources without settings mutations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -I - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          token=os.environ.pop("GH_TOKEN","")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          sha="402901daf95f1035868ff9b3ca73ed4e5a9c9e5c"
+          run=48656664694
+          def get(label,path):
+              assert path.startswith("/repos/") and "\n" not in path
+              req=urllib.request.Request("https://api.github.com"+path,headers={"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"ph04-public-read-observer","Authorization":"Bearer "+token})
+              try:
+                  with opener.open(req,timeout=12) as res:
+                      data=res.read(2097153)
+                      if len(data)>2097152: raise ValueError("body bound")
+                      nextpage='rel="next"' in res.headers.get("Link","")
+                      print("PH04_MAP_HTTP",label,res.status,"next="+str(nextpage),flush=True)
+                      if nextpage: raise ValueError("pagination unresolved")
+                      return json.loads(data)
+              except urllib.error.HTTPError as e:
+                  print("PH04_MAP_HTTP",label,e.code,flush=True)
+                  return None
+          def emit(label,value):
+              print("PH04_MAP_"+label,json.dumps(value,ensure_ascii=True,separators=(",",":")),flush=True)
+          envs=get("project_envs","/repos/djakuzi/build-and-break/environments?per_page=100")
+          if envs is not None:
+              emit("PROJECT_ENVIRONMENTS",{"total":envs["total_count"],"items":[{"id":x["id"],"name":x["name"],"rules":[r.get("type") for r in x.get("protection_rules",[])]} for x in envs["environments"]]})
+          jobs=get("upstream_attempt1_jobs",f"/repos/cli/cli/actions/runs/{run}/attempts/1/jobs?per_page=100")
+          jmap={}
+          if jobs is not None:
+              for j in jobs["jobs"]:
+                  if j.get("run_id")!=run or j.get("head_sha")!=sha: raise ValueError("scope mismatch")
+                  jid=j["id"]; assert type(jid) is int and jid>0 and jid not in jmap
+                  url=j.get("check_run_url","")
+                  match=re.fullmatch(r"https://api.github.com/repos/cli/cli/check-runs/([1-9][0-9]*)",url)
+                  jmap[jid]={"id":jid,"name":j["name"],"check_run_id":int(match[1]) if match else None,"status":j["status"],"conclusion":j["conclusion"]}
+              emit("UPSTREAM_JOBS",list(jmap.values()))
+          ds=get("upstream_deployments","/repos/cli/cli/deployments?sha="+sha+"&environment=production&per_page=100")
+          mapped=[]
+          if ds is not None:
+              assert isinstance(ds,list) and len(ds)<=30
+              for d in ds:
+                  did=d["id"]; assert type(did) is int and did>0
+                  assert d["sha"]==sha and d["environment"]=="production"
+                  statuses=get("deployment_"+str(did),f"/repos/cli/cli/deployments/{did}/statuses?per_page=100")
+                  if statuses is None: continue
+                  links=[]
+                  for st in statuses:
+                      url=st.get("log_url") or ""
+                      m=re.fullmatch(r"https://github.com/cli/cli/actions/runs/([1-9][0-9]*)/job/([1-9][0-9]*)(?:[?#].*)?",url)
+                      if m and int(m[1])==run and int(m[2]) in jmap:
+                          links.append({"job":int(m[2]),"state":st.get("state")})
+                  mapped.append({"deployment_id":did,"environment":d["environment"],"status_count":len(statuses),"exact_job_links":links})
+              emit("UPSTREAM_DEPLOYMENTS",mapped)
+          emit("BOUNDARY",{"observation_only":True,"project_job_mapping_qualified":False,"no_settings_mutation":True})
+          PY
