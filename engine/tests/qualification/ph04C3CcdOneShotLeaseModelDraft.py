@@ -25,6 +25,9 @@ CREATE TABLE stop_record(
  scope TEXT NOT NULL, reason TEXT NOT NULL, evidence_sha256 TEXT NOT NULL,
  stopped_at INTEGER NOT NULL
 );
+CREATE TRIGGER stop_no_replace BEFORE INSERT ON stop_record
+ WHEN EXISTS(SELECT 1 FROM stop_record WHERE operation=NEW.operation)
+ BEGIN SELECT RAISE(ABORT,'stop immutable'); END;
 CREATE TRIGGER stop_no_update BEFORE UPDATE ON stop_record
  BEGIN SELECT RAISE(ABORT,'stop immutable'); END;
 CREATE TRIGGER stop_no_delete BEFORE DELETE ON stop_record
@@ -67,6 +70,7 @@ def valid_time(now):
 def connect(path):
     c=sqlite3.connect(path,timeout=5,isolation_level=None)
     c.execute('PRAGMA foreign_keys=ON')
+    c.execute('PRAGMA recursive_triggers=ON')
     c.execute('PRAGMA synchronous=FULL')
     return c
 
