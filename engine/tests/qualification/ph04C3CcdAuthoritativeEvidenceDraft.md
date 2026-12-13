@@ -71,3 +71,30 @@ instance authentication and fresh live adapter qualification are not established
 channel, durable external ledger, time policy, cancellation and material owner/
 human review remain open. Five native holds and empty lease retained;
 PR23–26/main unchanged; native NOT_RUN; Q02/Q03/M02 OPEN.
+
+
+## Independent source and accepted-observation consistency
+
+Actual static CI 49172811749, job151267335217, tested exact source
+a61583454f6a19d7328ad3a9ecc5883556464b24. Independent read-only checkout of
+historical diagnostic b82325610170aaf0f7ab313ecd2347b54c6d9d0c, direct parent
+86b15242199ac0449ed605e9e72b3d3aad590a19, workflow blob
+e473d5be1034607962f00c5ac82f5fe4cd9a1b6f. Recomputed commit/blob object IDs,
+required exact single parent and one regular added workflow leaf. 21 controls
+PASS, including native-scope substitution rejection. This establishes local
+Git object relations in a trusted checkout, not authenticated original push,
+actual owner decision, or native executable review.
+
+Observer now records all accepted visible job facts and observation time within
+the same SQLite transaction as issue/consume. Known jobs cannot disappear,
+change ID or established binding, or regress from a later status. A previously
+unknown binding can become established; never-visible jobs remain unknown.
+Rejected transactions roll back their observation updates. Therefore this is
+a last-accepted-state model, not an append-only record of every attempted
+observation or durable halt on contradictory evidence. The external orchestrator
+must stop on denial/ambiguity; no automatic retry or authorization inferred.
+77 adapter controls repeated (including import-triggered repeat), 157 observer
+controls (145 prior +12), 90 lease and 79 guard controls PASS.
+External authentication, independent push evidence, secure instance binding,
+anti-rollback storage, durable cancellation and owner/human-review disposition
+remain OPEN. Native NOT_RUN.
