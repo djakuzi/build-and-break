@@ -1,0 +1,60 @@
+# PH04.6F.2 — authoritative Actions evidence observations (HOLD)
+
+Read-only diagnostic evidence, not native admission. No real lease, authenticated
+observer, external state, candidate download or execution was introduced.
+
+## Actual observations
+
+Diagnostic workflow commit b82325610170aaf0f7ab313ecd2347b54c6d9d0c, blob
+e473d5be1034607962f00c5ac82f5fe4cd9a1b6f, run 49172137550; both jobs successful.
+It used the reviewed metadata REST module and exact attempt-one job list endpoint,
+with read-only contents/actions permissions, no persisted checkout credential,
+no CLI, no extra provider, no downloaded evidence artifacts.
+
+| Observation | Run status | Jobs returned/total_count | Relevant statuses | Two GETs |
+|---|---|---|---|---|
+| Historical mock 49165708107 | completed/success | 5/5 | all completed/success | 831 ms |
+| Diagnostic root 151265155956 | in_progress/null | 1/1 | root in_progress; dependent absent | 680 ms |
+| Diagnostic dependent 151265197354 | in_progress/null | 2/2 | root completed/success; dependent in_progress | 681 ms |
+
+The dependent started only after the root completed. Full pagination does not
+imply all planned jobs are visible. The earlier synthetic requirement for five
+visible job records before any root permit can deadlock against real scheduling.
+No production timing or full native campaign guarantee follows from these three
+measurements.
+
+Observed run fields: id, path, head_sha, head_branch, run_attempt, event, status,
+conclusion, created_at, run_started_at, updated_at, repository.full_name,
+head_repository.full_name, head_commit.id. Observed job fields: id, name, run_id,
+head_sha, run_attempt, head_branch, status, conclusion, started_at, completed_at,
+created_at, runner_id and runner metadata. The REST job names/IDs/runner metadata
+do not authenticate an individual requesting execution instance.
+
+Parent commit and workflow blob are not fields of these run/job responses.
+Resolve these independently against exact approved Git revision and original
+push evidence. A historical head_commit.id is not a parent SHA. The connector's
+simplified metadata omits several fields present in raw REST. Do not construct
+missing evidence from connector defaults. Observation time is observer-owned;
+updated_at is not observation time. No authenticated instance identifier or
+independent per-job permission proof was observed.
+
+## Proposed adapter change
+
+Preserve the exact reviewed static five-job DAG independently of observed jobs.
+For a root job, require the current unique matching in-progress job and a
+complete response for currently visible jobs, with no unknown job, duplicate,
+wrong attempt/head, failed terminal result, or contradictory identity. Permit
+absence of other not-yet-materialized expected jobs only as an explicit unknown
+state; never synthesize IDs, statuses or instance bindings. A root must not wait
+for the dependent job to appear. For binary-inventory, require all four known
+predecessors visible, completed/success, matching their independently consumed
+permits, plus the authenticated current instance. Reject absent predecessors.
+No polling retries or authorization changes are implied by this proposal.
+
+The existing Observer and local ledger are unchanged. This design change must
+receive separate local controls for partially visible inventories and missing
+predecessors, followed by a read-only replay on the real observations.
+No actual adapter authorization yet. Exact provider authentication, secure
+channel, durable external ledger, time policy, cancellation and material owner/
+human review remain open. Five native holds and empty lease retained;
+PR23–26/main unchanged; native NOT_RUN; Q02/Q03/M02 OPEN.
