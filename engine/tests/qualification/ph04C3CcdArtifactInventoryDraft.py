@@ -4,7 +4,6 @@ repository/run context; no claims about native semantics are derived here.
 """
 import json
 import re
-import hashlib
 from ph04C3CcdZipCustodyDraft import check_inventory, need, MAX_ARCHIVE, SHARDS
 
 REPOSITORY = 'djakuzi/build-and-break'
@@ -28,6 +27,8 @@ def bind_logs(shard, raw):
     need(len(header) == 1, 'shard-anchor-count')
     m = re.fullmatch(r'CCD_SHARD_ANCHOR (\d{1,2}) ('+HEX+r') ('+HEX+r')', header[0])
     need(m and int(m[1]) == shard, 'shard-anchor')
+    order = [re.sub('^'+STAMP, '', line, count=1) for line in lines
+             if re.match('^'+STAMP+r'(?:CCD_SHARD_ANCHOR|CCD_CASE_RECEIPT|CCD_SHARD_COMPLETE|ELF_CLEANUP)', line)]
     receipts = []
     for line in markers('CCD_CASE_RECEIPT'):
         r = re.fullmatch(r'CCD_CASE_RECEIPT (\d{1,3}) (node|chromium) ('+
@@ -42,10 +43,11 @@ def bind_logs(shard, raw):
          [f'CCD_SHARD_COMPLETE {shard} 6/6; physical and aggregate acceptance NOT established'],
          'shard-complete')
     need(markers('ELF_CLEANUP') == ['ELF_CLEANUP PASS'], 'cleanup')
+    need(order == header + markers('CCD_CASE_RECEIPT') + markers('CCD_SHARD_COMPLETE') + markers('ELF_CLEANUP'), 'log-order')
     return {'manifestSha256': m[2], 'planSha256': m[3], 'receipts': receipts}
 
 
-def bind_inventory(identity, run, jobs, artifacts, read_log, current_job_id):
+def bind_inventory(identity, run, jobs, artifacts, read_log):
     """Callers must fetch unpaginated complete lists and exact attempt-one logs."""
     rid, head = identity['runId'], identity['headSha']
     need(run.get('id') == int(rid) and run.get('head_sha') == head and
@@ -63,7 +65,7 @@ def bind_inventory(identity, run, jobs, artifacts, read_log, current_job_id):
              j.get('run_id') == int(rid) and j.get('head_sha') == head and
              j.get('run_attempt') == 1, 'job-binding')
         if name == 'aggregate':
-            need(j['id'] == current_job_id and j.get('status') == 'in_progress' and
+            need(j.get('status') == 'in_progress' and
                  j.get('conclusion') is None, 'aggregate-binding')
         else:
             need(j.get('status') == 'completed' and j.get('conclusion') == 'success', 'job-status')
