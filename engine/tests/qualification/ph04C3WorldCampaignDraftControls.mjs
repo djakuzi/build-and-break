@@ -39,7 +39,23 @@ export async function syntheticCampaignControls(){
       write(path.join(d,"request.json"),request);write(path.join(d,"record.json"),record);
       fs.writeFileSync(path.join(d,"report.json"),raw);
       write(path.join(d,"verdict.json"),inspectCase(request,observation,raw));
-      fs.writeFileSync(path.join(d,"serial.log"),["PH04_GUEST_UID_BOUNDARY_OK","PH04_GUEST_ROOT_SUPERVISOR_OK",...(mode==="chromium"?["PH04_B02_BROWSER_UID_OK"]:[]),"PH04_B02_CANDIDATE_BEGIN "+mode,...(mode==="node"?['PH04_WORLD_NODE_CHILD_EXIT {"code":0,"signal":null,"error":null}']:[]),"PH04_WORLD_REPORT "+raw,...(mode==="chromium"?["PH04_GUEST_CHROMIUM_SANDBOX_OK"]:[]),"PH04_B02_WORKER_OBSERVATION "+mode+" 0 0 0 0 1000000","PH04_GUEST_BOOT_COMPLETE",""].join("\n"));
+      // Authored synthetic serial transcript; not a real guest observation.
+      const renderer=phase=>"PH04_GUEST_RENDERER "+JSON.stringify({phase,pid:7,Seccomp:"2",NoNewPrivs:"1",NSpid:"7 2",CapEff:"00000000"});
+      fs.writeFileSync(path.join(d,"serial.log"),[
+        "PH04_RESOURCE_SMALL_OK","PH04_RESOURCE_PIDS_OK 0 1","PH04_RESOURCE_CPU_OK 2 3",
+        "PH04_RESOURCE_MEMORY_START","PH04_RESOURCE_MEMORY_OK 137 0 1",
+        "PH04_GUEST_PID1_OK","PH04_GUEST_KERNEL_OK","PH04_GUEST_LOOPBACK_ONLY","PH04_GUEST_RUNTIME "+mode,
+        "PH04_GUEST_PRIVATE_FILES_OK","PH04_GUEST_NO_EXTERNAL_BLOCK_OK","PH04_GUEST_NODE_WASM_OK",
+        "PH04_GUEST_USERNS_OK","PH04_GUEST_NNP_CAPS_OK","PH04_GUEST_SCRATCH_LIMIT_OK 134217728",
+        "PH04_GUEST_NETWORK_DENIED ENETUNREACH","PH04_GUEST_UID_BOUNDARY_OK","PH04_GUEST_ROOT_SUPERVISOR_OK",
+        ...(mode==="chromium"?["PH04_GUEST_CHROMIUM_ESM_OK","PH04_GUEST_ESM_ROUTE_COUNTS 4 1","PH04_B02_BROWSER_UID_OK",renderer("before"),renderer("after")]:["PH04_GUEST_NODE_ESM_OK"]),
+        "PH04_B02_CANDIDATE_BEGIN "+mode,
+        ...(mode==="node"?['PH04_WORLD_NODE_CHILD_EXIT {"code":0,"signal":null,"error":null}']:[]),
+        "PH04_WORLD_REPORT "+raw,
+        ...(mode==="chromium"?[renderer("candidate-after"),"PH04_GUEST_CHROMIUM_SANDBOX_OK"]:[]),
+        "PH04_B02_WORKER_OBSERVATION "+mode+" 0 0 0 0 1000000",
+        "PH04_RESOURCE_WORKER_OK memory_peak 1000000 pids_current 0","PH04_GUEST_BOOT_COMPLETE",""
+      ].join("\n"));
       reseal(i);
     }
     check("50-case complete campaign",()=>{const r=aggregate(root,identity);assert(r.status==="PASS"&&r.c01===12&&r.c02===38&&r.receipts.length===50);});
@@ -59,6 +75,37 @@ export async function syntheticCampaignControls(){
       ["resealed verdict mismatch","verdict.json",p=>write(p,{status:"PASS",key:"wrong"}),"case-oracle:"],
       ["resealed missing UID boundary","serial.log",p=>fs.writeFileSync(p,fs.readFileSync(p,"utf8").replace("PH04_GUEST_UID_BOUNDARY_OK","MISSING")),"serial-boundary"]
     ])check(name,()=>{const p=path.join(caseDir(0),file),r=path.join(caseDir(0),"receipt.json"),old=fs.readFileSync(p),receipt=fs.readFileSync(r);try{change(p);reseal(0);reject(()=>aggregate(root,identity),reason);}finally{fs.writeFileSync(p,old);fs.writeFileSync(r,receipt);}});
+    // Re-seal mutated serial bytes so each rejection exercises semantic checks, not just hashes.
+    function resealedSerial(i,name,change,reason){
+      check(name,()=>{
+        const p=path.join(caseDir(i),"serial.log"),r=path.join(caseDir(i),"receipt.json"),old=fs.readFileSync(p),receipt=fs.readFileSync(r);
+        try{fs.writeFileSync(p,change(old.toString("utf8").split("\n")).join("\n"));reseal(i);reject(()=>aggregate(root,identity),reason);}
+        finally{fs.writeFileSync(p,old);fs.writeFileSync(r,receipt);}
+      });
+    }
+    const change=(lines,prefix,value)=>lines.map(x=>x.startsWith(prefix)?value:x);
+    for(const i of [0,49]){
+      const mode=plan[i].runtime;
+      for(const [name,mutate,reason] of [
+        ["missing network",l=>l.filter(x=>!x.startsWith("PH04_GUEST_NETWORK_DENIED ")),"network"],
+        ["duplicate network",l=>[...l,l.find(x=>x.startsWith("PH04_GUEST_NETWORK_DENIED "))],"network"],
+        ["wrong network",l=>change(l,"PH04_GUEST_NETWORK_DENIED ","PH04_GUEST_NETWORK_DENIED EACCES"),"network"],
+        ["missing scratch",l=>l.filter(x=>!x.startsWith("PH04_GUEST_SCRATCH_LIMIT_OK ")),"scratch"],
+        ["runtime substitution",l=>change(l,"PH04_GUEST_RUNTIME ","PH04_GUEST_RUNTIME "+(mode==="node"?"chromium":"node")),"guest-order"],
+        ["nonincreasing pids",l=>change(l,"PH04_RESOURCE_PIDS_OK ","PH04_RESOURCE_PIDS_OK 1 1"),"counter-increase:"],
+        ["nonincreasing cpu",l=>change(l,"PH04_RESOURCE_CPU_OK ","PH04_RESOURCE_CPU_OK 2 2"),"counter-increase:"],
+        ["wrong memory exit",l=>change(l,"PH04_RESOURCE_MEMORY_OK ","PH04_RESOURCE_MEMORY_OK 0 0 1"),"oom-probe"],
+        ["wrong memory delta",l=>change(l,"PH04_RESOURCE_MEMORY_OK ","PH04_RESOURCE_MEMORY_OK 137 0 2"),"oom-probe"],
+        ["wrong worker peak",l=>change(l,"PH04_RESOURCE_WORKER_OK ","PH04_RESOURCE_WORKER_OK memory_peak 1 pids_current 0"),"worker-counters"],
+        ["worker tasks remain",l=>change(l,"PH04_RESOURCE_WORKER_OK ","PH04_RESOURCE_WORKER_OK memory_peak 1000000 pids_current 1"),"worker-counters"],
+        ["guest fault",l=>[...l,"PH04_GUEST_BOOT_FAILED"],"serial-fault"],
+        ["foreign runtime marker",l=>[...l,mode==="node"?"PH04_GUEST_CHROMIUM_ESM_OK":"PH04_GUEST_NODE_ESM_OK"],"runtime-exclusive"]
+      ])resealedSerial(i,mode+" "+name,mutate,reason);
+      if(mode==="chromium"){
+        resealedSerial(i,"chromium missing renderer phase",l=>l.filter(x=>!x.startsWith("PH04_GUEST_RENDERER ")||JSON.parse(x.slice('PH04_GUEST_RENDERER '.length)).phase!=="candidate-after"),"renderer-candidate-after");
+        resealedSerial(i,"chromium renderer seccomp",l=>l.map(x=>x.startsWith("PH04_GUEST_RENDERER ")?x.replace('"Seccomp":"2"','"Seccomp":"0"'):x),"renderer-before");
+      }else resealedSerial(i,"node unexpected renderer",l=>[...l,"PH04_GUEST_RENDERER {}"],"renderer-node");
+    }
     check("symlink denied",()=>{const p=path.join(caseDir(0),"report.json"),old=fs.readFileSync(p);fs.unlinkSync(p);fs.symlinkSync(path.join(caseDir(1),"report.json"),p);try{reject(()=>aggregate(root,identity),"file-boundary:");}finally{fs.unlinkSync(p);fs.writeFileSync(p,old);}});
     check("restored campaign",()=>assert(aggregate(root,identity).cases===50));
   }finally{fs.rmSync(root,{recursive:true,force:true});}
