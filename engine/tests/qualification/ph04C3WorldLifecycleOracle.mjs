@@ -17,7 +17,7 @@ const phases = [
 ];
 const unchanged = [[0,1,"B"],[1,2,"B"],[3,4,"B"],[4,5,"B"],[5,6,"B"],[4,5,"C"]];
 function exactKeys(v,keys){
-  return v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")===[...keys].sort().join(",");
+  return v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 }
 function vec(v){return Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);}
 function eventsFor(order){
@@ -110,6 +110,7 @@ function syntheticControls(){
     ["wrong runtime",r=>{r.runtime="other";},"runtime"],
     ["wrong repetition",r=>{r.repetition=3;},"repetition"],
     ["unexpected sample key",r=>{r.phases[0].worlds.A.extra=true;},"sample-shape:initial:A"],
+    ["empty-name key in disposed world set",r=>{r.phases[7].worlds[""]=0;},"world-set:allDisposed"],
     ["missing phase",r=>{r.phases.pop();},"phase-count"]
   ];
   const out=cases.map(([name,mutate,expected])=>{const r=syntheticReport();mutate(r);const errors=validateWorldReport(r);return {name,pass:expected===null?errors.length===0:errors.includes(expected),errors};});
