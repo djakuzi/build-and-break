@@ -345,6 +345,9 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test -n "$PH04_CCD_ENUM_MAP"
+          [[ "$PH04_CCD_ENUM_EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
           python3 - <<'PY'
           import hashlib, os, pathlib, re, subprocess, tempfile
           expected=[
@@ -2042,7 +2045,7 @@ jobs:
             });
             child.stdio[4].on('data',data=>{
               pending+=data.toString();
-              if(pending.length>1048576){child.kill('SIGKILL');return;}
+              if(Buffer.byteLength(pending,'utf8')>1048576){child.kill('SIGKILL');return;}
               let pos;
               while((pos=pending.indexOf(String.fromCharCode(0)))>=0){
                 const raw=pending.slice(0,pos);pending=pending.slice(pos+1);
@@ -2469,7 +2472,7 @@ jobs:
               evidence=pathlib.Path(os.environ['RUNNER_TEMP'])/('ph04-ccd-evidence-'+str(shard))
               evidence.mkdir(mode=0o700,exist_ok=False)
               evidence.joinpath('plan.json').write_text(json.dumps(plan,separators=(',',':')),encoding='ascii')
-              evidence.joinpath('manifest.json').write_text(json.dumps({'shard':shard,'ramdiskSha256':ramdisk_digest,'candidateSha256':'c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e','helpers':{n:d for n,d,_ in world_helpers},'runId':os.environ['GITHUB_RUN_ID'],'runAttempt':os.environ['GITHUB_RUN_ATTEMPT'],'headSha':os.environ['GITHUB_SHA']},separators=(',',':')),encoding='ascii')
+              evidence.joinpath('manifest.json').write_text(json.dumps({'shard':shard,'ramdiskSha256':ramdisk_digest,'candidateSha256':'c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e','helpers':{n:d for n,d,_ in world_helpers},'runId':os.environ['GITHUB_RUN_ID'],'runAttempt':os.environ['GITHUB_RUN_ATTEMPT'],'headSha':os.environ['GITHUB_SHA'],'enumEvidenceSha256':enum_digest,'enumMap':enum_map},separators=(',',':')),encoding='ascii')
               results=[]
               for case_index in range(6*shard,6*shard+6):
                   request=plan[case_index]
