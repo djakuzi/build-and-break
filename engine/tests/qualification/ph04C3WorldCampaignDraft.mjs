@@ -6,7 +6,7 @@ import {requests,requestKey,inspectCase,inspectCampaign} from "./ph04C3WorldHost
 const candidate="c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e";
 const helpers=Object.freeze({
   "ph04C3WorldLifecycleOracle.mjs":"69060994c602f6826a696749acfe7c9701e91e35",
-  "ph04C3WorldLifecycleDraft.mjs":"d592496743d94d0548cab11129f98482f081465e",
+  "ph04C3WorldLifecycleDraft.mjs":"377430230e53ad6663e324ff64cc795aa7c7529f",
   "ph04C3WorldCaseDraft.mjs":"644552f18d1b151f2359e57755cfc2ab28fd45f0",
   "ph04C3WorldHostReportDraft.mjs":"ce05f55edaa8a23ebc7a01df6d67094a2fdd8913"
 });
