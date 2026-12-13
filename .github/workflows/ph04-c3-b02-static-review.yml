@@ -1,4 +1,4 @@
-name: PH04 C3 B02 draft syntax only
+name: PH04 C3 B02 draft syntax and report controls
 'on':
   push:
     branches: [stage11/ph04-c3-b02-static-review-v1]
@@ -12,13 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 082b947d2609860e6963875e2c38f8aa623bf141
+          ref: d93d5ea53235e9d862ccad170ea51323f543222d
           persist-credentials: false
-      - name: Parse only, no candidate download or execution
+      - name: Syntax and isolated report parser controls; no candidate execution
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 082b947d2609860e6963875e2c38f8aa623bf141
+          test "$(git rev-parse HEAD)" = d93d5ea53235e9d862ccad170ea51323f543222d
           test -z "$(git status --porcelain=v1)"
           python3 - <<'PY'
           import ast, hashlib, pathlib, re, subprocess, tempfile, sys
@@ -27,7 +27,7 @@ jobs:
           data=path.read_bytes()
           def blob(data):
               return hashlib.sha1(b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
-          assert blob(data)=='4081c115a9120e3e408475f5f2ea9ed82e82c0a6'
+          assert blob(data)=='cde2374c10bde27c5a4395306aef6bcbe151ef50'
           text=data.decode('utf-8')
           # BaseLoader keeps 'on' as a string, without YAML 1.1 bool coercion.
           class StrictLoader(yaml.BaseLoader):
@@ -93,6 +93,86 @@ jobs:
                           else:
                               syntax(key+suffix,helper,['node','--check'])
                           print('B02_STATIC_HELPER PASS',key,digest,flush=True)
+                      # Extract only the fixed, reviewed parser statements, not the launcher.
+                      import textwrap, json
+                      begin=source.index("    import json\n    enums=")
+                      end=source.index("    workers=[]",begin)
+                      parser=textwrap.dedent(source[begin:end])
+                      p=ast.parse(parser)
+                      assert len(p.body)==6
+                      assert isinstance(p.body[0],ast.Import) and [x.name for x in p.body[0].names]==['json']
+                      assert [n.targets[0].id for n in p.body[1:3] if isinstance(n,ast.Assign)]==['enums','groups']
+                      assert [n.name for n in p.body[3:] if isinstance(n,ast.FunctionDef)]==['no_duplicates','invalid_constant','parse_b02']
+                      ns={'re':re}
+                      exec(compile(p,'isolated_parser.py','exec'),ns)
+                      parse=ns['parse_b02']
+                      # Independent fixture, not derived from parser constants.
+                      values={'EActivation_Activate':0,'EActivation_DontActivate':1,'EMotionQuality_Discrete':0,'EMotionQuality_LinearCast':1,'EMotionType_Dynamic':2,'EMotionType_Kinematic':1,'EMotionType_Static':0,'EMotorState_Off':0,'EMotorState_Position':2,'EMotorState_PositionAndVelocity':3,'EMotorState_Velocity':1}
+                      prefix='PH04_B02_REPORT '
+                      start='PH04_GUEST_NODE_ESM_OK'
+                      endmark='PH04_RESOURCE_WORKER_OK memory_peak 123 pids_current 0'
+                      def fixture(mode='node',**kwargs):
+                          return dict(runtime=mode,status='PASS',stage='compare',initialized=2,errors=[],enumValues=dict(values),**kwargs)
+                      def raw(r):
+                          return json.dumps(r,ensure_ascii=False,separators=(',',':'))
+                      def lines(r):
+                          return [start,prefix+raw(r),endmark]
+                      def mutate(key,value):
+                          r=fixture()
+                          r[key]=value
+                          return lines(r)
+                      def enum_change(key,value):
+                          r=fixture()
+                          r['enumValues'][key]=value
+                          return lines(r)
+                      n=lines(fixture())
+                      b=['PH04_GUEST_ESM_ROUTE_COUNTS 4 1',prefix+raw(fixture('chromium')),'PH04_GUEST_CHROMIUM_SANDBOX_OK',endmark]
+                      assert parse(n,'node')==values
+                      assert parse(b,'chromium')==values
+                      print('B02_PARSER_CONTROL PASS positive-node',flush=True)
+                      print('B02_PARSER_CONTROL PASS positive-chromium',flush=True)
+                      missing=fixture()
+                      del missing['enumValues']['EActivation_Activate']
+                      cases=[
+                          ('unknown-runtime',n,'other'),
+                          ('missing-report',[start,endmark],'node'),
+                          ('duplicate-report',[start,n[1],n[1],endmark],'node'),
+                          ('empty-report',[start,prefix,endmark],'node'),
+                          ('oversize',[start,prefix+'x'*16385,endmark],'node'),
+                          ('non-ascii',[start,prefix+'é',endmark],'node'),
+                          ('control-char',[start,n[1]+'\t',endmark],'node'),
+                          ('before-start',[n[1],start,endmark],'node'),
+                          ('after-end',[start,endmark,n[1]],'node'),
+                          ('missing-end',[start,n[1]],'node'),
+                          ('duplicate-start',[start,start,n[1],endmark],'node'),
+                          ('browser-sandbox-absent',b[:2]+b[3:],'chromium'),
+                          ('browser-sandbox-before-report',[b[0],b[2],b[1],b[3]],'chromium'),
+                          ('malformed-json',[start,prefix+'{',endmark],'node'),
+                          ('non-object',[start,prefix+'[]',endmark],'node'),
+                          ('duplicate-key',[start,n[1].replace('"status":"PASS"','"status":"FAIL","status":"PASS"'),endmark],'node'),
+                          ('noncanonical-whitespace',[start,n[1]+' ',endmark],'node'),
+                          ('noncanonical-escape',[start,n[1].replace('"PASS"','"P\\u0041SS"'),endmark],'node'),
+                          ('wrong-runtime',mutate('runtime','chromium'),'node'),
+                          ('wrong-status',mutate('status','FAIL'),'node'),
+                          ('wrong-stage',mutate('stage','initialize-A'),'node'),
+                          ('wrong-initializers',mutate('initialized',1),'node'),
+                          ('contradictory-errors',mutate('errors',['failure']),'node'),
+                          ('missing-enum',lines(missing),'node'),
+                          ('enum-alias',enum_change('EActivation_Activate',1),'node'),
+                          ('enum-overflow',enum_change('EActivation_Activate',9007199254740992),'node'),
+                          ('enum-nonfinite',enum_change('EActivation_Activate',float('nan')),'node'),
+                          ('enum-boolean',enum_change('EActivation_Activate',True),'node'),
+                          ('enum-float',enum_change('EActivation_Activate',0.0),'node'),
+                          ('extra-key',mutate('extra',1),'node'),
+                      ]
+                      for name,fixture_lines,mode in cases:
+                          try:
+                              parse(fixture_lines,mode)
+                          except RuntimeError:
+                              print('B02_PARSER_CONTROL PASS',name,flush=True)
+                          else:
+                              raise AssertionError('unexpected parser acceptance '+name)
+                      print('B02_PARSER_COMPLETE',len(cases)+2,'positive=2 negative='+str(len(cases)),'candidate=NOT_RUN',flush=True)
               assert len(scripts)==5
           assert not root.exists()
           print('B02_STATIC_COMPLETE yaml=1 shell=5 python=5 embedded=4 helper=3 execution=NOT_RUN cleanup=PASS',flush=True)
