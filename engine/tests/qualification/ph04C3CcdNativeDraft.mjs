@@ -175,6 +175,7 @@ async function runCcdCase(initializer,key) {
       });
     }
     const initial=at('initial-observation',observe);
+    const configuration=ids.map(id=>({...bodies.get(id).config}));
     for(const b of initial){
       const r=f.rows.find(x=>x.id===b.id),p=r?[f.sign*r.start,r.y,0]:[0,0,0],v=r?[f.sign*f.speed,0,0]:[0,0,0];
       require(b.p.every((x,i)=>close(x,p[i],1e-6))&&b.v.every((x,i)=>close(x,v[i],1e-6))&&
@@ -185,6 +186,12 @@ async function runCcdCase(initializer,key) {
       at('step:'+i,()=>world.Step(dt,1));
       require(sys.GetNumBodies()===ids.length,'step-count:'+i);
       const all=at('observe:'+i,observe),wall=all[0];
+      require(wall.p.every(x=>x===0)&&wall.v.every(x=>x===0)&&wall.omega.every(x=>x===0)&&
+        wall.q.every((x,j)=>close(x,[0,0,0,1][j],1e-6)),'wall-state:'+i);
+      for(const row of f.rows){
+        const b=bodies.get(row.id);
+        require(bi.GetMotionQuality(b.body.GetID())===b.config.quality,'quality-mutated:'+row.id);
+      }
       const cache=at('cache:'+i,()=>pairs.map(([a,b])=>{
         const value=sys.WereBodiesInContact(bodies.get(a).body.GetID(),bodies.get(b).body.GetID());
         require(typeof value==='boolean','cache-type');
@@ -207,7 +214,7 @@ async function runCcdCase(initializer,key) {
     destroy('world');cleanup.push('destroy:world');
     for(const n of ['pairFilter','broadInterface','broadFilter'])retire(n,'TRANSFERRED');
     require([...ledger.values()].every(r=>r.state==='RELEASED'),'outstanding-ledger');
-    return {key,settings,configuration:initial.map(b=>b.id),initial,samples,cleanup,outstanding:0,
+    return {key,settings,configuration,initial,samples,cleanup,outstanding:0,
       nativeUpdateStatus:'UNOBSERVED',contactEvidence:'LAST_UPDATE_CACHE_ONLY',nativeQualification:'NOT_EVALUATED'};
   }catch(e){
     // No speculative freeing after ambiguous SDK failure; do not continue another case in this worker.
