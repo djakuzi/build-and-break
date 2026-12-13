@@ -1,0 +1,180 @@
+name: PH04 C3 synthetic artifact transfer smoke
+'on':
+  push:
+    branches: [stage11/ph04-c3-world-artifact-smoke-v1]
+    paths: [.github/workflows/ph04-c3-world-artifact-smoke.yml]
+permissions:
+  contents: read
+jobs:
+  synthetic-producer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 182c44184c0e04b1e7c18f18dc00e1e2037120b5
+          persist-credentials: false
+      - name: Generate 50 strictly synthetic case records
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 182c44184c0e04b1e7c18f18dc00e1e2037120b5
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {mockSdk} from './engine/tests/qualification/ph04C3WorldLifecycleDraftControls.mjs';
+          import {runWorldCase} from './engine/tests/qualification/ph04C3WorldCaseDraft.mjs';
+          import {requests,inspectCase} from './engine/tests/qualification/ph04C3WorldHostReportDraft.mjs';
+          import {aggregate} from './engine/tests/qualification/ph04C3WorldCampaignDraft.mjs';
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-world-synthetic');
+          fs.mkdirSync(root,{mode:0o700});
+          const identity={runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,headSha:process.env.GITHUB_SHA};
+          const helpers={"ph04C3WorldLifecycleOracle.mjs":"69060994c602f6826a696749acfe7c9701e91e35","ph04C3WorldLifecycleDraft.mjs":"d592496743d94d0548cab11129f98482f081465e","ph04C3WorldCaseDraft.mjs":"644552f18d1b151f2359e57755cfc2ab28fd45f0","ph04C3WorldHostReportDraft.mjs":"ce05f55edaa8a23ebc7a01df6d67094a2fdd8913"};
+          const plan=requests(),write=(p,x)=>fs.writeFileSync(p,JSON.stringify(x),{flag:'wx'});
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const dir=i=>path.join(root,'ph04-world-shard-'+i);
+          for(let i=0;i<10;i++){
+            fs.mkdirSync(dir(i));
+            write(path.join(dir(i),'plan.json'),plan);
+            write(path.join(dir(i),'manifest.json'),{shard:i,ramdiskSha256:'b'.repeat(64),candidateSha256:'c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e',helpers,...identity});
+          }
+          for(let i=0;i<plan.length;i++){
+            const request=plan[i],mode=request.runtime,d=path.join(dir(Math.floor(i/5)),'case-'+String(i).padStart(2,'0'));
+            fs.mkdirSync(d);
+            const raw=JSON.stringify(await runWorldCase(async()=>mockSdk().J,request));
+            // Deliberately fabricated observations; never native evidence.
+            const observation={runtime:mode,version:mode==='node'?'v24.23.0':'159.0.8154.6',elapsedMs:1000,vmExit:0,workerExit:0,remainingTasks:0,afterCleanup:0,oomKills:0,peakBytes:1000000,timedOut:false,boundaryVerified:true,cleanupVerified:true,reportCount:1};
+            const record={request,observation,raw},verdict=inspectCase(request,observation,raw);
+            if(verdict.status!=='PASS')throw Error('synthetic oracle');
+            write(path.join(d,'request.json'),request);write(path.join(d,'record.json'),record);write(path.join(d,'verdict.json'),verdict);
+            fs.writeFileSync(path.join(d,'report.json'),raw,{flag:'wx'});
+            const serial=['SYNTHETIC_ONLY_NO_VM','PH04_GUEST_UID_BOUNDARY_OK','PH04_GUEST_ROOT_SUPERVISOR_OK',...(mode==='chromium'?['PH04_B02_BROWSER_UID_OK']:[]),'PH04_B02_CANDIDATE_BEGIN '+mode,...(mode==='node'?['PH04_WORLD_NODE_CHILD_EXIT {"code":0,"signal":null,"error":null}']:[]),'PH04_WORLD_REPORT '+raw,...(mode==='chromium'?['PH04_GUEST_CHROMIUM_SANDBOX_OK']:[]),'PH04_B02_WORKER_OBSERVATION '+mode+' 0 0 0 0 1000000','PH04_GUEST_BOOT_COMPLETE',''].join('\n');
+            fs.writeFileSync(path.join(d,'serial.log'),serial,{flag:'wx'});
+            const receipt={caseIndex:i};
+            for(const [key,file] of [['serialSha256','serial.log'],['reportSha256','report.json'],['recordSha256','record.json'],['verdictSha256','verdict.json']])receipt[key]=hash(fs.readFileSync(path.join(d,file)));
+            write(path.join(d,'receipt.json'),receipt);
+          }
+          const r=aggregate(root,identity);
+          if(r.cases!==50||r.c01!==12||r.c02!==38)throw Error('synthetic completeness');
+          const digest=hash(Buffer.from(JSON.stringify(r.receipts)));
+          console.log('WORLD_SYNTHETIC_PRODUCER',r.cases,r.shards,digest);
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'ph04-synthetic-digest.txt'),digest+'\n',{flag:'wx'});
+          JS
+      - name: Upload synthetic shard 0
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-0
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-0/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 1
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-1
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-1/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-2
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-2/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 3
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-3
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-3/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-4
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-4/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-5
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-5/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 6
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-6
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-6/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 7
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-7
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-7/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 8
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-8
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-8/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload synthetic shard 9
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-world-shard-9
+          path: ${{ runner.temp }}/ph04-world-synthetic/ph04-world-shard-9/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload independent synthetic receipt digest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ph04-synthetic-digest
+          path: ${{ runner.temp }}/ph04-synthetic-digest.txt
+          if-no-files-found: error
+          retention-days: 7
+  synthetic-consumer:
+    needs: [synthetic-producer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 182c44184c0e04b1e7c18f18dc00e1e2037120b5
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: ph04-world-shard-*
+          path: ${{ runner.temp }}/ph04-world-aggregate
+          merge-multiple: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ph04-synthetic-digest
+          path: ${{ runner.temp }}/ph04-synthetic-control
+      - name: Actual cross-job artifact download and independent validation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {aggregate} from './engine/tests/qualification/ph04C3WorldCampaignDraft.mjs';
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-world-aggregate');
+          const identity={runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,headSha:process.env.GITHUB_SHA};
+          const r=aggregate(root,identity);
+          const digest=crypto.createHash('sha256').update(JSON.stringify(r.receipts)).digest('hex');
+          const expected=fs.readFileSync(path.join(process.env.RUNNER_TEMP,'ph04-synthetic-control','ph04-synthetic-digest.txt'),'ascii').trim();
+          if(digest!==expected||r.cases!==50||r.c01!==12||r.c02!==38)throw Error('artifact round-trip mismatch');
+          for(let i=0;i<50;i++){
+            const file=path.join(root,'ph04-world-shard-'+Math.floor(i/5),'case-'+String(i).padStart(2,'0'),'serial.log');
+            if(!fs.readFileSync(file,'utf8').startsWith('SYNTHETIC_ONLY_NO_VM\n'))throw Error('synthetic provenance');
+          }
+          console.log('WORLD_SYNTHETIC_TRANSFER PASS',r.shards,r.cases,digest);
+          console.log('WORLD_SYNTHETIC_SCOPE candidateDownloaded=false candidateExecuted=false vmBooted=false nativeGates=NOT_RUN');
+          JS
