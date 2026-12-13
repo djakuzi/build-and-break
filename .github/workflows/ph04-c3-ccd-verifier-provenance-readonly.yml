@@ -1,0 +1,84 @@
+name: PH04 verifier archive provenance read-only diagnostic
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-verifier-provenance-readonly-v1]
+    paths: [.github/workflows/ph04-c3-ccd-verifier-provenance-readonly.yml]
+permissions: {}
+jobs:
+  verify-provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify pinned public archive with preinstalled verifier only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          python3 -I - <<'PY'
+          import hashlib, json, os, pathlib, re, resource, shutil, subprocess
+          root=pathlib.Path.cwd()
+          sha="3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270"
+          source="402901daf95f1035868ff9b3ca73ed4e5a9c9e5c"
+          name="gh_2.107.0_linux_amd64.tar.gz"
+          def need(ok,reason):
+              if not ok: raise SystemExit("PH04_PROVENANCE_DENIED "+reason)
+          env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":str(root),"LC_ALL":"C","GH_CONFIG_DIR":str(root/"gh-config"),"GH_PROMPT_DISABLED":"1","GH_NO_UPDATE_NOTIFIER":"1","GH_NO_EXTENSION_UPDATE_NOTIFIER":"1","NO_COLOR":"1"}
+          resource.setrlimit(resource.RLIMIT_FSIZE,(64*1024*1024,64*1024*1024))
+          resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+          def digest(p):
+              h=hashlib.sha256()
+              with pathlib.Path(p).open("rb") as f:
+                  for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
+              return h.hexdigest()
+          def fetch(url,out,limit):
+              subprocess.run(["/usr/bin/curl","-q","--fail","--silent","--show-error","--location","--max-redirs","4","--proto","=https","--proto-redir","=https","--noproxy","*","--connect-timeout","10","--max-time","60","--max-filesize",str(limit),"--output",out,url],env=env,check=True,timeout=65)
+              p=pathlib.Path(out);need(0<p.stat().st_size<=limit,"download-size");return p
+          def unique(items):
+              d={}
+              for k,v in items:
+                  need(k not in d,"duplicate-json");d[k]=v
+              return d
+          gh=shutil.which("gh",path=env["PATH"])
+          need(gh is not None,"preinstalled-gh-absent")
+          gh=pathlib.Path(gh).resolve()
+          need(gh.is_file() and root not in gh.parents,"preinstalled-path")
+          ver=subprocess.check_output([str(gh),"--version"],env=env,timeout=5,text=True)
+          m=re.match(r"gh version (\d+)\.(\d+)\.(\d+)\b",ver)
+          need(m is not None,"version-format")
+          version=tuple(map(int,m.groups()))
+          need(version>=(2,106,0),"preinstalled-version-below-security-floor")
+          print("PH04_PROVENANCE_PREINSTALLED",'.'.join(map(str,version)),digest(gh),flush=True)
+          archive=fetch("https://github.com/cli/cli/releases/download/v2.107.0/"+name,name,64*1024*1024)
+          need(archive.stat().st_size==15217140 and digest(archive)==sha,"archive-pin")
+          response=fetch("https://api.github.com/repos/cli/cli/attestations/sha256:"+sha+"?per_page=100","attestations.json",4*1024*1024)
+          data=json.loads(response.read_bytes(),object_pairs_hook=unique)
+          items=data.get("attestations")
+          need(type(items) is list and 0<len(items)<100,"bundle-count")
+          bundles=[a["bundle"] for a in items]
+          with open("bundles.jsonl","x",encoding="ascii") as f:
+              for b in bundles:f.write(json.dumps(b,separators=(",",":"),ensure_ascii=True)+"\n")
+          print("PH04_PROVENANCE_BUNDLES",len(bundles),digest("bundles.jsonl"),flush=True)
+          identity="https://github.com/cli/cli/.github/workflows/deployment.yml@refs/heads/trunk"
+          args=[str(gh),"attestation","verify",name,"--repo","cli/cli","--bundle","bundles.jsonl","--cert-identity",identity,"--cert-oidc-issuer","https://token.actions.githubusercontent.com","--source-ref","refs/heads/trunk","--source-digest",source,"--signer-digest",source,"--deny-self-hosted-runners","--predicate-type","https://slsa.dev/provenance/v1","--format","json"]
+          with open("verified.json","xb") as out,open("verify.err","xb") as err:
+              result=subprocess.run(args,env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=err,timeout=90)
+          print("PH04_PROVENANCE_VERIFY_EXIT",result.returncode,flush=True)
+          need(result.returncode==0,"cryptographic-or-identity-verification-failed")
+          p=pathlib.Path("verified.json")
+          need(0<p.stat().st_size<=4*1024*1024,"verified-output-bound")
+          verified=json.loads(p.read_bytes(),object_pairs_hook=unique)
+          need(type(verified) is list and len(verified)==1,"one-verified-attestation")
+          r=verified[0]["verificationResult"]
+          need(type(r["verifiedTimestamps"]) is list and len(r["verifiedTimestamps"])>0,"verified-timestamp")
+          st=r["statement"]
+          need(st["predicateType"]=="https://slsa.dev/provenance/v1","predicate-type")
+          subjects=[x for x in st["subject"] if x.get("digest",{}).get("sha256")==sha]
+          need(len(subjects)==1 and subjects[0]["name"]==name,"exact-subject")
+          print("PH04_PROVENANCE_CERT_FIELDS",",".join(sorted(r["signature"]["certificate"].keys())),flush=True)
+          print("PH04_PROVENANCE_OUTPUT_SHA256",digest(p),flush=True)
+          print("PH04_PROVENANCE_VERIFIED",identity,source,"timestamps="+str(len(r["verifiedTimestamps"])),flush=True)
+          print("PH04_PROVENANCE_READONLY PASS preinstalledVerifier=true downloadedArchiveExecuted=false extracted=false",flush=True)
+          PY
