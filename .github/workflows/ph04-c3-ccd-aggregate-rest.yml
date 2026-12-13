@@ -1,0 +1,196 @@
+name: PH04 CCD held aggregate raw REST synthetic regression
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-aggregate-rest-v1]
+    paths: [.github/workflows/ph04-c3-ccd-aggregate-rest.yml]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 36abfa8c95c5b5b4d50ee7658d07922118f6d7e2
+          persist-credentials: false
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Verify exact twenty-two qualification leaves
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 36abfa8c95c5b5b4d50ee7658d07922118f6d7e2
+          cd engine/tests/qualification
+          test "$(git hash-object ph04C3CcdKinematicReference.mjs)" = a6825ee6e9cea15af33a9e7d3d22107fd7575af8
+          node --check ph04C3CcdKinematicReference.mjs
+          test "$(git hash-object ph04C3CcdNativeDraft.mjs)" = cd7f98a9867cbbf6774dd6cc06155eb5c90e16e5
+          node --check ph04C3CcdNativeDraft.mjs
+          test "$(git hash-object ph04C3CcdNativeDraftControls.mjs)" = f9a2ffa2cace932e5cd7b2d9cf9570594598642d
+          node --check ph04C3CcdNativeDraftControls.mjs
+          test "$(git hash-object ph04C3CcdHostReportDraft.mjs)" = 785c5ac963bf97e401c4b27624047a8811abafd4
+          node --check ph04C3CcdHostReportDraft.mjs
+          test "$(git hash-object ph04C3CcdHostReportDraftControls.mjs)" = 339bb109228490f7cd80cd9629b4ce52a7f9ef89
+          node --check ph04C3CcdHostReportDraftControls.mjs
+          test "$(git hash-object ph04C3CcdCaseTransportDraft.mjs)" = 995568fe98bf042be1088a483dfb21c5f8300a2b
+          node --check ph04C3CcdCaseTransportDraft.mjs
+          test "$(git hash-object ph04C3CcdCaseTransportDraftControls.mjs)" = c88fd9eb59f660276a6febbca4a14df1f6ad7227
+          node --check ph04C3CcdCaseTransportDraftControls.mjs
+          test "$(git hash-object ph04C3CcdGuestCaseDraft.mjs)" = a7ee01122f06290e83fe847c1cf110d634f73a86
+          node --check ph04C3CcdGuestCaseDraft.mjs
+          test "$(git hash-object ph04C3CcdGuestCaseDraftControls.mjs)" = 7f8a19b694b9efb86bd4b353500966ca6ebf6f98
+          node --check ph04C3CcdGuestCaseDraftControls.mjs
+          test "$(git hash-object ph04C3CcdSupervisorBridgeDraft.mjs)" = 1f48ffd6e63c83c0533395952d0e7687ff1752ab
+          node --check ph04C3CcdSupervisorBridgeDraft.mjs
+          test "$(git hash-object ph04C3CcdSupervisorBridgeDraftControls.mjs)" = 7393e43a72df5a76ad108e7185a505c4d48dc8c6
+          node --check ph04C3CcdSupervisorBridgeDraftControls.mjs
+          test "$(git hash-object ph04C3CcdReceiptDraft.mjs)" = cd3bcf10ecbe7ef620aa1942a6c581e8046df05e
+          node --check ph04C3CcdReceiptDraft.mjs
+          test "$(git hash-object ph04C3CcdReceiptDraftControls.mjs)" = c727df0938d887005185e7ebc3829db79eb7b942
+          node --check ph04C3CcdReceiptDraftControls.mjs
+          test "$(git hash-object ph04C3CcdCampaignDraft.mjs)" = 16c5da75871e16f2b80cf0b65ad2ad4aa33b977b
+          node --check ph04C3CcdCampaignDraft.mjs
+          test "$(git hash-object ph04C3CcdCampaignDraftControls.mjs)" = f2f4873a5c51d8162ae3189f9e29c0a0dc045caa
+          node --check ph04C3CcdCampaignDraftControls.mjs
+          test "$(git hash-object ph04C3CcdZipCustodyDraft.py)" = 8b86581f4b963a6afeb8a94ee791df2e4a3dba98
+          test "$(git hash-object ph04C3CcdZipCustodyDraftControls.py)" = e1057bf71316449cd4f54f1c15ff38a9715abe8d
+          python3 -c 'import ast,pathlib; [compile(ast.parse(pathlib.Path(p).read_bytes()),p,"exec") for p in ("ph04C3CcdZipCustodyDraft.py","ph04C3CcdZipCustodyDraftControls.py")]'
+          test "$(git hash-object ph04C3CcdArtifactInventoryDraft.py)" = 885f4ede8b5148bfbec13370c20e695feeeb4e64
+          test "$(git hash-object ph04C3CcdArtifactCollectDraft.py)" = cd823cdf06515a5eb246f52640e7fea092068cb7
+          test "$(git hash-object ph04C3CcdArtifactCollectDraftControls.py)" = c4423a4b5c844a7145d4f16f857a65f4d4d17b1f
+          python3 -c 'import ast,pathlib; [compile(ast.parse(pathlib.Path(p).read_bytes()),p,"exec") for p in ("ph04C3CcdArtifactInventoryDraft.py","ph04C3CcdArtifactCollectDraft.py","ph04C3CcdArtifactCollectDraftControls.py")]'
+          test "$(git hash-object ph04C3CcdRawLogTransportDraft.py)" = 9bbd4e3c029e0fcd6678337da7b9b8285ebefd51
+          test "$(git hash-object ph04C3CcdRawLogTransportDraftControls.py)" = 8385fd4942f9d7eb15f01bf458c37633c9fdf09a
+          python3 -B ph04C3CcdRawLogTransportDraftControls.py
+          echo 'PH04_CCD_REFERENCE_CUSTODY PASS 22/22'
+      - name: Execute actual ESM synthetic controls twice
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {runReferenceControls} from './engine/tests/qualification/ph04C3CcdKinematicReference.mjs';
+          import {runNativeDraftControls} from './engine/tests/qualification/ph04C3CcdNativeDraftControls.mjs';
+          import {runHostReportControls} from './engine/tests/qualification/ph04C3CcdHostReportDraftControls.mjs';
+          import {runTransportControls} from './engine/tests/qualification/ph04C3CcdCaseTransportDraftControls.mjs';
+          import {runGuestCaseControls} from './engine/tests/qualification/ph04C3CcdGuestCaseDraftControls.mjs';
+          import {runSupervisorBridgeControls} from './engine/tests/qualification/ph04C3CcdSupervisorBridgeDraftControls.mjs';
+          import {runReceiptControls} from './engine/tests/qualification/ph04C3CcdReceiptDraftControls.mjs';
+          import {runCampaignControls} from './engine/tests/qualification/ph04C3CcdCampaignDraftControls.mjs';
+          import fs from 'node:fs';
+          import os from 'node:os';
+          import path from 'node:path';
+          import {spawnSync} from 'node:child_process';
+          import {aggregateCcd} from './engine/tests/qualification/ph04C3CcdCampaignDraft.mjs';
+          function runZipControls(){
+            let checks;
+            const campaign=runCampaignControls((root,identity,enums,anchors,expected)=>{
+              const work=fs.mkdtempSync(path.join(os.tmpdir(),'ph04-ccd-zip-'));
+              try{
+                const input=path.join(work,'input.json');
+                fs.writeFileSync(input,JSON.stringify({identity,anchors}),{flag:'wx',mode:0o600});
+                const p=spawnSync('python3',['-B','engine/tests/qualification/ph04C3CcdZipCustodyDraftControls.py',root,work,input],{
+                  encoding:'utf8',timeout:60000,maxBuffer:65536,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}
+                });
+                if(p.error||p.status!==0||p.signal!==null||p.stderr!=='')throw Error('ZIP controls: '+String(p.error??p.stderr));
+                const r=JSON.parse(p.stdout);
+                assert.equal(r.status,'PASS');
+                assert.equal(r.nativeQualification,'NOT_RUN');
+                assert.equal(r.checks.length,60);
+                assert.equal(r.staged,path.join(work,'staged'));
+                assert.deepEqual(aggregateCcd(r.staged,identity,enums,r.anchors),expected);
+                checks=[...r.checks,{name:'independent-staged-campaign-replay',pass:true}];
+              }finally{fs.rmSync(work,{recursive:true,force:true});}
+              assert(!fs.existsSync(work));
+            });
+            assert.equal(campaign.status,'PASS');
+            assert.equal(campaign.checks.length,54);
+            return {status:'PASS',checks,nativeQualification:'NOT_RUN'};
+          }
+          function runExternalControls(){
+            let checks;
+            const campaign=runCampaignControls((root,identity,enums,anchors,expected)=>{
+              const work=fs.mkdtempSync(path.join(os.tmpdir(),'ph04-ccd-external-'));
+              try{
+                const input=path.join(work,'input.json');
+                fs.writeFileSync(input,JSON.stringify({identity,enums,anchors}),{flag:'wx',mode:0o600});
+                const p=spawnSync('python3',['-B','engine/tests/qualification/ph04C3CcdArtifactCollectDraftControls.py',root,work,input],{
+                  encoding:'utf8',timeout:60000,maxBuffer:65536,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}
+                });
+                if(p.error||p.status!==0||p.signal!==null||p.stderr!=='')throw Error('external controls: '+String(p.error??p.stderr));
+                const r=JSON.parse(p.stdout);
+                assert.equal(r.status,'PASS');
+                assert.equal(r.nativeQualification,'NOT_RUN');
+                assert.equal(r.checks.length,57);
+                assert.equal(r.staged,path.join(work,'collected','staged'));
+                assert.equal(r.bound,path.join(work,'collected','bound.json'));
+                const b=JSON.parse(fs.readFileSync(r.bound,'ascii'));
+                assert.deepEqual(b.identity,identity);
+                assert.deepEqual(b.enums,enums);
+                assert.deepEqual(aggregateCcd(r.staged,b.identity,b.enums,b.anchors),expected);
+                checks=[...r.checks,{name:'independent-collected-campaign-replay',pass:true}];
+              }finally{fs.rmSync(work,{recursive:true,force:true});}
+              assert(!fs.existsSync(work));
+            });
+            assert.equal(campaign.status,'PASS');
+            assert.equal(campaign.checks.length,54);
+            return {status:'PASS',checks,nativeQualification:'NOT_RUN'};
+          }
+          const sets=[['kinematics',95,runReferenceControls],['mock-ownership',491,runNativeDraftControls],['host-report',199,runHostReportControls],['transport',212,runTransportControls],['guest-frame',636,runGuestCaseControls],['supervisor-bridge',471,runSupervisorBridgeControls],['receipt',323,runReceiptControls],['campaign',54,runCampaignControls],['zip-custody',61,runZipControls],['external-custody',58,runExternalControls]];
+          const all=[];
+          assert.equal(process.version,'v24.23.0');
+          assert.equal(process.arch,'x64');
+          assert.equal(process.platform,'linux');
+          console.log('PH04_CCD_REFERENCE_RUNTIME',process.version,process.arch,process.platform);
+          for(const [name,count,run] of sets){
+            const r=await run(),r2=await run();
+            assert.equal(r.status,'PASS');
+            assert.equal(r.nativeQualification,'NOT_RUN');
+            assert.equal(r.checks.length,count);
+            assert.equal(new Set(r.checks.map(x=>x.name)).size,count);
+            assert(r.checks.every(x=>typeof x.name==='string'&&x.name.length>0&&x.pass===true));
+            assert.deepEqual(r,r2);
+            all.push(...r.checks.map(x=>({...x,suite:name})));
+            console.log('PH04_CCD_REFERENCE_SUITE',name,count+'/'+count,'repeat=identical');
+          }
+          assert.equal(all.length,2600);
+          const digest=crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex');
+          console.log('PH04_CCD_REFERENCE_PASS 2600/2600',digest);
+          console.log('PH04_CCD_REFERENCE_SCOPE syntheticOnly=true nativeExecuted=false productionChanged=false CCD=NOT_RUN Q02=OPEN Q03=OPEN');
+          JS
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Remove temporary Node binary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$RUNNER_TEMP/ph04-ccd-node24"
+          rm -f -- "$root/node" "$root/node.tar.xz"
+          if test -d "$root"; then rmdir "$root"; fi
+          test ! -e "$root"
+          echo 'PH04_CCD_NODE24_CLEANUP PASS'
