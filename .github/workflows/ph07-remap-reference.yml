@@ -1,0 +1,94 @@
+name: PH07 analytic reference qualification only
+'on':
+  push:
+    branches: [stage11/ph07-remap-ci-v1]
+    paths: [.github/workflows/ph07-remap-reference.yml]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 9428aabb0162d2c491781d3dff596fb6c6946d61
+          persist-credentials: false
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph07-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH07_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Verify exact two reference leaves
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 9428aabb0162d2c491781d3dff596fb6c6946d61
+          cd game/tests/qualification
+          test "$(git hash-object ph07IncidentRemapReference.mjs)" = 2921462c90b3d9e325184b72d6608af2b82cc1ac
+          test "$(git hash-object ph07RebuildCustodyReference.mjs)" = dfbec9b33511a3a076e822b6057dd1ae13bfc7d7
+          for f in ph07{IncidentRemap,RebuildCustody}Reference.mjs; do
+            node --check "$f"
+          done
+          echo 'PH07_REFERENCE_CUSTODY PASS 2/2'
+      - name: Execute actual ESM reference controls twice
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {verifyIncidentReference} from './game/tests/qualification/ph07IncidentRemapReference.mjs';
+          import {verifyRebuildReference} from './game/tests/qualification/ph07RebuildCustodyReference.mjs';
+          const sets=[['incident',50,verifyIncidentReference],['custody',33,verifyRebuildReference]];
+          const all=[];
+          assert.equal(process.version,'v24.23.0');
+          assert.equal(process.arch,'x64');
+          assert.equal(process.platform,'linux');
+          console.log('PH07_REFERENCE_RUNTIME',process.version,process.arch,process.platform);
+          for(const [name,count,run] of sets){
+            const r=run(),r2=run();
+            assert.equal(r.length,count);
+            assert.equal(new Set(r.map(x=>x.name)).size,count);
+            assert(r.every(x=>typeof x.name==='string'&&x.name.length>0&&x.pass===true),JSON.stringify(r.filter(x=>x.pass!==true)));
+            assert.deepEqual(r,r2);
+            all.push(...r.map(x=>({...x,suite:name})));
+            console.log('PH07_REFERENCE_SUITE',name,count+'/'+count,'repeat=identical');
+          }
+          assert.equal(all.length,83);
+          const digest=crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex');
+          console.log('PH07_REFERENCE_PASS 83/83',digest);
+          console.log('PH07_REFERENCE_SCOPE analyticOnly=true nativeExecuted=false productionChanged=false Q02=OPEN PH07=NOT_RUN');
+          JS
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Remove temporary Node binary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$RUNNER_TEMP/ph07-node24"
+          rm -f -- "$root/node" "$root/node.tar.xz"
+          if test -d "$root"; then rmdir "$root"; fi
+          test ! -e "$root"
+          echo 'PH07_NODE24_CLEANUP PASS'
