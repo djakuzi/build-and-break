@@ -1,0 +1,187 @@
+name: PH04 C3 retained guest boundary audit (synthetic only)
+'on':
+  push:
+    branches: [stage11/ph04-c3-retained-boundary-audit-v1]
+    paths: [.github/workflows/ph04-c3-retained-boundary-audit.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ba852e8b2cab1096f58d8be32a6f1234d598ba71
+          persist-credentials: false
+      - name: Fetch exact synthetic evidence ZIP and verify archive custody
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, stat, subprocess, zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-reviewed-vm'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'evidence.zip'
+          api='repos/djakuzi/build-and-break/actions/artifacts/16670243654'
+          meta=json.loads(subprocess.check_output(['gh','api',api],timeout=20))
+          assert meta['id']==16670243654 and meta['name']=='ph04-world-synthetic-vm-smoke' and meta['size_in_bytes']==6852 and not meta['expired']
+          assert meta['workflow_run']['id']==49101026109 and meta['workflow_run']['head_sha']=='1edac3e39aa28d6e536d5aee5573953a743cf26c'
+          assert meta['digest']=='sha256:7469274af5c772938f96ef1118722e853a241329690f795a148c58557b164bf8'
+          with archive.open('xb') as f:
+              subprocess.run(['gh','api',api+'/zip'],stdout=f,check=True,timeout=45)
+          raw=archive.read_bytes()
+          assert len(raw)==6852 and hashlib.sha256(raw).hexdigest()==meta['digest'].split(':')[1]
+          expected={'manifest.json','plan.json'}
+          for i in ('00','49'):
+              expected.update('case-'+i+'/'+n for n in ('request.json','serial.log','report.json','record.json','verdict.json','receipt.json'))
+          with zipfile.ZipFile(archive) as z:
+              members=z.infolist()
+              assert len(members)<=16
+              files=[m for m in members if not m.is_dir()]
+              assert len(files)==14 and {m.filename for m in files}==expected
+              assert len(set(m.filename for m in members))==len(members)
+              assert all(not m.flag_bits&1 and stat.S_IFMT(m.external_attr>>16) in (0,stat.S_IFREG,stat.S_IFDIR) and m.file_size<=2*1024*1024 for m in members)
+              assert all(m.filename in expected or m.filename in ('case-00/','case-49/') for m in members)
+              assert sum(m.file_size for m in members)<=131072
+              for m in files:
+                  p=root/m.filename
+                  p.parent.mkdir(mode=0o700,exist_ok=True)
+                  data=z.read(m)
+                  assert len(data)==m.file_size
+                  with p.open('xb') as f:f.write(data)
+          archive.unlink()
+          print('VM_ARTIFACT_CUSTODY PASS 14 files',flush=True)
+          PY
+      - name: Independent host report and system observation recheck
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {requests,requestKey,inspectCase} from './engine/tests/qualification/ph04C3WorldHostReportDraft.mjs';
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-reviewed-vm');
+          const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const read=p=>fs.readFileSync(path.join(root,p));
+          const json=p=>JSON.parse(read(p));
+          const assert=(v,k)=>{if(!v)throw Error(k);};
+          const m=json('manifest.json'),plan=json('plan.json'),expected=requests();
+          assert(m.scope==='SYNTHETIC_VM_ONLY'&&m.candidateDownloaded===false&&m.candidateExecuted===false,'scope');
+          assert(m.runId==='49101026109'&&m.runAttempt==='1'&&m.headSha==='1edac3e39aa28d6e536d5aee5573953a743cf26c'&&m.mockGitBlob==='d0a4bce9495cc96397e2921ff9ab74e1d71c9968','manifest');
+          assert(JSON.stringify(m.caseIndices)==='[0,49]'&&/^[a-f0-9]{64}$/.test(m.ramdiskSha256),'manifest cases');
+          assert(plan.length===50&&plan.every((q,i)=>requestKey(q)===requestKey(expected[i])),'plan');
+          const known={0:'7d18932edeedee1ccdf52258dcc985fe8480cb40a9fcf328c209cf7713f6a565',49:'3168b93dc17fc266490a9feca7ec8ebbac6595da52bbc5c0cb901beb01e87d9f'};
+          // Replay the original host's guest-side predicates from retained bytes.
+          // Host-only live /proc, canary, timeout and process-group checks are NOT replayable here.
+          function audit(lines,mode,o){
+            const one=(m)=>lines.filter(x=>x===m).length===1;
+            const pref=(p)=>lines.filter(x=>x.startsWith(p+' '));
+            const common=['PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_RUNTIME '+mode,'PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK'];
+            const node=['PH04_GUEST_NODE_ESM_OK'];
+            const browser=['PH04_GUEST_CHROMIUM_ESM_OK','PH04_GUEST_ESM_ROUTE_COUNTS 4 1','PH04_GUEST_CHROMIUM_SANDBOX_OK'];
+            const own=mode==='node'?node:browser,foreign=mode==='node'?browser:node;
+            const markers=[...common,...own,'PH04_GUEST_BOOT_COMPLETE'];
+            assert(markers.every(one)&&markers.every((m,i)=>i===0||lines.indexOf(markers[i-1])<lines.indexOf(m)),'guest-order');
+            assert(pref('PH04_GUEST_RUNTIME').length===1&&!foreign.some(m=>lines.includes(m)),'runtime-exclusive');
+            assert(one('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')&&pref('PH04_GUEST_SCRATCH_LIMIT_OK').length===1,'scratch');
+            const net=pref('PH04_GUEST_NETWORK_DENIED');
+            assert(net.length===1&&/^PH04_GUEST_NETWORK_DENIED (ENETUNREACH|EHOSTUNREACH)$/.test(net[0]),'network');
+            const render=pref('PH04_GUEST_RENDERER');
+            if(mode==='node')assert(render.length===0,'renderer-node');
+            else{
+              assert(one('PH04_B02_BROWSER_UID_OK'),'browser-uid');
+              const rs=render.map(x=>JSON.parse(x.slice('PH04_GUEST_RENDERER '.length)));
+              for(const phase of ['before','after','candidate-after']){
+                const group=rs.filter(r=>r.phase===phase);
+                assert(group.length>0&&group.every(r=>r.Seccomp==='2'&&r.NoNewPrivs==='1'&&typeof r.CapEff==='string'&&/^0+$/.test(r.CapEff)&&typeof r.NSpid==='string'&&r.NSpid.split(/\s+/).length>=2),'renderer-'+phase);
+              }
+            }
+            assert(one('PH04_RESOURCE_SMALL_OK')&&one('PH04_RESOURCE_MEMORY_START'),'resource-probe-markers');
+            function counts(prefix,rx){
+              const xs=pref(prefix),m=xs.length===1?rx.exec(xs[0]):null;
+              assert(m,'counter-shape:'+prefix);
+              const ns=m.slice(1).map(Number);
+              assert(ns.every(n=>Number.isSafeInteger(n)&&n>=0),'counter-range:'+prefix);
+              return ns;
+            }
+            for(const p of ['PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK']){
+              const [before,after]=counts(p,new RegExp('^'+p+' (\\d+) (\\d+)
+            const d='case-'+String(i).padStart(2,'0')+'/',req=json(d+'request.json'),r=json(d+'record.json'),v=json(d+'verdict.json'),receipt=json(d+'receipt.json'),o=r.observation;
+            assert(requestKey(req)===requestKey(expected[i])&&requestKey(r.request)===requestKey(req),'case binding');
+            assert(receipt.caseIndex===i,'index');
+            for(const [key,file] of [['serialSha256','serial.log'],['reportSha256','report.json'],['recordSha256','record.json'],['verdictSha256','verdict.json']])assert(receipt[key]===hash(read(d+file)),'receipt '+key);
+            assert(receipt.serialSha256===known[i],'independent prior log digest');
+            assert(Buffer.from(r.raw,'ascii').equals(read(d+'report.json')),'raw frame');
+            const verdict=inspectCase(expected[i],o,r.raw);
+            assert(verdict.status==='PASS'&&JSON.stringify(verdict)===JSON.stringify(v),'case oracle');
+            const lines=read(d+'serial.log').toString('utf8').split(/\r?\n/);
+            const one=(s)=>lines.filter(x=>x===s).length===1;
+            const rootMarker='PH04_B02_WORKER_OBSERVATION '+[req.runtime,o.workerExit,o.remainingTasks,o.oomKills,o.afterCleanup,o.peakBytes].join(' ');
+            const frame='PH04_WORLD_REPORT '+r.raw;
+            assert(one(rootMarker)&&one(frame)&&one('PH04_GUEST_BOOT_COMPLETE')&&one('PH04_GUEST_UID_BOUNDARY_OK')&&one('PH04_GUEST_ROOT_SUPERVISOR_OK'),'serial markers');
+            assert(lines.indexOf('PH04_GUEST_UID_BOUNDARY_OK')<lines.indexOf('PH04_GUEST_ROOT_SUPERVISOR_OK')&&lines.indexOf('PH04_GUEST_ROOT_SUPERVISOR_OK')<lines.indexOf(frame)&&lines.indexOf(frame)<lines.indexOf(rootMarker)&&lines.indexOf(rootMarker)<lines.indexOf('PH04_GUEST_BOOT_COMPLETE'),'serial order');
+            audit(lines,req.runtime,o);
+            const change=(prefix,replacement)=>lines.map(x=>x.startsWith(prefix)?replacement:x);
+            const variants=[
+              ['missing network',lines.filter(x=>!x.startsWith('PH04_GUEST_NETWORK_DENIED '))],
+              ['duplicate network',[...lines,lines.find(x=>x.startsWith('PH04_GUEST_NETWORK_DENIED '))]],
+              ['wrong network',change('PH04_GUEST_NETWORK_DENIED ','PH04_GUEST_NETWORK_DENIED EACCES')],
+              ['missing scratch',lines.filter(x=>!x.startsWith('PH04_GUEST_SCRATCH_LIMIT_OK '))],
+              ['runtime substitution',change('PH04_GUEST_RUNTIME ','PH04_GUEST_RUNTIME '+(req.runtime==='node'?'chromium':'node'))],
+              ['nonincreasing pids',change('PH04_RESOURCE_PIDS_OK ','PH04_RESOURCE_PIDS_OK 1 1')],
+              ['nonincreasing cpu',change('PH04_RESOURCE_CPU_OK ','PH04_RESOURCE_CPU_OK 2 2')],
+              ['wrong memory exit',change('PH04_RESOURCE_MEMORY_OK ','PH04_RESOURCE_MEMORY_OK 0 0 1')],
+              ['wrong memory delta',change('PH04_RESOURCE_MEMORY_OK ','PH04_RESOURCE_MEMORY_OK 137 0 2')],
+              ['wrong worker peak',change('PH04_RESOURCE_WORKER_OK ','PH04_RESOURCE_WORKER_OK memory_peak 1 pids_current 0')],
+              ['worker tasks remain',change('PH04_RESOURCE_WORKER_OK ','PH04_RESOURCE_WORKER_OK memory_peak '+o.peakBytes+' pids_current 1')],
+              ['guest fault',[...lines,'PH04_GUEST_BOOT_FAILED']],
+              ['foreign runtime marker',[...lines,req.runtime==='node'?'PH04_GUEST_CHROMIUM_ESM_OK':'PH04_GUEST_NODE_ESM_OK']]
+            ];
+            if(req.runtime==='chromium'){
+              variants.push(['renderer missing phase',lines.filter(x=>!x.startsWith('PH04_GUEST_RENDERER ')||JSON.parse(x.slice('PH04_GUEST_RENDERER '.length)).phase!=='candidate-after')]);
+              variants.push(['renderer seccomp',lines.map(x=>x.startsWith('PH04_GUEST_RENDERER ')?'PH04_GUEST_RENDERER '+JSON.stringify({...JSON.parse(x.slice('PH04_GUEST_RENDERER '.length)),Seccomp:'0'}):x)]);
+            }else variants.push(['unexpected renderer',[...lines,'PH04_GUEST_RENDERER {}']]);
+            for(const [name,mutated] of variants){
+              let rejected=false;try{audit(mutated,req.runtime,o);}catch{rejected=true;}
+              assert(rejected,'negative accepted: '+name);negatives++;
+            }
+            console.log('RETAINED_BOUNDARY_CASE_PASS',i,req.runtime,'negative='+variants.length);
+            console.log('VM_ARTIFACT_CASE_PASS',i,req.runtime,req.gate,o.elapsedMs,o.peakBytes,receipt.reportSha256);
+          }
+          assert(negatives===29,'negative count');
+          console.log('RETAINED_BOUNDARY_AUDIT PASS 2/2 negative=29/29; SYNTHETIC_VM_ONLY; hostLiveChecks=NOT_REPLAYABLE; nativeGates=NOT_RUN');
+          JS
+));
+              assert(after>before,'counter-increase:'+p);
+            }
+            const [rc,mb,ma]=counts('PH04_RESOURCE_MEMORY_OK',/^PH04_RESOURCE_MEMORY_OK (\d+) (\d+) (\d+)$/);
+            assert(rc===137&&ma===mb+1,'oom-probe');
+            const [peak,after]=counts('PH04_RESOURCE_WORKER_OK',/^PH04_RESOURCE_WORKER_OK memory_peak (\d+) pids_current (\d+)$/);
+            assert(peak===o.peakBytes&&peak>0&&peak<=536870912&&after===0&&after===o.afterCleanup,'worker-counters');
+            assert(!lines.includes('PH04_GUEST_BOOT_FAILED')&&!lines.includes('PH04_RESOURCE_MEMORY_UNEXPECTED_SUCCESS')&&!/Kernel panic|BUG:|Oops:/.test(lines.join('\n')),'fault-marker');
+          }
+          let negatives=0;
+          for(const i of [0,49]){
+            const d='case-'+String(i).padStart(2,'0')+'/',req=json(d+'request.json'),r=json(d+'record.json'),v=json(d+'verdict.json'),receipt=json(d+'receipt.json'),o=r.observation;
+            assert(requestKey(req)===requestKey(expected[i])&&requestKey(r.request)===requestKey(req),'case binding');
+            assert(receipt.caseIndex===i,'index');
+            for(const [key,file] of [['serialSha256','serial.log'],['reportSha256','report.json'],['recordSha256','record.json'],['verdictSha256','verdict.json']])assert(receipt[key]===hash(read(d+file)),'receipt '+key);
+            assert(receipt.serialSha256===known[i],'independent prior log digest');
+            assert(Buffer.from(r.raw,'ascii').equals(read(d+'report.json')),'raw frame');
+            const verdict=inspectCase(expected[i],o,r.raw);
+            assert(verdict.status==='PASS'&&JSON.stringify(verdict)===JSON.stringify(v),'case oracle');
+            const lines=read(d+'serial.log').toString('utf8').split(/\r?\n/);
+            const one=(s)=>lines.filter(x=>x===s).length===1;
+            const rootMarker='PH04_B02_WORKER_OBSERVATION '+[req.runtime,o.workerExit,o.remainingTasks,o.oomKills,o.afterCleanup,o.peakBytes].join(' ');
+            const frame='PH04_WORLD_REPORT '+r.raw;
+            assert(one(rootMarker)&&one(frame)&&one('PH04_GUEST_BOOT_COMPLETE')&&one('PH04_GUEST_UID_BOUNDARY_OK')&&one('PH04_GUEST_ROOT_SUPERVISOR_OK'),'serial markers');
+            assert(lines.indexOf('PH04_GUEST_UID_BOUNDARY_OK')<lines.indexOf('PH04_GUEST_ROOT_SUPERVISOR_OK')&&lines.indexOf('PH04_GUEST_ROOT_SUPERVISOR_OK')<lines.indexOf(frame)&&lines.indexOf(frame)<lines.indexOf(rootMarker)&&lines.indexOf(rootMarker)<lines.indexOf('PH04_GUEST_BOOT_COMPLETE'),'serial order');
+            console.log('VM_ARTIFACT_CASE_PASS',i,req.runtime,req.gate,o.elapsedMs,o.peakBytes,receipt.reportSha256);
+          }
+          console.log('VM_ARTIFACT_REVIEW PASS 2/2; SYNTHETIC_VM_ONLY; nativeGates=NOT_RUN');
+          JS
