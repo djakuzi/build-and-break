@@ -228,6 +228,33 @@ jobs:
               for kind,values in variants.items():
                   print('CCD_CLI_PAYLOAD_VARIANT',kind,'MATCH' if sha('\n'.join(values)+'\n')==reference_variant_sha[kind] else 'MISMATCH',flush=True)
               print('CCD_CLI_LINE_DIFF_SUMMARY',json.dumps(Counter(reference_line_kind[i] for i in mismatches),sort_keys=True),flush=True)
+              # Diagnostic only: infer a uniform wrapper from exact reference hashes.
+              # Reference has exactly ESC[36;1m + body + ESC[0m on indices 32..1069.
+              ref_prefix='\x1b[36;1m';ref_suffix='\x1b[0m'
+              expected_indices=list(range(32,1070))
+              need(mismatches==expected_indices,'ansi-mismatch-scope')
+              need(all(reference_line_kind[i]=='ansi' and len(payloads[i])==reference_line_len[i]+2 for i in mismatches),'ansi-delta')
+              total=len(ref_prefix)+len(ref_suffix)+2
+              pairs=Counter(); recovered=list(payloads); unresolved=[]; ambiguous=[]
+              for i in mismatches:
+                  p=payloads[i];hits=[]
+                  for left in range(1,total):
+                      right=total-left
+                      candidate=ref_prefix+p[left:len(p)-right]+ref_suffix
+                      if sha(candidate)==reference_line_sha[i]:
+                          hits.append((p[:left],p[len(p)-right:],candidate))
+                  if len(hits)!=1:
+                      (unresolved if not hits else ambiguous).append(i);continue
+                  pre,suf,restored=hits[0]
+                  pairs[(pre,suf)]+=1;recovered[i]=restored
+              print('CCD_CLI_ANSI_RECONSTRUCTION',len(mismatches)-len(unresolved)-len(ambiguous),
+                    'unresolved',len(unresolved),'ambiguous',len(ambiguous),'wrapper_pairs',len(pairs),flush=True)
+              for (pre,suf),count in pairs.most_common(5):
+                  # Only publish confirmed framing codepoints, never message text.
+                  print('CCD_CLI_ANSI_WRAPPER',json.dumps([ord(c) for c in pre]),json.dumps([ord(c) for c in suf]),count,flush=True)
+              restored_sha=sha('\n'.join(recovered)+'\n')
+              print('CCD_CLI_ANSI_RESTORED_PAYLOAD',restored_sha,'MATCH' if restored_sha==reference_payload_sha else 'MISMATCH',flush=True)
+              # Do not feed reconstructed content into the native collector or change acceptance.
               marker_check(rows)
               norm=('\n'.join(rows)+'\n').encode()
               digest=hashlib.sha256(norm).hexdigest()
