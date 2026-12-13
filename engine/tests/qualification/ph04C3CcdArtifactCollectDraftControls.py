@@ -6,6 +6,8 @@ import hashlib
 import json
 import pathlib
 import sys
+from unittest.mock import patch
+import ph04C3CcdArtifactCollectDraft as aggregate
 from ph04C3CcdArtifactCollectDraft import collect, complete_list, decode_json
 from ph04C3CcdArtifactInventoryDraft import bind_inventory, bind_logs, REPOSITORY, JOBS
 from ph04C3CcdZipCustodyDraftControls import run as zip_controls
@@ -121,6 +123,44 @@ def run(source, work, supplied):
     deny('collector-wrong-repo',lambda:collect(work/'wrong-repo',{**env,'GITHUB_REPOSITORY':'other/repo'},fetch))
     deny('collector-missing-workflow',lambda:collect(work/'wrong-workflow',{**env,'PH04_CCD_EXPECTED_WORKFLOW':''},fetch))
     deny('collector-attempt',lambda:collect(work/'wrong-attempt',{**env,'GITHUB_RUN_ATTEMPT':'2'},fetch))
+    # Verify the default dispatch, rather than only the injected fetch seam.
+    # All data remain synthetic; no network or candidate execution.
+    legacy_calls, raw_calls = [], []
+    def legacy(url,p,cap):
+        if '/jobs/' in url:raise AssertionError('legacy log fallback')
+        legacy_calls.append(url)
+        fetch(url,p,cap)
+    def raw_log(url,p,cap):
+        if not url.endswith('/logs') or cap!=aggregate.MAX_LOG:raise AssertionError('raw route')
+        raw_calls.append(url)
+        fetch(url,p,cap)
+    expected_logs=[prefix+'/jobs/'+str(next(j['id'] for j in jobs if j['name']==f'binary-inventory ({i})'))+'/logs' for i in range(23)]
+    expected_legacy=[run_url,run_url+'/attempts/1/jobs?per_page=100',run_url+'/artifacts?per_page=100']+[prefix+'/artifacts/'+str(2000+i)+'/zip' for i in range(23)]
+    with patch.object(aggregate,'get',legacy),patch.object(aggregate,'get_job_log',raw_log):
+        routed=work/'routed'
+        check('default-result',collect(routed,env)==result)
+        check('default-raw-order',raw_calls==expected_logs)
+        check('default-legacy-order',legacy_calls==expected_legacy)
+        check('default-bound', (routed/'bound.json').read_bytes()==(collected/'bound.json').read_bytes())
+        check('default-files', all((routed/'staged'/p.relative_to(collected/'staged')).read_bytes()==p.read_bytes()
+                                  for p in (collected/'staged').rglob('*') if p.is_file()))
+        n=len(raw_calls);m=len(legacy_calls)
+        deny('invalid-log-route',lambda:aggregate.fetch_aggregate(prefix+'/jobs/01/logs',work/'invalid',aggregate.MAX_LOG))
+        deny('invalid-log-cap',lambda:aggregate.fetch_aggregate(expected_logs[0],work/'invalid',1))
+        check('invalid-route-no-fetch',len(raw_calls)==n and len(legacy_calls)==m and not (work/'invalid').exists())
+    for i in (0,11,22):
+        legacy_calls.clear();raw_calls.clear()
+        def fail_log(url,p,cap):
+            if url==expected_logs[i]:
+                raw_calls.append(url)
+                raise ValueError('synthetic-raw-unavailable')
+            raw_log(url,p,cap)
+        failed=work/f'failed-log-{i}'
+        with patch.object(aggregate,'get',legacy),patch.object(aggregate,'get_job_log',fail_log):
+            deny(f'raw-failure-{i}',lambda:collect(failed,env))
+        check(f'raw-no-fallback-{i}',raw_calls==expected_logs[:i+1] and legacy_calls==expected_legacy[:3])
+        check(f'raw-no-anchor-{i}',not (failed/'bound.json').exists() and not (failed/'staged').exists() and
+              not any((failed/'archives').iterdir()) and not list(failed.glob('api-*')))
     return {'status':'PASS','checks':checks,'staged':str(collected/'staged'),
             'bound':str(collected/'bound.json'),'nativeQualification':'NOT_RUN'}
 
