@@ -1,0 +1,180 @@
+name: PH04 CCD metadata ZIP live mock cross-regression
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-metadata-rest-v1]
+    paths: [.github/workflows/ph04-c3-ccd-metadata-enum.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          persist-credentials: false
+      - name: Raw transport isolated negative and credential separation controls
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraftControls.py)" = 8385fd4942f9d7eb15f01bf458c37633c9fdf09a
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraft.py)" = 753e0034f53a0a1ca90dc09ea2b0c53070814397
+          python3 -B engine/tests/qualification/ph04C3CcdRawLogTransportDraftControls.py
+      - name: Actual child interruption and exclusive output rollback
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdProcessCleanupDraftControls.py)" = 7135e7670a9b1fcbf4d9532699a9cdcfa9d49d4c
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdMetadataZipTransportDraft.py)" = 4ad34179c07d973f5c3a8aa5c509af99e38e5a05
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdMetadataZipTransportDraftControls.py)" = a7619d53c6c934f10336e80091a50747c7f05b6e
+          python3 -B engine/tests/qualification/ph04C3CcdMetadataZipTransportDraftControls.py
+          python3 -B engine/tests/qualification/ph04C3CcdProcessCleanupDraftControls.py
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Exact mock-only artifact and trusted logs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumMockAuditDraft.mjs)" = 2d23ba7ed36346c59d9db32b7d450642893c2660
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs)" = 4978368fa84680476cc10f398668644823b34b54
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs)" = b39896425b9e79f4166c0283bc5ccfb72da3a1c9
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumCollectDraft.py)" = d8cb8705ef495204d691931d81d4c584885355dd
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraft.py)" = 753e0034f53a0a1ca90dc09ea2b0c53070814397
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdArtifactCollectDraft.py)" = 179ec44629342b79a2bd233ac480e81121a39c78
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdArtifactInventoryDraft.py)" = 885f4ede8b5148bfbec13370c20e695feeeb4e64
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdZipCustodyDraft.py)" = 8b86581f4b963a6afeb8a94ee791df2e4a3dba98
+          PYTHONPATH=engine/tests/qualification python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,re,tempfile
+          from ph04C3CcdRawLogTransportDraft import _read_job_log, signed_url, NoRedirect
+          from ph04C3CcdEnumCollectDraft import bind_log,bind_metadata,stage,collect,fetch_enum,REPO,MAX_LOG,STAMP
+          from ph04C3CcdArtifactCollectDraft import get,decode_json,complete_list,MAX_API
+          from ph04C3CcdZipCustodyDraft import read_archive,need
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-enum-mock-audit'
+          root.mkdir(mode=0o700,exist_ok=False)
+          expected={'runId':'49165708107','headSha':'0a8545b1d417691f56144a27df74fbdc4f5beba5','jobId':'151245066546','workflow':'.github/workflows/ph04-c3-ccd-enum-mock-smoke.yml','branch':'stage11/ph04-c3-ccd-enum-mock-smoke-v1'}
+          prefix='repos/'+REPO+'/actions';url=prefix+'/runs/'+expected['runId']
+          def data(endpoint,cap=MAX_API):
+              with tempfile.TemporaryDirectory(dir=root) as td:
+                  p=pathlib.Path(td)/'response';fetch_enum(endpoint,p,cap);return p.read_bytes()
+          # All acquisitions must work without gh or any executable on PATH.
+          os.environ['PATH']='/nonexistent-ph04-transport'
+          r=decode_json(data(url))
+          jobs=complete_list(decode_json(data(url+'/attempts/1/jobs?per_page=100')),'jobs')
+          artifacts=complete_list(decode_json(data(url+'/artifacts?per_page=100')),'artifacts')
+          def reject(fn):
+              try:fn()
+              except ValueError:return
+              raise RuntimeError('native path accepted mock')
+          reject(lambda:bind_metadata(expected,r,jobs,artifacts))
+          need(len(artifacts)==1,'mock artifact count')
+          a=artifacts[0]
+          need(a['name']=='ph04-ccd-enum-mock-evidence' and a['id']==16697183644 and a['size_in_bytes']==4632 and a['digest']=='sha256:4ad378b96205fc9e9e55653c2aecd28f525d60951614f27d7756ff23b0115e40','mock artifact identity')
+          # Reuse common metadata checks solely in this fixed mock audit. The
+          # actual native collector rejects the original metadata above.
+          meta=bind_metadata(expected,r,jobs,[{**a,'name':'ph04-ccd-enum-evidence'}])
+          # Real full original mock job log; no CLI formatting or pinned excerpt.
+          log=data(prefix+'/jobs/'+expected['jobId']+'/logs',MAX_LOG)
+          need(len(log)==159648 and hashlib.sha256(log).hexdigest()=='d8553c6c52848afa9593b8b7fa4d1ab051fd2483e3944513d42aea5b83294545','raw source')
+          need(log==data(prefix+'/jobs/'+expected['jobId']+'/logs',MAX_LOG),'raw repeat')
+          reject(lambda:collect(root/'native-attempt',expected))
+          need(not (root/'native-attempt').exists(),'native rejection cleanup')
+          reject(lambda:bind_log(log,expected))
+          text=log.decode('utf-8-sig','strict').replace('\r\n','\n')
+          need(hashlib.sha256(text.encode()).hexdigest()=='cea21f4138c2ca2c2a38d05ff2a9de492abfbbb0dfc0e5071ea9bb674c1de478','full normalized hash')
+          need(len(re.findall('^'+STAMP+'CCD_ENUM_MOCK_ONLY e5a3f09743211ff5136026bde25e6ecc2f5cecce88730645d05be469ded14ef3 97$',text,re.M))==1,'mock source')
+          need(len(re.findall('^'+STAMP+'CCD_ENUM_MOCK_MAP '+re.escape('{"node":{"discrete":0,"linearCast":1},"chromium":{"discrete":0,"linearCast":1}}')+'$',text,re.M))==1,'mock map')
+          # Normalize only the distinct receipt marker to reuse the strict
+          # common log grammar. No normalized input leaves this mock audit.
+          normalized,count=re.subn('^('+STAMP+')CCD_ENUM_MOCK_RECEIPT ',r'\1CCD_ENUM_RECEIPT ',text,flags=re.M)
+          need(count==1,'mock receipt count')
+          anchor=bind_log(normalized.encode(),expected)
+          need(anchor=={'runId':'49165708107','headSha':expected['headSha'],'ramdiskSha256':'1cb7552d71ccd236e53469d486f8eb03300e45fd3951bf58d42cffcc328cce16','receiptSha256':'e588ff0094c5466289cdd9c73bd6dd4a70b6d62631445d835a305f7635456832','serial':{'node':{'sha256':'90f99c8703d17a43682d3725072105899d328a0c80093000ad2e000f7d3638f3','bytes':1137,'peakBytes':156090368},'chromium':{'sha256':'f6c2052438c17bc921d55123d979f958282b626df9b750361f1efa3f8aacf331','bytes':2318,'peakBytes':156090368}}},'external anchors')
+          p=root/'artifact.zip';fetch_enum(prefix+'/artifacts/'+meta['id']+'/zip',p,meta['bytes'])
+          raw=read_archive(p,meta['bytes'],meta['sha256'])
+          need(raw==data(prefix+'/artifacts/'+meta['id']+'/zip',meta['bytes']),'zip repeat')
+          print('CCD_METADATA_ZIP_LIVE PASS metadata=3 zipRepeat=identical bytes='+str(len(raw))+' cli=absent',flush=True)
+          stage(raw,meta,anchor,root/'staged')
+          (root/'mock-anchor.json').write_text(json.dumps(anchor,separators=(',',':')),encoding='ascii')
+          print('CCD_ENUM_MOCK_ZIP PASS 8/8 nativeMetadataRejected=true nativeLogRejected=true logSource=LIVE_RAW_REST liveLogApi=PASS')
+          PY
+      - name: Existing enum collector synthetic API ZIP controls on staged mock fixture
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumCollectDraftControls.py)" = 21aae6dbe2ad838a89cdfbd6bf9ee3cd5d060806
+          PYTHONPATH=engine/tests/qualification python3 -B - <<'PY'
+          import json,os,pathlib
+          from ph04C3CcdEnumCollectDraftControls import run
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-enum-mock-audit'
+          work=root/'existing-controls';work.mkdir(mode=0o700)
+          result=run(root/'staged',work,json.loads((root/'mock-anchor.json').read_text()))
+          assert result['status']=='PASS' and len(result['checks'])==51 and all(c['pass'] for c in result['checks'])
+          print('CCD_ENUM_EXISTING_COLLECTOR_CONTROLS PASS',len(result['checks']),flush=True)
+          PY
+      - name: Replay retained mock enum reports and reject native eligibility
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          import {replayMockEnum,mockSha256} from './engine/tests/qualification/ph04C3CcdEnumMockAuditDraft.mjs';
+          import {caps} from './engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs';
+          assert.equal(process.version,'v24.23.0');
+          assert.equal(mockSha256,'e5a3f09743211ff5136026bde25e6ecc2f5cecce88730645d05be469ded14ef3');
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-enum-mock-audit');
+          const anchor=JSON.parse(fs.readFileSync(path.join(root,'mock-anchor.json'),'ascii'));
+          const files=Object.fromEntries(Object.keys(caps).map(n=>[n,fs.readFileSync(path.join(root,'staged',n))]));
+          const r=replayMockEnum(anchor,files);
+          assert.deepEqual(r,replayMockEnum(anchor,files));
+          assert.equal(r.status,'MOCK_ENUM_RETAINED_REPLAY_PASS');
+          assert.equal(r.nativeAdmissionEligible,false);
+          assert.equal(r.nativeDecoderRejected,true);
+          const b=JSON.parse(fs.readFileSync(path.join(root,'existing-controls','collected','bound.json'),'ascii'));
+          assert.deepEqual(b.anchor,anchor);
+          const staged=Object.fromEntries(Object.keys(caps).map(n=>[n,fs.readFileSync(path.join(root,'existing-controls','collected','staged',n))]));
+          assert.deepEqual(replayMockEnum(b.anchor,staged),r);
+          console.log('CCD_ENUM_EXISTING_STAGED_REPLAY PASS 1/1 mockOnly=true');
+          console.log('CCD_ENUM_MOCK_REPLAY PASS 2/2 '+JSON.stringify(r));
+          JS
+      - name: Cleanup mock archive and pinned Node
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph04-enum-mock-audit" "$RUNNER_TEMP/ph04-ccd-node24"
+          test ! -e "$RUNNER_TEMP/ph04-enum-mock-audit"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-node24"
+          echo CCD_ENUM_MOCK_AUDIT_CLEANUP PASS
