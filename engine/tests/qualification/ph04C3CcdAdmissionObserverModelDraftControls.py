@@ -103,7 +103,7 @@ def run(root):
         deny(lambda x=x:verify_snapshot(SCOPE,x,r,NOW))
     x=copy.deepcopy(s);x['jobs'].append(dict(x['jobs'][0]))
     deny(lambda:verify_snapshot(SCOPE,x,r,NOW))
-    x=copy.deepcopy(s);x['jobs'].pop()
+    x=copy.deepcopy(s);x['jobs'].pop(0)
     deny(lambda:verify_snapshot(SCOPE,x,r,NOW))
     for status,conclusion in [('completed','failure'),('completed','cancelled'),('completed','skipped'),
                               ('completed','timed_out'),('queued','success')]:
@@ -156,6 +156,47 @@ def run(root):
     consume_fixture(p,SCOPE,b,br,receipt,NOW);check(True)
     check(inspect_fixture(p)==(1,tuple(sorted(JOBS)),0))
     deny(lambda:consume_fixture(p,SCOPE,b,br,receipt,NOW))
+    # Partial inventories: only visible records are returned, never invented.
+    for n in roots:
+        x=snapshot(n);rr=request(x,n)
+        x['jobs']=[row for row in x['jobs'] if row['name']==n]
+        check(set(verify_snapshot(SCOPE,x,rr,NOW))=={n})
+        p=fresh('partial-'+n);permit=issue_fixture(p,SCOPE,x,rr,NONCE,NOW)
+        consume_fixture(p,SCOPE,x,rr,permit,NOW);check(True)
+        deny(lambda:issue_fixture(p,SCOPE,x,rr,NONCE,NOW))
+        deny(lambda:consume_fixture(p,SCOPE,x,rr,permit,NOW))
+    for n in roots:
+        x=snapshot('binary-inventory',completed=roots)
+        x['jobs']=[row for row in x['jobs'] if row['name']!=n]
+        deny(lambda x=x:verify_snapshot(SCOPE,x,request(x,'binary-inventory'),NOW))
+        p=fresh('missing-dependency-'+n)
+        deny(lambda x=x:issue_fixture(p,SCOPE,x,request(x,'binary-inventory'),NONCE,NOW))
+    p=fresh('known-visibility');x=snapshot()
+    first=issue_fixture(p,SCOPE,x,request(x,'inventory'),NONCE,NOW)
+    consume_fixture(p,SCOPE,x,request(x,'inventory'),first,NOW)
+    y=snapshot('custody',completed=('inventory',))
+    y['jobs']=[row for row in y['jobs'] if row['name']=='custody']
+    deny(lambda:issue_fixture(p,SCOPE,y,request(y,'custody'),NONCE,NOW))
+    y=snapshot('custody',completed=('inventory',))
+    y['jobs']=[row for row in y['jobs'] if row['name'] in ('inventory','custody')]
+    for k,v in [('id','999'),('instance',None),('instance','f'*64)]:
+        z=copy.deepcopy(y);z['jobs'][0][k]=v
+        deny(lambda z=z:issue_fixture(p,SCOPE,z,request(z,'custody'),NONCE,NOW))
+    second=issue_fixture(p,SCOPE,y,request(y,'custody'),NONCE,NOW)
+    z=copy.deepcopy(y);z['jobs'].pop(0)
+    deny(lambda:consume_fixture(p,SCOPE,z,request(z,'custody'),second,NOW))
+    consume_fixture(p,SCOPE,y,request(y,'custody'),second,NOW);check(True)
+    # An unissued unrelated visible job need not yet have an instance binding.
+    x=snapshot();x['jobs'][1]['instance']=None
+    check(verify_snapshot(SCOPE,x,r,NOW)['custody']['instance'] is None)
+    x['jobs'][0]['instance']=None
+    deny(lambda:verify_snapshot(SCOPE,x,r,NOW))
+    x=snapshot('binary-inventory',completed=roots);x['jobs'][0]['instance']=None
+    deny(lambda:verify_snapshot(SCOPE,x,request(x,'binary-inventory'),NOW))
+    for state,conclusion in [('in_progress',None),('completed','success')]:
+        x=snapshot();row=next(row for row in x['jobs'] if row['name']=='binary-inventory')
+        row.update(status=state,conclusion=conclusion)
+        deny(lambda x=x:verify_snapshot(SCOPE,x,r,NOW))
     p=fresh('race-issue');race(p,s,r,None)
     check(inspect_fixture(p)==(1,('inventory',),0))
     p=fresh('race-consume');receipt=issue_fixture(p,SCOPE,s,r,NONCE,NOW);race(p,s,r,receipt)
