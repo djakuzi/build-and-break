@@ -159,6 +159,20 @@ jobs:
                   print('CCD_CLI_FORMAT_REJECT',str(exc),flush=True)
                   raise
               need(classes==Counter({'step_bom':4}),'observed-bom-inventory')
+              # Compare without exposing log payloads. No relaxation of acceptance.
+              actual=[x for x in rows if MARK.match(x)]
+              def split_marker(line):
+                  m=MARK.match(line)
+                  return m[1],line[:line.index(' ')],line[line.index(' ')+1:]
+              got=[split_marker(x) for x in actual]
+              want=[split_marker(x) for x in EXPECTED]
+              print('CCD_CLI_MARKER_COUNTS',json.dumps(Counter(x[0] for x in got),sort_keys=True),flush=True)
+              for i,(a,b) in enumerate(zip(got,want)):
+                  if a!=b:
+                      print('CCD_CLI_MARKER_DIFF',i,'kind',a[0]==b[0],'stamp',a[1]==b[1],'payload',a[2]==b[2],
+                            'lengths',len(a[2]),len(b[2]),'trailing_space_only',a[2].rstrip(' ')==b[2].rstrip(' '),flush=True)
+              candidate=('\n'.join(rows)+'\n').encode()
+              print('CCD_CLI_PRECHECK_FULL',len(rows),hashlib.sha256(candidate).hexdigest(),flush=True)
               marker_check(rows)
               norm=('\n'.join(rows)+'\n').encode()
               digest=hashlib.sha256(norm).hexdigest()
