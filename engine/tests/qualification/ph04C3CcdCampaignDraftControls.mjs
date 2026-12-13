@@ -59,7 +59,8 @@ function serial(r){
     'PH04_RESOURCE_WORKER_OK memory_peak '+o.peakBytes+' pids_current 0','PH04_GUEST_BOOT_COMPLETE',''
   ].join('\n'));
 }
-function runCampaignControls(){
+function runCampaignControls(onFixture=null){
+  if(onFixture!==null&&typeof onFixture!=='function')throw TypeError('fixture-hook');
   const checks=[],check=(name,ok)=>{if(!ok)throw Error(name);checks.push({name,pass:true});};
   function deny(name,fn){let bad=false;try{fn();}catch{bad=true;}check(name,bad);}
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'ph04-ccd-campaign-'));
@@ -84,6 +85,7 @@ function runCampaignControls(){
       for(const q of shardRequests(i)){fs.mkdirSync(cd(q.caseIndex));store(authoredRecord(q));}
     }
     const result=run();
+    if(onFixture!==null)onFixture(root,identity,enums,anchors,result);
     check('campaign',result.status==='RETAINED_CAMPAIGN_REPLAY_PASS'&&result.disposition==='COMPLETE_SCOPED_OBSERVATIONS'&&
       result.cases===138&&result.shards===23&&result.files===874&&result.counts.SCOPED_OBSERVATIONS_PASS===138&&
       result.liveHostChecks==='NOT_REPLAYABLE'&&result.nativeQualification==='NOT_ESTABLISHED');
