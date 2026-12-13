@@ -1,7 +1,7 @@
 name: PH04 C3 CCD DISABLED REVIEW DRAFT
 # Outside .github/workflows; no execution admission. B02-only exception expired.
 # Source: e55b7feb933c60af648d54240df427133e87c423 and 360b1a2603e51ecd9e8fb9101fe84ed813527b24.
-# 23 shards of six fresh VMs; NO execution admission. Aggregate intentionally unimplemented.
+# 23 shards of six fresh VMs; NO execution admission. Aggregate wired but held.
 # Source launcher 875696baabe12bd3eae70020d2ffee2f20c866d7; CCD source head c707b58dce84ba5068c3c4035da2951880d2df46.
 # All jobs held; missing enum evidence is an additional fail-closed guard.
 'on':
@@ -2473,6 +2473,7 @@ jobs:
               evidence.mkdir(mode=0o700,exist_ok=False)
               evidence.joinpath('plan.json').write_text(json.dumps(plan,separators=(',',':')),encoding='ascii')
               evidence.joinpath('manifest.json').write_text(json.dumps({'shard':shard,'ramdiskSha256':ramdisk_digest,'candidateSha256':'c2555fa7fdc09ab079f8cdbe6faf8f2a2fea0c7fa8d078fc486101aea6e06b7e','helpers':{n:d for n,d,_ in world_helpers},'runId':os.environ['GITHUB_RUN_ID'],'runAttempt':os.environ['GITHUB_RUN_ATTEMPT'],'headSha':os.environ['GITHUB_SHA'],'enumEvidenceSha256':enum_digest,'enumMap':enum_map},separators=(',',':')),encoding='ascii')
+              say('CCD_SHARD_ANCHOR',shard,sha(evidence/'manifest.json'),sha(evidence/'plan.json'))
               results=[]
               for case_index in range(6*shard,6*shard+6):
                   request=plan[case_index]
@@ -2583,14 +2584,97 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   aggregate:
-    if: ${{ false }} # aggregate implementation and admission deliberately absent
+    if: ${{ false }} # hard hold: no execution lease
     needs: [binary-inventory]
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PH04_CCD_ENUM_MAP: '' # same independently verified runtime enum receipt as shards
+      PH04_CCD_ENUM_EVIDENCE_SHA256: ''
+      PH04_CCD_EXPECTED_WORKFLOW: '' # freeze exact executable workflow path on future admission
+      PH04_CCD_EXPECTED_BRANCH: ''
     steps:
-      - name: Explicit hold until exact receipt and archive aggregate exists
-        run: exit 1
+      - name: Fail closed before any aggregate acquisition
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test -n "$PH04_CCD_ENUM_MAP"
+          [[ "$PH04_CCD_ENUM_EVIDENCE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test -n "$PH04_CCD_EXPECTED_WORKFLOW"
+          test -n "$PH04_CCD_EXPECTED_BRANCH"
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 6b4ad182c8a13a0ccf47d03d5b7aee8c8918ca20
+          persist-credentials: false
+          path: trusted-ccd-checker
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Bind exact run, jobs, logs and ZIP artifacts through read-only API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          cd trusted-ccd-checker
+          test "$(git rev-parse HEAD)" = 6b4ad182c8a13a0ccf47d03d5b7aee8c8918ca20
+          python3 -B engine/tests/qualification/ph04C3CcdArtifactCollectDraft.py "$RUNNER_TEMP/ph04-ccd-aggregate"
+      - name: Replay exact staged evidence in independent Node oracle
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd trusted-ccd-checker
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {aggregateCcd} from './engine/tests/qualification/ph04C3CcdCampaignDraft.mjs';
+          if(process.version!=='v24.23.0')throw Error('runtime drift');
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-ccd-aggregate');
+          const b=JSON.parse(fs.readFileSync(path.join(root,'bound.json'),'ascii'));
+          if(b.identity.runId!==process.env.GITHUB_RUN_ID||b.identity.runAttempt!=='1'||
+             b.identity.headSha!==process.env.GITHUB_SHA||
+             b.identity.enumEvidenceSha256!==process.env.PH04_CCD_ENUM_EVIDENCE_SHA256)throw Error('identity drift');
+          const result=aggregateCcd(path.join(root,'staged'),b.identity,b.enums,b.anchors);
+          if(result.status!=='RETAINED_CAMPAIGN_REPLAY_PASS'||result.shards!==23||result.cases!==138||
+             result.files!==874||result.nativeQualification!=='NOT_ESTABLISHED')throw Error('aggregate scope');
+          console.log('CCD_RETAINED_CAMPAIGN '+JSON.stringify(result));
+          JS
+      - name: Remove reviewed aggregate copies
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph04-ccd-aggregate" "$RUNNER_TEMP/ph04-ccd-node24"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-aggregate"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-node24"
+          echo CCD_AGGREGATE_CLEANUP PASS
   chromium-custody:
     if: ${{ false }} # CCD review only
     runs-on: ubuntu-24.04
