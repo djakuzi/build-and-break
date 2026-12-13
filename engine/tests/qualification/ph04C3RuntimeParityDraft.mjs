@@ -324,6 +324,10 @@ function inspectModule(ns,manifest) {
  for(const [name,methods,props] of manifest.classes){
    const C=own(ns,name);
    if(typeof C!=="function"||!C.prototype){errors.push(name+":class");continue;}
+   // Exact 1.1.2 glue (byte offset 2663058): getCache(C) reads C.pEa.
+   // Observe the data property only; do not call getCache or mutate caches.
+   const cache=own(C,"pEa");
+   if(!cache||typeof cache!=="object"||Object.getPrototypeOf(cache)!==Object.prototype)errors.push(name+":cache-shape");
    for(const k of methods)if(typeof find(C.prototype,k)?.value!=="function")errors.push(name+"."+k+":method");
    for(const k of props){const d=find(C.prototype,k);if(typeof d?.get!=="function"||typeof d?.set!=="function")errors.push(name+"."+k+":accessor");}
  }
@@ -348,6 +352,15 @@ function verifyModulePair(a,b,manifest){
    for(const [name] of manifest.classes){
      const x=Object.getOwnPropertyDescriptor(a,name).value,y=Object.getOwnPropertyDescriptor(b,name).value;
      if(x===y||x.prototype===y.prototype)errors.push("shared-class:"+name);
+     if(Object.getOwnPropertyDescriptor(x,"pEa").value===Object.getOwnPropertyDescriptor(y,"pEa").value)errors.push("shared-cache:"+name);
+   }
+   // Also reject aliases across DIFFERENT class names in the other module.
+   const leftCaches=new Set(manifest.classes.map(([name])=>Object.getOwnPropertyDescriptor(Object.getOwnPropertyDescriptor(a,name).value,"pEa").value));
+   for(const [name] of manifest.classes){
+     const x=Object.getOwnPropertyDescriptor(a,name).value;
+     const y=Object.getOwnPropertyDescriptor(b,name).value;
+     const cache=Object.getOwnPropertyDescriptor(y,"pEa").value;
+     if(leftCaches.has(cache)&&Object.getOwnPropertyDescriptor(x,"pEa").value!==cache)errors.push("cross-class-cache:"+name);
    }
    for(const key of manifest.enums)if(left.values[key]!==right.values[key])errors.push("enum-mismatch:"+key);
  }
@@ -356,18 +369,30 @@ function verifyModulePair(a,b,manifest){
 
 function compareRuntimeReports(node,browser,manifest){
  if(node?.status!=="PASS"||browser?.status!=="PASS")return ["runtime-report-failed"];
- return manifest.enums.filter(k=>!Number.isSafeInteger(node.enumValues?.[k])||node.enumValues[k]!==browser.enumValues?.[k]).map(k=>"runtime-enum-mismatch:"+k);
+ const errors=[];
+ for(const [label,report] of [["node",node],["browser",browser]]){
+   if(!Array.isArray(report.errors)||report.errors.length!==0)errors.push(label+":inconsistent-pass");
+   for(const group of manifest.enumGroups){
+     const vals=manifest.enums.filter(k=>k.startsWith(group)).map(k=>report.enumValues?.[k]);
+     if(vals.every(Number.isSafeInteger)&&new Set(vals).size!==vals.length)errors.push(label+":enum-alias:"+group);
+   }
+ }
+ return [...errors,...manifest.enums.filter(k=>!Number.isSafeInteger(node.enumValues?.[k])||node.enumValues[k]!==browser.enumValues?.[k]).map(k=>"runtime-enum-mismatch:"+k)];
 }
 
 function syntheticControls(manifest){
- function make(){const ns={};for(const [n,methods,props] of manifest.classes){const C=function(){};for(const k of methods)Object.defineProperty(C.prototype,k,{value:function(){},configurable:true});for(const k of props)Object.defineProperty(C.prototype,k,{get(){throw Error("getter must not execute")},set(){throw Error("setter must not execute")},configurable:true});ns[n]=C;}for(const k of manifest.functions)ns[k]=()=>{};manifest.enums.forEach((k,i)=>ns[k]=i);ns.HEAPU8=new Uint8Array(64);return ns;}
+ function make(){const ns={};for(const [n,methods,props] of manifest.classes){const C=function(){};C.pEa={};for(const k of methods)Object.defineProperty(C.prototype,k,{value:function(){},configurable:true});for(const k of props)Object.defineProperty(C.prototype,k,{get(){throw Error("getter must not execute")},set(){throw Error("setter must not execute")},configurable:true});ns[n]=C;}for(const k of manifest.functions)ns[k]=()=>{};manifest.enums.forEach((k,i)=>ns[k]=i);ns.HEAPU8=new Uint8Array(64);return ns;}
  const cases=[
  ["positive",()=>{},[]],
  ["same namespace",(a,b)=>[a,a],["same-module"]],
  ["same heap buffer",(a,b)=>{b.HEAPU8=new Uint8Array(a.HEAPU8.buffer)},["same-buffer"]],
  ["same heap view",(a,b)=>{b.HEAPU8=a.HEAPU8},["same-view","same-buffer"]],
- ["shared constructor",(a,b)=>{b.BodyID=a.BodyID},["shared-class:BodyID"]],
+ ["shared constructor",(a,b)=>{b.BodyID=a.BodyID},["shared-class:BodyID","shared-cache:BodyID"]],
  ["shared prototype",(a,b)=>{b.BodyID.prototype=a.BodyID.prototype},["shared-class:BodyID"]],
+ ["shared cache",(a,b)=>{b.BodyID.pEa=a.BodyID.pEa},["shared-cache:BodyID"]],
+ ["cross-class cache",(a,b)=>{b.BodyID.pEa=a.Vec3.pEa},["cross-class-cache:BodyID"]],
+ ["missing cache",(a,b)=>{delete b.BodyID.pEa},["B:BodyID:cache-shape"]],
+ ["cache accessor",(a,b)=>{Object.defineProperty(b.BodyID,"pEa",{get(){throw Error("must not invoke")}})},["B:BodyID:cache-shape"]],
  ["missing API",(a,b)=>{delete b.JoltInterface},["B:JoltInterface:class"]],
  ["wrong enum",(a,b)=>{b.EActivation_Activate=1000},["enum-mismatch:EActivation_Activate"]],
  ["alias enum",(a,b)=>{b.EMotionType_Static=b.EMotionType_Dynamic},["B:EMotionType_:alias"]],
@@ -376,11 +401,15 @@ function syntheticControls(manifest){
  ];
  const results=cases.map(([name,mutate,expected])=>{let a=make(),b=make();const pair=mutate(a,b);if(pair)[a,b]=pair;const actual=verifyModulePair(a,b,manifest).errors;return{name,pass:JSON.stringify(actual)===JSON.stringify(expected),actual};});
  const p=verifyModulePair(make(),make(),manifest);
- const changed={status:"PASS",enumValues:{...p.enumValues,EActivation_Activate:1000}};
+ const changed={status:"PASS",errors:[],enumValues:{...p.enumValues,EActivation_Activate:1000}};
+ const alias={status:"PASS",errors:[],enumValues:{...p.enumValues,EMotionType_Static:p.enumValues.EMotionType_Dynamic}};
+ const falsePass={...p,errors:["unresolved"]};
  for(const [name,actual,expected] of [
  ["cross-runtime match",compareRuntimeReports(p,p,manifest),[]],
  ["cross-runtime mismatch",compareRuntimeReports(p,changed,manifest),["runtime-enum-mismatch:EActivation_Activate"]],
- ["cross-runtime failure",compareRuntimeReports(p,{status:"FAIL"},manifest),["runtime-report-failed"]]
+ ["cross-runtime failure",compareRuntimeReports(p,{status:"FAIL"},manifest),["runtime-report-failed"]],
+ ["cross-runtime aliased enums",compareRuntimeReports(alias,alias,manifest),["node:enum-alias:EMotionType_","browser:enum-alias:EMotionType_"]],
+ ["cross-runtime contradictory PASS",compareRuntimeReports(p,falsePass,manifest),["browser:inconsistent-pass"]]
  ])results.push({name,pass:JSON.stringify(actual)===JSON.stringify(expected),actual});
  return results;
 }
