@@ -1,0 +1,112 @@
+name: PH04 CCD synthetic reference qualification only
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-reference-ci-v2]
+    paths: [.github/workflows/ph04-c3-ccd-reference-v2.yml]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: f674999e27cd82902759e135dd5a0cad0b8537e1
+          persist-credentials: false
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Verify exact nine qualification leaves
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = f674999e27cd82902759e135dd5a0cad0b8537e1
+          cd engine/tests/qualification
+          test "$(git hash-object ph04C3CcdKinematicReference.mjs)" = a6825ee6e9cea15af33a9e7d3d22107fd7575af8
+          node --check ph04C3CcdKinematicReference.mjs
+          test "$(git hash-object ph04C3CcdNativeDraft.mjs)" = cd7f98a9867cbbf6774dd6cc06155eb5c90e16e5
+          node --check ph04C3CcdNativeDraft.mjs
+          test "$(git hash-object ph04C3CcdNativeDraftControls.mjs)" = f9a2ffa2cace932e5cd7b2d9cf9570594598642d
+          node --check ph04C3CcdNativeDraftControls.mjs
+          test "$(git hash-object ph04C3CcdHostReportDraft.mjs)" = 785c5ac963bf97e401c4b27624047a8811abafd4
+          node --check ph04C3CcdHostReportDraft.mjs
+          test "$(git hash-object ph04C3CcdHostReportDraftControls.mjs)" = 339bb109228490f7cd80cd9629b4ce52a7f9ef89
+          node --check ph04C3CcdHostReportDraftControls.mjs
+          test "$(git hash-object ph04C3CcdCaseTransportDraft.mjs)" = 995568fe98bf042be1088a483dfb21c5f8300a2b
+          node --check ph04C3CcdCaseTransportDraft.mjs
+          test "$(git hash-object ph04C3CcdCaseTransportDraftControls.mjs)" = c88fd9eb59f660276a6febbca4a14df1f6ad7227
+          node --check ph04C3CcdCaseTransportDraftControls.mjs
+          test "$(git hash-object ph04C3CcdGuestCaseDraft.mjs)" = a7ee01122f06290e83fe847c1cf110d634f73a86
+          node --check ph04C3CcdGuestCaseDraft.mjs
+          test "$(git hash-object ph04C3CcdGuestCaseDraftControls.mjs)" = 7f8a19b694b9efb86bd4b353500966ca6ebf6f98
+          node --check ph04C3CcdGuestCaseDraftControls.mjs
+          echo 'PH04_CCD_REFERENCE_CUSTODY PASS 9/9'
+      - name: Execute actual ESM synthetic controls twice
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {runReferenceControls} from './engine/tests/qualification/ph04C3CcdKinematicReference.mjs';
+          import {runNativeDraftControls} from './engine/tests/qualification/ph04C3CcdNativeDraftControls.mjs';
+          import {runHostReportControls} from './engine/tests/qualification/ph04C3CcdHostReportDraftControls.mjs';
+          import {runTransportControls} from './engine/tests/qualification/ph04C3CcdCaseTransportDraftControls.mjs';
+          import {runGuestCaseControls} from './engine/tests/qualification/ph04C3CcdGuestCaseDraftControls.mjs';
+          const sets=[['kinematics',95,runReferenceControls],['mock-ownership',491,runNativeDraftControls],['host-report',199,runHostReportControls],['transport',212,runTransportControls],['guest-frame',636,runGuestCaseControls]];
+          const all=[];
+          assert.equal(process.version,'v24.23.0');
+          assert.equal(process.arch,'x64');
+          assert.equal(process.platform,'linux');
+          console.log('PH04_CCD_REFERENCE_RUNTIME',process.version,process.arch,process.platform);
+          for(const [name,count,run] of sets){
+            const r=await run(),r2=await run();
+            assert.equal(r.status,'PASS');
+            assert.equal(r.nativeQualification,'NOT_RUN');
+            assert.equal(r.checks.length,count);
+            assert.equal(new Set(r.checks.map(x=>x.name)).size,count);
+            assert(r.checks.every(x=>typeof x.name==='string'&&x.name.length>0&&x.pass===true));
+            assert.deepEqual(r,r2);
+            all.push(...r.checks.map(x=>({...x,suite:name})));
+            console.log('PH04_CCD_REFERENCE_SUITE',name,count+'/'+count,'repeat=identical');
+          }
+          assert.equal(all.length,1633);
+          const digest=crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex');
+          console.log('PH04_CCD_REFERENCE_PASS 1633/1633',digest);
+          console.log('PH04_CCD_REFERENCE_SCOPE syntheticOnly=true nativeExecuted=false productionChanged=false CCD=NOT_RUN Q02=OPEN Q03=OPEN');
+          JS
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Remove temporary Node binary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          root="$RUNNER_TEMP/ph04-ccd-node24"
+          rm -f -- "$root/node" "$root/node.tar.xz"
+          if test -d "$root"; then rmdir "$root"; fi
+          test ! -e "$root"
+          echo 'PH04_CCD_NODE24_CLEANUP PASS'
