@@ -1,7 +1,7 @@
 name: PH10 analytic reference qualification only
 'on':
   push:
-    branches: [stage11/stage11/ph10-checkpoint-ci-v1]
+    branches: [stage11/ph10-checkpoint-ci-v1]
     paths: [.github/workflows/ph10-checkpoint-reference.yml]
 permissions:
   contents: read
