@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          ref: 8f8c2b7a04b61078675b79e1055d875dd44749d3
           persist-credentials: false
       - name: Acquire exact previously qualified Node binary
         shell: bash
@@ -44,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          test "$(git rev-parse HEAD)" = 8f8c2b7a04b61078675b79e1055d875dd44749d3
           cd engine/tests/qualification
           test "$(git hash-object ph04C3CcdKinematicReference.mjs)" = a6825ee6e9cea15af33a9e7d3d22107fd7575af8
           node --check ph04C3CcdKinematicReference.mjs
