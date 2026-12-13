@@ -197,4 +197,4 @@ async function syntheticAdapterControls(){
   });
   return results;
 }
-export {syntheticAdapterControls};
+export {mockSdk,syntheticAdapterControls};
