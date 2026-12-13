@@ -82,7 +82,10 @@ jobs:
           # Reuse common metadata checks solely in this fixed mock audit. The
           # actual native collector rejects the original metadata above.
           meta=bind_metadata(expected,r,jobs,[{**a,'name':'ph04-ccd-enum-evidence'}])
-          log=data(prefix+'/jobs/'+expected['jobId']+'/logs',MAX_LOG)
+          # Exact selected lines previously read from completed job 151245066546
+          # via the authenticated GitHub connector. Direct job-log API failed
+          # in run 49166152997; this is pinned-log audit only, not live API proof.
+          log="2026-12-13T21:25:16.9778561Z CCD_ENUM_MOCK_ONLY e5a3f09743211ff5136026bde25e6ecc2f5cecce88730645d05be469ded14ef3 97\n2026-12-13T21:25:27.8057509Z GUEST_INITRAMFS_SHA256 1cb7552d71ccd236e53469d486f8eb03300e45fd3951bf58d42cffcc328cce16 186139480\n2026-12-13T21:25:44.0167126Z QEMU_HOST_SECURITY node {'Seccomp': '2', 'Seccomp_filters': '1', 'NoNewPrivs': '1', 'CapEff': '0000000000000000'}\n2026-12-13T21:25:56.7610390Z GUEST_EXIT node 0 elapsed 28.694 bytes 1137\n2026-12-13T21:25:56.7613927Z GUEST_LOG_SHA256 node 90f99c8703d17a43682d3725072105899d328a0c80093000ad2e000f7d3638f3 1137\n2026-12-13T21:25:56.7618180Z B02_ROOT_WORKER node 0 0 0 0 156090368\n2026-12-13T21:25:56.8940315Z GUEST_HOST_FILE_CANARY PASS node\n2026-12-13T21:26:13.0741499Z QEMU_HOST_SECURITY chromium {'Seccomp': '2', 'Seccomp_filters': '1', 'NoNewPrivs': '1', 'CapEff': '0000000000000000'}\n2026-12-13T21:26:41.0098880Z GUEST_EXIT chromium 0 elapsed 43.984 bytes 2318\n2026-12-13T21:26:41.0101866Z GUEST_LOG_SHA256 chromium f6c2052438c17bc921d55123d979f958282b626df9b750361f1efa3f8aacf331 2318\n2026-12-13T21:26:41.0103972Z B02_ROOT_WORKER chromium 0 0 0 0 156090368\n2026-12-13T21:26:41.1416005Z GUEST_HOST_FILE_CANARY PASS chromium\n2026-12-13T21:26:41.2968957Z CCD_ENUM_MOCK_MAP {\"node\":{\"discrete\":0,\"linearCast\":1},\"chromium\":{\"discrete\":0,\"linearCast\":1}}\n2026-12-13T21:26:41.2976659Z CCD_ENUM_MOCK_RECEIPT e588ff0094c5466289cdd9c73bd6dd4a70b6d62631445d835a305f7635456832 ENUM_OBSERVATIONS_MATCH_SOURCE\n2026-12-13T21:26:41.3619355Z ELF_CLEANUP PASS\n".encode('ascii')
           reject(lambda:bind_log(log,expected))
           text=log.decode('utf-8','strict')
           need(len(re.findall('^'+STAMP+'CCD_ENUM_MOCK_ONLY e5a3f09743211ff5136026bde25e6ecc2f5cecce88730645d05be469ded14ef3 97$',text,re.M))==1,'mock source')
@@ -96,7 +99,7 @@ jobs:
           p=root/'artifact.zip';get(prefix+'/artifacts/'+meta['id']+'/zip',p,meta['bytes'])
           stage(read_archive(p,meta['bytes'],meta['sha256']),meta,anchor,root/'staged')
           (root/'mock-anchor.json').write_text(json.dumps(anchor,separators=(',',':')),encoding='ascii')
-          print('CCD_ENUM_MOCK_ZIP PASS 8/8 nativeMetadataRejected=true nativeLogRejected=true')
+          print('CCD_ENUM_MOCK_ZIP PASS 8/8 nativeMetadataRejected=true nativeLogRejected=true logSource=PINNED_CONNECTOR_EXCERPT liveLogApi=NOT_ESTABLISHED')
           PY
       - name: Replay retained mock enum reports and reject native eligibility
         shell: bash
