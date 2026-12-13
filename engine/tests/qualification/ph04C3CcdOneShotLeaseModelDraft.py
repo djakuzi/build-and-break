@@ -20,6 +20,15 @@ CREATE TABLE grant_record(
  operation TEXT PRIMARY KEY, scope TEXT NOT NULL, expires INTEGER NOT NULL,
  revoked INTEGER NOT NULL DEFAULT 0 CHECK(revoked IN (0,1))
 );
+CREATE TABLE stop_record(
+ operation TEXT PRIMARY KEY REFERENCES grant_record(operation),
+ scope TEXT NOT NULL, reason TEXT NOT NULL, evidence_sha256 TEXT NOT NULL,
+ stopped_at INTEGER NOT NULL
+);
+CREATE TRIGGER stop_no_update BEFORE UPDATE ON stop_record
+ BEGIN SELECT RAISE(ABORT,'stop immutable'); END;
+CREATE TRIGGER stop_no_delete BEFORE DELETE ON stop_record
+ BEGIN SELECT RAISE(ABORT,'stop immutable'); END;
 CREATE TABLE claim_record(
  operation TEXT PRIMARY KEY REFERENCES grant_record(operation),
  scope TEXT NOT NULL, claimed_at INTEGER NOT NULL
@@ -83,6 +92,7 @@ def transaction(path,operation):
 
 
 def active(c,scope,now):
+    need(c.execute('SELECT 1 FROM stop_record WHERE operation=?',(OPERATION,)).fetchone() is None)
     row=c.execute('SELECT scope,expires,revoked FROM grant_record WHERE operation=?',
                   (OPERATION,)).fetchone()
     need(row is not None and row[0]==scope and now<row[1] and row[2]==0)
@@ -126,3 +136,33 @@ def inspect_fixture(path):
         return (c.execute('SELECT count(*) FROM claim_record').fetchone()[0],
                 tuple(r[0] for r in c.execute('SELECT job FROM job_record ORDER BY job')),
                 c.execute('SELECT revoked FROM grant_record WHERE operation=?',(OPERATION,)).fetchone()[0])
+
+
+STOP_REASONS=frozenset(('confirmed-source-conflict','confirmed-observation-conflict',
+    'confirmed-boundary-failure','ambiguous-gate-outcome','trusted-cancellation'))
+
+
+def stop_fixture(path,scope,reason,evidence_sha256,now):
+    """Trusted-control-plane test seam only, NOT callable by a real runner.
+
+    The caller is assumed to have independently established the incident.
+    A digest identifies evidence; it does not authenticate it. Untrusted
+    request rejection must never be wired directly to this function.
+    """
+    value=canonical(scope);valid_time(now)
+    need(type(reason) is str and reason in STOP_REASONS and
+         token(evidence_sha256,r'[a-f0-9]{64}') and evidence_sha256!='0'*64)
+    def write(c):
+        row=c.execute('SELECT scope FROM grant_record WHERE operation=?',(OPERATION,)).fetchone()
+        need(row is not None and row[0]==value)
+        need(c.execute('SELECT 1 FROM stop_record WHERE operation=?',(OPERATION,)).fetchone() is None)
+        c.execute('INSERT INTO stop_record VALUES(?,?,?,?,?)',(OPERATION,value,reason,evidence_sha256,now))
+    # Do not require an active grant: even an expired/revoked operation can be stopped.
+    transaction(path,write)
+
+
+def inspect_stop_fixture(path):
+    """Diagnostic readback only, not a resume or authorization mechanism."""
+    with contextlib.closing(connect(path)) as c:
+        return c.execute('SELECT reason,evidence_sha256,stopped_at FROM stop_record WHERE operation=?',
+                         (OPERATION,)).fetchone()
