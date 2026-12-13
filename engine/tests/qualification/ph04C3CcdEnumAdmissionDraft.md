@@ -14,7 +14,10 @@ approval, human review, native qualification or executable activation.
 - Independent retained replay: `ph04C3CcdEnumRetainedDraft.mjs`,
   blob `4978368fa84680476cc10f398668644823b34b54`.
 - Archive/log collector: `ph04C3CcdEnumCollectDraft.py`,
-  blob `9411e8a8087699788251ce3621591bd4df163f3b`.
+  proposed replacement blob `d8cb8705ef495204d691931d81d4c584885355dd`.
+- Proposed raw job-log transport: `ph04C3CcdRawLogTransportDraft.py`,
+  blob `9bbd4e3c029e0fcd6678337da7b9b8285ebefd51`.
+  Material security review pending; no owner approval is inferred.
 - Candidate: published jolt-physics 1.1.2 archive, 12690947 bytes,
   SHA256 `83a16ad7cee7ff29f9ffc41bc1b036716a3025a738fbdb3fafe364cb05517d19`;
   selected JS 3235858 bytes, SHA256
@@ -71,6 +74,31 @@ No physical acceptance follows from this operation.
    A mismatch, incomplete run, malformed report, failed boundary or missing
    external anchor blocks subsequent native CCD admission. Matching source alone
    is not physical qualification.
+
+## Raw log transport review candidate (mock-only evidence)
+
+The original selected-excerpt audit did not establish the full log endpoint.
+Run 49168374457 established byte-identical raw job logs through job, run ZIP and
+attempt ZIP endpoints: 159648 bytes, 1356 lines, SHA256
+`d8553c6c52848afa9593b8b7fa4d1ab051fd2483e3944513d42aea5b83294545`.
+CLI view is diagnostic only: timestamps differ and ANSI is rendered differently.
+The proposed enum collector routes job-log GETs to the hardened REST worker;
+metadata and artifact ZIP GETs retain their existing contract. No fallback.
+Actual mock regression 49168774689: 32 transport and 27 hardening controls,
+exact full log, 8/8 archive files, deterministic 2/2 mock replay, native metadata,
+log and decoder rejection, cleanup PASS. No new VM boots or candidate execution.
+The earlier live-log failure is preserved as historical evidence.
+
+Review: authenticated request restricted to the repository/job endpoint; one
+canonical HTTPS storage redirect without credentials; no ambient proxy; bounded
+4 MiB response; 60 s parent worker timeout; private exclusive file creation.
+Remaining risks: storage service family allowlist is not an exact account pin;
+trusted runner and Python standard library remain part of the TCB; the output
+cap relies on trusted worker protocol; separate campaign aggregate still uses
+legacy acquisition. No new dependency or resource lease. Exact native workflow,
+owner decision, role mapping and human-review disposition remain pending.
+Rollback: omit this proposal; old held launcher and main remain untouched.
+Standalone controls are qualification-only, not an active workflow.
 
 ## Decision and rollback
 
