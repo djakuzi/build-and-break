@@ -684,6 +684,17 @@ jobs:
           }
           console.log('PH04_GUEST_NNP_CAPS_OK');
           const {spawn}=require('node:child_process');
+          // Trusted same-byte, three-file ESM graph. No candidate/provider bytes.
+          const esmRoot='/opt/ph04-esm/';
+          const expectedEsm={"distinct":true,"first":73,"second":0,"bytes":65536};
+          function verifyEsm(value){
+            if(JSON.stringify(value)!==JSON.stringify(expectedEsm))throw Error('trusted ESM oracle failed');
+          }
+          async function nodeEsmProbe(){
+            const entry=await import('file://'+esmRoot+'entry.mjs');
+            verifyEsm(await entry.run());
+            console.log('PH04_GUEST_NODE_ESM_OK');
+          }
           async function browserProbe() {
             const exe='/opt/chrome-headless-shell-linux64/chrome-headless-shell';
             const child=spawn(exe,['--remote-debugging-pipe','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--user-data-dir=/scratch/chrome','about:blank'],{
@@ -692,6 +703,27 @@ jobs:
             });
             let stderr='',pending='',next=0,ended=false,exitCode=null;
             const waits=new Map();
+            let pageLoaded=null,routeFailure=null;
+            const requested=new Map(),routeTasks=new Set();
+            const origin='https://ph04.invalid';
+            const routes=new Map([
+              [origin+'/',{type:'text/html; charset=utf-8',kind:'Document',body:Buffer.from('<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>trusted offline module canary</title>')}],
+              ...['entry.mjs','factory.mjs','helper.mjs'].map(n=>[origin+'/'+n,{type:'text/javascript; charset=utf-8',kind:'Script',body:fs.readFileSync(esmRoot+n)}])
+            ]);
+            async function route(msg){
+              const {requestId,request,resourceType}=msg.params;
+              const url=request.url;
+              requested.set(url,(requested.get(url)||0)+1);
+              if(url===origin+'/deny'&&request.method==='GET'){
+                await cdp('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'},msg.sessionId);return;
+              }
+              const item=routes.get(url);
+              if(!item||request.method!=='GET'||resourceType!==item.kind||requested.get(url)!==1){
+                await cdp('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'},msg.sessionId);
+                throw Error('unexpected intercepted request');
+              }
+              await cdp('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:item.type},{name:'Cache-Control',value:'no-store'}],body:item.body.toString('base64')},msg.sessionId);
+            }
             child.stderr.on('data',d=>{stderr=(stderr+d.toString()).slice(-8000);});
             const done=new Promise(resolve=>{
               child.once('error',e=>{ended=true;resolve({error:e.message});});
@@ -704,6 +736,11 @@ jobs:
               while((pos=pending.indexOf(String.fromCharCode(0)))>=0){
                 const raw=pending.slice(0,pos);pending=pending.slice(pos+1);
                 const msg=JSON.parse(raw);
+                if(msg.method==='Page.loadEventFired'&&pageLoaded){pageLoaded();pageLoaded=null;}
+                if(msg.method==='Fetch.requestPaused'){
+                  const task=route(msg).catch(e=>{routeFailure=e;});
+                  routeTasks.add(task);task.finally(()=>routeTasks.delete(task));
+                }
                 const w=waits.get(msg.id);
                 if(w){waits.delete(msg.id);clearTimeout(w.timer);msg.error?w.reject(Error(JSON.stringify(msg.error))):w.resolve(msg.result);}
               }
@@ -734,6 +771,27 @@ jobs:
                 console.log('PH04_GUEST_RENDERER '+JSON.stringify({pid:p.id,Seccomp:fields.Seccomp,NoNewPrivs:fields.NoNewPrivs,NSpid:fields.NSpid,CapEff:fields.CapEff}));
                 if(fields.Seccomp!=='2'||fields.NoNewPrivs!=='1'||!/^0+$/.test(fields.CapEff)||fields.NSpid.split(/ +|\t+/).length<2)throw Error('renderer sandbox status');
               }
+              // Fulfill exact virtual-origin responses via CDP pipe, not sockets.
+              // No network access, no certificate or file-origin bypass flags.
+              await cdp('Page.enable',{},sessionId);
+              await cdp('Fetch.enable',{patterns:[{urlPattern:'*',requestStage:'Request'}]},sessionId);
+              let loadTimer;
+              try {
+                const loaded=new Promise((resolve,reject)=>{
+                  pageLoaded=resolve;
+                  loadTimer=setTimeout(()=>reject(Error('virtual document load timeout')),10000);
+                });
+                const nav=await cdp('Page.navigate',{url:origin+'/'},sessionId);
+                if(nav.errorText)throw Error('virtual document navigation failed');
+                await loaded;
+              } finally {clearTimeout(loadTimer);pageLoaded=null;}
+              const esm=await cdp('Runtime.evaluate',{expression:"(async()=>{if(location.origin!=='https://ph04.invalid')throw Error('origin');const m=await import('/entry.mjs');const v=await m.run();let denied=false;try{await fetch('/deny');}catch{denied=true;}return {v,denied};})()",awaitPromise:true,returnByValue:true},sessionId);
+              await Promise.all([...routeTasks]);
+              if(routeFailure||esm.exceptionDetails||esm.result?.value?.denied!==true)throw Error('offline ESM routing failed');
+              verifyEsm(esm.result.value.v);
+              if(requested.size!==5||[...routes.keys(),origin+'/deny'].some(u=>requested.get(u)!==1))throw Error('offline ESM request count mismatch');
+              console.log('PH04_GUEST_CHROMIUM_ESM_OK');
+              console.log('PH04_GUEST_ESM_ROUTE_COUNTS 4 1');
               await cdp('Browser.close').catch(e=>{if(!ended)throw e;});
               const resultExit=await Promise.race([done,new Promise(resolve=>setTimeout(()=>resolve({timeout:true}),5000))]);
               if(resultExit.code!==0)throw Error('browser close '+JSON.stringify(resultExit));
@@ -744,7 +802,7 @@ jobs:
               for(const w of waits.values())clearTimeout(w.timer);
             }
           }
-          networkProbe().then(browserProbe).catch(e=>{console.error(e);process.exitCode=27;});
+          networkProbe().then(nodeEsmProbe).then(browserProbe).catch(e=>{console.error(e);process.exitCode=27;});
           """
               resource_probe=br"""'use strict';
           const {spawn}=require('node:child_process');
@@ -949,6 +1007,14 @@ jobs:
               entry('bin/node',stat.S_IFREG|0o555,node_bytes)
               entry('node-probe.js',stat.S_IFREG|0o444,node_probe)
               entry('resource-probe.js',stat.S_IFREG|0o444,resource_probe)
+              entry('opt/ph04-esm',stat.S_IFDIR|0o755)
+              for name,data in (
+                  ('helper.mjs',"export function fresh(){return {memory:new WebAssembly.Memory({initial:1}),cache:{}};}\n".encode('ascii')),
+                  ('factory.mjs',"import {fresh} from './helper.mjs';\nexport default async function initialize(){return fresh();}\n".encode('ascii')),
+                  ('entry.mjs',"import initialize from './factory.mjs';\nexport async function run(){const a=await initialize(),b=await initialize();const distinct=a!==b&&a.memory!==b.memory&&a.memory.buffer!==b.memory.buffer&&a.cache!==b.cache;new Uint8Array(a.memory.buffer)[0]=73;return {distinct,first:new Uint8Array(a.memory.buffer)[0],second:new Uint8Array(b.memory.buffer)[0],bytes:b.memory.buffer.byteLength};}\n".encode('ascii')),
+              ):
+                  entry('opt/ph04-esm/'+name,stat.S_IFREG|0o444,data)
+                  say('TRUSTED_ESM_MEMBER',name,len(data),hashlib.sha256(data).hexdigest())
               for rel,data in sorted(lib_bytes.items()):
                   entry(rel,stat.S_IFREG|0o555,data)
               entry('dev/console',stat.S_IFCHR|0o600,major=5,minor=1)
@@ -1007,10 +1073,11 @@ jobs:
               output=log.read_text(errors='replace')
               say('GUEST_EXIT',rc,'elapsed',round(time.monotonic()-start,3),'bytes',log.stat().st_size)
               say('GUEST_LOG_TAIL',output[-12000:])
-              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK','PH04_GUEST_CHROMIUM_SANDBOX_OK','PH04_GUEST_BOOT_COMPLETE')
+              markers=('PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK','PH04_GUEST_NODE_ESM_OK','PH04_GUEST_CHROMIUM_ESM_OK','PH04_GUEST_CHROMIUM_SANDBOX_OK','PH04_GUEST_BOOT_COMPLETE')
               lines=output.splitlines()
               if lines.count('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')!=1 or sum(x in lines for x in ('PH04_GUEST_NETWORK_DENIED ENETUNREACH','PH04_GUEST_NETWORK_DENIED EHOSTUNREACH'))!=1:
                   raise RuntimeError('scratch/network control failed')
+              if lines.count('PH04_GUEST_ESM_ROUTE_COUNTS 4 1')!=1:raise RuntimeError('trusted ESM route oracle failed')
               resource_markers=('PH04_RESOURCE_SMALL_OK','PH04_RESOURCE_MEMORY_START')
               if any(lines.count(m)!=1 for m in resource_markers) or any(sum(x.startswith(m+' ') for x in lines)!=1 for m in ('PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK','PH04_RESOURCE_MEMORY_OK','PH04_RESOURCE_WORKER_OK')):
                   raise RuntimeError('resource control markers missing or duplicated')
@@ -1019,7 +1086,7 @@ jobs:
               if re.search(r'Kernel panic|BUG:|Oops:',output):raise RuntimeError('guest kernel fault')
               if sha(host_marker)!=marker_digest or guest_only.exists():raise RuntimeError('host/guest canary boundary failed')
               say('GUEST_HOST_FILE_CANARY PASS')
-              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces, Chromium renderer, scratch/network, host process and guest cgroup canaries only; provider NOT_RUN')
+              say('GUEST_BOOT_COMPLETE trusted guest file/block, Node/WASM, namespaces, Chromium renderer, scratch/network, host process and guest cgroup and offline trusted ESM canaries only; provider NOT_RUN')
           if work.exists():raise RuntimeError('cleanup')
           say('ELF_CLEANUP PASS')
           PY
