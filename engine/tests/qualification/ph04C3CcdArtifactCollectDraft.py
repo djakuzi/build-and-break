@@ -8,6 +8,7 @@ import resource
 import subprocess
 import tempfile
 from ph04C3CcdArtifactInventoryDraft import bind_inventory, REPOSITORY, MAX_LOG
+from ph04C3CcdRawLogTransportDraft import ENDPOINT, get_job_log
 from ph04C3CcdZipCustodyDraft import need, stage_campaign, hexstr, positive
 
 MAX_API = 2 * 1024 * 1024
@@ -43,7 +44,17 @@ def complete_list(payload, key):
     return payload[key]
 
 
-def collect(work, env, fetch=get):
+def fetch_aggregate(endpoint, target, cap):
+    # All job logs use original REST bytes. A malformed job route or failure
+    # must never fall back to the legacy CLI acquisition.
+    need(type(endpoint) is str, 'aggregate-endpoint')
+    if endpoint.startswith('repos/'+REPOSITORY+'/actions/jobs/'):
+        need(ENDPOINT.fullmatch(endpoint) is not None and cap==MAX_LOG,'aggregate-log-route')
+        return get_job_log(endpoint,target,cap)
+    return get(endpoint,target,cap)
+
+
+def collect(work, env, fetch=fetch_aggregate):
     need(env.get('GITHUB_REPOSITORY') == REPOSITORY and env.get('GITHUB_JOB') == 'aggregate'
          and env.get('GITHUB_RUN_ATTEMPT') == '1' and positive(env.get('GITHUB_RUN_ID'))
          and hexstr(env.get('GITHUB_SHA'), 40)
