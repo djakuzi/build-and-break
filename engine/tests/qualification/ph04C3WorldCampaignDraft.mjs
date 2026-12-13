@@ -34,6 +34,47 @@ function json(bytes){
   return v;
 }
 function sameRequest(a,b){return requestKey(a)!==null&&requestKey(a)===requestKey(b);}
+function auditGuestBoundary(lines,mode,o){
+  const one=(m)=>lines.filter(x=>x===m).length===1;
+  const pref=(p)=>lines.filter(x=>x.startsWith(p+' '));
+  const common=['PH04_GUEST_PID1_OK','PH04_GUEST_KERNEL_OK','PH04_GUEST_LOOPBACK_ONLY','PH04_GUEST_RUNTIME '+mode,'PH04_GUEST_PRIVATE_FILES_OK','PH04_GUEST_NO_EXTERNAL_BLOCK_OK','PH04_GUEST_NODE_WASM_OK','PH04_GUEST_USERNS_OK','PH04_GUEST_NNP_CAPS_OK'];
+  const node=['PH04_GUEST_NODE_ESM_OK'];
+  const browser=['PH04_GUEST_CHROMIUM_ESM_OK','PH04_GUEST_ESM_ROUTE_COUNTS 4 1','PH04_GUEST_CHROMIUM_SANDBOX_OK'];
+  const own=mode==='node'?node:browser,foreign=mode==='node'?browser:node;
+  const markers=[...common,...own,'PH04_GUEST_BOOT_COMPLETE'];
+  requireThat(markers.every(one)&&markers.every((m,i)=>i===0||lines.indexOf(markers[i-1])<lines.indexOf(m)),'guest-order');
+  requireThat(pref('PH04_GUEST_RUNTIME').length===1&&!foreign.some(m=>lines.includes(m)),'runtime-exclusive');
+  requireThat(one('PH04_GUEST_SCRATCH_LIMIT_OK 134217728')&&pref('PH04_GUEST_SCRATCH_LIMIT_OK').length===1,'scratch');
+  const net=pref('PH04_GUEST_NETWORK_DENIED');
+  requireThat(net.length===1&&/^PH04_GUEST_NETWORK_DENIED (ENETUNREACH|EHOSTUNREACH)$/.test(net[0]),'network');
+  const render=pref('PH04_GUEST_RENDERER');
+  if(mode==='node')requireThat(render.length===0,'renderer-node');
+  else{
+    requireThat(one('PH04_B02_BROWSER_UID_OK'),'browser-uid');
+    const rs=render.map(x=>JSON.parse(x.slice('PH04_GUEST_RENDERER '.length)));
+    for(const phase of ['before','after','candidate-after']){
+      const group=rs.filter(r=>r.phase===phase);
+      requireThat(group.length>0&&group.every(r=>r.Seccomp==='2'&&r.NoNewPrivs==='1'&&typeof r.CapEff==='string'&&/^0+$/.test(r.CapEff)&&typeof r.NSpid==='string'&&r.NSpid.split(/\s+/).length>=2),'renderer-'+phase);
+    }
+  }
+  requireThat(one('PH04_RESOURCE_SMALL_OK')&&one('PH04_RESOURCE_MEMORY_START'),'resource-probe-markers');
+  function counts(prefix,rx){
+    const xs=pref(prefix),m=xs.length===1?rx.exec(xs[0]):null;
+    requireThat(m,'counter-shape:'+prefix);
+    const ns=m.slice(1).map(Number);
+    requireThat(ns.every(n=>Number.isSafeInteger(n)&&n>=0),'counter-range:'+prefix);
+    return ns;
+  }
+  for(const p of ['PH04_RESOURCE_PIDS_OK','PH04_RESOURCE_CPU_OK']){
+    const [before,after]=counts(p,new RegExp("^"+p+" ([0-9]+) ([0-9]+)$"));
+    requireThat(after>before,'counter-increase:'+p);
+  }
+  const [rc,mb,ma]=counts('PH04_RESOURCE_MEMORY_OK',/^PH04_RESOURCE_MEMORY_OK (\d+) (\d+) (\d+)$/);
+  requireThat(rc===137&&ma===mb+1,'oom-probe');
+  const [peak,after]=counts('PH04_RESOURCE_WORKER_OK',/^PH04_RESOURCE_WORKER_OK memory_peak (\d+) pids_current (\d+)$/);
+  requireThat(peak===o.peakBytes&&peak>0&&peak<=536870912&&after===0&&after===o.afterCleanup,'worker-counters');
+  requireThat(!lines.includes('PH04_GUEST_BOOT_FAILED')&&!lines.includes('PH04_RESOURCE_MEMORY_UNEXPECTED_SUCCESS')&&!/Kernel panic|BUG:|Oops:/.test(lines.join('\n')),'fault-marker');
+}
 function serialCheck(bytes,record){
   const lines=bytes.toString("utf8").split(/\r?\n/);
   const mode=record.request.runtime,o=record.observation;
@@ -49,6 +90,7 @@ function serialCheck(bytes,record){
   requireThat(!lines.includes("PH04_GUEST_BOOT_FAILED")&&!/Kernel panic|BUG:|Oops:/.test(bytes.toString("utf8")),"serial-fault");
   if(mode==="node")requireThat(unique('PH04_WORLD_NODE_CHILD_EXIT {"code":0,"signal":null,"error":null}'),"node-exit");
   else requireThat(unique("PH04_B02_BROWSER_UID_OK")&&unique("PH04_GUEST_CHROMIUM_SANDBOX_OK")&&lines.indexOf(frames[0])<lines.indexOf("PH04_GUEST_CHROMIUM_SANDBOX_OK")&&lines.indexOf("PH04_GUEST_CHROMIUM_SANDBOX_OK")<lines.indexOf(root),"browser-exit");
+  auditGuestBoundary(lines,mode,o);
 }
 function aggregate(root,identity){
   requireThat(exact(identity,["runId","runAttempt","headSha"])&&/^[1-9]\d{0,19}$/.test(identity.runId)&&/^[1-9]\d{0,5}$/.test(identity.runAttempt)&&/^[a-f0-9]{40}$/.test(identity.headSha),"run-identity");
