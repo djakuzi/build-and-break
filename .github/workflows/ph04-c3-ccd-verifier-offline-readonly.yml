@@ -1,0 +1,170 @@
+name: PH04 offline public attestation replay diagnostic
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-verifier-offline-readonly-v1]
+    paths: [.github/workflows/ph04-c3-ccd-verifier-offline-readonly.yml]
+permissions: {}
+jobs:
+  public-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Acquire pinned public evidence and verify in isolated network namespace
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          python3 -I - <<'PY'
+          import base64, hashlib, json, os, pathlib, re, resource, shutil, subprocess
+          root=pathlib.Path.cwd()
+          sha="3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270"
+          source="402901daf95f1035868ff9b3ca73ed4e5a9c9e5c"
+          name="gh_2.107.0_linux_amd64.tar.gz"
+          def need(ok,reason):
+              if not ok: raise SystemExit("PH04_BUNDLE_DENIED "+reason)
+          env={"PATH":"/usr/bin:/bin:/usr/local/bin","HOME":str(root),"LC_ALL":"C","GH_CONFIG_DIR":str(root/"gh-config"),"GH_PROMPT_DISABLED":"1","GH_NO_UPDATE_NOTIFIER":"1","GH_NO_EXTENSION_UPDATE_NOTIFIER":"1","NO_COLOR":"1"}
+          resource.setrlimit(resource.RLIMIT_FSIZE,(64*1024*1024,64*1024*1024))
+          resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+          def digest(p):
+              h=hashlib.sha256()
+              with pathlib.Path(p).open("rb") as f:
+                  for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
+              return h.hexdigest()
+          def unique(items):
+              d={}
+              for k,v in items:
+                  need(k not in d,"duplicate-json");d[k]=v
+              return d
+          gh=shutil.which("gh",path=env["PATH"])
+          need(gh is not None,"preinstalled-gh-absent")
+          gh=pathlib.Path(gh).resolve()
+          need(gh.is_file() and root not in gh.parents,"preinstalled-path")
+          need(digest(gh)=="8b9e0e460b7373a42296b83d2683b12af7f2c6e0c7007d01252fc066acbf83cb","preinstalled-image-drift")
+          version=subprocess.check_output([str(gh),"--version"],env=env,timeout=5,text=True)
+          need(re.match(r"gh version 2\.106\.0\b",version) is not None,"version")
+          print("PH04_BUNDLE_PREINSTALLED 2.106.0",flush=True)
+          subprocess.run(["/usr/bin/curl","-q","--fail","--silent","--show-error","--location","--max-redirs","4","--proto","=https","--proto-redir","=https","--noproxy","*","--connect-timeout","10","--max-time","60","--max-filesize",str(64*1024*1024),"--output",name,"https://github.com/cli/cli/releases/download/v2.107.0/"+name],env=env,check=True,timeout=65)
+          p=pathlib.Path(name)
+          need(p.stat().st_size==15217140 and digest(p)==sha,"archive-pin")
+          token=os.environ.pop("GH_TOKEN","")
+          need(bool(token),"default-job-token-unavailable")
+          # Existing job token with permissions {}, only for official public-read command.
+          # No token in argv, network URL, output, or curl environment.
+          with open("download.out","xb") as out,open("download.err","xb") as err:
+              result=subprocess.run([str(gh),"attestation","download",name,"--repo","cli/cli","--limit","10"],env={**env,"GH_TOKEN":token},stdin=subprocess.DEVNULL,stdout=out,stderr=err,timeout=90)
+          del token
+          print("PH04_BUNDLE_DOWNLOAD_EXIT",result.returncode,flush=True)
+          need(result.returncode==0,"official-download-failed")
+          bundle=pathlib.Path("sha256:"+sha+".jsonl")
+          need(bundle.is_file() and not bundle.is_symlink() and 0<bundle.stat().st_size<=4*1024*1024,"bundle-path-size")
+          rows=[json.loads(line,object_pairs_hook=unique) for line in bundle.read_bytes().splitlines()]
+          need(0<len(rows)<=10 and all(type(b) is dict and type(b.get("verificationMaterial")) is dict for b in rows),"bundle-shape")
+          print("PH04_BUNDLE_ACQUIRED",len(rows),digest(bundle),flush=True)
+          need(len(rows)==2 and digest(bundle)=="09a95d21c84ed8ae78fddcc80d31fee4bc737b1b96fa9f44d7f25d69d29c4d43","bundle-drift")
+          root_b64=(
+              "eyJtZWRpYVR5cGUiOiJhcHBsaWNhdGlvbi92bmQuZGV2LnNpZ3N0b3JlLnRydXN0ZWRyb290K2pzb247dmVyc2lvbj0wLjEiLCJ0bG9ncyI6W3siYmFzZVVy"
+              "bCI6Imh0dHBzOi8vcmVrb3Iuc2lnc3RvcmUuZGV2IiwiaGFzaEFsZ29yaXRobSI6IlNIQTJfMjU2IiwicHVibGljS2V5Ijp7InJhd0J5dGVzIjoiTUZrd0V3"
+              "WUhLb1pJemowQ0FRWUlLb1pJemowREFRY0RRZ0FFMkcyWSsydGFiZFRWNUJjR2lCSXgwYTlmQUZ3cmtCYm1MU0d0a3M0TDNxWDZ5WVkwenVmQm5oQzhVci9p"
+              "eTU1R2hXUC85QS9iWTJMaEMzME05K1JZdHc9PSIsImtleURldGFpbHMiOiJQS0lYX0VDRFNBX1AyNTZfU0hBXzI1NiIsInZhbGlkRm9yIjp7InN0YXJ0Ijoi"
+              "MjAyMS0wMS0xMlQxMTo1MzoyN1oifX0sImxvZ0lkIjp7ImtleUlkIjoid05JOWF0UUdseitWV2ZPNkxSeWdINFFVZlkvOFc0UkZ3aVQ1aTVXUmdCMD0ifX0s"
+              "eyJiYXNlVXJsIjoiaHR0cHM6Ly9sb2cyMDI1LTEucmVrb3Iuc2lnc3RvcmUuZGV2IiwiaGFzaEFsZ29yaXRobSI6IlNIQTJfMjU2IiwicHVibGljS2V5Ijp7"
+              "InJhd0J5dGVzIjoiTUNvd0JRWURLMlZ3QXlFQXQ4cmxwMWtuR3dqZmJjWEFZUFlBa24wWGlMejF4OE80dDBZa0VoaWUyNDQ9Iiwia2V5RGV0YWlscyI6IlBL"
+              "SVhfRUQyNTUxOSIsInZhbGlkRm9yIjp7InN0YXJ0IjoiMjAyNS0wOS0yM1QwMDowMDowMFoifX0sImxvZ0lkIjp7ImtleUlkIjoienhHWkZWdmQwRkVtalI4"
+              "V3JGd01kY0FKOXZ0YVkvUVhmNDRZMXdVZVA2QT0ifX1dLCJjZXJ0aWZpY2F0ZUF1dGhvcml0aWVzIjpbeyJzdWJqZWN0Ijp7Im9yZ2FuaXphdGlvbiI6InNp"
+              "Z3N0b3JlLmRldiIsImNvbW1vbk5hbWUiOiJzaWdzdG9yZSJ9LCJ1cmkiOiJodHRwczovL2Z1bGNpby5zaWdzdG9yZS5kZXYiLCJjZXJ0Q2hhaW4iOnsiY2Vy"
+              "dGlmaWNhdGVzIjpbeyJyYXdCeXRlcyI6Ik1JSUIrRENDQVg2Z0F3SUJBZ0lUTlZrRFpvQ2lvZlBEc3k3ZGZtNmdlTGJ1aHpBS0JnZ3Foa2pPUFFRREF6QXFN"
+              "UlV3RXdZRFZRUUtFd3h6YVdkemRHOXlaUzVrWlhZeEVUQVBCZ05WQkFNVENITnBaM04wYjNKbE1CNFhEVEl4TURNd056QXpNakF5T1ZvWERUTXhNREl5TXpB"
+              "ek1qQXlPVm93S2pFVk1CTUdBMVVFQ2hNTWMybG5jM1J2Y21VdVpHVjJNUkV3RHdZRFZRUURFd2h6YVdkemRHOXlaVEIyTUJBR0J5cUdTTTQ5QWdFR0JTdUJC"
+              "QUFpQTJJQUJMU3lBN0lpNWsrcE5POFpFV1kweWxlbVdEb3dPa05hM2tMK0daRTVaNUdXZWhMOS9BOWJSTkEzUmJyc1o1aTBKY2FzdGFSTDdTcDVmcC9qRDVk"
+              "eHFjL1VkVFZubHZTMTZhbisyWWZzd2UvUXVMb2xSVUNyY09FMisyaUE1K3R6ZDZObU1HUXdEZ1lEVlIwUEFRSC9CQVFEQWdFR01CSUdBMVVkRXdFQi93UUlN"
+              "QVlCQWY4Q0FRRXdIUVlEVlIwT0JCWUVGTWpGSFFCQm1pUXBNbEVrNncydVN1MUtCdFBzTUI4R0ExVWRJd1FZTUJhQUZNakZIUUJCbWlRcE1sRWs2dzJ1U3Ux"
+              "S0J0UHNNQW9HQ0NxR1NNNDlCQU1EQTJnQU1HVUNNSDhsaVdKZk11aTZ2WFhCaGpEZ1k0TXdzbG1OL1RKeFZlLzgzV3JGb213bU5mMDU2eTFYNDhGOWM0bTNh"
+              "M296WEFJeEFLalJheTUvYWovanNLS0dJa21RYXRqSTh1dXBIci8rQ3hGdmFKV21wWXFOa0xER1JVKzlvcnpoNWhJMlJyY3VhUT09In1dfSwidmFsaWRGb3Ii"
+              "Onsic3RhcnQiOiIyMDIxLTAzLTA3VDAzOjIwOjI5WiIsImVuZCI6IjIwMjItMTItMzFUMjM6NTk6NTkuOTk5WiJ9fSx7InN1YmplY3QiOnsib3JnYW5pemF0"
+              "aW9uIjoic2lnc3RvcmUuZGV2IiwiY29tbW9uTmFtZSI6InNpZ3N0b3JlIn0sInVyaSI6Imh0dHBzOi8vZnVsY2lvLnNpZ3N0b3JlLmRldiIsImNlcnRDaGFp"
+              "biI6eyJjZXJ0aWZpY2F0ZXMiOlt7InJhd0J5dGVzIjoiTUlJQ0dqQ0NBYUdnQXdJQkFnSVVBTG5WaVZmblUwYnJKYXNtUmtIcm4vVW5mYVF3Q2dZSUtvWkl6"
+              "ajBFQXdNd0tqRVZNQk1HQTFVRUNoTU1jMmxuYzNSdmNtVXVaR1YyTVJFd0R3WURWUVFERXdoemFXZHpkRzl5WlRBZUZ3MHlNakEwTVRNeU1EQTJNVFZhRncw"
+              "ek1URXdNRFV4TXpVMk5UaGFNRGN4RlRBVEJnTlZCQW9UREhOcFozTjBiM0psTG1SbGRqRWVNQndHQTFVRUF4TVZjMmxuYzNSdmNtVXRhVzUwWlhKdFpXUnBZ"
+              "WFJsTUhZd0VBWUhLb1pJemowQ0FRWUZLNEVFQUNJRFlnQUU4UlZTL3lzSCtOT3Z1RFp5UEladGlsZ1VGOU5sYXJZcEFkOUhQMXZCQkgxVTVDVjc3TFNTN3Mw"
+              "WmlING5FN0h2N3B0UzZMdnZSL1NUazc5OExWZ016TGxKNEhlSWZGM3RIU2FleExjWXBTQVNyMWtTME4vUmdCSnovOWpXQ2lYbm8zc3dlVEFPQmdOVkhROEJB"
+              "ZjhFQkFNQ0FRWXdFd1lEVlIwbEJBd3dDZ1lJS3dZQkJRVUhBd013RWdZRFZSMFRBUUgvQkFnd0JnRUIvd0lCQURBZEJnTlZIUTRFRmdRVTM5UHB6MVlrRVpi"
+              "NXFOanBLRldpeGk0WVpEOHdId1lEVlIwakJCZ3dGb0FVV01BZVg1RkZwV2FwZXN5UW9aTWkwQ3JGeGZvd0NnWUlLb1pJemowRUF3TURad0F3WkFJd1BDc1FL"
+              "NERZaVpZRFBJYURpNUhGS25meFh4NkFTU1ZtRVJmc3luWUJpWDJYNlNKUm5aVTg0LzlEWmRuRnZ2eG1BakJPdDZRcEJsYzRKLzBEeHZrVENxcGNsdnppTDZC"
+              "Q0NQbmpkbElCM1B1M0J4c1BteWdVWTdJaTJ6YmRDZGxpaW93PSJ9LHsicmF3Qnl0ZXMiOiJNSUlCOXpDQ0FYeWdBd0lCQWdJVUFMWk5BUEZkeEhQd2plRGxv"
+              "RHd5WUNoQU8vNHdDZ1lJS29aSXpqMEVBd013S2pFVk1CTUdBMVVFQ2hNTWMybG5jM1J2Y21VdVpHVjJNUkV3RHdZRFZRUURFd2h6YVdkemRHOXlaVEFlRncw"
+              "eU1URXdNRGN4TXpVMk5UbGFGdzB6TVRFd01EVXhNelUyTlRoYU1Db3hGVEFUQmdOVkJBb1RESE5wWjNOMGIzSmxMbVJsZGpFUk1BOEdBMVVFQXhNSWMybG5j"
+              "M1J2Y21Vd2RqQVFCZ2NxaGtqT1BRSUJCZ1VyZ1FRQUlnTmlBQVQ3WGVGVDRyYjNQUUd3UzRJYWp0TGszL09sbnBnYW5nYUJjbFlwc1lCcjVpKzR5bkIwN2Nl"
+              "YjNMUDBPSU9aZHhleFg2OWM1aVZ1eUpSUStIejA1eWkrVUYzdUJXQWxIcGlTNXNoMCtIMkdIRTdTWHJrMUVDNW0xVHIxOUw5Z2c5MmpZekJoTUE0R0ExVWRE"
+              "d0VCL3dRRUF3SUJCakFQQmdOVkhSTUJBZjhFQlRBREFRSC9NQjBHQTFVZERnUVdCQlJZd0I1ZmtVV2xacWw2ekpDaGt5TFFLc1hGK2pBZkJnTlZIU01FR0RB"
+              "V2dCUll3QjVma1VXbFpxbDZ6SkNoa3lMUUtzWEYrakFLQmdncWhrak9QUVFEQXdOcEFEQm1BakVBajFuSGVYWnArMTNOV0JOYStFRHNEUDhHMVdXZzF0Q01X"
+              "UC9XSFBxcGFWbzBqaHN3ZU5GWmdTczBlRTd3WUk0cUFqRUEyV0I5b3Q5OHNJa29GM3ZaWWRkMy9WdFdCNWI5VE5NZWE3SXgvc3RKNVRmY0xMZUFCTEU0Qk5K"
+              "T3NRNHZuQkhKIn1dfSwidmFsaWRGb3IiOnsic3RhcnQiOiIyMDIyLTA0LTEzVDIwOjA2OjE1WiJ9fV0sImN0bG9ncyI6W3siYmFzZVVybCI6Imh0dHBzOi8v"
+              "Y3RmZS5zaWdzdG9yZS5kZXYvdGVzdCIsImhhc2hBbGdvcml0aG0iOiJTSEEyXzI1NiIsInB1YmxpY0tleSI6eyJyYXdCeXRlcyI6Ik1Ga3dFd1lIS29aSXpq"
+              "MENBUVlJS29aSXpqMERBUWNEUWdBRWJmd1IrUkp1ZFhzY2dSQlJwS1gxWEZEeTNQeXVkRHh6L1NmblJpMWZUOGVrcGZCZDJPMXVvejdqcjNaOG5LenhBNjlF"
+              "VVErZUZDRkkzemV1YlBXVTd3PT0iLCJrZXlEZXRhaWxzIjoiUEtJWF9FQ0RTQV9QMjU2X1NIQV8yNTYiLCJ2YWxpZEZvciI6eyJzdGFydCI6IjIwMjEtMDMt"
+              "MTRUMDA6MDA6MDBaIiwiZW5kIjoiMjAyMi0xMC0zMVQyMzo1OTo1OS45OTlaIn19LCJsb2dJZCI6eyJrZXlJZCI6IkNHQ1M4Q2hTLzJoRjBkRnJKNFNjUldj"
+              "WXJCWTl3empTYmVhOElnWTJiM0k9In19LHsiYmFzZVVybCI6Imh0dHBzOi8vY3RmZS5zaWdzdG9yZS5kZXYvMjAyMiIsImhhc2hBbGdvcml0aG0iOiJTSEEy"
+              "XzI1NiIsInB1YmxpY0tleSI6eyJyYXdCeXRlcyI6Ik1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRWlQU2xGaTBDbUZUZkVqQ1VxRjlIdUNF"
+              "Y1lYTktBYVlhbElKbUJaOHl5ZXpQalRxaHhyS0JwTW5hb2NWdExKQkkxZU0zdVhuUXpRR0FKZEo0Z3M5Rnl3PT0iLCJrZXlEZXRhaWxzIjoiUEtJWF9FQ0RT"
+              "QV9QMjU2X1NIQV8yNTYiLCJ2YWxpZEZvciI6eyJzdGFydCI6IjIwMjItMTAtMjBUMDA6MDA6MDBaIn19LCJsb2dJZCI6eyJrZXlJZCI6IjNUMHdhc2JIRVRK"
+              "akdSNGNtV2MzQXFKS1hyamVQSzMvaDRweWdDOHA3bzQ9In19XSwidGltZXN0YW1wQXV0aG9yaXRpZXMiOlt7InN1YmplY3QiOnsib3JnYW5pemF0aW9uIjoi"
+              "c2lnc3RvcmUuZGV2IiwiY29tbW9uTmFtZSI6InNpZ3N0b3JlLXRzYS1zZWxmc2lnbmVkIn0sInVyaSI6Imh0dHBzOi8vdGltZXN0YW1wLnNpZ3N0b3JlLmRl"
+              "di9hcGkvdjEvdGltZXN0YW1wIiwiY2VydENoYWluIjp7ImNlcnRpZmljYXRlcyI6W3sicmF3Qnl0ZXMiOiJNSUlDRURDQ0FaYWdBd0lCQWdJVU9oTlVMd3lR"
+              "WWU2OHdVTXZ5NHFPaXlvaml3d3dDZ1lJS29aSXpqMEVBd013T1RFVk1CTUdBMVVFQ2hNTWMybG5jM1J2Y21VdVpHVjJNU0F3SGdZRFZRUURFeGR6YVdkemRH"
+              "OXlaUzEwYzJFdGMyVnNabk5wWjI1bFpEQWVGdzB5TlRBME1EZ3dOalU1TkROYUZ3MHpOVEEwTURZd05qVTVORE5hTUM0eEZUQVRCZ05WQkFvVERITnBaM04w"
+              "YjNKbExtUmxkakVWTUJNR0ExVUVBeE1NYzJsbmMzUnZjbVV0ZEhOaE1IWXdFQVlIS29aSXpqMENBUVlGSzRFRUFDSURZZ0FFNHJhMlo4aEtOaWcyVDlrRmpD"
+              "QVRvR0czMGpreStXUXYzQnpMK21LdmgxU0tOUi9Vd3V3c2ZOQ2c0c3J5b1lBZDhFNmlzb3ZWQTNNNGFvTmRtOVFEaTUwWjhuVEV5dnFnZkRQdFRJd1hJdGZp"
+              "Vy9BRmYxVjd1d2tia0FvajB4eGNvMm93YURBT0JnTlZIUThCQWY4RUJBTUNCNEF3SFFZRFZSME9CQllFRkluOWVVT0h6OUJsUnNNQ1JzY3NjMXQ5dE9zRE1C"
+              "OEdBMVVkSXdRWU1CYUFGSmpzQWU5L3UxSC8xSlVlYjRxSW1GTUhpYzYvTUJZR0ExVWRKUUVCL3dRTU1Bb0dDQ3NHQVFVRkJ3TUlNQW9HQ0NxR1NNNDlCQU1E"
+              "QTJnQU1HVUNNRHRwc1YvNkthTzBxeUYvVU1zWDJhU1VYS1FGZG9HVHB0UUdjMGZ0cTFjc3VsSFBHRzZkc215TU5kM0pCK0czRVFJeEFPYWp2QmNqcEptS2I0"
+              "TnYrMlRhb2o4VWM1K2I2aWg2RlhDQ0tyYVNxdXBlMDd6cXN3TWNYSlRlMWNFeHZIdnZsdz09In0seyJyYXdCeXRlcyI6Ik1JSUI5ekNDQVh5Z0F3SUJBZ0lV"
+              "VjdmMEdMRE9vRXpJaDhMWFNXODBPSmlVcDE0d0NnWUlLb1pJemowRUF3TXdPVEVWTUJNR0ExVUVDaE1NYzJsbmMzUnZjbVV1WkdWMk1TQXdIZ1lEVlFRREV4"
+              "ZHphV2R6ZEc5eVpTMTBjMkV0YzJWc1puTnBaMjVsWkRBZUZ3MHlOVEEwTURnd05qVTVORE5hRncwek5UQTBNRFl3TmpVNU5ETmFNRGt4RlRBVEJnTlZCQW9U"
+              "REhOcFozTjBiM0psTG1SbGRqRWdNQjRHQTFVRUF4TVhjMmxuYzNSdmNtVXRkSE5oTFhObGJHWnphV2R1WldRd2RqQVFCZ2NxaGtqT1BRSUJCZ1VyZ1FRQUln"
+              "TmlBQVFVUU50ZlJUL291M1lBVGE2d0Iva0tUZTcwY2ZKd3lSSUJvdk1udDhSY0pwaC9DT0U4MnV5UzZGbXBwTExMMVZCUEdjUGZwUVBZSk5Yeld3aThpY3do"
+              "S1E2Vy9RZTJoM29lYkJiMkZIcHdOSkRxbytUTWFDL3RkZmt2L0VsSkI3MmpSVEJETUE0R0ExVWREd0VCL3dRRUF3SUJCakFTQmdOVkhSTUJBZjhFQ0RBR0FR"
+              "SC9BZ0VBTUIwR0ExVWREZ1FXQkJTWTdBSHZmN3RSLzlTVkhtK0tpSmhUQjRuT3Z6QUtCZ2dxaGtqT1BRUURBd05wQURCbUFqRUF3R0VHcmZHWlIxY2VuMVI4"
+              "L0RUVk1JOTQzTHNzWm1KUnREcC9pN1NmR0htR1JQNmdSYnVqOXZPSzNiNjdaMFFRQWpFQXVUMkg2NzNMUUVhSFRjeVFTWnJrcDRtWDdXd2ttRitzVmJrWVk1"
+              "bVhOK1JNSDEzS1VFSEhPcUFTYWVtWVdLL0UifV19LCJ2YWxpZEZvciI6eyJzdGFydCI6IjIwMjUtMDctMDRUMDA6MDA6MDBaIn19XX0K"
+          )
+          rootbytes=base64.b64decode(root_b64,validate=True)
+          need(len(rootbytes)==5748 and hashlib.sha256(rootbytes).hexdigest()=="3c2cc7f357dc064ec527fdcd78da6e9245c21a381e1abaa0f2b62b186bcac1a1","retained-root-pin")
+          pathlib.Path("trusted_root.jsonl").write_bytes(rootbytes)
+          # Only public, exact previously observed upstream bundle bytes.
+          need(bundle.stat().st_size<=131072,"public-log-bound")
+          b64=base64.b64encode(bundle.read_bytes()).decode("ascii")
+          print("PH04_OFFLINE_BUNDLE_BYTES",bundle.stat().st_size,flush=True)
+          for i in range(0,len(b64),480):
+              print("PH04_OFFLINE_PUBLIC_CHUNK",i//480,b64[i:i+480],flush=True)
+          identity="https://github.com/cli/cli/.github/workflows/deployment.yml@refs/heads/trunk"
+          args=[str(gh),"attestation","verify",name,"--repo","cli/cli","--bundle",str(bundle),"--custom-trusted-root","trusted_root.jsonl","--cert-identity",identity,"--cert-oidc-issuer","https://token.actions.githubusercontent.com","--source-ref","refs/heads/trunk","--source-digest",source,"--signer-digest",source,"--deny-self-hosted-runners","--predicate-type","https://slsa.dev/provenance/v1","--format","json"]
+          with open("verified.json","xb") as out,open("verify.err","xb") as err:
+              # No sudo, no network configuration, no fallback to online verification.
+              guard='import errno,os,socket,sys; old=sys.argv[1]; assert os.readlink("/proc/self/ns/net")!=old; assert [x.split(":")[0].strip() for x in open("/proc/net/dev").read().splitlines()[2:]]==["lo"]; assert len(open("/proc/net/route").read().splitlines())==1; s=socket.socket(); s.settimeout(2); rc=s.connect_ex(("192.0.2.1",443)); s.close(); assert rc==errno.ENETUNREACH,rc; print("PH04_OFFLINE_NET_ISOLATED",file=sys.stderr,flush=True); os.execv(sys.argv[2],sys.argv[2:])'
+              result=subprocess.run(["/usr/bin/unshare","--user","--map-root-user","--net","--","/usr/bin/python3","-I","-c",guard,os.readlink("/proc/self/ns/net"),*args],env=env,stdin=subprocess.DEVNULL,stdout=out,stderr=err,timeout=90)
+          errbytes=pathlib.Path("verify.err").read_bytes()[:8192]
+          isolated=b"PH04_OFFLINE_NET_ISOLATED\n" in errbytes
+          print("PH04_OFFLINE_ISOLATION",isolated,flush=True)
+          if result.returncode!=0:print("PH04_OFFLINE_FAILURE",json.dumps(errbytes.decode("utf-8","replace"),ensure_ascii=True),flush=True)
+          need(isolated,"network-isolation-unavailable")
+          print("PH04_BUNDLE_VERIFY_EXIT",result.returncode,flush=True)
+          need(result.returncode==0,"strict-verification-failed")
+          verified=pathlib.Path("verified.json")
+          need(0<verified.stat().st_size<=4*1024*1024,"verified-output-bound")
+          data=json.loads(verified.read_bytes(),object_pairs_hook=unique)
+          need(type(data) is list and len(data)==1,"one-verified-attestation")
+          r=data[0]["verificationResult"]
+          need(type(r["verifiedTimestamps"]) is list and len(r["verifiedTimestamps"])>0,"timestamp")
+          st=r["statement"]
+          need(st["predicateType"]=="https://slsa.dev/provenance/v1","predicate")
+          subjects=[x for x in st["subject"] if x.get("digest",{}).get("sha256")==sha]
+          need(len(subjects)==1 and subjects[0]["name"]==name,"subject")
+          print("PH04_BUNDLE_STRICT_VERIFY_PASS",digest(verified),flush=True)
+          need(digest(verified)=="060de0630947d11b5297d84ee84a72a8b2aedc3d6a6d7d677101d9bd0788faff","verified-output-drift")
+          print("PH04_OFFLINE_REPLAY PASS networkNamespace=true downloadedArchiveExecuted=false extracted=false",flush=True)
+          PY
