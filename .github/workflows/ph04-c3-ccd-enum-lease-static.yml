@@ -1,0 +1,33 @@
+name: PH04 CCD one-shot lease local model controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-lease-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-lease-static.yml]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 6cd7bccfa01a70a6c0452afd9cab5f18da39d97b
+          persist-credentials: false
+      - name: Verify exact held model sources and execute local fixtures only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = djakuzi/build-and-break
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = 6cd7bccfa01a70a6c0452afd9cab5f18da39d97b
+          cd engine/tests/qualification
+          test "$(git hash-object ph04C3CcdEnumAdmissionCandidateDraft.yml)" = e7949268c319e3317346b518075fe5dc763db567
+          test "$(git hash-object ph04C3CcdEnumAdmissionGuardDraftControls.py)" = 6db7a4f34f87492ef13fa98279071fb7bd2817ae
+          test "$(git hash-object ph04C3CcdOneShotLeaseModelDraft.py)" = 14536649931c11b2c3267e85af9ecedc07b7b788
+          test "$(git hash-object ph04C3CcdOneShotLeaseModelDraftControls.py)" = d1967eb3216fa79008a46a09486c1763695a0b03
+          test "$(git hash-object ph04C3CcdOneShotLeaseArchitectureDraft.md)" = bb9bb1e23215eaa4e05fedceb182f8aced9510ed
+          test ! -e ../../../.github/workflows/ph04-c3-ccd-enum-native-v1.yml
+          python3 -B ph04C3CcdEnumAdmissionGuardDraftControls.py
+          python3 -B ph04C3CcdOneShotLeaseModelDraftControls.py
+          echo CCD_ENUM_ONE_SHOT_STATIC_ONLY PASS
