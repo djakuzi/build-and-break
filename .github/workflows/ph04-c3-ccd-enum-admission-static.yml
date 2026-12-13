@@ -1,0 +1,51 @@
+name: PH04 CCD enum admission static context controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-admission-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-admission-static.yml]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Confirm actual diagnostic push-event shape without candidate execution
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -B - <<'PY'
+          import json,os,pathlib,re
+          e=os.environ
+          repo='djakuzi/build-and-break'
+          ref='refs/heads/stage11/ph04-c3-ccd-enum-admission-static-v1'
+          workflow='.github/workflows/ph04-c3-ccd-enum-admission-static.yml'
+          head=e['GITHUB_SHA']
+          assert e['GITHUB_REPOSITORY']==repo and e['GITHUB_EVENT_NAME']=='push' and e['GITHUB_REF']==ref
+          assert e['GITHUB_WORKFLOW_REF']==repo+'/'+workflow+'@'+ref and e['GITHUB_WORKFLOW_SHA']==head
+          assert e['GITHUB_RUN_ATTEMPT']=='1' and re.fullmatch(r'[1-9][0-9]{0,19}',e['GITHUB_RUN_ID'])
+          assert e['GITHUB_JOB']=='static'
+          with pathlib.Path(e['GITHUB_EVENT_PATH']).open('rb') as f:raw=f.read(2*1024*1024+1)
+          assert 0<len(raw)<=2*1024*1024
+          v=json.loads(raw)
+          assert v['ref']==ref and v['before']=='86b15242199ac0449ed605e9e72b3d3aad590a19' and v['after']==head
+          assert v['created'] is False and v['deleted'] is False and v['forced'] is False
+          assert v['repository']['full_name']==repo and v['head_commit']['id']==head
+          assert type(v['commits']) is list and len(v['commits'])==1 and v['commits'][0]['id']==head
+          print('CCD_ENUM_DIAGNOSTIC_EVENT_SHAPE PASS',flush=True)
+          PY
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 9e5e853e56a6c5c9596df0a410a2370cf0321412
+          persist-credentials: false
+      - name: Verify exact nonactive source and execute admission guard controls only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 9e5e853e56a6c5c9596df0a410a2370cf0321412
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumExecutionDraft.yml)" = 9efeba42305a2403044df9e5c0b8fe1db17abfe2
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumAdmissionCandidateDraft.yml)" = e7949268c319e3317346b518075fe5dc763db567
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumAdmissionGuardDraftControls.py)" = 6db7a4f34f87492ef13fa98279071fb7bd2817ae
+          test ! -e .github/workflows/ph04-c3-ccd-enum-native-v1.yml
+          python3 -B engine/tests/qualification/ph04C3CcdEnumAdmissionGuardDraftControls.py
+          echo CCD_ENUM_ADMISSION_STATIC_ONLY PASS
