@@ -6,8 +6,9 @@ const R = 0.1, halfWidth = 0.025, contact = -(R + halfWidth);
 const mass = 2 * 4 * Math.PI * R ** 3 / 3, inertia = 0.4 * mass * R ** 2;
 const modes = ['none', 'A-only', 'A-only-later', 'both-tie', 'both-later'];
 const nearFlight = (a,b) => Math.abs(a-b) <= 1e-4 + 1e-3*Math.abs(b);
-const vec = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
-const finiteQuat = a => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite);
+const finiteArray = (a,n) => Array.isArray(a) && a.length===n && Array.from(a).every(Number.isFinite);
+const vec = a => finiteArray(a,3);
+const finiteQuat = a => finiteArray(a,4);
 const norm = a => Math.hypot(...a);
 const row = (id,y,start,enabled) => ({id,y,start,enabled});
 function buildPlan() {
@@ -112,7 +113,8 @@ function runReferenceControls() {
   check('unique-keys',new Set(cases.map(x=>x.key)).size===69);
   check('two-runtime-proposed-count',2*cases.length===138);
   check('nominal-step-denominator',cases.reduce((a,x)=>a+x.ticks*x.n,0)===1134);
-  check('analytic-tie',geometricToi(-0.5,360)===geometricToi(-0.5,360));
+  check('analytic-tie',Math.abs(geometricToi(-0.5,360)-0.0010416666666666667)<1e-15);
+  check('analytic-later',Math.abs(geometricToi(-1,360)-0.0024305555555555556)<1e-15);
   check('analytic-distinct',Math.abs(geometricToi(-1,360)-geometricToi(-0.5,360)-0.5/360)<1e-15);
   for(const f of cases) {
     const q=inspectKinematics(f.key,ideal(f));
@@ -140,6 +142,11 @@ function runReferenceControls() {
   mutation('duplicate-body',a=>{a[0].bodies[0].id='B';},reject);
   mutation('nonfinite-position',a=>{a[0].bodies[0].p[0]=Infinity;},reject);
   mutation('nonfinite-rotation',a=>{a[0].bodies[0].q[0]=NaN;},reject);
+  mutation('sparse-vector',a=>{delete a[0].bodies[0].p[1];},reject);
+  mutation('sparse-quaternion',a=>{delete a[0].bodies[0].q[1];},reject);
+  const mirrored=cases.find(x=>x.key==='mixed/4/-1/both-later/reverse');
+  const mirroredTrace=ideal(mirrored); mirroredTrace[0].bodies[0].p[0]=-1;
+  check('mirrored-sign-crossing',inspectKinematics(mirrored.key,mirroredTrace).status==='KINEMATIC_FAIL');
   return {status:'PASS',checks,scope:'AUTHORED_REFERENCE_ONLY',nativeQualification:'NOT_RUN'};
 }
 export {buildPlan,geometricToi,inspectKinematics,runReferenceControls};
