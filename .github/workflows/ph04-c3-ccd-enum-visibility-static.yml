@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: a61583454f6a19d7328ad3a9ecc5883556464b24
+          ref: d86768999614e0191839e1b61309f43dd67e830d
           persist-credentials: false
       - name: Verify exact held sources and run local fixtures only
         shell: bash
@@ -20,11 +20,11 @@ jobs:
           set -Eeuo pipefail
           test "$GITHUB_REPOSITORY" = djakuzi/build-and-break
           test "$GITHUB_RUN_ATTEMPT" = 1
-          test "$(git rev-parse HEAD)" = a61583454f6a19d7328ad3a9ecc5883556464b24
+          test "$(git rev-parse HEAD)" = d86768999614e0191839e1b61309f43dd67e830d
           cd engine/tests/qualification
           test "$(git hash-object ph04C3CcdEnumAdmissionCandidateDraft.yml)" = e7949268c319e3317346b518075fe5dc763db567
           test "$(git hash-object ph04C3CcdEnumAdmissionGuardDraftControls.py)" = 6db7a4f34f87492ef13fa98279071fb7bd2817ae
-          test "$(git hash-object ph04C3CcdOneShotLeaseModelDraft.py)" = 14536649931c11b2c3267e85af9ecedc07b7b788
+          test "$(git hash-object ph04C3CcdOneShotLeaseModelDraft.py)" = ef25677116a19c4e22609cbaf421df2b03d2c6ed
           test "$(git hash-object ph04C3CcdOneShotLeaseModelDraftControls.py)" = d1967eb3216fa79008a46a09486c1763695a0b03
           test "$(git hash-object ph04C3CcdAdmissionObserverModelDraft.py)" = 355a618d81c5626164ae52e75275f9b68dfedde3
           test "$(git hash-object ph04C3CcdAdmissionObserverModelDraftControls.py)" = dc124186bb4b4251914398262ae138ff0b25a358
@@ -36,6 +36,8 @@ jobs:
           python3 -B ph04C3CcdOneShotLeaseModelDraftControls.py
           python3 -B ph04C3CcdAdmissionObserverModelDraftControls.py
           python3 -B ph04C3CcdPartialVisibilityAdapterDraftControls.py
+          test "$(git hash-object ph04C3CcdDurableFailStopDraftControls.py)" = bdf77deed480dc3c654a569997529dc43527d335
+          python3 -B ph04C3CcdDurableFailStopDraftControls.py
           echo CCD_PARTIAL_VISIBILITY_STATIC_ONLY PASS
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
