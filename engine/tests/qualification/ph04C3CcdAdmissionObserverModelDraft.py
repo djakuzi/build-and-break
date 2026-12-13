@@ -23,6 +23,12 @@ CREATE TABLE observer_permit(
  FOREIGN KEY(operation,job) REFERENCES job_record(operation,job)
 );
 CREATE TABLE observer_clock(operation TEXT PRIMARY KEY, last_seen INTEGER NOT NULL);
+CREATE TABLE observation_head(operation TEXT PRIMARY KEY, observed_at INTEGER NOT NULL);
+CREATE TABLE observed_job(
+ operation TEXT NOT NULL, job TEXT NOT NULL, job_id TEXT NOT NULL,
+ instance TEXT, status TEXT NOT NULL, conclusion TEXT,
+ PRIMARY KEY(operation,job), UNIQUE(operation,job_id)
+);
 """
 
 
@@ -101,12 +107,33 @@ def bind_known_permits(c,indexed):
         need(name in indexed and indexed[name]['id']==jid and indexed[name]['instance']==binding)
 
 
+def bind_observation(c,indexed,observed_at):
+    # All accepted observations, not only issued jobs, are monotonic.
+    # This update shares the permit transaction; a denied transaction rolls back.
+    prior=c.execute('SELECT observed_at FROM observation_head WHERE operation=?',(OPERATION,)).fetchone()
+    need(prior is None or observed_at>=prior[0])
+    ranks={'queued':0,'in_progress':1,'completed':2}
+    for name,jid,binding,status,conclusion in c.execute(
+            'SELECT job,job_id,instance,status,conclusion FROM observed_job WHERE operation=?',(OPERATION,)):
+        need(name in indexed)
+        row=indexed[name]
+        need(row['id']==jid and (binding is None or row['instance']==binding) and
+             ranks[row['status']]>=ranks[status] and
+             (status!='completed' or row['conclusion']==conclusion))
+    for name,row in indexed.items():
+        c.execute('INSERT INTO observed_job VALUES(?,?,?,?,?,?) ON CONFLICT(operation,job) DO UPDATE SET instance=excluded.instance,status=excluded.status,conclusion=excluded.conclusion',
+                  (OPERATION,name,row['id'],row['instance'],row['status'],row['conclusion']))
+    c.execute('INSERT INTO observation_head VALUES(?,?) ON CONFLICT(operation) DO UPDATE SET observed_at=excluded.observed_at',
+              (OPERATION,observed_at))
+
+
 def issue_fixture(path,scope,snapshot,request,nonce,now):
     """Atomically bind permit to one execution instance; nonce is fixture-only."""
     indexed=verify_snapshot(scope,snapshot,request,now)
     value=canonical(scope);job=request['job']
     def write(c):
         active(c,value,now);monotonic(c,now);bind_known_permits(c,indexed)
+        bind_observation(c,indexed,snapshot['observed_at'])
         claimed=c.execute('SELECT scope,claimed_at FROM claim_record WHERE operation=?',(OPERATION,)).fetchone()
         need(claimed is not None and claimed[0]==value and now>=claimed[1])
         need(c.execute('SELECT 1 FROM job_record WHERE operation=? AND job=?',(OPERATION,job)).fetchone() is None)
@@ -138,6 +165,7 @@ def consume_fixture(path,scope,snapshot,request,receipt,now):
     value=canonical(scope);job=request['job']
     def write(c):
         active(c,value,now);monotonic(c,now);bind_known_permits(c,indexed)
+        bind_observation(c,indexed,snapshot['observed_at'])
         row=c.execute('SELECT job_id,instance,digest,expires,consumed FROM observer_permit WHERE operation=? AND job=?',(OPERATION,job)).fetchone()
         need(row is not None and row[:2]==(request['job_id'],request['instance']) and
              hmac.compare_digest(row[2],digest) and row[3:]==(expires,0))
