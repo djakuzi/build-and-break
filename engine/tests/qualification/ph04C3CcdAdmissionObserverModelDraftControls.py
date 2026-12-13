@@ -142,8 +142,8 @@ def run(root):
     for n in roots:
         x=snapshot('binary-inventory',completed=tuple(k for k in roots if k!=n))
         deny(lambda x=x:verify_snapshot(SCOPE,x,request(x,'binary-inventory'),NOW))
-    for n in roots:
-        x=snapshot(n);rr=request(x,n);permit=issue_fixture(p,SCOPE,x,rr,NONCE,NOW)
+    for i,n in enumerate(roots):
+        x=snapshot(n,completed=roots[:i]);rr=request(x,n);permit=issue_fixture(p,SCOPE,x,rr,NONCE,NOW)
         if n==roots[-1]:
             deny(lambda:issue_fixture(p,SCOPE,b,br,NONCE,NOW))
         consume_fixture(p,SCOPE,x,rr,permit,NOW)
@@ -171,7 +171,7 @@ def run(root):
         deny(lambda x=x:verify_snapshot(SCOPE,x,request(x,'binary-inventory'),NOW))
         p=fresh('missing-dependency-'+n)
         deny(lambda x=x:issue_fixture(p,SCOPE,x,request(x,'binary-inventory'),NONCE,NOW))
-    p=fresh('known-visibility');x=snapshot()
+    p=fresh('known-visibility');x=snapshot();x['jobs']=x['jobs'][:1]
     first=issue_fixture(p,SCOPE,x,request(x,'inventory'),NONCE,NOW)
     consume_fixture(p,SCOPE,x,request(x,'inventory'),first,NOW)
     y=snapshot('custody',completed=('inventory',))
@@ -197,6 +197,36 @@ def run(root):
         x=snapshot();row=next(row for row in x['jobs'] if row['name']=='binary-inventory')
         row.update(status=state,conclusion=conclusion)
         deny(lambda x=x:verify_snapshot(SCOPE,x,r,NOW))
+    # All accepted observations are monotonic, including unissued jobs.
+    p=fresh('journal');x=snapshot()
+    x['jobs'][1]['instance']=None
+    first=issue_fixture(p,SCOPE,x,request(x,'inventory'),NONCE,NOW)
+    for k,v in [('id','999'),('status','in_progress')]:
+        z=copy.deepcopy(x);z['jobs'][1][k]=v
+        if k=='id':deny(lambda z=z:consume_fixture(p,SCOPE,z,request(z,'inventory'),first,NOW))
+        else:
+            consume_fixture(p,SCOPE,z,request(z,'inventory'),first,NOW);check(True)
+    y=snapshot('custody',NOW+1,completed=('inventory',))
+    y['jobs'][1]['instance']='f'*64
+    second=issue_fixture(p,SCOPE,y,request(y,'custody'),NONCE,NOW+1)
+    for mode in ('missing','id','instance','status','timestamp','completed-regression','binding-loss'):
+        z=copy.deepcopy(y)
+        if mode=='missing':z['jobs'].pop(2)
+        elif mode=='id':z['jobs'][2]['id']='999'
+        elif mode=='instance':z['jobs'][2]['instance']='a'*64
+        elif mode=='status':z['jobs'][1]['status']='queued'
+        elif mode=='timestamp':z['observed_at']=NOW
+        elif mode=='completed-regression':z['jobs'][0].update(status='in_progress',conclusion=None)
+        else:z['jobs'][2]['instance']=None
+        deny(lambda z=z:consume_fixture(p,SCOPE,z,request(y,'custody'),second,NOW+1))
+    # Failed writes did not modify the last committed observation.
+    consume_fixture(p,SCOPE,y,request(y,'custody'),second,NOW+1);check(True)
+    p=fresh('journal-unissued');x=snapshot()
+    x['jobs'][2]['status']='in_progress'
+    first=issue_fixture(p,SCOPE,x,request(x,'inventory'),NONCE,NOW)
+    z=copy.deepcopy(x);z['jobs'][2]['status']='queued'
+    deny(lambda:consume_fixture(p,SCOPE,z,request(x,'inventory'),first,NOW))
+    consume_fixture(p,SCOPE,x,request(x,'inventory'),first,NOW);check(True)
     p=fresh('race-issue');race(p,s,r,None)
     check(inspect_fixture(p)==(1,('inventory',),0))
     p=fresh('race-consume');receipt=issue_fixture(p,SCOPE,s,r,NONCE,NOW);race(p,s,r,receipt)
