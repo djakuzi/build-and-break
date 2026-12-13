@@ -1,5 +1,6 @@
 """Held enum collector raw job-log acquisition. No candidate execution or CLI fallback."""
 import http.client
+import math
 import os
 import pathlib
 import re
@@ -91,8 +92,9 @@ def _read_job_log(endpoint, cap, token, opener):
         raise ValueError('raw-job-log-acquisition') from None
 
 
-def _worker_bytes(endpoint, cap, token, run=subprocess.run):
+def _worker_bytes(endpoint, cap, token, run=subprocess.run, *, timeout=TOTAL_TIMEOUT):
     validate_request(endpoint,cap,token)
+    need(type(timeout) in (int,float) and math.isfinite(timeout) and 0<timeout<=TOTAL_TIMEOUT,'worker-timeout')
     # A separate trusted worker gives the complete DNS/TLS/redirect/read path
     # one parent-enforced deadline; the token is never a command-line argument.
     args=[sys.executable,'-E','-s','-B',str(pathlib.Path(__file__).resolve()),
@@ -100,7 +102,7 @@ def _worker_bytes(endpoint, cap, token, run=subprocess.run):
     try:
         result=run(args,env={'GH_TOKEN':token},stdin=subprocess.DEVNULL,
                    stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
-                   timeout=TOTAL_TIMEOUT,check=True)
+                   timeout=timeout,check=True)
     except (OSError,subprocess.SubprocessError):
         raise ValueError('raw-job-log-worker') from None
     need(result.returncode==0 and type(result.stdout) is bytes and
@@ -108,8 +110,8 @@ def _worker_bytes(endpoint, cap, token, run=subprocess.run):
     return result.stdout
 
 
-def get_job_log(endpoint, target, cap):
-    data = _worker_bytes(endpoint,cap,os.environ.get('GH_TOKEN',''))
+def get_job_log(endpoint, target, cap, *, timeout=TOTAL_TIMEOUT):
+    data = _worker_bytes(endpoint,cap,os.environ.get('GH_TOKEN',''),timeout=timeout)
     target = pathlib.Path(target)
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
