@@ -12,13 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 86cab8e04a3f5d794c0e6b5b5c725e2d1184ce
+          ref: refs/heads/stage11/ph04-c3-ccd-reference-prep-v1
           persist-credentials: false
       - name: Static syntax, exact embedded helpers, disabled guards
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 86cab8e04a3f5d794c0e6b5b5c725e2d1184ce
+          test "$(git rev-parse HEAD)" = 86cab8e04a3f5d794c0e6b5b5b5c725e2d1184ce
           python3 - <<'PY'
           import ast, hashlib, pathlib, re, subprocess, tempfile
           import yaml
