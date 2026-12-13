@@ -64,9 +64,19 @@ jobs:
           import base64
           # Public certificate inspection is diagnostic only, never trust.
           for i,b in enumerate(bundles):
-              vm=b.get("verificationMaterial",{})
-              cert=vm.get("certificate") or (vm.get("x509CertificateChain",{}).get("certificates") or [{}])[0]
-              raw=base64.b64decode(cert.get("rawBytes",""),validate=True)
+              if type(b) is not dict:
+                  print("PH04_PROVENANCE_BUNDLE_SHAPE",i,type(b).__name__,"entrykeys="+",".join(sorted(items[i].keys())),flush=True)
+                  continue
+              vm=b.get("verificationMaterial")
+              if type(vm) is not dict:
+                  print("PH04_PROVENANCE_MATERIAL_SHAPE",i,type(vm).__name__,flush=True)
+                  continue
+              chain=vm.get("x509CertificateChain") or {}
+              cert=vm.get("certificate") or (chain.get("certificates") or [{}])[0]
+              if type(cert) is not dict or type(cert.get("rawBytes")) is not str:
+                  print("PH04_PROVENANCE_CERT_MISSING",i,flush=True)
+                  continue
+              raw=base64.b64decode(cert["rawBytes"],validate=True)
               need(0<len(raw)<=65536,"certificate-size")
               p=pathlib.Path("cert-"+str(i)+".der");p.write_bytes(raw)
               result=subprocess.run(["/usr/bin/openssl","x509","-inform","DER","-in",str(p),"-noout","-text"],env=env,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=10)
