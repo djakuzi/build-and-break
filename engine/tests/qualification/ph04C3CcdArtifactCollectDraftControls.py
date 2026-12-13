@@ -6,6 +6,11 @@ import hashlib
 import json
 import pathlib
 import sys
+import signal
+import subprocess
+import time
+from unittest.mock import patch
+import ph04C3CcdArtifactCollectDraft as aggregate
 from ph04C3CcdArtifactCollectDraft import collect, complete_list, decode_json
 from ph04C3CcdArtifactInventoryDraft import bind_inventory, bind_logs, REPOSITORY, JOBS
 from ph04C3CcdZipCustodyDraftControls import run as zip_controls
@@ -121,6 +126,116 @@ def run(source, work, supplied):
     deny('collector-wrong-repo',lambda:collect(work/'wrong-repo',{**env,'GITHUB_REPOSITORY':'other/repo'},fetch))
     deny('collector-missing-workflow',lambda:collect(work/'wrong-workflow',{**env,'PH04_CCD_EXPECTED_WORKFLOW':''},fetch))
     deny('collector-attempt',lambda:collect(work/'wrong-attempt',{**env,'GITHUB_RUN_ATTEMPT':'2'},fetch))
+    # Verify the default dispatch, rather than only the injected fetch seam.
+    # All data remain synthetic; no network or candidate execution.
+    legacy_calls, raw_calls = [], []
+    def legacy(url,p,cap,*,timeout=60):
+        if not 0<timeout<=60:raise AssertionError('legacy timeout')
+        if '/jobs/' in url:raise AssertionError('legacy log fallback')
+        legacy_calls.append(url)
+        fetch(url,p,cap)
+    def raw_log(url,p,cap,*,timeout=60):
+        if not 0<timeout<=60:raise AssertionError('raw timeout')
+        if not url.endswith('/logs') or cap!=aggregate.MAX_LOG:raise AssertionError('raw route')
+        raw_calls.append(url)
+        fetch(url,p,cap)
+    expected_logs=[prefix+'/jobs/'+str(next(j['id'] for j in jobs if j['name']==f'binary-inventory ({i})'))+'/logs' for i in range(23)]
+    expected_legacy=[run_url,run_url+'/attempts/1/jobs?per_page=100',run_url+'/artifacts?per_page=100']+[prefix+'/artifacts/'+str(2000+i)+'/zip' for i in range(23)]
+    with patch.object(aggregate,'get',legacy),patch.object(aggregate,'get_job_log',raw_log):
+        routed=work/'routed'
+        check('default-result',collect(routed,env)==result)
+        check('default-raw-order',raw_calls==expected_logs)
+        check('default-legacy-order',legacy_calls==expected_legacy)
+        check('default-bound', (routed/'bound.json').read_bytes()==(collected/'bound.json').read_bytes())
+        check('default-files', all((routed/'staged'/p.relative_to(collected/'staged')).read_bytes()==p.read_bytes()
+                                  for p in (collected/'staged').rglob('*') if p.is_file()))
+        n=len(raw_calls);m=len(legacy_calls)
+        deny('invalid-log-route',lambda:aggregate.fetch_aggregate(prefix+'/jobs/01/logs',work/'invalid',aggregate.MAX_LOG))
+        deny('invalid-log-cap',lambda:aggregate.fetch_aggregate(expected_logs[0],work/'invalid',1))
+        check('invalid-route-no-fetch',len(raw_calls)==n and len(legacy_calls)==m and not (work/'invalid').exists())
+    for i in (0,11,22):
+        legacy_calls.clear();raw_calls.clear()
+        def fail_log(url,p,cap,*,timeout=60):
+            if url==expected_logs[i]:
+                raw_calls.append(url)
+                raise ValueError('synthetic-raw-unavailable')
+            raw_log(url,p,cap,timeout=timeout)
+        failed=work/f'failed-log-{i}'
+        with patch.object(aggregate,'get',legacy),patch.object(aggregate,'get_job_log',fail_log):
+            deny(f'raw-failure-{i}',lambda:collect(failed,env))
+        check(f'raw-no-fallback-{i}',raw_calls==expected_logs[:i+1] and legacy_calls==expected_legacy[:3])
+        check(f'raw-no-anchor-{i}',not (failed/'bound.json').exists() and not (failed/'staged').exists() and
+              not any((failed/'archives').iterdir()) and not list(failed.glob('api-*')))
+    # Global deadline tests use a deterministic fake monotonic clock.
+    class Clock:
+        def __init__(self):self.now=1000.0
+        def __call__(self):return self.now
+    clock=Clock(); budget=aggregate.Deadline(clock)
+    check('deadline-initial',budget.remaining()==720 and budget.request_timeout()==60)
+    clock.now+=707.5
+    check('deadline-clamp',budget.request_timeout()==12.5)
+    clock.now+=12.5
+    deny('deadline-exact',budget.remaining)
+    clock=Clock();budget=aggregate.Deadline(clock);clock.now-=1
+    deny('deadline-clock-reverse',budget.remaining)
+    deny('deadline-clock-nan',lambda:aggregate.Deadline(lambda:float('nan')))
+    deny('deadline-clock-infinity',lambda:aggregate.Deadline(lambda:float('inf')))
+    # Verify both real default routes receive the decreasing timeout.
+    clock=Clock();limits=[];calls=[]
+    def budgeted(url,p,cap,*,timeout=60):
+        limits.append(timeout);calls.append(url);fetch(url,p,cap)
+        if len(calls)==2:clock.now+=650
+        elif len(calls)==3:clock.now+=15
+        elif len(calls)==48:clock.now+=42.5
+    with patch.object(aggregate,'get',budgeted),patch.object(aggregate,'get_job_log',budgeted):
+        out=work/'budget-success'
+        check('deadline-complete',collect(out,env,clock=clock)==result)
+        check('deadline-route-timeouts',len(limits)==49 and limits[:3]==[60,60,60] and
+              limits[3:48]==[55]*45 and limits[-1]==12.5)
+        check('deadline-result-parity',(out/'bound.json').read_bytes()==(collected/'bound.json').read_bytes())
+    # Fail on expiration following a metadata, log or archive request.
+    for stop in (1,26,49):
+        clock=Clock();calls=[]
+        def slow(url,p,cap):
+            calls.append(url);fetch(url,p,cap)
+            if len(calls)==stop:clock.now+=720
+        out=work/f'deadline-fetch-{stop}'
+        deny(f'deadline-fetch-{stop}',lambda:collect(out,env,slow,clock=clock))
+        check(f'deadline-stop-{stop}',len(calls)==stop and not (out/'bound.json').exists() and
+              not (out/'staged').exists() and not list(out.glob('api-*')))
+    original_stage=aggregate.stage_campaign
+    clock=Clock()
+    def slow_stage(*args):
+        r=original_stage(*args);clock.now+=720;return r
+    out=work/'deadline-stage'
+    with patch.object(aggregate,'stage_campaign',slow_stage):
+        deny('deadline-stage',lambda:collect(out,env,fetch,clock=clock))
+    check('deadline-stage-rollback',not (out/'staged').exists() and not (out/'bound.json').exists())
+    original_dump=aggregate.json.dump
+    clock=Clock()
+    def slow_dump(*args,**kwargs):
+        original_dump(*args,**kwargs);clock.now+=720
+    out=work/'deadline-anchor'
+    with patch.object(aggregate.json,'dump',slow_dump):
+        deny('deadline-anchor',lambda:collect(out,env,fetch,clock=clock))
+    check('deadline-anchor-rollback',not (out/'staged').exists() and not (out/'bound.json').exists())
+    # Real main-thread alarm interrupts local work and restores the handler.
+    old=signal.getsignal(signal.SIGALRM);begin=time.monotonic()
+    def alarm():
+        with aggregate.hard_deadline(0.03):time.sleep(5)
+    deny('deadline-real-alarm',alarm)
+    check('deadline-alarm-restored',time.monotonic()-begin<2 and signal.getsignal(signal.SIGALRM)==old and
+          signal.getitimer(signal.ITIMER_REAL)==(0.0,0.0))
+    with aggregate.hard_deadline(10):
+        deny('deadline-nested-alarm',lambda:alarm())
+    check('deadline-nested-restored',signal.getsignal(signal.SIGALRM)==old and signal.getitimer(signal.ITIMER_REAL)==(0.0,0.0))
+    from ph04C3CcdRawLogTransportDraft import _worker_bytes
+    def worker(args,**kw):
+        check('deadline-raw-worker-clamp',kw['timeout']==12.5)
+        return subprocess.CompletedProcess(args,0,b'abc')
+    check('deadline-raw-worker-result',_worker_bytes(expected_logs[0],8,'fixture-token',worker,timeout=12.5)==b'abc')
+    for bad in (0,-1,61,float('nan'),True):
+        deny('deadline-invalid-worker-'+str(bad),lambda:_worker_bytes(expected_logs[0],8,'fixture-token',worker,timeout=bad))
     return {'status':'PASS','checks':checks,'staged':str(collected/'staged'),
             'bound':str(collected/'bound.json'),'nativeQualification':'NOT_RUN'}
 
