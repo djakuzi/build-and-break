@@ -9,14 +9,12 @@ import time
 from contextlib import contextmanager, nullcontext
 import os
 import pathlib
-import resource
-import subprocess
 import tempfile
 from ph04C3CcdArtifactInventoryDraft import bind_inventory, REPOSITORY, MAX_LOG
 from ph04C3CcdRawLogTransportDraft import ENDPOINT, get_job_log
+from ph04C3CcdMetadataZipTransportDraft import get_metadata_zip, MAX_API
 from ph04C3CcdZipCustodyDraft import need, stage_campaign, hexstr, positive
 
-MAX_API = 2 * 1024 * 1024
 COLLECT_SECONDS = 720
 REQUEST_SECONDS = 60
 
@@ -58,22 +56,8 @@ def hard_deadline(seconds):
 
 
 def get(endpoint, target, cap, *, timeout=REQUEST_SECONDS):
-    need(type(timeout) in (int,float) and math.isfinite(timeout) and 0<timeout<=REQUEST_SECONDS,'api-timeout')
-    # All endpoints are constructed from validated numeric IDs or fixed strings.
-    # Enforce an actual write limit in the child, not only after downloading.
-    def limit():
-        resource.setrlimit(resource.RLIMIT_FSIZE, (cap, cap))
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    # Acquire ownership before entering cleanup; never unlink an existing target.
-    with target.open('xb') as f:
-        try:
-            subprocess.run(['gh', 'api', '--method', 'GET', endpoint], stdin=subprocess.DEVNULL,
-                           stdout=f, stderr=subprocess.DEVNULL, timeout=timeout, check=True,
-                           preexec_fn=limit)
-            need(0 < os.fstat(f.fileno()).st_size <= cap, 'api-file-bound')
-        except BaseException:
-            target.unlink(missing_ok=True)
-            raise
+    # Fixed metadata and ZIP routes only. No shell, CLI or fallback.
+    return get_metadata_zip(endpoint,target,cap,timeout=timeout)
 
 
 def decode_json(raw):
