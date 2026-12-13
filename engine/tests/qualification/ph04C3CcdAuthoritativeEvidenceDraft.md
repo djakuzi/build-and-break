@@ -51,10 +51,23 @@ predecessors visible, completed/success, matching their independently consumed
 permits, plus the authenticated current instance. Reject absent predecessors.
 No polling retries or authorization changes are implied by this proposal.
 
-The existing Observer and local ledger are unchanged. This design change must
-receive separate local controls for partially visible inventories and missing
-predecessors, followed by a read-only replay on the real observations.
-No actual adapter authorization yet. Exact provider authentication, secure
+Implemented in qualification-only source e1ef7ae16ba0069b5b43769c1103918ffa4eb260.
+Observer permits a subset of planned jobs, but current job must be present
+with exact instance. Unrelated visible jobs may lack a binding; all issued
+jobs must remain visible with unchanged identity. A root rejects an active
+or completed dependent. The dependent requires all four successful and bound
+predecessors plus their matching consumed permits. Existing local lease
+module unchanged. The adapter projects visible facts and explicit unknown
+names separately; parent/blob and instance bindings require separate assumed
+trusted fixture inputs. No authority is synthesized.
+
+Actual static CI 49172499737: 79 guard, 90 lease, 145 observer (110 prior plus
+35 additional assertions), 77 adapter controls PASS. Three retained log
+projections replayed; historical mock and diagnostic identities rejected by
+native-scope binder. These are not raw HTTP bodies or fresh platform evidence.
+No actual adapter authorization yet. Missing never-issued records remain
+unknown; a full monotonic record of all earlier observations, independent
+instance authentication and fresh live adapter qualification are not established. Exact provider authentication, secure
 channel, durable external ledger, time policy, cancellation and material owner/
 human review remain open. Five native holds and empty lease retained;
 PR23–26/main unchanged; native NOT_RUN; Q02/Q03/M02 OPEN.
