@@ -57,17 +57,18 @@ function mockSdk(options={}){
         bi.CreateBody=s=>{
           check(s);if(sys.body)throw Error("duplicate body");
           if(s.mLinearDamping!==0||s.mAngularDamping!==0||s.mAllowSleeping!==false)throw Error("body settings");
-          const b=alloc({id:{},pos:s.pos.slice(),vel:[0,0,0],active:false,shape:s.shape},"Body");
+          const b=alloc({id:{},pos:s.pos.slice(),vel:[0,0,0],active:false,added:false,shape:s.shape},"Body");
           ref(b.shape);
           b.GetID=()=>{check(b);return b.id;};
           b.GetPosition=()=>{check(b);return val(b.pos);};
           b.GetLinearVelocity=()=>{check(b);return val(b.vel);};
           b.IsActive=()=>{check(b);return b.active;};sys.body=b;return b;
         };
-        bi.AddBody=id=>{note("add-body");const b=body(id);b.active=true;};
+        bi.IsAdded=id=>options.nonBooleanMembership?1:body(id).added;
+        bi.AddBody=id=>{note("add-body");const b=body(id);if(!options.noopAdd){b.added=true;b.active=true;}};
         bi.SetLinearVelocity=(id,v)=>{check(v);body(id).vel=v.v.slice();};
-        bi.RemoveBody=id=>{note("remove-body");const b=body(id);if(!b.active)throw Error("not added");b.active=false;};
-        bi.DestroyBody=id=>{note("destroy-body");const b=body(id);if(b.active)throw Error("not removed");unref(b.shape);del(b);sys.body=null;};
+        bi.RemoveBody=id=>{note("remove-body");const b=body(id);if(!b.added)throw Error("not added");if(!options.noopRemove){b.added=false;b.active=false;}};
+        bi.DestroyBody=id=>{note("destroy-body");const b=body(id);if(b.added)throw Error("not removed");unref(b.shape);del(b);sys.body=null;};
         sys.interface=bi;this.system=sys;
       }
       GetPhysicsSystem(){check(this);return this.system;}
@@ -75,6 +76,7 @@ function mockSdk(options={}){
         check(this);note("step");const b=this.system.body;if(!b?.active||dt!==1/60||n!==1)throw Error("step");
         b.pos=b.pos.map((v,i)=>v+b.vel[i]*dt);
         if(options.grow){J.HEAPU8=new Uint8Array(128);options.grow=false;}
+        if(options.dropMembership)b.added=false;
       }
     }
   };
@@ -194,6 +196,22 @@ async function syntheticAdapterControls(){
   });
   await run("C02 unsupported checkpoint rejected before SDK call",async()=>{
     let n=0;await rejects(()=>createSequence(async()=>{n++;},{role:"A",stage:"inside-native"}),e=>e instanceof TypeError);assert(n===0);
+  });
+  // Membership query is independent from local ownership flag and active state.
+  for(const [name,opts,inject,operation,stage] of [
+    ["silent AddBody no-op",{noopAdd:true},null,"create","after-add:membership"],
+    ["silent RemoveBody no-op",{noopRemove:true},null,"dispose","after-remove:membership"],
+    ["silent rollback RemoveBody no-op",{noopRemove:true},{role:"A",stage:"velocity"},"create","rollback:after-remove:membership"],
+    ["nonboolean membership",{nonBooleanMembership:true},null,"create","before-add:membership"],
+    ["membership lost during Step",{dropMembership:true},null,"step","after-step:membership"]
+  ])await run(name,async()=>{
+    const m=mockSdk(opts),q=createSequence(async()=>m.J,inject);
+    if(operation==="create")await rejects(()=>q.create("A"),fault(stage));
+    else{const h=await q.create("A");await rejects(()=>q[operation](h),fault(stage));}
+    assert(q.summary().faulted&&q.summary().outstandingOwned>0);
+    assert(!m.calls.includes("destroy-body")&&!m.calls.includes("free:World"));
+    const n=m.calls.length;
+    await rejects(()=>q.create("B"),fault("already-faulted"));assert(m.calls.length===n);
   });
   return results;
 }
