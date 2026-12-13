@@ -95,7 +95,7 @@ canonical HTTPS storage redirect without credentials; no ambient proxy; bounded
 Remaining risks: storage service family allowlist is not an exact account pin;
 trusted runner and Python standard library remain part of the TCB; the output
 cap relies on trusted worker protocol; proposed campaign aggregate shares raw
-job-log acquisition, but metadata and ZIP retrieval remain on legacy GET. No new dependency or resource lease. Exact native workflow,
+job-log acquisition, with metadata and ZIP acquisition replaced by the proposed REST-only module below. No new dependency or resource lease. Exact native workflow,
 owner decision, role mapping and human-review disposition remain pending.
 Rollback: omit this proposal; old held launcher and main remain untouched.
 Standalone controls are qualification-only, not an active workflow.
@@ -103,7 +103,7 @@ Standalone controls are qualification-only, not an active workflow.
 ## Aggregate transport and deadline review (proposal only)
 
 The aggregate default route binds all 23 job logs via the raw worker, retaining
-3 metadata and 23 ZIP requests on existing GET. No log CLI fallback. Exact
+3 metadata and 23 ZIP requests on the common GET interface (REST-only in the proposal below). No log CLI fallback. Exact
 138 receipt anchors and 874 files remain required. Proposed collection budget
 720 seconds, each request at most min(60 seconds, remaining); unchanged
 1200-second workflow limit. Nominal 480-second reserve for setup, replay and
@@ -123,6 +123,35 @@ VM or candidate execution. Child cleanup is established only for tested
 immediate children, not arbitrary descendants or all spawn/signal races.
 No native live aggregate completion or actual physics inferred.
 Rollback: omit this stacked proposal; prior draft and main remain untouched.
+
+## Metadata and ZIP transport review (proposal only)
+
+The shared GET interface now uses the qualification-only metadata/ZIP REST
+module, blob `4ad34179c07d973f5c3a8aa5c509af99e38e5a05`.
+Aggregate collector blob `179ec44629342b79a2bd233ac480e81121a39c78`.
+Exactly three metadata routes for numeric run IDs (run, attempt-one jobs,
+artifact inventory), and one artifact ZIP route for numeric artifact IDs.
+Metadata: at most 2 MiB, JSON content type, no redirects. ZIP: exact
+expected byte count, ZIP signature, at most 20 MiB, one canonical HTTPS
+storage redirect with no authorization forwarding. Enum-specific 5 MiB
+limit and all independent SHA256, ZIP and receipt checks remain unchanged.
+No CLI fallback. Worker has minimal environment, no ambient proxy,
+bounded file/core limits, parent timeout, exclusive private output and
+rollback on failure. Shared raw log route remains separate and unchanged.
+
+Actual CI 49170368184: 54 metadata/ZIP controls, 59 repeated raw controls,
+24 exact leaves, 2630/2630 reference controls twice identical.
+Actual CI 49170373859: 42 process assertions, all three live mock metadata
+requests, original raw log, two byte-identical ZIP downloads (4632 bytes)
+with PATH deliberately unavailable, eight-file retained mock replay,
+51 existing collector controls, native rejection and cleanup PASS.
+No new VM boots, native run, or production changes. Live evidence is the
+fixed mock run only; no live 23-shard campaign is qualified.
+Service-family storage allowlist is not an account pin; trusted runner
+and child remain in the TCB; immediate child cleanup is not arbitrary
+descendant-tree qualification; nominal reserve is unmeasured.
+Rollback: omit this stacked proposal. No active workflow or launcher
+changes, new dependencies or new execution lease.
 
 ## Decision and rollback
 
