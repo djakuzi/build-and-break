@@ -78,6 +78,12 @@ async function runGuestCaseControls(){
     await denied('runner/'+name,()=>run(init,q));
     await denied('runner-consumed/'+name,()=>run(()=>({}),q));
   }
+  let completeInit;
+  const unfinished=new Promise(resolve=>{completeInit=resolve;});
+  const premature=createGuestCaseRunner(async(i,k)=>{void i();return envelope(k);});
+  await denied('pending-initializer-no-frame',()=>premature(()=>unfinished,q));
+  completeInit({});
+  await denied('pending-initializer-consumed',()=>premature(()=>({}),q));
   const badInit=createGuestCaseRunner(normal);
   await denied('nonfunction-init',()=>badInit(null,q));
   await denied('nonfunction-init-consumed',()=>badInit(()=>({}),q));
