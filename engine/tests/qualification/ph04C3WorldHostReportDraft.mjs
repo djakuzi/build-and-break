@@ -20,7 +20,7 @@ const rollback=Object.freeze({
   velocity:["remove:body","destroy:body",...worldRelease],
   ready:["remove:body","destroy:body",...worldRelease]
 });
-const exact=(v,k)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")===[...k].sort().join(",");
+const exact=(v,k)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(key=>Object.hasOwn(v,key));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const ident=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(x);
