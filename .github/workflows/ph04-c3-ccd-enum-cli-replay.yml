@@ -264,7 +264,9 @@ jobs:
                       if start<=i<end:
                           need(p.startswith(cli_prefix) and p.endswith(cli_suffix),'ansi-frame')
                           body=p[len(cli_prefix):-len(cli_suffix)]
-                          need('^[' not in body and '\x1b' not in body,'ansi-interior')
+                          # Literal caret-bracket text is payload, not a wrapper.
+                          # Independent per-row hash authenticates it unchanged.
+                          need('\x1b' not in body,'ansi-interior-escape')
                           out.append(ref_prefix+body+ref_suffix)
                       else:
                           need('^[' not in p and '\x1b' not in p,'ansi-outside')
@@ -288,6 +290,9 @@ jobs:
               fixture_hashes=[sha(x) for x in expected_fixture]
               need(verify_payload(fixture,1,3,fixture_hashes)==expected_fixture,'ansi-positive')
               ansi_checks=1
+              literal_fixture=['setup',cli_prefix+'literal ^[ text'+cli_suffix,fixture[2],'done']
+              literal_expected=['setup',ref_prefix+'literal ^[ text'+ref_suffix,expected_fixture[2],'done']
+              need(verify_payload(literal_fixture,1,3,[sha(x) for x in literal_expected])==literal_expected,'literal-preserved');ansi_checks+=1
               negative=[
                   (['setup','alpha'+cli_suffix,fixture[2],'done'],1,3,fixture_hashes),
                   (['setup',cli_prefix+'alpha',fixture[2],'done'],1,3,fixture_hashes),
@@ -301,7 +306,8 @@ jobs:
                   (fixture,3,3,fixture_hashes),(fixture,1,5,fixture_hashes),
                   (fixture[:-1],1,3,fixture_hashes),
                   ([*fixture,'extra'],1,3,fixture_hashes),
-                  (tuple(fixture),1,3,fixture_hashes)]
+                  (tuple(fixture),1,3,fixture_hashes),
+                  (literal_fixture,1,3,fixture_hashes)]
               for args in negative:
                   try:verify_payload(*args)
                   except ValueError:ansi_checks+=1
@@ -309,6 +315,7 @@ jobs:
               print('CCD_CLI_FIXED_ANSI_SYNTHETIC PASS',ansi_checks,flush=True)
               fixed=verify_payload(payloads,32,1070,reference_line_sha)
               need(fixed==recovered,'independent-reconstruction')
+              need([(i,p.count('^[')) for i,p in enumerate(fixed) if '^[' in p]==[(517,1)],'literal-inventory')
               need(sha('\n'.join(fixed)+'\n')==reference_payload_sha,'fixed-full-digest')
               print('CCD_CLI_FIXED_ANSI_LIVE PASS',len(fixed),'roundtrip=true timestampAuthority=NOT_ESTABLISHED nativeAdmissionEligible=false',flush=True)
               # Do not feed reconstructed content into the native collector or change acceptance.
