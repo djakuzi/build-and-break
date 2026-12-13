@@ -1,0 +1,129 @@
+name: PH04 C3 world static review only
+'on':
+  push:
+    branches: [stage11/ph04-c3-world-static-review-v1]
+    paths: [.github/workflows/ph04-c3-world-static-review.yml]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 182c44184c0e04b1e7c18f18dc00e1e2037120b5
+          persist-credentials: false
+      - name: Static syntax, exact embedded helpers, disabled guards
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 182c44184c0e04b1e7c18f18dc00e1e2037120b5
+          python3 - <<'PY'
+          import ast, hashlib, pathlib, re, subprocess, tempfile
+          import yaml
+          root=pathlib.Path('engine/tests/qualification')
+          raw=(root/'ph04C3WorldExecutionDraft.yml').read_bytes()
+          def blob(data):return hashlib.sha1(b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
+          assert blob(raw)=='a4575d55034c9614f7ce96ef4503242aa9deb639'
+          class Unique(yaml.BaseLoader):
+              def construct_mapping(self,node,deep=False):
+                  keys=[self.construct_object(k,deep=deep) for k,v in node.value]
+                  if len(keys)!=len(set(keys)):raise ValueError('duplicate YAML keys')
+                  return super().construct_mapping(node,deep=deep)
+          doc=yaml.load(raw,Loader=Unique)
+          jobs=doc['jobs']
+          assert set(jobs)=={'inventory','custody','signed-index','chromium-custody','binary-inventory','aggregate'}
+          assert doc['on']=={'workflow_dispatch':''} and doc['permissions']=={}
+          assert all(jobs[k]['if']=='${{ false }}' for k in ('binary-inventory','aggregate'))
+          assert jobs['binary-inventory']['strategy']['matrix']['shard']==list(map(str,range(10)))
+          assert jobs['aggregate']['needs']==['binary-inventory']
+          print('WORLD_STATIC_YAML PASS',blob(raw),flush=True)
+          def decode(n):
+              assert isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='fromhex' and isinstance(n.func.value,ast.Name) and n.func.value.id=='bytes'
+              assert len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Constant) and isinstance(n.args[0].value,str)
+              return bytes.fromhex(n.args[0].value)
+          with tempfile.TemporaryDirectory(prefix='ph04-world-static-') as td:
+              scratch=pathlib.Path(td)
+              def syntax(name,data,cmd):
+                  p=scratch/name
+                  p.write_bytes(data)
+                  subprocess.run([*cmd,str(p)],check=True,timeout=15)
+              for job,config in jobs.items():
+                  scripts=[step['run'] for step in config['steps'] if 'run' in step]
+                  assert len(scripts)==1
+                  shell=scripts[0]
+                  syntax(job+'.sh',shell.encode(),['bash','-n'])
+                  print('WORLD_STATIC_SHELL',job,'PASS',flush=True)
+                  if job=='aggregate':
+                      m=re.search(r"^node --input-type=module - <<'JS'\n([\s\S]*)^JS\s*$",shell,re.M)
+                      assert m
+                      syntax('aggregate.mjs',m[1].encode(),['node','--check'])
+                      continue
+                  m=re.search(r"^python3 - <<'PY'\n([\s\S]*)^PY\s*$",shell,re.M)
+                  assert m,job
+                  tree=ast.parse(m[1],filename=job+'.py')
+                  compile(tree,job+'.py','exec')
+                  print('WORLD_STATIC_PYTHON',job,'PASS',flush=True)
+                  if job!='binary-inventory':continue
+                  assignments={}
+                  for n in ast.walk(tree):
+                      if isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name):
+                          assignments.setdefault(n.targets[0].id,[]).append(n.value)
+                  for name in ('canary_probe','node_probe','resource_probe','node_entry','init'):
+                      values=[n.value for n in assignments[name] if isinstance(n,ast.Constant) and isinstance(n.value,bytes)]
+                      assert len(values)==1,name
+                      ext='.sh' if name=='init' else '.mjs' if name=='node_entry' else '.cjs'
+                      syntax(name+ext,values[0],['bash','-n'] if name=='init' else ['node','--check'])
+                      print('WORLD_STATIC_EMBEDDED',name,'PASS',flush=True)
+                  for name,digest,ext in [('builder','8d56c61898716d4bbebfe728a3e2545697cd0460','.py'),('checker','22433a6a3e99c7cda52d0ff9a30ad5a8cb1c8083','.mjs'),('initializer','b2e4d55fd6484f7e1596b00a4c3907d4ce9025b8','.mjs')]:
+                      data=decode(assignments[name][0])
+                      assert blob(data)==digest
+                      if ext=='.py':compile(ast.parse(data),name+ext,'exec')
+                      else:syntax(name+ext,data,['node','--check'])
+                      print('WORLD_STATIC_B02_HELPER',name,'PASS',flush=True)
+                  helpers=assignments['world_helpers']
+                  assert len(helpers)==1 and isinstance(helpers[0],ast.Tuple) and len(helpers[0].elts)==4
+                  for item in helpers[0].elts:
+                      assert isinstance(item,ast.Tuple) and len(item.elts)==3
+                      name,digest,data=item.elts
+                      name=name.value;digest=digest.value;data=decode(data)
+                      assert name in ('ph04C3WorldLifecycleOracle.mjs','ph04C3WorldLifecycleDraft.mjs','ph04C3WorldCaseDraft.mjs','ph04C3WorldHostReportDraft.mjs')
+                      assert blob(data)==digest and (root/name).read_bytes()==data
+                      syntax(name,data,['node','--check'])
+                      print('WORLD_STATIC_HELPER',name,'PASS',flush=True)
+                  drivers=[n.args[0].value for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='write_text' and isinstance(n.func.value,ast.Name) and n.func.value.id=='host_driver' and isinstance(n.args[0],ast.Constant)]
+                  assert len(drivers)==1
+                  syntax('host-driver.mjs',drivers[0].encode(),['node','--check'])
+          assert not scratch.exists()
+          print('WORLD_STATIC_SYNTAX PASS',flush=True)
+          PY
+      - name: Actual ESM synthetic tests and filesystem receipt aggregation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --version
+          node --input-type=module - <<'JS'
+          import {syntheticControls} from './engine/tests/qualification/ph04C3WorldLifecycleOracle.mjs';
+          import {mockSdk,syntheticAdapterControls} from './engine/tests/qualification/ph04C3WorldLifecycleDraftControls.mjs';
+          import {runWorldCase} from './engine/tests/qualification/ph04C3WorldCaseDraft.mjs';
+          import {requests} from './engine/tests/qualification/ph04C3WorldHostReportDraft.mjs';
+          import {syntheticHostControls} from './engine/tests/qualification/ph04C3WorldHostReportDraftControls.mjs';
+          import {syntheticCampaignControls} from './engine/tests/qualification/ph04C3WorldCampaignDraftControls.mjs';
+          function check(name,results,expected){
+            for(const r of results)if(!r.pass)console.error(name,JSON.stringify(r));
+            const passed=results.filter(r=>r.pass).length;
+            console.log('WORLD_STATIC_CONTROLS',name,passed+'/'+results.length);
+            if(results.length!==expected||passed!==expected)throw Error(name);
+          }
+          check('guest',syntheticControls(),30);
+          check('adapter',await syntheticAdapterControls(),38);
+          const records=[];
+          for(const request of requests()){
+            const raw=JSON.stringify(await runWorldCase(async()=>mockSdk().J,request));
+            records.push({request,raw,observation:{runtime:request.runtime,version:request.runtime==='node'?'v24.23.0':'159.0.8154.6',elapsedMs:1000,vmExit:0,workerExit:0,remainingTasks:0,afterCleanup:0,oomKills:0,peakBytes:1000000,timedOut:false,boundaryVerified:true,cleanupVerified:true,reportCount:1}});
+          }
+          check('host',syntheticHostControls(records),52);
+          check('campaign',await syntheticCampaignControls(),17);
+          console.log('WORLD_STATIC_SCOPE_EXIT candidateExecuted=false candidateDownloaded=false nativeGates=NOT_RUN');
+          JS
