@@ -13,13 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          ref: 8f8c2b7a04b61078675b79e1055d875dd44749d3
           persist-credentials: false
       - name: Raw transport isolated negative and credential separation controls
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          test "$(git rev-parse HEAD)" = 8f8c2b7a04b61078675b79e1055d875dd44749d3
           test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraftControls.py)" = 8385fd4942f9d7eb15f01bf458c37633c9fdf09a
           test "$(git hash-object engine/tests/qualification/ph04C3CcdRawLogTransportDraft.py)" = 753e0034f53a0a1ca90dc09ea2b0c53070814397
           python3 -B engine/tests/qualification/ph04C3CcdRawLogTransportDraftControls.py
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           test "$GITHUB_RUN_ATTEMPT" = 1
-          test "$(git rev-parse HEAD)" = a8b66d01966988e5d2ec6ffaead3eb37713102c0
+          test "$(git rev-parse HEAD)" = 8f8c2b7a04b61078675b79e1055d875dd44749d3
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumMockAuditDraft.mjs)" = 2d23ba7ed36346c59d9db32b7d450642893c2660
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs)" = 4978368fa84680476cc10f398668644823b34b54
           test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs)" = b39896425b9e79f4166c0283bc5ccfb72da3a1c9
