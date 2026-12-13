@@ -1,0 +1,94 @@
+name: PH04 C3 native retained evidence audit (no native execution)
+'on':
+  push:
+    branches: [stage11/ph04-c3-native-retained-audit-v1]
+    paths: [.github/workflows/ph04-c3-native-retained-audit.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: f8ffaff30bbf608721dd4140660f604d8c002394
+          persist-credentials: false
+      - name: Fetch and verify exact ten retained ZIPs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, stat, subprocess, zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-native-retained'
+          root.mkdir(mode=0o700,exist_ok=False)
+          rows=json.loads('[{"shard":0,"id":16674561230,"size":16083,"sha":"3f9aeb43fc768ef001118db49c2dfdca498cdfe4c7c114c2500354e1b4625afe"},{"shard":1,"id":16674302217,"size":12855,"sha":"fceee322e3214572fc924bacdb61d0e62e222ed5cdc4bd2fcbab64791d52a2be"},{"shard":2,"id":16674521811,"size":12441,"sha":"799e9c7edeceee2a4b69141086ec4abdeaae11cee5060f5bb558066f36412df9"},{"shard":3,"id":16674082346,"size":12621,"sha":"2318aa78b192cfda9630aa577b4a11924ef5a3e9ac67f80142e1da0ce4c0c907"},{"shard":4,"id":16674522192,"size":12947,"sha":"3ac40e1f9b9c20bfdd4fa260dd6ca340519999e2f642795dce791d8c7974a8f4"},{"shard":5,"id":16674192368,"size":17809,"sha":"63e8f1a6cbe3bacf9143bdbfa354632bdc49b6ede83f1f619b884ed706d8cfe2"},{"shard":6,"id":16674581675,"size":14642,"sha":"e9697fd9a17144c89cb3683c98b78a827b7ddb7e3c69af7b11043826f4cf6627"},{"shard":7,"id":16673639935,"size":14236,"sha":"744d6cb70013910e6c7eb8abe3790c18b2bd45d39a92cf37e562a8cd5dfb471a"},{"shard":8,"id":16674676851,"size":14419,"sha":"6324142efe9adc62ad79e71582bdbc3e43e0ddaa5e9a3a854416c24826f8a0f7"},{"shard":9,"id":16675115730,"size":14745,"sha":"62f72b1ded561dbd10e28f5ab2f83a29b431e2a5e5c4b32dab133895f9d4ab1b"}]')
+          limits={'request.json':1024,'serial.log':2097152,'report.json':16384,'record.json':32768,'verdict.json':1024,'receipt.json':2048}
+          n=0
+          for r in rows:
+              shard=r['shard']
+              name='ph04-world-shard-'+str(shard)
+              api='repos/djakuzi/build-and-break/actions/artifacts/'+str(r['id'])
+              meta=json.loads(subprocess.check_output(['gh','api',api],timeout=20))
+              assert meta['id']==r['id'] and meta['name']==name and meta['size_in_bytes']==r['size'] and not meta['expired']
+              assert meta['workflow_run']['id']==49109152997 and meta['workflow_run']['head_sha']=='4f558035b4c43c21e30a7308ff4be462a73ed592'
+              assert meta['digest']=='sha256:'+r['sha']
+              archive=root/'archive.zip'
+              with archive.open('xb') as f:
+                  subprocess.run(['gh','api',api+'/zip'],stdout=f,check=True,timeout=45)
+              raw=archive.read_bytes()
+              assert len(raw)==r['size'] and hashlib.sha256(raw).hexdigest()==r['sha']
+              expected={'manifest.json':4096,'plan.json':16384}
+              dirs=set()
+              for i in range(5*shard,5*shard+5):
+                  d='case-'+str(i).zfill(2)+'/'
+                  dirs.add(d)
+                  expected.update({d+k:v for k,v in limits.items()})
+              out=root/name
+              out.mkdir(mode=0o700)
+              with zipfile.ZipFile(archive) as z:
+                  members=z.infolist()
+                  assert len(members)<=37 and len(set(m.filename for m in members))==len(members)
+                  files=[m for m in members if not m.is_dir()]
+                  assert len(files)==32 and {m.filename for m in files}==set(expected)
+                  assert all(not m.flag_bits&1 and stat.S_IFMT(m.external_attr>>16) in (0,stat.S_IFREG,stat.S_IFDIR) for m in members)
+                  assert all((m.filename in dirs and m.file_size==0) if m.is_dir() else 0<m.file_size<=expected[m.filename] for m in members)
+                  assert sum(m.file_size for m in files)<=sum(expected.values())
+                  for m in files:
+                      p=out/m.filename
+                      p.parent.mkdir(mode=0o700,exist_ok=True)
+                      data=z.read(m)
+                      assert len(data)==m.file_size
+                      with p.open('xb') as f:f.write(data)
+                      n+=1
+              archive.unlink()
+              print('NATIVE_ZIP_PASS',shard,r['id'],r['size'],r['sha'],32,flush=True)
+          assert n==320
+          print('NATIVE_ARCHIVE_CUSTODY PASS 10/10 320/320',flush=True)
+          PY
+      - name: Replay pinned independent host and campaign oracles
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          import {aggregate} from './engine/tests/qualification/ph04C3WorldCampaignDraft.mjs';
+          const root=path.join(process.env.RUNNER_TEMP,'ph04-native-retained');
+          const result=aggregate(root,{runId:'49109152997',runAttempt:'1',headSha:'4f558035b4c43c21e30a7308ff4be462a73ed592'});
+          if(result.status!=='PASS'||result.shards!==10||result.cases!==50||result.c01!==12||result.c02!==38||result.receipts.length!==50)throw Error('campaign counts');
+          const digest=crypto.createHash('sha256').update(JSON.stringify(result.receipts)).digest('hex');
+          console.log('NATIVE_RETAINED_REPLAY',JSON.stringify({status:result.status,shards:result.shards,cases:result.cases,c01:result.c01,c02:result.c02,receiptDigest:digest,scope:'RETAINED_ONLY',nativeExecuted:false,hostLiveChecks:'NOT_REPLAYABLE'}));
+          JS
+      - name: Remove reviewed evidence copies
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph04-native-retained"
+          test ! -e "$RUNNER_TEMP/ph04-native-retained"
+          echo NATIVE_RETAINED_CLEANUP PASS
