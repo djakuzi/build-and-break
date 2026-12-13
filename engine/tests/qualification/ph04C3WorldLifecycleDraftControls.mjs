@@ -1,5 +1,5 @@
 // Synthetic SDK only. Models ownership transitions; not evidence of actual Jolt semantics.
-import {createSequence,runWorldSequence,SequenceFault} from "./ph04C3WorldLifecycleDraft.mjs";
+import {createSequence,runWorldSequence,SequenceFault,ControlledAbort,abortStages} from "./ph04C3WorldLifecycleDraft.mjs";
 import {validateCampaign} from "./ph04C3WorldLifecycleOracle.mjs";
 function mockSdk(options={}){
   let next=1;
@@ -129,6 +129,71 @@ async function syntheticAdapterControls(){
     const n=m.calls.length;assert(q.summary().faulted&&q.summary().outstandingOwned>0);
     await rejects(()=>q.create("B"),fault("already-faulted"));if(h)await rejects(()=>q.dispose(h),fault("already-faulted"));
     assert(m.calls.length===n);
+  });
+  // C02 independent expected constructor prefixes and release suffixes.
+  // Never derive expected cleanup from the adapter ledger.
+  const worldFree=["free:Interface","free:System","free:Pair","free:Broad","free:Filter","free:World"];
+  const worldTrace=["destroy:world","retire:pairFilter","retire:broadInterface","retire:broadFilter"];
+  const base=["Pair","Layer","Broad","Filter","Settings","World","System","Interface"];
+  const post=[...base,"Vec","Sphere","Pos","Quat","BodySettings","Body"];
+  const matrix=[
+    ["initialize",[],[],[]],
+    ["pairFilter",[],[],[]],
+    ["layer",["Pair"],["free:Pair"],["destroy:pairFilter"]],
+    ["broadInterface",["Pair","Layer"],["free:Layer","free:Pair"],["destroy:layer","destroy:pairFilter"]],
+    ["broadFilter",["Pair","Layer","Broad"],["free:Broad","free:Pair"],["destroy:broadInterface","destroy:pairFilter"]],
+    ["worldSettings",["Pair","Layer","Broad","Filter"],["free:Filter","free:Broad","free:Pair"],["destroy:broadFilter","destroy:broadInterface","destroy:pairFilter"]],
+    ["world",["Pair","Layer","Broad","Filter","Settings"],["free:Settings","free:Filter","free:Broad","free:Pair"],["destroy:worldSettings","destroy:broadFilter","destroy:broadInterface","destroy:pairFilter"]],
+    ["system",base,worldFree,worldTrace],
+    ["bodyInterface",base,worldFree,worldTrace],
+    ["gravity",base,worldFree,worldTrace],
+    ["shape",[...base,"Vec"],worldFree,worldTrace],
+    ["position",[...base,"Vec","Sphere"],["release-ref","free:Sphere",...worldFree],["release:shape",...worldTrace]],
+    ["rotation",[...base,"Vec","Sphere","Pos"],["free:Pos","release-ref","free:Sphere",...worldFree],["destroy:position","release:shape",...worldTrace]],
+    ["bodySettings",[...base,"Vec","Sphere","Pos","Quat"],["free:Quat","free:Pos","release-ref","free:Sphere",...worldFree],["destroy:rotation","destroy:position","release:shape",...worldTrace]],
+    ["body",post.slice(0,-1),["free:Sphere","free:BodySettings",...worldFree],["destroy:bodySettings",...worldTrace]],
+    ["addBody",post,["destroy-body","free:Sphere","free:Body",...worldFree],["destroy:body",...worldTrace]],
+    ["velocity",post,["remove-body","destroy-body","free:Sphere","free:Body",...worldFree],["remove:body","destroy:body",...worldTrace]],
+    ["ready",[...post,"Vec"],["remove-body","destroy-body","free:Sphere","free:Body",...worldFree],["remove:body","destroy:body",...worldTrace]]
+  ];
+  function eq(a,b){if(JSON.stringify(a)!==JSON.stringify(b))throw Error("expected "+JSON.stringify(b)+" got "+JSON.stringify(a));}
+  await run("C02 complete checkpoint matrix",async()=>eq(matrix.map(x=>x[0]),abortStages));
+  for(const [stage,prefix,suffix,trace] of matrix)await run("C02 abort before "+stage,async()=>{
+    const mocks=[],q=createSequence(factory(mocks),{role:"A",stage});
+    await rejects(()=>q.create("A"),e=>{
+      if(!(e instanceof ControlledAbort)||e.role!=="A"||e.stage!==stage||e.cleanup?.remaining!==0)return false;
+      eq(e.cleanup.trace,trace);return true;
+    });
+    eq(mocks.length,stage==="initialize"?0:1);
+    const calls=mocks[0]?.calls??[];
+    eq(calls.filter(x=>x.startsWith("new:")).map(x=>x.slice(4)),prefix);
+    if(suffix.length)eq(calls.slice(-suffix.length),suffix);
+    assert(mocks.every(m=>m.live.size===0)&&q.summary().outstandingOwned===0&&q.summary().faulted===false);
+    eq(q.summary().events,[]);eq(q.summary().identities,{});
+    const n=calls.length;await rejects(()=>q.create("A"),e=>/role/.test(e.message));assert(calls.length===n);
+  });
+  await run("C02 aborted second world preserves first world",async()=>{
+    const mocks=[],q=createSequence(factory(mocks),{role:"B",stage:"velocity"});
+    const a=await q.create("A"),before=q.sample(a),calls=mocks[0].calls.length;
+    await rejects(()=>q.create("B"),e=>e instanceof ControlledAbort&&e.cleanup.remaining===0);
+    eq(q.sample(a),before);assert(mocks[0].calls.length===calls&&mocks[1].live.size===0);
+    q.step(a);assert(Math.abs(q.sample(a).position[0]-1)<1e-12);q.dispose(a);
+    assert(mocks.every(m=>m.live.size===0)&&q.summary().outstandingOwned===0&&!q.summary().faulted);
+  });
+  await run("C02 ambiguous rollback failure stops every further native call",async()=>{
+    const m=mockSdk({fail:"remove-body"}),q=createSequence(async()=>m.J,{role:"A",stage:"velocity"});
+    await rejects(()=>q.create("A"),fault("rollback:remove-body"));
+    assert(q.summary().faulted&&q.summary().outstandingOwned>0);
+    const n=m.calls.length;await rejects(()=>q.create("B"),fault("already-faulted"));assert(m.calls.length===n);
+  });
+  await run("C02 ambiguous world destruction during rollback stops before any duplicate release",async()=>{
+    const m=mockSdk({fail:"free:World"}),q=createSequence(async()=>m.J,{role:"A",stage:"gravity"});
+    await rejects(()=>q.create("A"),fault("release:world"));
+    assert(q.summary().faulted);const n=m.calls.length;
+    await rejects(()=>q.create("B"),fault("already-faulted"));assert(m.calls.length===n);
+  });
+  await run("C02 unsupported checkpoint rejected before SDK call",async()=>{
+    let n=0;await rejects(()=>createSequence(async()=>{n++;},{role:"A",stage:"inside-native"}),e=>e instanceof TypeError);assert(n===0);
   });
   return results;
 }
