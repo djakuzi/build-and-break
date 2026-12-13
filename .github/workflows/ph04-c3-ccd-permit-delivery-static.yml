@@ -1,0 +1,28 @@
+name: PH04 secure permit delivery loopback controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-permit-delivery-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-permit-delivery-static.yml]
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: cd85321408d006e76916125628504349bcb64af9
+          persist-credentials: false
+      - name: Verify pinned fixture and run local TLS controls only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = cd85321408d006e76916125628504349bcb64af9
+          test ! -e .github/workflows/ph04-c3-ccd-enum-native-v1.yml
+          cd engine/tests/qualification
+          test "$(git hash-object ph04C3CcdSecurePermitDeliveryDraftControls.py)" = d218ec171133eedd43bafe9031d1c4e9c8467f5f
+          python3 --version
+          openssl version
+          python3 -B ph04C3CcdSecurePermitDeliveryDraftControls.py
+          echo CCD_PERMIT_DELIVERY_STATIC_ONLY PASS
