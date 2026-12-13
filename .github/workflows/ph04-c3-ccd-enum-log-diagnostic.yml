@@ -1,0 +1,76 @@
+name: PH04 CCD mock enum log transport diagnostic
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-log-diagnostic-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-log-diagnostic.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Read completed mock-only log without exposing credentials or URLs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REPOSITORY" = djakuzi/build-and-break
+          python3 -B - <<'PY'
+          import hashlib,json,os,pathlib,re,resource,subprocess,tempfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          repo='djakuzi/build-and-break'
+          cap=4*1024*1024
+          def limits():
+              resource.setrlimit(resource.RLIMIT_FSIZE,(cap,cap))
+              resource.setrlimit(resource.RLIMIT_CORE,(0,0))
+          def request(args,prefix,td):
+              out=td/(prefix+'.out')
+              err=td/(prefix+'.err')
+              with out.open('xb') as o,err.open('xb') as e:
+                  try:
+                      rc=subprocess.run(args,stdin=subprocess.DEVNULL,stdout=o,stderr=e,timeout=60,preexec_fn=limits).returncode
+                  except subprocess.TimeoutExpired:
+                      rc='TIMEOUT'
+              raw=out.read_bytes()
+              error=err.read_bytes().decode('utf-8','replace')
+              # Only fixed classifications, never print the response or stderr.
+              http=sorted(set(re.findall(r'(?:HTTP |status code[: ]+)([1-5][0-9]{2})',error,re.I)))
+              print('CCD_LOG_TRANSPORT',prefix,'exit',rc,'bytes',len(raw),'http',','.join(http) or 'NONE',
+                    'redirect',bool(re.search('redirect|location',error,re.I)),
+                    'auth',bool(re.search('auth|permission|forbidden',error,re.I)),
+                    'timeout',bool(re.search('timeout|deadline',error,re.I)),flush=True)
+              return rc,raw
+          with tempfile.TemporaryDirectory(prefix='ph04-enum-log-diag-',dir=root) as work:
+              td=pathlib.Path(work)
+              rc,meta=request(['gh','api','--method','GET','repos/'+repo+'/actions/jobs/151245066546'],'metadata',td)
+              assert rc==0
+              obj=json.loads(meta)
+              assert obj['id']==151245066546 and obj['run_id']==49165708107
+              assert obj['status']=='completed' and obj['conclusion']=='success'
+              assert obj['head_sha']=='0a8545b1d417691f56144a27df74fbdc4f5beba5'
+              rc,raw=request(['gh','api','--method','GET','repos/'+repo+'/actions/jobs/151245066546/logs'],'raw_api',td)
+              if rc!=0:
+                  request(['gh','run','view','49165708107','--repo',repo,'--job','151245066546','--log'],'cli_view_diagnostic_only',td)
+                  print('CCD_RAW_LOG_API NOT_ESTABLISHED',flush=True)
+                  raise SystemExit(1)
+              assert 0<len(raw)<=cap
+              log=raw.decode('utf-8-sig','strict')
+              markers={'CCD_ENUM_MOCK_ONLY':1,'GUEST_INITRAMFS_SHA256':1,'QEMU_HOST_SECURITY':2,'GUEST_EXIT':2,'GUEST_LOG_SHA256':2,'B02_ROOT_WORKER':2,'GUEST_HOST_FILE_CANARY':2,'CCD_ENUM_MOCK_MAP':1,'CCD_ENUM_MOCK_RECEIPT':1,'ELF_CLEANUP':1}
+              for key,count in markers.items():
+                  assert len(re.findall(r'^\d{4}-\d{2}-\d{2}T[^ ]+Z '+key+' ',log,re.M))==count,key
+              for anchor in ['e5a3f09743211ff5136026bde25e6ecc2f5cecce88730645d05be469ded14ef3','1cb7552d71ccd236e53469d486f8eb03300e45fd3951bf58d42cffcc328cce16','e588ff0094c5466289cdd9c73bd6dd4a70b6d62631445d835a305f7635456832','4ad378b96205fc9e9e55653c2aecd28f525d60951614f27d7756ff23b0115e40']:
+                  assert anchor in log
+              print('CCD_RAW_LOG_API_MOCK PASS',len(raw),len(log.splitlines()),hashlib.sha256(raw).hexdigest(),flush=True)
+          print('CCD_LOG_DIAG_CLEANUP PASS',flush=True)
+          PY
+      - name: Verify temporary directory cleanup
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -z "$(find "$RUNNER_TEMP" -maxdepth 1 -name 'ph04-enum-log-diag-*' -print -quit)"
+          echo CCD_LOG_DIAG_FINAL_CLEANUP PASS
