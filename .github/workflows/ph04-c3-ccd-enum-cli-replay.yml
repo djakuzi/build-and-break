@@ -254,6 +254,63 @@ jobs:
                   print('CCD_CLI_ANSI_WRAPPER',json.dumps([ord(c) for c in pre]),json.dumps([ord(c) for c in suf]),count,flush=True)
               restored_sha=sha('\n'.join(recovered)+'\n')
               print('CCD_CLI_ANSI_RESTORED_PAYLOAD',restored_sha,'MATCH' if restored_sha==reference_payload_sha else 'MISMATCH',flush=True)
+              # Fixed, mock-specific decoder. No inferred wrapper search in acceptance.
+              cli_prefix='^[[36;1m';cli_suffix='^[[0m'
+              def fixed_ansi(values,start,end):
+                  need(type(values) is list and all(type(x) is str for x in values),'ansi-type')
+                  need(type(start) is int and type(end) is int and 0<=start<end<=len(values),'ansi-range')
+                  out=[]
+                  for i,p in enumerate(values):
+                      if start<=i<end:
+                          need(p.startswith(cli_prefix) and p.endswith(cli_suffix),'ansi-frame')
+                          body=p[len(cli_prefix):-len(cli_suffix)]
+                          need('^[' not in body and '\x1b' not in body,'ansi-interior')
+                          out.append(ref_prefix+body+ref_suffix)
+                      else:
+                          need('^[' not in p and '\x1b' not in p,'ansi-outside')
+                          out.append(p)
+                  return out
+              def encode_fixed(values,start,end):
+                  out=[]
+                  for i,p in enumerate(values):
+                      if start<=i<end:
+                          need(p.startswith(ref_prefix) and p.endswith(ref_suffix),'reference-frame')
+                          out.append(cli_prefix+p[len(ref_prefix):-len(ref_suffix)]+cli_suffix)
+                      else:out.append(p)
+                  return out
+              def verify_payload(values,start,end,expected_hashes):
+                  out=fixed_ansi(values,start,end)
+                  need(len(out)==len(expected_hashes) and all(sha(x)==h for x,h in zip(out,expected_hashes)),'ansi-payload-hash')
+                  need(encode_fixed(out,start,end)==values,'ansi-round-trip')
+                  return out
+              fixture=['setup',cli_prefix+'alpha'+cli_suffix,cli_prefix+''+cli_suffix,'done']
+              expected_fixture=['setup',ref_prefix+'alpha'+ref_suffix,ref_prefix+ref_suffix,'done']
+              fixture_hashes=[sha(x) for x in expected_fixture]
+              need(verify_payload(fixture,1,3,fixture_hashes)==expected_fixture,'ansi-positive')
+              ansi_checks=1
+              negative=[
+                  (['setup','alpha'+cli_suffix,fixture[2],'done'],1,3,fixture_hashes),
+                  (['setup',cli_prefix+'alpha',fixture[2],'done'],1,3,fixture_hashes),
+                  (['setup',cli_prefix+'^[[0m'+cli_suffix,fixture[2],'done'],1,3,fixture_hashes),
+                  (['setup',cli_prefix+'\x1b'+cli_suffix,fixture[2],'done'],1,3,fixture_hashes),
+                  ([cli_prefix+'setup'+cli_suffix,*fixture[1:]],1,3,fixture_hashes),
+                  ([*fixture[:-1],'done^[[0m'],1,3,fixture_hashes),
+                  (['setup',cli_prefix+'beta'+cli_suffix,fixture[2],'done'],1,3,fixture_hashes),
+                  (['setup',fixture[2],fixture[1],'done'],1,3,fixture_hashes),
+                  (fixture,0,3,fixture_hashes),(fixture,1,4,fixture_hashes),
+                  (fixture,3,3,fixture_hashes),(fixture,1,5,fixture_hashes),
+                  (fixture[:-1],1,3,fixture_hashes),
+                  ([*fixture,'extra'],1,3,fixture_hashes),
+                  (tuple(fixture),1,3,fixture_hashes)]
+              for args in negative:
+                  try:verify_payload(*args)
+                  except ValueError:ansi_checks+=1
+                  else:raise AssertionError('ansi negative accepted')
+              print('CCD_CLI_FIXED_ANSI_SYNTHETIC PASS',ansi_checks,flush=True)
+              fixed=verify_payload(payloads,32,1070,reference_line_sha)
+              need(fixed==recovered,'independent-reconstruction')
+              need(sha('\n'.join(fixed)+'\n')==reference_payload_sha,'fixed-full-digest')
+              print('CCD_CLI_FIXED_ANSI_LIVE PASS',len(fixed),'roundtrip=true timestampAuthority=NOT_ESTABLISHED nativeAdmissionEligible=false',flush=True)
               # Do not feed reconstructed content into the native collector or change acceptance.
               marker_check(rows)
               norm=('\n'.join(rows)+'\n').encode()
