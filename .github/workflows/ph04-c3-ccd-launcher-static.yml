@@ -1,0 +1,102 @@
+name: PH04 CCD launcher static review only
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-launcher-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-launcher-static.yml]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: edfe0b42c625358abe292a05caa613f8c402c2ad
+          persist-credentials: false
+      - name: Static syntax, exact embedded helpers, disabled guards
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = edfe0b42c625358abe292a05caa613f8c402c2ad
+          python3 - <<'PY'
+          import ast, hashlib, pathlib, re, subprocess, tempfile
+          import yaml
+          root=pathlib.Path('engine/tests/qualification')
+          raw=(root/'ph04C3CcdExecutionDraft.yml').read_bytes()
+          def blob(data):return hashlib.sha1(b'blob '+str(len(data)).encode('ascii')+b'\0'+data).hexdigest()
+          assert blob(raw)=='f49ee17e4b6ede13039f9f965f976927cfc4c569'
+          class Unique(yaml.BaseLoader):
+              def construct_mapping(self,node,deep=False):
+                  keys=[self.construct_object(k,deep=deep) for k,v in node.value]
+                  if len(keys)!=len(set(keys)):raise ValueError('duplicate YAML keys')
+                  return super().construct_mapping(node,deep=deep)
+          doc=yaml.load(raw,Loader=Unique)
+          jobs=doc['jobs']
+          assert set(jobs)=={'inventory','custody','signed-index','chromium-custody','binary-inventory','aggregate'}
+          assert doc['on']=={'workflow_dispatch':''} and doc['permissions']=={}
+          # Construct the literal expression without Actions interpolating the checker itself.
+          disabled='$'+'{{ false }}'
+          assert all(jobs[k]['if']==disabled for k in jobs), 'execution guard mismatch'
+          assert jobs['binary-inventory']['strategy']['matrix']['shard']==list(map(str,range(23)))
+          assert jobs['aggregate']['needs']==['binary-inventory']
+          assert jobs['aggregate']['steps'][0]['run']=='exit 1'
+          assert jobs['binary-inventory']['env']['PH04_CCD_ENUM_MAP']==''
+          assert jobs['binary-inventory']['env']['PH04_CCD_ENUM_EVIDENCE_SHA256']==''
+          print('CCD_STATIC_YAML PASS',blob(raw),flush=True)
+          def decode(n):
+              assert isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='fromhex' and isinstance(n.func.value,ast.Name) and n.func.value.id=='bytes'
+              assert len(n.args)==1 and not n.keywords and isinstance(n.args[0],ast.Constant) and isinstance(n.args[0].value,str)
+              return bytes.fromhex(n.args[0].value)
+          with tempfile.TemporaryDirectory(prefix='ph04-world-static-') as td:
+              scratch=pathlib.Path(td)
+              def syntax(name,data,cmd):
+                  p=scratch/name
+                  p.write_bytes(data)
+                  subprocess.run([*cmd,str(p)],check=True,timeout=15)
+              for job,config in jobs.items():
+                  scripts=[step['run'] for step in config['steps'] if 'run' in step]
+                  assert len(scripts)==1
+                  shell=scripts[0]
+                  syntax(job+'.sh',shell.encode(),['bash','-n'])
+                  print('CCD_STATIC_SHELL',job,'PASS',flush=True)
+                  if job=='aggregate':continue
+                  m=re.search(r"^python3 - <<'PY'\n([\s\S]*)^PY\s*$",shell,re.M)
+                  assert m,job
+                  tree=ast.parse(m[1],filename=job+'.py')
+                  compile(tree,job+'.py','exec')
+                  print('CCD_STATIC_PYTHON',job,'PASS',flush=True)
+                  if job!='binary-inventory':continue
+                  assignments={}
+                  for n in ast.walk(tree):
+                      if isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name):
+                          assignments.setdefault(n.targets[0].id,[]).append(n.value)
+                  for name in ('canary_probe','node_probe','resource_probe','node_entry','init'):
+                      values=[n.value for n in assignments[name] if isinstance(n,ast.Constant) and isinstance(n.value,bytes)]
+                      assert len(values)==1,name
+                      ext='.sh' if name=='init' else '.mjs' if name=='node_entry' else '.cjs'
+                      syntax(name+ext,values[0],['bash','-n'] if name=='init' else ['node','--check'])
+                      print('CCD_STATIC_EMBEDDED',name,'PASS',flush=True)
+                  for name,digest,ext in [('builder','8d56c61898716d4bbebfe728a3e2545697cd0460','.py'),('checker','22433a6a3e99c7cda52d0ff9a30ad5a8cb1c8083','.mjs'),('initializer','b2e4d55fd6484f7e1596b00a4c3907d4ce9025b8','.mjs')]:
+                      data=decode(assignments[name][0])
+                      assert blob(data)==digest
+                      if ext=='.py':compile(ast.parse(data),name+ext,'exec')
+                      else:syntax(name+ext,data,['node','--check'])
+                      print('CCD_STATIC_B02_HELPER',name,'PASS',flush=True)
+                  helpers=assignments['world_helpers']
+                  assert len(helpers)==1 and isinstance(helpers[0],ast.Tuple) and len(helpers[0].elts)==7
+                  for item in helpers[0].elts:
+                      assert isinstance(item,ast.Tuple) and len(item.elts)==3
+                      name,digest,data=item.elts
+                      name=name.value;digest=digest.value;data=decode(data)
+                      assert name in ('ph04C3CcdKinematicReference.mjs','ph04C3CcdNativeDraft.mjs','ph04C3CcdGuestCaseDraft.mjs','ph04C3CcdHostReportDraft.mjs','ph04C3CcdCaseTransportDraft.mjs','ph04C3CcdSupervisorBridgeDraft.mjs','ph04C3CcdReceiptDraft.mjs')
+                      assert blob(data)==digest and (root/name).read_bytes()==data
+                      syntax(name,data,['node','--check'])
+                      print('CCD_STATIC_HELPER',name,'PASS',flush=True)
+                  drivers=[n.args[0].value for n in ast.walk(tree) if isinstance(n,ast.Call) and isinstance(n.func,ast.Attribute) and n.func.attr=='write_text' and isinstance(n.func.value,ast.Name) and n.func.value.id=='host_driver' and isinstance(n.args[0],ast.Constant)]
+                  assert len(drivers)==1
+                  syntax('host-driver.mjs',drivers[0].encode(),['node','--check'])
+          assert not scratch.exists()
+          print('CCD_STATIC_SYNTAX PASS',flush=True)
+          print('CCD_STATIC_SCOPE candidateExecuted=false candidateDownloaded=false nativeGates=NOT_RUN aggregate=NOT_IMPLEMENTED',flush=True)
+          PY
