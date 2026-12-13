@@ -1,0 +1,79 @@
+name: PH04 verifier release custody read-only diagnostic
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-verifier-custody-readonly-v1]
+    paths: [.github/workflows/ph04-c3-ccd-verifier-custody-readonly.yml]
+permissions: {}
+jobs:
+  release-custody:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Compare official release metadata and archive bytes without execution
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          cd "$work"
+          python3 -I - <<'PY'
+          import hashlib, json, pathlib, re, subprocess
+          tag="v2.107.0"
+          version="2.107.0"
+          archive="gh_"+version+"_linux_amd64.tar.gz"
+          checksums="gh_"+version+"_checksums.txt"
+          root="https://github.com/cli/cli/releases/download/"+tag+"/"
+          def need(ok,reason):
+              if not ok: raise SystemExit("DENIED "+reason)
+          def fetch(url,name,limit):
+              subprocess.run(["curl","-q","--fail","--silent","--show-error",
+                  "--location","--max-redirs","4","--proto","=https",
+                  "--proto-redir","=https","--connect-timeout","10",
+                  "--max-time","60","--max-filesize",str(limit),
+                  "--noproxy","*","--output",name,url],check=True,timeout=65)
+              p=pathlib.Path(name)
+              need(0<p.stat().st_size<=limit,"size bound")
+              return p
+          def unique(items):
+              result={}
+              for k,v in items:
+                  need(k not in result,"duplicate JSON key")
+                  result[k]=v
+              return result
+          def digest(p):
+              h=hashlib.sha256()
+              with p.open("rb") as f:
+                  for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
+              return h.hexdigest()
+          metadata=fetch("https://api.github.com/repos/cli/cli/releases/tags/"+tag,"release.json",2*1024*1024)
+          release=json.loads(metadata.read_bytes(),object_pairs_hook=unique)
+          need(release["tag_name"]==tag and release["draft"] is False and release["prerelease"] is False,"exact release")
+          need(release.get("immutable") is True,"release immutability not established")
+          def asset(name):
+              found=[x for x in release["assets"] if x.get("name")==name]
+              need(len(found)==1,"unique asset "+name)
+              a=found[0]
+              need(a["browser_download_url"]==root+name,"exact asset URL")
+              need(a["state"]=="uploaded","asset uploaded")
+              need(type(a["size"]) is int and a["size"]>0,"asset size")
+              need(re.fullmatch("sha256:[0-9a-f]{64}",a.get("digest") or "") is not None,"API SHA256 missing")
+              return a
+          for name,limit in [(checksums,256*1024),(archive,64*1024*1024)]:
+              a=asset(name)
+              need(a["size"]<=limit,"declared size bound")
+              p=fetch(root+name,name,limit)
+              need(p.stat().st_size==a["size"],"asset size mismatch")
+              need("sha256:"+digest(p)==a["digest"],"API digest mismatch")
+              print("PH04_VERIFIER_ASSET",name,"id="+str(a["id"]),"bytes="+str(a["size"]),a["digest"],flush=True)
+          rows=[]
+          for line in pathlib.Path(checksums).read_text(encoding="ascii").splitlines():
+              m=re.fullmatch(r"([0-9a-f]{64})[ \t]+\*?([^ \t]+)",line)
+              need(m is not None,"checksum syntax")
+              rows.append(m.groups())
+          expected=[v for v,n in rows if n==archive]
+          need(len(expected)==1 and expected[0]==digest(pathlib.Path(archive)),"manifest digest mismatch")
+          print("PH04_VERIFIER_RELEASE",tag,"id="+str(release["id"]),"immutable=true",flush=True)
+          print("PH04_VERIFIER_ARCHIVE_SHA256",expected[0],flush=True)
+          print("PH04_VERIFIER_CUSTODY_READONLY PASS archiveBytesOnly=true extracted=false executed=false provenanceVerified=false",flush=True)
+          PY
