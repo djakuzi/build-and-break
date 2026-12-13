@@ -1,0 +1,39 @@
+name: PH04 CCD partial visibility local model controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-visibility-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-visibility-static.yml]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: e1ef7ae16ba0069b5b43769c1103918ffa4eb260
+          persist-credentials: false
+      - name: Verify exact held sources and run local fixtures only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$GITHUB_REPOSITORY" = djakuzi/build-and-break
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = e1ef7ae16ba0069b5b43769c1103918ffa4eb260
+          cd engine/tests/qualification
+          test "$(git hash-object ph04C3CcdEnumAdmissionCandidateDraft.yml)" = e7949268c319e3317346b518075fe5dc763db567
+          test "$(git hash-object ph04C3CcdEnumAdmissionGuardDraftControls.py)" = 6db7a4f34f87492ef13fa98279071fb7bd2817ae
+          test "$(git hash-object ph04C3CcdOneShotLeaseModelDraft.py)" = 14536649931c11b2c3267e85af9ecedc07b7b788
+          test "$(git hash-object ph04C3CcdOneShotLeaseModelDraftControls.py)" = d1967eb3216fa79008a46a09486c1763695a0b03
+          test "$(git hash-object ph04C3CcdAdmissionObserverModelDraft.py)" = 8ea95f732d38fee06ac11e39e016e5d80c31aa2b
+          test "$(git hash-object ph04C3CcdAdmissionObserverModelDraftControls.py)" = e1e22f72dc1927d512ac19fe7bfaec3c8b126bd0
+          test "$(git hash-object ph04C3CcdPartialVisibilityAdapterDraft.py)" = d211d6408a071c2e6cc666bc07da31d829c4bbd9
+          test "$(git hash-object ph04C3CcdPartialVisibilityObservedDraft.json)" = 25461852b14d9ddea443b3078df6e28151f58244
+          test "$(git hash-object ph04C3CcdPartialVisibilityAdapterDraftControls.py)" = 1f9811f21dea6dda767a534e5d78aa028962305e
+          test ! -e ../../../.github/workflows/ph04-c3-ccd-enum-native-v1.yml
+          python3 -B ph04C3CcdEnumAdmissionGuardDraftControls.py
+          python3 -B ph04C3CcdOneShotLeaseModelDraftControls.py
+          python3 -B ph04C3CcdAdmissionObserverModelDraftControls.py
+          python3 -B ph04C3CcdPartialVisibilityAdapterDraftControls.py
+          echo CCD_PARTIAL_VISIBILITY_STATIC_ONLY PASS
