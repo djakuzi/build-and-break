@@ -2312,7 +2312,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: bd9a3e64a24b2614d16c962938151806222357ed
+          ref: f8ffaff30bbf608721dd4140660f604d8c002394
           persist-credentials: false
           path: trusted-world-checker
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
