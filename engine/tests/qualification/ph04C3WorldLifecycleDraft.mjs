@@ -60,14 +60,22 @@ function createSequence(initializer,failBefore=null){
     if(r?.state!==state)fault("retire-state:"+name);
     r.value=null;r.state="RELEASED";
   }
+  // AddBody/RemoveBody return void and may be no-ops. Observe actual membership
+  // while BodyID is still live. Any mismatch is a worker-disposal fault.
+  function requireAdded(w,expected,stage){
+    const value=native(stage,()=>w.interface.IsAdded(w.body.GetID()));
+    if(value!==expected)fault(stage+":membership");
+  }
   // Only for a locally injected pre-call abort. Native exceptions bypass this path.
   function rollbackPrefix(w){
     const trace=[];
     const state=name=>w.ledger.get(name)?.state;
     const free=name=>{if(state(name)==="OWNED"){destroy(w,name);trace.push("destroy:"+name);}};
     if(state("body")==="OWNED"){
+      requireAdded(w,w.bodyAdded,"rollback:before-remove");
       if(w.bodyAdded){
         native("rollback:remove-body",()=>w.interface.RemoveBody(w.body.GetID()));
+        requireAdded(w,false,"rollback:after-remove");
         w.bodyAdded=false;trace.push("remove:body");
       }
       native("rollback:destroy-body",()=>w.interface.DestroyBody(w.body.GetID()));
@@ -165,8 +173,10 @@ function createSequence(initializer,failBefore=null){
       w.body=acquire(w,"body",()=>w.interface.CreateBody(bodySettings));
       destroy(w,"bodySettings");
       // BodyID is a borrowed member: request it immediately before each call.
+      requireAdded(w,false,"before-add");
       checkpoint(w,"addBody");
-      native("add-body",()=>w.interface.AddBody(w.body.GetID(),J.EActivation_Activate));w.bodyAdded=true;
+      native("add-body",()=>w.interface.AddBody(w.body.GetID(),J.EActivation_Activate));
+      requireAdded(w,true,"after-add");w.bodyAdded=true;
       const velocity=acquire(w,"velocity",()=>new J.Vec3(v,0,0));
       native("set-velocity",()=>w.interface.SetLinearVelocity(w.body.GetID(),velocity));destroy(w,"velocity");
       if(native("body-count",()=>w.system.GetNumBodies())!==1)fault("initial-body-count");
@@ -190,13 +200,16 @@ function createSequence(initializer,failBefore=null){
   }
   function step(handle){
     const w=get(handle);
+    requireAdded(w,true,"before-step");
     for(let i=0;i<fixture.ticksPerPhase;i++){
       native("step:"+w.role,()=>w.world.Step(fixture.dtNumerator/fixture.dtDenominator,fixture.collisionSteps));steps[w.role]++;
     }
+    requireAdded(w,true,"after-step");
     refreshHeaps();events.push(w.role+":step:"+fixture.ticksPerPhase);
   }
   function sample(handle){
     const w=get(handle);
+    requireAdded(w,true,"before-sample");
     // Copy primitive components immediately; never retain or destroy [Value] wrappers.
     function components(x){return [x.GetX(),x.GetY(),x.GetZ()];}
     const position=native("observe-position",()=>components(w.body.GetPosition()));
@@ -209,7 +222,9 @@ function createSequence(initializer,failBefore=null){
   function dispose(handle){
     const w=get(handle);
     if(!w.bodyAdded)fault("body-not-added");
-    native("remove-body",()=>w.interface.RemoveBody(w.body.GetID()));w.bodyAdded=false;events.push(w.role+":remove");
+    requireAdded(w,true,"before-remove");
+    native("remove-body",()=>w.interface.RemoveBody(w.body.GetID()));
+    requireAdded(w,false,"after-remove");w.bodyAdded=false;events.push(w.role+":remove");
     native("destroy-body",()=>w.interface.DestroyBody(w.body.GetID()));retire(w,"body","OWNED");w.body=null;events.push(w.role+":destroy-body");
     if(native("empty-world",()=>w.system.GetNumBodies())!==0)fault("nonempty-world");
     retire(w,"system","BORROWED");retire(w,"bodyInterface","BORROWED");w.system=null;w.interface=null;
