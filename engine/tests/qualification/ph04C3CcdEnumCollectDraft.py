@@ -13,6 +13,7 @@ import stat
 import tempfile
 import zipfile
 from ph04C3CcdArtifactCollectDraft import get, decode_json, complete_list, MAX_API
+from ph04C3CcdRawLogTransportDraft import get_job_log, ENDPOINT
 from ph04C3CcdZipCustodyDraft import need, digest, hexstr, positive, read_archive
 
 REPO = 'djakuzi/build-and-break'
@@ -124,7 +125,15 @@ def stage(raw,meta,anchor,out):
             raise
 
 
-def collect(work,expected,fetch=get):
+def fetch_enum(endpoint,target,cap):
+    # Raw logs only; metadata and ZIP acquisition retain their existing contract.
+    # A raw acquisition failure never retries via the transforming CLI log view.
+    if ENDPOINT.fullmatch(endpoint):
+        return get_job_log(endpoint,target,cap)
+    return get(endpoint,target,cap)
+
+
+def collect(work,expected,fetch=fetch_enum):
     # No network requests before validating numeric run/job IDs and exact pins.
     need(positive(expected.get('runId')) and positive(expected.get('jobId')) and hexstr(expected.get('headSha'),40),'context')
     work=pathlib.Path(work);work.mkdir(mode=0o700,exist_ok=False)
