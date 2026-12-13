@@ -48,13 +48,13 @@ function createGuestCaseRunner(runCase=runCcdCase){
     consumed=true;
     const request=selectRequest(q);
     if(typeof initializer!=='function')throw TypeError('guest-initializer');
-    let initCalls=0,initFault=false;
+    let initCalls=0,initFault=false,initDone=false;
     const once=async()=>{
       if(++initCalls!==1){initFault=true;throw Error('guest-initializer-reuse');}
-      try{return await initializer();}catch(e){initFault=true;throw e;}
+      try{const module=await initializer();initDone=true;return module;}catch(e){initFault=true;throw e;}
     };
     const report=await runCase(once,request.key);
-    if(initCalls!==1||initFault)throw Error('guest-initializer-count');
+    if(initCalls!==1||initFault||!initDone)throw Error('guest-initializer-count');
     // JSON serialization is not an authenticity proof. Host must independently
     // validate raw bytes and observed process state. Exceptions escape with no frame.
     const raw=rawReportOK(JSON.stringify(report),request.key);
