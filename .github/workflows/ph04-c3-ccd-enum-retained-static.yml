@@ -1,0 +1,77 @@
+name: PH04 CCD retained enum synthetic ESM controls
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-enum-retained-static-v1]
+    paths: [.github/workflows/ph04-c3-ccd-enum-retained-static.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 1af762d6906822724dec5f41f9b2ebbaf69f5f63
+          persist-credentials: false
+      - name: Acquire exact previously qualified Node binary
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess, tarfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'ph04-ccd-node24'
+          root.mkdir(mode=0o700,exist_ok=False)
+          archive=root/'node.tar.xz'
+          subprocess.run(['curl','--disable','--proto','=https','--silent','--show-error','--fail','--connect-timeout','10','--max-time','90','--max-filesize','32290768','--output',str(archive),'https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz'],check=True,timeout=100)
+          assert archive.stat().st_size==32290768
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369'
+          with tarfile.open(archive,'r:xz') as tf:
+              members=[m for m in tf if m.name=='node-v24.23.0-linux-x64/bin/node']
+              assert len(members)==1 and members[0].isfile() and 0<members[0].size<=128*1024*1024
+              with tf.extractfile(members[0]) as src:data=src.read(members[0].size+1)
+              assert len(data)==members[0].size
+          assert hashlib.sha256(data).hexdigest()=='20cde0b1c49e2e26eb1807a4db216f18b015dd4c94e7a04fcab6b1bbaed35ec7'
+          binary=root/'node'
+          with binary.open('xb') as f:f.write(data)
+          binary.chmod(0o500)
+          archive.unlink()
+          assert subprocess.check_output([str(binary),'--version'],text=True,timeout=10).strip()=='v24.23.0'
+          with open(os.environ['GITHUB_PATH'],'a',encoding='utf8') as f:f.write(str(root)+'\n')
+          print('PH04_CCD_NODE24_CUSTODY PASS',len(data))
+          PY
+      - name: Exact enum source pins and synthetic replay
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 1af762d6906822724dec5f41f9b2ebbaf69f5f63
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs)" = b39896425b9e79f4166c0283bc5ccfb72da3a1c9
+          node --check engine/tests/qualification/ph04C3CcdEnumEvidenceDraft.mjs
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs)" = b8ef7668899627a9b07fce9e832f36f06cc185a8
+          node --check engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs)" = 4978368fa84680476cc10f398668644823b34b54
+          node --check engine/tests/qualification/ph04C3CcdEnumRetainedDraft.mjs
+          test "$(git hash-object engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs)" = 3bd17b3709fb63376b90e5dd7622633538ee97ef
+          node --check engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import {runEnumControls} from './engine/tests/qualification/ph04C3CcdEnumEvidenceDraftControls.mjs';
+          import {runEnumRetainedControls} from './engine/tests/qualification/ph04C3CcdEnumRetainedDraftControls.mjs';
+          assert.equal(process.version,'v24.23.0');
+          for(const [name,count,run] of [['enum',57,runEnumControls],['enum-retained',73,runEnumRetainedControls]]){
+            const a=await run(),b=await run();
+            assert.deepEqual(a,b);assert.equal(a.status,'PASS');assert.equal(a.nativeQualification,'NOT_RUN');
+            assert.equal(a.checks.length,count);assert.equal(new Set(a.checks.map(x=>x.name)).size,count);
+            assert(a.checks.every(x=>x.pass===true));
+            console.log('CCD_ENUM_SYNTHETIC',name,'PASS',count+'/'+count,'repeat=identical');
+          }
+          console.log('CCD_ENUM_RETAINED_SCOPE syntheticOnly=true nativeExecuted=false');
+          JS
+      - name: Cleanup pinned Node
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph04-ccd-node24"
+          test ! -e "$RUNNER_TEMP/ph04-ccd-node24"
+          echo CCD_ENUM_CLEANUP PASS
