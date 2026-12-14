@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: f22116a2e673cf03e50256b456ef208223e0e833
+          ref: d403f325656c4ed031150625009d511a53c5254b
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = f22116a2e673cf03e50256b456ef208223e0e833
+          test "$(git rev-parse HEAD)" = d403f325656c4ed031150625009d511a53c5254b
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,34 +33,17 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Format only the exact reference leaves and record bytes
+      - name: Verify committed formatted source without mutation
         shell: bash
         run: |
           set -Eeuo pipefail
           files=(game/tests/qualification/ph10{CheckpointContinuity,RestoreFault}Reference.mjs)
-          test "$(git hash-object "${files[0]}")" = 26723c2b6955a26c6ba062b99a215b2e7d4d8946
-          test "$(git hash-object "${files[1]}")" = 949a6b90b641e010f9bb6f27fddab9078e1f2264
-          before=0
-          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
-          echo "PH10_PRE_FORMAT_EXIT $before"
-          test "$before" -le 1
-          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
+          test "$(git hash-object "${files[0]}")" = bd9b7cc0b59331ef886fb91d8569523c8aeba81e
+          test "$(git hash-object "${files[1]}")" = 9586936ba54a909a9ae08ad2fa102d0374fbcacb
           node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
           for f in "${files[@]}"; do node --check "$f"; done
-          python3 - <<'PY'
-          import base64, hashlib, pathlib, subprocess
-          paths=sorted(pathlib.Path('game/tests/qualification').glob('ph10*Reference.mjs'))
-          assert len(paths)==2
-          for p in paths:
-              data=p.read_bytes()
-              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-              print('PH10_FORMAT_BLOB',p,blob,len(data))
-              encoded=base64.b64encode(data).decode()
-              for i in range(0,len(encoded),1200):
-                  print('PH10_FORMAT_CHUNK',p,i//1200,encoded[i:i+1200])
-          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
-          assert set(changed)<=set(map(str,paths)),changed
-          PY
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH10_COMMITTED_SOURCE_CUSTODY_PASS
       - name: Execute actual ESM reference controls twice
         shell: bash
         run: |
@@ -91,14 +74,14 @@ jobs:
           console.log('PH10_REFERENCE_PASS 79/79',digest);
           console.log('PH10_REFERENCE_SCOPE analyticOnly=true nativeExecuted=false productionChanged=false Q02=OPEN PH10=NOT_RUN');
           JS
-      - name: Root quality gate on formatted scratch candidate
+      - name: Root quality gate on exact committed candidate
         shell: bash
         run: |
           set -Eeuo pipefail
           npm run check
-          git diff --check
-          test -z "$(git ls-files --others --exclude-standard)"
-          echo PH10_ROOT_SCRATCH_PASS
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH10_ROOT_COMMITTED_PASS
       - name: Cleanup temporary dependency cache
         if: ${{ always() }}
         shell: bash
