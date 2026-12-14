@@ -1,0 +1,128 @@
+name: Stage11 explicit reference runner qualification (temporary)
+'on':
+  push:
+    branches: [stage11/reference-runner-ci-v1]
+    paths: [.github/workflows/reference-runner-qualification.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 782dcf738950c2810f41f61c56c041b642f8b45b
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact source and locked tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 782dcf738950c2810f41f61c56c041b642f8b45b
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          test "$(git rev-parse HEAD:package.json)" = 29c43d8ea491e9606a4c25720575a215d3754295
+          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/reference-runner-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Scope formatting and capture exact runner bytes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          f=game/tests/qualification/reference-regression.mjs
+          test "$(git hash-object "$f")" = d4797018391db15607111a691ed2c397d8e46605
+          before=0
+          node node_modules/prettier/bin/prettier.cjs --check "$f" || before=$?
+          echo "REFERENCE_RUNNER_PRE_FORMAT_EXIT $before"
+          test "$before" -le 1
+          node node_modules/prettier/bin/prettier.cjs --write "$f"
+          node node_modules/prettier/bin/prettier.cjs --check "$f" package.json
+          node --check "$f"
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, subprocess
+          p=pathlib.Path('game/tests/qualification/reference-regression.mjs')
+          data=p.read_bytes()
+          blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+          print('REFERENCE_RUNNER_BLOB',p,blob,len(data))
+          encoded=base64.b64encode(data).decode()
+          for i in range(0,len(encoded),1200):
+              print('REFERENCE_RUNNER_CHUNK',p,i//1200,encoded[i:i+1200])
+          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
+          assert set(changed)<={str(p)},changed
+          PY
+      - name: Actual command and negative process controls
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run test:reference
+          python3 - <<'PY'
+          import json, pathlib, re, shutil, subprocess, tempfile
+          src=pathlib.Path('game/tests/qualification').resolve()
+          files=[p for p in src.iterdir() if re.fullmatch(r'ph(?:06|07|09|10|11).*Reference\.mjs',p.name)]
+          assert len(files)==11
+          runner='reference-regression.mjs'
+          target='ph11ScalingEvidenceReference.mjs'
+          def execute(root,args=()):
+              result=subprocess.run(['node',str(root/runner),*args],capture_output=True,text=True,timeout=30)
+              lines=[line.removeprefix('REFERENCE_REGRESSION_REPORT ') for line in (result.stdout+'\n'+result.stderr).splitlines() if line.startswith('REFERENCE_REGRESSION_REPORT ')]
+              assert len(lines)==1,(result.returncode,result.stdout,result.stderr)
+              return result.returncode,json.loads(lines[0])
+          def copy(root):
+              for p in [*files,src/runner]: shutil.copyfile(p,root/p.name)
+          with tempfile.TemporaryDirectory(prefix='rivet-reference-runner-') as tmp:
+              parent=pathlib.Path(tmp)
+              pos=parent/'positive';pos.mkdir();copy(pos)
+              code,report=execute(pos)
+              assert code==0 and report['status']=='REFERENCE_REGRESSION_PASS' and report['controls']==454 and report['executions']==1362 and report['digest']=='6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903',report
+              print('REFERENCE_RUNNER_POSITIVE_PASS',json.dumps(report,sort_keys=True))
+              cases=[
+                ('unexpected-argument','Unexpected reference runner arguments',None),
+                ('missing-leaf','Reference inventory mismatch',None),
+                ('extra-leaf','Reference inventory mismatch',None),
+                ('missing-export','export','export const absent=1;'),
+                ('invalid-report','report','export function verifyScalingReference(){return null;}'),
+                ('count-mismatch','count','export function verifyScalingReference(){return [];}'),
+                ('nonpassing','nonpassing control','return r.map((x,i)=>i===0?{...x,pass:false}:x);'),
+                ('duplicate-name','duplicate name','return r.map((x,i)=>i===1?{...x,name:r[0].name}:x);'),
+                ('repeat-mismatch','repeat mismatch','return r.map((x,i)=>i===0?{...x,name:x.name+String(++n)}:x);'),
+                ('digest-mismatch','digest mismatch','return r.map((x,i)=>i===0?{...x,name:x.name+" changed"}:x);'),
+              ]
+              for name,message,mutation in cases:
+                  root=parent/name;root.mkdir();copy(root)
+                  args=()
+                  if name=='unexpected-argument':args=('unexpected',)
+                  elif name=='missing-leaf':(root/target).unlink()
+                  elif name=='extra-leaf':(root/'ph11UnexpectedReference.mjs').write_text('export {};\n')
+                  elif name in ('missing-export','invalid-report','count-mismatch'):(root/target).write_text(mutation)
+                  else:
+                      (root/target).rename(root/'original.mjs')
+                      (root/target).write_text('import {verifyScalingReference as original} from "./original.mjs";let n=0;export function verifyScalingReference(){const r=original();'+mutation+'}')
+                  code,report=execute(root,args)
+                  assert code==1 and report['status']=='REFERENCE_REGRESSION_FAIL' and message in report['message'],(name,code,report)
+                  print('REFERENCE_RUNNER_NEGATIVE_PASS',name)
+              print('REFERENCE_RUNNER_NEGATIVES_PASS 10/10')
+          PY
+      - name: Root quality gate on formatted scratch candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run check
+          git diff --check
+          test -z "$(git ls-files --others --exclude-standard)"
+          echo REFERENCE_RUNNER_ROOT_SCRATCH_PASS
+      - name: Cleanup temporary dependency cache
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/reference-runner-cache"
+          test ! -e "$RUNNER_TEMP/reference-runner-cache"
+          echo REFERENCE_RUNNER_CACHE_CLEANUP_PASS
