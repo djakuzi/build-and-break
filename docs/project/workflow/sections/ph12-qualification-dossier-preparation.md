@@ -3,6 +3,41 @@
 **Disposition: HOLD / NOT_RUN for actual PH12 and PHY-A22.** Stage11 / IT03 / M02 / Q02 / Q03. Documentary evidence reconciliation only at main `86b15242199ac0449ed605e9e72b3d3aad590a19`, 2026-12-13. No gate closure, independent human review, production change or execution lease. Historical scoped results do not prove current aggregate qualification.
 
 
+## Integrated reference regression — 2026-12-14
+
+**REFERENCE_INTEGRATION_PASS / REFERENCE_AGGREGATE_PASS; actual PH12 and PHY-A22 remain HOLD / NOT_RUN.** Reviewed exact main `71d52e82a4cc734c4781e480ab2b26ef7d86640c`, tree `afb9b57ca239bdc3d0f96c08af978404dba5106a`. This addendum supersedes the reference integration triage below, not the historical native assertion dispositions.
+
+| Packet | Integrated PR | Committed CI | Leaves / lines | Named controls |
+| --- | --- | --- | ---: | ---: |
+| PH06 | [#33](https://github.com/djakuzi/build-and-break/pull/33) | [49296663004](https://github.com/djakuzi/build-and-break/actions/runs/49296663004) | 4 / 820 | 172 |
+| PH07 | [#34](https://github.com/djakuzi/build-and-break/pull/34) | [49297621047](https://github.com/djakuzi/build-and-break/actions/runs/49297621047) | 2 / 582 | 83 |
+| PH09 | [#35](https://github.com/djakuzi/build-and-break/pull/35) | [49303354473](https://github.com/djakuzi/build-and-break/actions/runs/49303354473) | 2 / 472 | 79 |
+| PH10 | [#36](https://github.com/djakuzi/build-and-break/pull/36) | [49304115977](https://github.com/djakuzi/build-and-break/actions/runs/49304115977) | 2 / 584 | 79 |
+| PH11 | [#37](https://github.com/djakuzi/build-and-break/pull/37) | [49314129131](https://github.com/djakuzi/build-and-break/actions/runs/49314129131) | 1 / 282 | 41 |
+| Total | Five squash merges | All SUCCESS | 11 / 2740 | 454 |
+
+Each packet received exact source review, scoped pinned Prettier correction (initial formatting failures retained in scratch CI), two identical ESM runs matching the historical digest, root quality checks, and exact postmerge tree reconciliation. [Comparison](https://github.com/djakuzi/build-and-break/compare/c951b4f54e9ff48e6b932628e173e28286f65ed5...71d52e82a4cc734c4781e480ab2b26ef7d86640c) shows five additive commits, 11 qualification-only leaves, +2740/-0. No production, dependency, required-test inventory or active workflow changes. PRs #15–19 are historical source packets superseded for reference integration by #33–37; no native acceptance implied.
+
+### Actual combined reference evidence
+
+[Aggregate run 49314839649](https://github.com/djakuzi/build-and-break/actions/runs/49314839649), job 151741908346, completed SUCCESS. Temporary workflow commit `1d52b97d09566f1bf0b08d3a012a54409fb79bdb` on separate branch, exact main checkout, Ubuntu 24.04 x64, Node 24.23.0, npm 11.21.3, pinned dependency lock, Prettier 3.10.2. Source custody 11/11, syntax and formatting PASS. All eleven ESM functions executed in one process, twice in canonical order and once in reverse suite order; all five packet reports identical and matched their historical SHA256 digests. 454 unique phase/suite/name tuples, 1362 check executions (not 1362 distinct controls). Aggregate SHA256 `6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903`.
+
+| Packet | Aggregate result | Historical digest match |
+| --- | ---: | --- |
+| PH06 | 172/172 | PASS |
+| PH07 | 83/83 | PASS |
+| PH09 | 79/79 | PASS |
+| PH10 | 79/79 | PASS |
+| PH11 | 41/41 | PASS |
+
+`npm run check`: typecheck (actual headless PASS/PASS), architecture:check (foundation fixture scope), lint, format:check and required Vitest all PASS; clean tracked/untracked source and temporary cache cleanup PASS. Separate browser E2E, production build, artifact check/inventory, gameplay and actual native PH12 not run by this regression. These reference modules are not yet part of the mandatory root test inventory.
+
+### Current stop/go
+
+22/22 assertion identifiers, packages and tier codes rechecked against 8.11. The historical breakdown remains 8 PASS_SCOPED / 6 PARTIAL / 8 NOT_RUN. C01/C02 bounded actual PASS (50 cases) supersedes the older NOT_RUN text below, without satisfying remaining CCD/work or native authorization obligations. PR #29 remains held; B11/B15 not established. Q02/Q03/M02/Q15 remain open. No staffing-only reviewer requirement reintroduced.
+
+Reference integration is complete. Next eligible engineering task: evaluate a persistent explicit reference regression entry point with exact inventory and failure semantics, without conflating it with native qualification or silently modifying required Vitest. Further native work must satisfy actual prerequisites and trusted execution boundaries; do not repeat synthetic CCD admission controls without a new hypothesis. No release or solver adoption.
+
 ## Current disposition addendum — 2026-12-14
 
 Main reviewed at `1d698e4e954b243e247701f1815afd256b7a3e50`. The original December 13 snapshot below is retained as historical evidence, including its then-current C01/C02 NOT_RUN statement. That statement is superseded by [Issue #1 actual bounded result](https://github.com/djakuzi/build-and-break/issues/1#issuecomment-7679596605): [run 49109152997](https://github.com/djakuzi/build-and-break/actions/runs/49109152997) SUCCESS, C01 12/12 and C02 38/38, and [retained evidence audit](https://github.com/djakuzi/build-and-break/actions/runs/49158628245) SUCCESS. This does not satisfy native motor/work/CCD or change any of the 22 assertion dispositions below. Production remains Rapier. [PR #29](https://github.com/djakuzi/build-and-break/pull/29) is held; B11/B15 and trusted runtime authority remain NOT_ESTABLISHED. [Solo Developer Mode](../rules/changeRule.md) removes staffing-only review barriers, not technical prerequisites.
