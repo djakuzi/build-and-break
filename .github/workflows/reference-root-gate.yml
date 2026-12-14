@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 3858b26bdd80f6e3be181502668fb85af3d01896
+          ref: 9c14fbda0423ce0f1a0503f1650d8296d9eacc14
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 3858b26bdd80f6e3be181502668fb85af3d01896
+          test "$(git rev-parse HEAD)" = 9c14fbda0423ce0f1a0503f1650d8296d9eacc14
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,34 +33,18 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Scoped formatting and capture exact bytes
+      - name: Verify exact committed gate without mutation
         shell: bash
         run: |
           set -Eeuo pipefail
           files=(tests/foundation/check.mjs tests/foundation/quality-gate.fixtures.mjs tests/foundation/reference-gate.fixtures.mjs)
-          test "$(git hash-object "${files[0]}")" = 602e4efeee5d7935dda4f6d29522204be9d0a437
-          test "$(git hash-object "${files[1]}")" = 8bb486e6f4ff279864181b281e5f1789dc8897f3
-          test "$(git hash-object "${files[2]}")" = 3542d5ff87a680dbb8268c187ef6c9ef8ec1e250
-          before=0
-          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
-          echo "REFERENCE_ROOT_PRE_FORMAT_EXIT $before"
-          test "$before" -le 1
-          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
+          test "$(git hash-object "${files[0]}")" = c26264faefcb70a65fa7e54bfe91a2c42e6411e8
+          test "$(git hash-object "${files[1]}")" = 169f96add5025f2703bb78f555ae3b384a25c274
+          test "$(git hash-object "${files[2]}")" = a28c2a8e0297d8d6656d725c2ec7ba7e85346672
           node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
           for f in "${files[@]}"; do node --check "$f"; done
-          python3 - <<'PY'
-          import base64, hashlib, pathlib, subprocess
-          paths=[pathlib.Path('tests/foundation')/x for x in ('check.mjs','quality-gate.fixtures.mjs','reference-gate.fixtures.mjs')]
-          for p in paths:
-              data=p.read_bytes()
-              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-              print('REFERENCE_ROOT_BLOB',p,blob,len(data))
-              encoded=base64.b64encode(data).decode()
-              for i in range(0,len(encoded),1200):
-                  print('REFERENCE_ROOT_CHUNK',p,i//1200,encoded[i:i+1200])
-          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
-          assert set(changed)<=set(map(str,paths)),changed
-          PY
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo REFERENCE_ROOT_COMMITTED_SOURCE_PASS
       - name: Actual six-stage root gate
         shell: bash
         run: |
@@ -89,9 +73,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           node tests/foundation/quality-gate.fixtures.mjs
-          git diff --check
-          test -z "$(git ls-files --others --exclude-standard)"
-          echo REFERENCE_ROOT_SCRATCH_PASS
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo REFERENCE_ROOT_COMMITTED_PASS
       - name: Cleanup temporary dependency cache
         if: ${{ always() }}
         shell: bash
