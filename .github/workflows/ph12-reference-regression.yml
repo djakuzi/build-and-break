@@ -1,0 +1,135 @@
+name: PH12 aggregate reference regression (temporary)
+'on':
+  push:
+    branches: [stage11/ph12-reference-regression-ci-v1]
+    paths: [.github/workflows/ph12-reference-regression.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 71d52e82a4cc734c4781e480ab2b26ef7d86640c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact source and locked tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 71d52e82a4cc734c4781e480ab2b26ef7d86640c
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          test "$(git rev-parse HEAD:package.json)" = ec0a26e013e3a9531956dd290495f998c77368e5
+          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/ph12-reference-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Verify all eleven exact reference leaves
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          files=(game/tests/qualification/ph06ClosedContinuityReference.mjs game/tests/qualification/ph06SpatialContinuityReference.mjs game/tests/qualification/ph06AngularContinuityReference.mjs game/tests/qualification/ph06MergeAdmissionReference.mjs game/tests/qualification/ph07IncidentRemapReference.mjs game/tests/qualification/ph07RebuildCustodyReference.mjs game/tests/qualification/ph09CausalBreakReference.mjs game/tests/qualification/ph09ConsequenceBoundaryReference.mjs game/tests/qualification/ph10CheckpointContinuityReference.mjs game/tests/qualification/ph10RestoreFaultReference.mjs game/tests/qualification/ph11ScalingEvidenceReference.mjs)
+          test "$(git hash-object 'game/tests/qualification/ph06ClosedContinuityReference.mjs')" = 8573182663e8fed7b4b3fac23e9d58b1fd855683
+          test "$(git hash-object 'game/tests/qualification/ph06SpatialContinuityReference.mjs')" = d47c16f8a13211e7f285f4d96bf7d0d5a821b57d
+          test "$(git hash-object 'game/tests/qualification/ph06AngularContinuityReference.mjs')" = b0690e1372aa517f34b95bc8d1581de695282591
+          test "$(git hash-object 'game/tests/qualification/ph06MergeAdmissionReference.mjs')" = d739a5176c7f5f614e903264f9e1443ffefe0a2f
+          test "$(git hash-object 'game/tests/qualification/ph07IncidentRemapReference.mjs')" = 33a1b125a09beb6cf1435db0f087c1ee98437b91
+          test "$(git hash-object 'game/tests/qualification/ph07RebuildCustodyReference.mjs')" = c21f391acbb1d5b9b4544e7a67080284ab81b33a
+          test "$(git hash-object 'game/tests/qualification/ph09CausalBreakReference.mjs')" = 9c10126f6c76f127d4cddc1e7ae6f4cf2d0ad6fd
+          test "$(git hash-object 'game/tests/qualification/ph09ConsequenceBoundaryReference.mjs')" = 7093bc6f48c8a5af1653d539ff2545047431b0fb
+          test "$(git hash-object 'game/tests/qualification/ph10CheckpointContinuityReference.mjs')" = bd9b7cc0b59331ef886fb91d8569523c8aeba81e
+          test "$(git hash-object 'game/tests/qualification/ph10RestoreFaultReference.mjs')" = 9586936ba54a909a9ae08ad2fa102d0374fbcacb
+          test "$(git hash-object 'game/tests/qualification/ph11ScalingEvidenceReference.mjs')" = 69c229d107694b22bffd3bd05379e14d2514b146
+          test "$(git ls-files 'game/tests/qualification/ph0[679]*Reference.mjs' 'game/tests/qualification/ph1[01]*Reference.mjs' | wc -l)" -eq 11
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+          for f in "${files[@]}"; do node --check "$f"; done
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH12_REFERENCE_CUSTODY_PASS_11_OF_11
+      - name: Execute combined reference regression in one process
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {verifyClosedReference} from './game/tests/qualification/ph06ClosedContinuityReference.mjs';
+          import {verifySpatialReference} from './game/tests/qualification/ph06SpatialContinuityReference.mjs';
+          import {verifyAngularReference} from './game/tests/qualification/ph06AngularContinuityReference.mjs';
+          import {verifyMergeAdmissionReference} from './game/tests/qualification/ph06MergeAdmissionReference.mjs';
+          import {verifyIncidentReference} from './game/tests/qualification/ph07IncidentRemapReference.mjs';
+          import {verifyRebuildReference} from './game/tests/qualification/ph07RebuildCustodyReference.mjs';
+          import {verifyCausalBreakReference} from './game/tests/qualification/ph09CausalBreakReference.mjs';
+          import {verifyConsequenceReference} from './game/tests/qualification/ph09ConsequenceBoundaryReference.mjs';
+          import {verifyCheckpointReference} from './game/tests/qualification/ph10CheckpointContinuityReference.mjs';
+          import {verifyRestoreFaultReference} from './game/tests/qualification/ph10RestoreFaultReference.mjs';
+          import {verifyScalingReference} from './game/tests/qualification/ph11ScalingEvidenceReference.mjs';
+          const suites=[
+            ['PH06','closed',34,verifyClosedReference],
+            ['PH06','spatial',39,verifySpatialReference],
+            ['PH06','angular',41,verifyAngularReference],
+            ['PH06','admission',58,verifyMergeAdmissionReference],
+            ['PH07','incident',50,verifyIncidentReference],
+            ['PH07','custody',33,verifyRebuildReference],
+            ['PH09','causal',51,verifyCausalBreakReference],
+            ['PH09','boundary',28,verifyConsequenceReference],
+            ['PH10','checkpoint',41,verifyCheckpointReference],
+            ['PH10','fault',38,verifyRestoreFaultReference],
+            ['PH11','scaling',41,verifyScalingReference],
+          ];
+          const expected={"PH06":"346d5c3003c1290bdac35b86bf4d088afcf42ee7764ebbf9d2d821b12256ca09","PH07":"c1e90ba518b0cc99b85c1642526290d1327c1f9ef5adfc37a8eddb4ffea62e88","PH09":"28d1f279f03bf3f5e4dcce96faa5290f3e1b7c161bc128a3c875beed302c9a30","PH10":"a2061659a2797fa30956ab2b4896a05cfae2eab74acb5ef8ca6f04e1f0e83246","PH11":"766a1e48d17a6959d23754cc52b3a3703446cecdfac99542deb14fc5020e2928"};
+          const hash=v=>crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
+          assert.equal(process.version,'v24.23.0');
+          assert.equal(process.arch,'x64');
+          assert.equal(process.platform,'linux');
+          function collect(order){
+            const reports=new Map();
+            for(const [phase,suite,count,run] of order){
+              const r=run();
+              assert.equal(r.length,count);
+              assert.equal(new Set(r.map(x=>x.name)).size,count);
+              assert(r.every(x=>typeof x.name==='string'&&x.name.length>0&&x.pass===true),JSON.stringify(r.filter(x=>x.pass!==true)));
+              reports.set(phase+':'+suite,r.map(x=>({...x,suite})));
+            }
+            return reports;
+          }
+          const first=collect(suites),second=collect(suites),reverse=collect([...suites].reverse());
+          const all=[];
+          for(const [phase,digest] of Object.entries(expected)){
+            const group=suites.filter(r=>r[0]===phase);
+            const results=group.flatMap(r=>first.get(r[0]+':'+r[1]));
+            assert.deepEqual(group.flatMap(r=>second.get(r[0]+':'+r[1])),results);
+            assert.deepEqual(group.flatMap(r=>reverse.get(r[0]+':'+r[1])),results);
+            assert.equal(hash(results),digest);
+            all.push(...results.map(x=>({...x,phase})));
+            console.log('PH12_REFERENCE_PACKAGE',phase,results.length+'/'+results.length,digest,'forward_repeat_reverse=identical');
+          }
+          assert.equal(all.length,454);
+          assert.equal(new Set(all.map(x=>JSON.stringify([x.phase,x.suite,x.name]))).size,454);
+          console.log('PH12_REFERENCE_AGGREGATE_PASS 454/454',hash(all));
+          console.log('PH12_REFERENCE_SCOPE analyticOnly=true nativeExecuted=false performanceMeasured=false actualPH12=NOT_RUN Q02=OPEN Q03=OPEN');
+          JS
+      - name: Root quality gate on exact committed candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run check
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH12_ROOT_COMMITTED_PASS
+      - name: Cleanup temporary dependency cache
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph12-reference-cache"
+          test ! -e "$RUNNER_TEMP/ph12-reference-cache"
+          echo PH12_REFERENCE_CACHE_CLEANUP_PASS
