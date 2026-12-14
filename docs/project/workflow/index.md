@@ -17,6 +17,7 @@
 - [PH03 final acceptance](sections/ph03-final-acceptance.md)
 - [PH05 final acceptance](sections/ph05-final-acceptance.md)
 - [PH08 final acceptance](sections/ph08-final-acceptance.md)
+- [PH12 qualification dossier preparation and unresolved gates](sections/ph12-qualification-dossier-preparation.md)
 - [TR07 provider review and blocked infrastructure outcome](sections/tr07-integration-evidence.md)
 - [AI agent navigation](../agents/index.md)
 - [Actual verification commands](../code/rules/codeVerification.md)
