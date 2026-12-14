@@ -1,0 +1,113 @@
+name: PH06 reference-only quality review (temporary)
+'on':
+  push:
+    branches: [stage11/ph06-reference-quality-ci-v1]
+    paths: [.github/workflows/ph06-reference-quality.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 678d8c5d0f604d7caa7a6efb2c32f637a6f023a0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact source and locked tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 678d8c5d0f604d7caa7a6efb2c32f637a6f023a0
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          test "$(git rev-parse HEAD:package.json)" = ec0a26e013e3a9531956dd290495f998c77368e5
+          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/ph06-reference-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Format only the exact reference leaves and record bytes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          files=(game/tests/qualification/ph06{ClosedContinuity,SpatialContinuity,AngularContinuity,MergeAdmission}Reference.mjs)
+          test "$(git hash-object "${files[0]}")" = a628ce3a4ef9675e90a709010d4753f9c4f5b171
+          test "$(git hash-object "${files[1]}")" = 37ca8961d7b6b2a5e1f9a10e9ad04ade37502bea
+          test "$(git hash-object "${files[2]}")" = ab2478013d7e5ab436c6678f495d55b58cb22c3b
+          test "$(git hash-object "${files[3]}")" = 756b364f79b6837560b06d2e7b46f6c09a7f5c94
+          before=0
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
+          echo "PH06_PRE_FORMAT_EXIT $before"
+          test "$before" -le 1
+          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+          for f in "${files[@]}"; do node --check "$f"; done
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, subprocess
+          paths=sorted(pathlib.Path('game/tests/qualification').glob('ph06*Reference.mjs'))
+          assert len(paths)==4
+          for p in paths:
+              data=p.read_bytes()
+              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+              print('PH06_FORMAT_BLOB',p,blob,len(data))
+              encoded=base64.b64encode(data).decode()
+              for i in range(0,len(encoded),1200):
+                  print('PH06_FORMAT_CHUNK',p,i//1200,encoded[i:i+1200])
+          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
+          assert set(changed)<=set(map(str,paths)),changed
+          PY
+      - name: Execute actual ESM reference controls twice
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import crypto from 'node:crypto';
+          import {verifyClosedReference} from './game/tests/qualification/ph06ClosedContinuityReference.mjs';
+          import {verifySpatialReference} from './game/tests/qualification/ph06SpatialContinuityReference.mjs';
+          import {verifyAngularReference} from './game/tests/qualification/ph06AngularContinuityReference.mjs';
+          import {verifyMergeAdmissionReference} from './game/tests/qualification/ph06MergeAdmissionReference.mjs';
+          const sets=[['closed',34,verifyClosedReference],['spatial',39,verifySpatialReference],['angular',41,verifyAngularReference],['admission',58,verifyMergeAdmissionReference]];
+          const all=[];
+          assert.equal(process.version,'v24.23.0');
+          assert.equal(process.arch,'x64');
+          assert.equal(process.platform,'linux');
+          console.log('PH06_REFERENCE_RUNTIME',process.version,process.arch,process.platform);
+          for(const [name,count,run] of sets){
+            const r=run(),r2=run();
+            assert.equal(r.length,count);
+            assert.equal(new Set(r.map(x=>x.name)).size,count);
+            assert(r.every(x=>typeof x.name==='string'&&x.name.length>0&&x.pass===true),JSON.stringify(r.filter(x=>x.pass!==true)));
+            assert.deepEqual(r,r2);
+            all.push(...r.map(x=>({...x,suite:name})));
+            console.log('PH06_REFERENCE_SUITE',name,count+'/'+count,'repeat=identical');
+          }
+          assert.equal(all.length,172);
+          const digest=crypto.createHash('sha256').update(JSON.stringify(all)).digest('hex');
+          assert.equal(digest,'346d5c3003c1290bdac35b86bf4d088afcf42ee7764ebbf9d2d821b12256ca09');
+          console.log('PH06_REFERENCE_PASS 172/172',digest);
+          console.log('PH06_REFERENCE_SCOPE analyticOnly=true nativeExecuted=false productionChanged=false Q02=OPEN PH06=NOT_RUN');
+          JS
+      - name: Root quality gate on formatted scratch candidate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run check
+          git diff --check
+          test -z "$(git ls-files --others --exclude-standard)"
+          echo PH06_ROOT_SCRATCH_PASS
+      - name: Cleanup temporary dependency cache
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph06-reference-cache"
+          test ! -e "$RUNNER_TEMP/ph06-reference-cache"
+          echo PH06_REFERENCE_CACHE_CLEANUP_PASS
