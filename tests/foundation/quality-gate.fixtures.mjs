@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -91,16 +92,20 @@ try {
     cpSync(join(root, p), join(sandbox, p), { recursive: true });
   }
   symlinkSync(join(root, 'node_modules'), join(sandbox, 'node_modules'), 'dir');
+  const hasEngine = existsSync(join(sandbox, 'engine/src/index.ts'));
+  const hasGame = existsSync(join(sandbox, 'game/src/index.ts'));
+  assert.equal(hasEngine, hasGame, 'Expected paired headless source roots');
+  const current = hasEngine && hasGame;
   const clean = snapshot();
   const actual = run('architecture:check:actual', arch);
-  check('strict-blocked', [actual.exit, actual.report.status], [2, 'BLOCKED']);
+  check('strict-scope', [actual.exit, actual.report.status], current ? [0, 'ACTUAL_ARCHITECTURE_SCOPE_PASS'] : [2, 'BLOCKED']);
   const scoped = run('architecture:check', arch);
   check(
     'scoped-pass',
     [scoped.exit, scoped.report.status],
-    [0, 'FOUNDATION_ARCHITECTURE_SCOPE_PASS'],
+    [0, current ? 'ACTUAL_ARCHITECTURE_SCOPE_PASS' : 'FOUNDATION_ARCHITECTURE_SCOPE_PASS'],
   );
-  check('underlying-blocked', scoped.report.actual.status, 'BLOCKED');
+  check('underlying-scope', scoped.report.actual.status, current ? 'FOUNDATION_FIXTURE_SCOPE_PASS' : 'BLOCKED');
   check('client-resolver-agreement', scoped.report.actual.comparisons.length > 0, true);
   const quality = run('check', aggregate);
   check('aggregate-exit', quality.exit, 0);
@@ -108,18 +113,18 @@ try {
   check(
     'aggregate-order',
     quality.report.results.map((r) => r.command),
-    ['typecheck', 'architecture:check', 'lint', 'format:check', 'test'],
+    ['typecheck', 'architecture:check', 'lint', 'format:check', 'test', 'test:reference'],
   );
   check(
     'aggregate-all-pass',
     quality.report.results.every((r) => r.status === 'PASS'),
     true,
   );
-  check('aggregate-headless-not-run', quality.report.results[0].actualHeadless, 'NOT_RUN');
+  check('aggregate-headless-scope', quality.report.results[0].actualHeadless, current ? ['PASS', 'PASS'] : 'NOT_RUN');
   check(
-    'aggregate-actual-architecture-blocked',
+    'aggregate-actual-architecture-scope',
     quality.report.results[1].actualArchitecture,
-    'BLOCKED',
+    current ? 'FOUNDATION_FIXTURE_SCOPE_PASS' : 'BLOCKED',
   );
   check('aggregate-nonmutating', snapshot(), clean);
   const helper = 'tests/foundation/quality-probe.ts';
@@ -142,15 +147,23 @@ try {
   check(
     'aggregate-first-failure',
     rejected.report.results.map((r) => r.status),
-    ['PASS', 'FAIL', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
+    ['PASS', 'FAIL', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN', 'NOT_RUN'],
   );
   check('aggregate-failure-nonmutating', snapshot(), beforeFail);
   rmSync(join(sandbox, unused));
   rmSync(join(sandbox, helper));
-  put('engine/src/index.ts', 'export const marker = 1;\n');
+  if (current) {
+    rmSync(join(sandbox, 'game/src'), { recursive: true, force: true });
+  } else {
+    put('engine/src/index.ts', 'export const marker = 1;\n');
+  }
   const partial = run('architecture:check', arch);
   check('partial-headless-not-waived', [partial.exit, partial.report.status], [2, 'BLOCKED']);
-  rmSync(join(sandbox, 'engine/src'), { recursive: true, force: true });
+  if (current) {
+    cpSync(join(root, 'game/src'), join(sandbox, 'game/src'), { recursive: true });
+  } else {
+    rmSync(join(sandbox, 'engine/src'), { recursive: true, force: true });
+  }
   const app = 'apps/client/src/App.vue';
   const content = readFileSync(join(sandbox, app), 'utf8');
   rmSync(join(sandbox, app));
