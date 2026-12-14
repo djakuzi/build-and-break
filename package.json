@@ -40,6 +40,7 @@
     "typecheck:tests": "node tests/foundation/typecheck.mjs tests",
     "typecheck": "node tests/foundation/typecheck.mjs foundation",
     "test": "node tests/architecture/private-rapier.mjs --check && node tests/foundation/required-vitest.mjs",
+    "test:reference": "node game/tests/qualification/reference-regression.mjs",
     "test:e2e": "node tests/foundation/test-e2e.fixtures.mjs",
     "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check \"**/*.{ts,mts,vue,mjs,js,json,html}\"",

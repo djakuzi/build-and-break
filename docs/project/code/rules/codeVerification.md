@@ -31,6 +31,10 @@
 
 All 19 package scripts above exist at M00. No test:coverage, watch, benchmark, or network script is assumed available. The aggregate order is typecheck → architecture:check → lint → format:check → test; required evidence markers are validated. First failure stops later stages with NOT_RUN. E2E, production build and artifact checks are separate. Artifact inventory is required for F07 evidence. Install and build are not read-only filesystem operations; generated output must not change tracked source.
 
+## Stage11 analytic reference regression
+
+`npm run test:reference` is an explicit additional command, separate from the 19 historical M00 scripts. It runs the eleven integrated PH06/PH07/PH09/PH10/PH11 analytic reference modules on Node 24.23.0, checks the exact file inventory, 454 unique named controls, two forward executions and one reverse-order execution (1362 total), five historical packet digests and the aggregate digest. A missing or unexpected reference leaf, invalid report, failed control, repeated name, order-dependent result, digest mismatch, runtime mismatch or unexpected argument fails with nonzero exit. The command does not mutate tracked source or use native physics. It is not yet a mandatory root check or Vitest inventory member; `npm run check` remains unchanged. See [PH12 evidence](../../workflow/sections/ph12-qualification-dossier-preparation.md). No native acceptance or performance claim.
+
 ## Evidence levels
 
 M00 scoped PASS: 631 required qualification assertions plus 13 repeated E2E assertions (644 total), not unique test functions. Engine/Game actual production typecheck NOT_RUN and actual complete architecture BLOCKED; fixture checks qualified only the harness. Browser evidence is Chromium on recorded hosted Linux, not Firefox/WebKit/native or network evidence. Gameplay, native/WASM feasibility, release and cross-platform remain unqualified. No previous PASS counts as a fresh run for a changed revision.
