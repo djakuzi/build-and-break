@@ -98,14 +98,22 @@ try {
   const current = hasEngine && hasGame;
   const clean = snapshot();
   const actual = run('architecture:check:actual', arch);
-  check('strict-scope', [actual.exit, actual.report.status], current ? [0, 'ACTUAL_ARCHITECTURE_SCOPE_PASS'] : [2, 'BLOCKED']);
+  check(
+    'strict-scope',
+    [actual.exit, actual.report.status],
+    current ? [0, 'ACTUAL_ARCHITECTURE_SCOPE_PASS'] : [2, 'BLOCKED'],
+  );
   const scoped = run('architecture:check', arch);
   check(
     'scoped-pass',
     [scoped.exit, scoped.report.status],
     [0, current ? 'ACTUAL_ARCHITECTURE_SCOPE_PASS' : 'FOUNDATION_ARCHITECTURE_SCOPE_PASS'],
   );
-  check('underlying-scope', scoped.report.actual.status, current ? 'FOUNDATION_FIXTURE_SCOPE_PASS' : 'BLOCKED');
+  check(
+    'underlying-scope',
+    scoped.report.actual.status,
+    current ? 'FOUNDATION_FIXTURE_SCOPE_PASS' : 'BLOCKED',
+  );
   check('client-resolver-agreement', scoped.report.actual.comparisons.length > 0, true);
   const quality = run('check', aggregate);
   check('aggregate-exit', quality.exit, 0);
@@ -120,7 +128,11 @@ try {
     quality.report.results.every((r) => r.status === 'PASS'),
     true,
   );
-  check('aggregate-headless-scope', quality.report.results[0].actualHeadless, current ? ['PASS', 'PASS'] : 'NOT_RUN');
+  check(
+    'aggregate-headless-scope',
+    quality.report.results[0].actualHeadless,
+    current ? ['PASS', 'PASS'] : 'NOT_RUN',
+  );
   check(
     'aggregate-actual-architecture-scope',
     quality.report.results[1].actualArchitecture,
