@@ -2,6 +2,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 const stages = [
@@ -18,7 +19,45 @@ const stages = [
   ['lint', null, []],
   ['format:check', null, []],
   ['test', 'F06_REQUIRED_REPORT ', ['REQUIRED_VITEST_PASS']],
+  ['test:reference', 'REFERENCE_REGRESSION_REPORT ', ['REFERENCE_REGRESSION_PASS']],
 ];
+// Stage11 report contract from actual aggregate run 49314839649, not native evidence.
+const referenceExpected = {
+  status: 'REFERENCE_REGRESSION_PASS',
+  controls: 454,
+  executions: 1362,
+  modules: 11,
+  digest: '6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903',
+  packets: [
+    {
+      phase: 'PH06',
+      count: 172,
+      digest: '346d5c3003c1290bdac35b86bf4d088afcf42ee7764ebbf9d2d821b12256ca09',
+    },
+    {
+      phase: 'PH07',
+      count: 83,
+      digest: 'c1e90ba518b0cc99b85c1642526290d1327c1f9ef5adfc37a8eddb4ffea62e88',
+    },
+    {
+      phase: 'PH09',
+      count: 79,
+      digest: '28d1f279f03bf3f5e4dcce96faa5290f3e1b7c161bc128a3c875beed302c9a30',
+    },
+    {
+      phase: 'PH10',
+      count: 79,
+      digest: 'a2061659a2797fa30956ab2b4896a05cfae2eab74acb5ef8ca6f04e1f0e83246',
+    },
+    {
+      phase: 'PH11',
+      count: 41,
+      digest: '766a1e48d17a6959d23754cc52b3a3703446cecdfac99542deb14fc5020e2928',
+    },
+  ],
+  scope: 'ANALYTIC_ONLY',
+  nativeQualification: 'NOT_RUN',
+};
 const results = [];
 let failed = false;
 if (process.argv.length !== 2) throw Error('Unexpected aggregate check arguments');
@@ -53,7 +92,8 @@ for (const [command, marker, accepted] of stages) {
     !!r.error ||
     !!r.signal ||
     r.status !== 0 ||
-    (marker !== null && !accepted.includes(evidence?.status));
+    (marker !== null && !accepted.includes(evidence?.status)) ||
+    (command === 'test:reference' && !isDeepStrictEqual(evidence, referenceExpected));
   results.push({
     command,
     status: failed ? 'FAIL' : 'PASS',
