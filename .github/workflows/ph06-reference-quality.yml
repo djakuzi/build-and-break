@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 678d8c5d0f604d7caa7a6efb2c32f637a6f023a0
+          ref: 2245977f17de3727fff13e2ec9d3514394c1c21d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 678d8c5d0f604d7caa7a6efb2c32f637a6f023a0
+          test "$(git rev-parse HEAD)" = 2245977f17de3727fff13e2ec9d3514394c1c21d
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,36 +33,19 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Format only the exact reference leaves and record bytes
+      - name: Verify committed formatted source without mutation
         shell: bash
         run: |
           set -Eeuo pipefail
           files=(game/tests/qualification/ph06{ClosedContinuity,SpatialContinuity,AngularContinuity,MergeAdmission}Reference.mjs)
-          test "$(git hash-object "${files[0]}")" = a628ce3a4ef9675e90a709010d4753f9c4f5b171
-          test "$(git hash-object "${files[1]}")" = 37ca8961d7b6b2a5e1f9a10e9ad04ade37502bea
-          test "$(git hash-object "${files[2]}")" = ab2478013d7e5ab436c6678f495d55b58cb22c3b
-          test "$(git hash-object "${files[3]}")" = 756b364f79b6837560b06d2e7b46f6c09a7f5c94
-          before=0
-          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
-          echo "PH06_PRE_FORMAT_EXIT $before"
-          test "$before" -le 1
-          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
+          test "$(git hash-object "${files[0]}")" = 8573182663e8fed7b4b3fac23e9d58b1fd855683
+          test "$(git hash-object "${files[1]}")" = d47c16f8a13211e7f285f4d96bf7d0d5a821b57d
+          test "$(git hash-object "${files[2]}")" = b0690e1372aa517f34b95bc8d1581de695282591
+          test "$(git hash-object "${files[3]}")" = d739a5176c7f5f614e903264f9e1443ffefe0a2f
           node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
           for f in "${files[@]}"; do node --check "$f"; done
-          python3 - <<'PY'
-          import base64, hashlib, pathlib, subprocess
-          paths=sorted(pathlib.Path('game/tests/qualification').glob('ph06*Reference.mjs'))
-          assert len(paths)==4
-          for p in paths:
-              data=p.read_bytes()
-              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-              print('PH06_FORMAT_BLOB',p,blob,len(data))
-              encoded=base64.b64encode(data).decode()
-              for i in range(0,len(encoded),1200):
-                  print('PH06_FORMAT_CHUNK',p,i//1200,encoded[i:i+1200])
-          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
-          assert set(changed)<=set(map(str,paths)),changed
-          PY
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH06_COMMITTED_SOURCE_CUSTODY_PASS
       - name: Execute actual ESM reference controls twice
         shell: bash
         run: |
@@ -95,14 +78,14 @@ jobs:
           console.log('PH06_REFERENCE_PASS 172/172',digest);
           console.log('PH06_REFERENCE_SCOPE analyticOnly=true nativeExecuted=false productionChanged=false Q02=OPEN PH06=NOT_RUN');
           JS
-      - name: Root quality gate on formatted scratch candidate
+      - name: Root quality gate on exact committed candidate
         shell: bash
         run: |
           set -Eeuo pipefail
           npm run check
-          git diff --check
-          test -z "$(git ls-files --others --exclude-standard)"
-          echo PH06_ROOT_SCRATCH_PASS
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH06_ROOT_COMMITTED_PASS
       - name: Cleanup temporary dependency cache
         if: ${{ always() }}
         shell: bash
