@@ -48,7 +48,8 @@ try {
       assert.equal(results.length, count, key + ' count');
       assert(
         results.every(
-          (item) => item && typeof item.name === 'string' && item.name.length > 0 && item.pass === true,
+          (item) =>
+            item && typeof item.name === 'string' && item.name.length > 0 && item.pass === true,
         ),
         key + ' nonpassing control',
       );
