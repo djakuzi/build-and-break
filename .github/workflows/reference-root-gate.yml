@@ -1,0 +1,102 @@
+name: Stage11 required reference root gate qualification (temporary)
+'on':
+  push:
+    branches: [stage11/reference-root-gate-ci-v1]
+    paths: [.github/workflows/reference-root-gate.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 3858b26bdd80f6e3be181502668fb85af3d01896
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact source and locked tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 3858b26bdd80f6e3be181502668fb85af3d01896
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          test "$(git rev-parse HEAD:package.json)" = 29c43d8ea491e9606a4c25720575a215d3754295
+          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/reference-root-gate-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Scoped formatting and capture exact bytes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          files=(tests/foundation/check.mjs tests/foundation/quality-gate.fixtures.mjs tests/foundation/reference-gate.fixtures.mjs)
+          test "$(git hash-object "${files[0]}")" = 602e4efeee5d7935dda4f6d29522204be9d0a437
+          test "$(git hash-object "${files[1]}")" = 8bb486e6f4ff279864181b281e5f1789dc8897f3
+          test "$(git hash-object "${files[2]}")" = 3542d5ff87a680dbb8268c187ef6c9ef8ec1e250
+          before=0
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
+          echo "REFERENCE_ROOT_PRE_FORMAT_EXIT $before"
+          test "$before" -le 1
+          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+          for f in "${files[@]}"; do node --check "$f"; done
+          python3 - <<'PY'
+          import base64, hashlib, pathlib, subprocess
+          paths=[pathlib.Path('tests/foundation')/x for x in ('check.mjs','quality-gate.fixtures.mjs','reference-gate.fixtures.mjs')]
+          for p in paths:
+              data=p.read_bytes()
+              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+              print('REFERENCE_ROOT_BLOB',p,blob,len(data))
+              encoded=base64.b64encode(data).decode()
+              for i in range(0,len(encoded),1200):
+                  print('REFERENCE_ROOT_CHUNK',p,i//1200,encoded[i:i+1200])
+          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
+          assert set(changed)<=set(map(str,paths)),changed
+          PY
+      - name: Actual six-stage root gate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run check | tee "$RUNNER_TEMP/reference-root.log"
+          python3 - <<'PY'
+          import json, os, pathlib
+          log=(pathlib.Path(os.environ['RUNNER_TEMP'])/'reference-root.log').read_text().splitlines()
+          marker='F07_CHECK_SUMMARY '
+          records=[json.loads(s[len(marker):]) for s in log if s.startswith(marker)]
+          assert len(records)==1,records
+          r=records[0]
+          assert r['status']=='FOUNDATION_LOCAL_CHECK_SCOPE_PASS' and [x['command'] for x in r['results']]==['typecheck','architecture:check','lint','format:check','test','test:reference']
+          assert all(x['status']=='PASS' and x['exit']==0 for x in r['results'])
+          assert r['results'][-1]['evidence']=='REFERENCE_REGRESSION_PASS'
+          assert r['separateRequired']==['test:e2e','build','artifact:check'] and r['gameplay']=='NOT_RUN'
+          print('REFERENCE_ROOT_ACTUAL_PASS 6/6')
+          PY
+      - name: Independent synthetic report protocol controls
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node tests/foundation/reference-gate.fixtures.mjs
+      - name: Existing quality gate fixture on actual source baseline
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node tests/foundation/quality-gate.fixtures.mjs
+          git diff --check
+          test -z "$(git ls-files --others --exclude-standard)"
+          echo REFERENCE_ROOT_SCRATCH_PASS
+      - name: Cleanup temporary dependency cache
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/reference-root-gate-cache"
+          test ! -e "$RUNNER_TEMP/reference-root-gate-cache"
+          echo REFERENCE_ROOT_CACHE_CLEANUP_PASS
