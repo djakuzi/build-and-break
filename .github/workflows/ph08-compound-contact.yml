@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 0f3b5c08fdc6d5a0d31986430245982e455804e5
+          ref: fda2f6cc85bea2de27a45fc4a59a587fb14d28ae
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 0f3b5c08fdc6d5a0d31986430245982e455804e5
+          test "$(git rev-parse HEAD)" = fda2f6cc85bea2de27a45fc4a59a587fb14d28ae
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,16 +33,16 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Scope formatting and capture exact moment candidate bytes
+      - name: Scope formatting and capture exact diagnostic bytes
         shell: bash
         run: |
           set -Eeuo pipefail
           files=(game/tests/qualification/ph08CompoundContactConsumer.ts engine/tests/qualification/ph08CompoundContact.mjs)
-          test "$(git hash-object "${files[0]}")" = a504399f03cc273bb07f16642a5a536d8fbeab24
-          test "$(git hash-object "${files[1]}")" = d8bfd596a0b2bd4e6f9cb1421cb9eec2f81de074
+          test "$(git hash-object "${files[0]}")" = 10ba2a1b546ee2a44333380fa504a703e441a839
+          test "$(git hash-object "${files[1]}")" = 4a3705afbf4b448c20c44ef1f42ce65930976b47
           before=0
           node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
-          echo "PH08_MOMENT_PRE_FORMAT_EXIT $before"
+          echo "PH08_MOMENT_DIAGNOSTIC_PRE_FORMAT_EXIT $before"
           test "$before" -le 1
           node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
           node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
@@ -53,10 +53,10 @@ jobs:
           for p in paths:
               data=p.read_bytes()
               blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-              print('PH08_MOMENT_BLOB',p,blob,len(data))
+              print('PH08_MOMENT_DIAGNOSTIC_BLOB',p,blob,len(data))
               encoded=base64.b64encode(data).decode()
               for i in range(0,len(encoded),1200):
-                  print('PH08_MOMENT_CHUNK',p,i//1200,encoded[i:i+1200])
+                  print('PH08_MOMENT_DIAGNOSTIC_CHUNK',p,i//1200,encoded[i:i+1200])
           changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
           assert set(changed)<=set(map(str,paths)),changed
           PY
