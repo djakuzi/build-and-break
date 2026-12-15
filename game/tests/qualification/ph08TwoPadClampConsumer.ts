@@ -203,7 +203,6 @@ export async function runTwoPadClamp() {
           [bottomToken, 'bottom'],
           [loadToken, 'load'],
         ]);
-        const start = 120 * n;
         for (let k = 0; k < 180 * n; k++) {
           const preBeam = dynamic(world.readBodyState(beamBody.body));
           const preLoad = dynamic(world.readBodyState(loadBody.body));
@@ -342,7 +341,7 @@ export async function runTwoPadClamp() {
           'settled final state',
         );
       });
-      const supportMoment = test(prefix + 'measured support moment equilibrium', () => {
+      test(prefix + 'measured support moment equilibrium', () => {
         requireFact(forceEquilibrium && duration > 0, 'force equilibrium prerequisite');
         const beamMass = beamAfter!.massKg;
         const loadMass = loadAfter!.massKg;
@@ -355,7 +354,7 @@ export async function runTwoPadClamp() {
         requireFact(close(measured, expected, 0.5, 0.02), 'support couple against gravity moment');
         requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'single-point world anchor and vertical normal');
       });
-      const systemClosure = test(prefix + 'system linear and angular impulse closure', () => {
+      test(prefix + 'system linear and angular impulse closure', () => {
         requireFact(mapped && windowStartBeam !== undefined && windowStartLoad !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'measurement-window state prerequisite');
         const start = systemMomentum(windowStartBeam, windowStartLoad);
         const end = systemMomentum(beamAfter, loadAfter);
@@ -367,7 +366,7 @@ export async function runTwoPadClamp() {
         requireFact(pResidual <= 0.1, 'system external linear impulse closure');
         requireFact(lResidual <= 0.1, 'system external angular impulse closure');
       });
-      const disposed = test(prefix + 'retention and disposal', () => {
+      test(prefix + 'retention and disposal', () => {
         requireFact(world !== undefined && beamBody !== undefined && retained !== undefined, 'acquisition prerequisite');
         try {
           world.dispose();
