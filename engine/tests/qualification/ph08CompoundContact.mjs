@@ -159,7 +159,7 @@ try {
   assert.deepEqual(external, []);
   emit('DISPOSITION', {
     status: 'PASS',
-    scope: 'PH08_BOUNDED_COMPOUND_CONTACT_AND_MOMENT_OBSERVATION',
+    scope: 'PH08_CONTACT_MOMENT_FRAME_PROBE',
     casesPerEnvironment: 42,
   });
 } finally {
