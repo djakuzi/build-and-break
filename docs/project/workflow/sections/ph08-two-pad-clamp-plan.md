@@ -1,6 +1,10 @@
 # PH08 — Two-pad clamp-supported beam experiment
 
-**PREPARED / NOT_RUN.** Exact baseline `ae4dcb9435770bba2a2d03cdb627bf92c229985d`. This is a bounded native support experiment intended to test whether a physically explicit two-pad contact clamp can provide actual support force and moment observations through the current public Engine API without a fixed-joint reaction channel.
+**PREPARED / NOT_RUN.** Dedicated public qualification profile `ph08-two-pad-clamp-v1`; exact baseline `ae4dcb9435770bba2a2d03cdb627bf92c229985d`. This is a bounded native support experiment intended to test whether a physically explicit two-pad contact clamp can provide actual support force and moment observations through the current public Engine API without a fixed-joint reaction channel.
+
+## Dedicated simulation profile
+
+The first public-consumer attempt using `ph03-simulation-v1` was rejected by its intentionally narrow descriptor allowlist (fixed floor, unit cubes and radius-0.5 balls). PH03 was not widened. A separate PH08 profile now admits only the exact beam cuboid, load ball and two fixed support balls below; it requires gravity (0,-9.81,0), four bodies/four colliders with exactly one top pad, one bottom pad, one beam and one load, and rejects external forces, impulses and state overrides. All bodies are non-sleeping. This is a qualification-only profile, not a general arbitrary-shape simulation API.
 
 ## Geometry and analytic oracle
 
@@ -26,7 +30,7 @@ At ideal nominal positions (x_top=-0.1, x_bottom=+0.1, x_beam=1, x_load=2), the 
 
 ## Frozen qualification matrix
 
-N=1/2/4, both collider/body registration orders, 180 logical ticks per world, last 60 ticks (1 second) used for steady-state averages. Six worlds, 2520 physical substeps per environment, 42 assertions per environment.
+Profile `ph08-two-pad-clamp-v1`; N=1/2/4, both collider/body registration orders, 180 logical ticks per world, last 60 ticks (1 second) used for steady-state averages. Six worlds, 2520 physical substeps per environment, 42 assertions per environment.
 
 Every active beam/support and beam/load manifold must expose exactly one geometric point and one solver point. Their world anchors must agree within 0.02 m; normal tilt from vertical must be <=0.0011. No geometric/solver index pairing is used beyond the one-point cardinality proof. All three contacts must be active in at least 95% of measurement substeps.
 
@@ -43,4 +47,4 @@ The system momentum oracle treats beam/load contact as internal: total external 
 
 ## Scope and limitations
 
-A pass establishes only this explicit two-pad clamp-supported beam and distal 1 kg load under gravity. It does not establish a general fixed joint, arbitrary support geometry, structural strength, material stress, motor reaction, CCD, or broad PH08 T1/T3 closure. If any support pair produces multiple geometric or solver points, moment attribution is BLOCKED; do not distribute impulses or widen thresholds. The experiment is not a production change or release benchmark.
+A pass establishes only this explicit two-pad clamp-supported beam and distal 1 kg load under gravity. It does not establish a general fixed joint, arbitrary support geometry, structural strength, material stress, motor reaction, CCD, or broad PH08 T1/T3 closure. If any support pair produces multiple geometric or solver points, moment attribution is BLOCKED; do not distribute impulses or widen thresholds. The dedicated profile is an Engine API qualification contract only; it adds no gameplay behavior and is not a release benchmark.
