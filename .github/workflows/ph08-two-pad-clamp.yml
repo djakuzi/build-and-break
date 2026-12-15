@@ -1,0 +1,92 @@
+name: PH08 two-pad clamp-supported beam qualification
+'on':
+  push:
+    branches: [stage11/ph08-two-pad-clamp-ci-v1]
+    paths: [.github/workflows/ph08-two-pad-clamp.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: b6565ac53319d84e1d4773192a09281240c05c4a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact source and locked tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = b6565ac53319d84e1d4773192a09281240c05c4a
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          test "$(git rev-parse HEAD:package.json)" = 29c43d8ea491e9606a4c25720575a215d3754295
+          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/ph08-two-pad-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Scoped formatting and capture exact bytes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          files=(game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs)
+          test "$(git hash-object "${files[0]}")" = 68da4d77c6ad976c68b3e9a6c2fb11ed03efd41e
+          test "$(git hash-object "${files[1]}")" = 613bddcc36c591c807234602b7a5afd40d10f189
+          before=0
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
+          echo "PH08_TWO_PAD_PRE_FORMAT_EXIT $before"
+          test "$before" -le 1
+          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+          node --check "${files[1]}"
+          python3 - <<'PY'
+          import base64,hashlib,pathlib,subprocess
+          paths=[pathlib.Path('game/tests/qualification/ph08TwoPadClampConsumer.ts'),pathlib.Path('engine/tests/qualification/ph08TwoPadClamp.mjs')]
+          for p in paths:
+              data=p.read_bytes()
+              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+              print('PH08_TWO_PAD_BLOB',p,blob,len(data))
+              encoded=base64.b64encode(data).decode()
+              for i in range(0,len(encoded),1200):
+                  print('PH08_TWO_PAD_CHUNK',p,i//1200,encoded[i:i+1200])
+          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
+          assert set(changed)<=set(map(str,paths)),changed
+          PY
+      - name: Install pinned Chromium
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
+          node node_modules/playwright/cli.js install chromium
+      - name: Actual public Node and Chromium clamp experiment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
+          node engine/tests/qualification/ph08TwoPadClamp.mjs
+      - name: Root six-stage quality gate
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run check
+          git diff --check
+          test -z "$(git ls-files --others --exclude-standard)"
+          echo PH08_TWO_PAD_ROOT_PASS
+      - name: Cleanup temporary dependency and browser caches
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph08-two-pad-cache" "$RUNNER_TEMP/ph08-two-pad-browser"
+          test ! -e "$RUNNER_TEMP/ph08-two-pad-cache"
+          test ! -e "$RUNNER_TEMP/ph08-two-pad-browser"
+          echo PH08_TWO_PAD_CACHE_CLEANUP_PASS
