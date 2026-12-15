@@ -1,0 +1,65 @@
+name: PH08 Rapier adapter generation
+'on':
+  push:
+    branches: [stage11/ph08-adapter-gen-ci-v1]
+    paths: [.github/workflows/ph08-adapter-generation.yml]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: c3de9ede778a0bf9d955b7d1050d31b10fe64ab4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install exact repository dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/ph08-adapter-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+      - name: Compile the adapter source into generated artifacts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/ph08-adapter-output"
+          mkdir -p "$out"
+          node node_modules/typescript/bin/tsc -p engine/tsconfig.rapier.json --outDir "$out" --noEmit false --declaration true
+          find "$out" -type f -maxdepth 6 -print
+          js="$(find "$out" -type f -name 'rapier.adapter.js' -print -quit)"
+          dts="$(find "$out" -type f -name 'rapier.adapter.d.ts' -print -quit)"
+          test -n "$js" && test -n "$dts"
+          cp "$js" engine/src/physics/backend/rapier.generated.js
+          cp "$dts" engine/src/physics/backend/rapier.generated.d.ts
+          node node_modules/prettier/bin/prettier.cjs --write engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts
+          node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts
+          node --check engine/src/physics/backend/rapier.generated.js
+          python3 - <<'PY'
+          import base64,hashlib,pathlib
+          paths=[pathlib.Path('engine/src/physics/backend/rapier.generated.js'),pathlib.Path('engine/src/physics/backend/rapier.generated.d.ts')]
+          for p in paths:
+              data=p.read_bytes()
+              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+              print('PH08_ADAPTER_BLOB',p,blob,len(data))
+              encoded=base64.b64encode(data).decode()
+              for i in range(0,len(encoded),1200):
+                  print('PH08_ADAPTER_CHUNK',p,i//1200,encoded[i:i+1200])
+          PY
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph08-adapter-cache" "$RUNNER_TEMP/ph08-adapter-output"
+          test ! -e "$RUNNER_TEMP/ph08-adapter-cache"
+          test ! -e "$RUNNER_TEMP/ph08-adapter-output"
+          echo PH08_ADAPTER_GENERATION_CLEANUP_PASS
