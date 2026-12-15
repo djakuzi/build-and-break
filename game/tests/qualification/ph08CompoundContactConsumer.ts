@@ -67,10 +67,7 @@ function angularMomentum(state: Dynamic): iGeometryVector {
     { x: -q.x, y: -q.y, z: -q.z, w: q.w },
     state.angularVelocityRadiansPerSecond,
   );
-  return rotate(
-    q,
-    v((2 / 3) * localOmega.x, (14 / 3) * localOmega.y, (14 / 3) * localOmega.z),
-  );
+  return rotate(q, v((2 / 3) * localOmega.x, (14 / 3) * localOmega.y, (14 / 3) * localOmega.z));
 }
 
 export async function runCompoundContact() {
@@ -386,7 +383,23 @@ export async function runCompoundContact() {
           'stale rejection or retained batch',
         );
       });
-      observations.push({ n, reverse, before, after, sum, integral, positive, linearImpulse, angularImpulsePre, angularImpulseMid, angularImpulsePost, deltaAngularMomentum: before && after ? subtract(angularMomentum(after), angularMomentum(before)) : null, pointFrames, samples });
+      observations.push({
+        n,
+        reverse,
+        before,
+        after,
+        sum,
+        integral,
+        positive,
+        linearImpulse,
+        angularImpulsePre,
+        angularImpulseMid,
+        angularImpulsePost,
+        deltaAngularMomentum:
+          before && after ? subtract(angularMomentum(after), angularMomentum(before)) : null,
+        pointFrames,
+        samples,
+      });
       if (world && world.status() !== 'disposed') {
         try {
           world.dispose();
