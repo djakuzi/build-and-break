@@ -26,7 +26,9 @@ const floor: iSimulationBodyDescriptor = {
   linearVelocityMetersPerSecond: v(),
   gravityScale: 0,
   canSleep: false,
-  colliders: [{ ...cube(0), shape: { kind: 'cuboid', halfExtentsMeters: v(4, 0.5, 4) }, densityKgPerM3: 0 }],
+  colliders: [
+    { ...cube(0), shape: { kind: 'cuboid', halfExtentsMeters: v(4, 0.5, 4) }, densityKgPerM3: 0 },
+  ],
 };
 type Dynamic = Extract<iSimulationBodyState, { kind: 'dynamic' }>;
 function requireFact(value: boolean, message: string): asserts value {
@@ -79,7 +81,10 @@ export async function runCompoundContact() {
       let retainedJson: string | undefined;
       let retainedChecked = false;
       const admitted = test(prefix + 'admission', () => {
-        world = createPhysicsSimulationWorld('ph03-simulation-v1', { substeps: n, baseGravityMetersPerSecondSquared: v() });
+        world = createPhysicsSimulationWorld('ph03-simulation-v1', {
+          substeps: n,
+          baseGravityMetersPerSecondSquared: v(),
+        });
         worlds++;
         owned++;
         const descriptor: iSimulationBodyDescriptor = {
@@ -99,16 +104,36 @@ export async function runCompoundContact() {
         }
         left = body.colliders[reverse ? 1 : 0];
         right = body.colliders[reverse ? 0 : 1];
-        requireFact(floorRef !== undefined && left !== undefined && right !== undefined && new Set([floorRef, left, right]).size === 3, 'three distinct tokens');
+        requireFact(
+          floorRef !== undefined &&
+            left !== undefined &&
+            right !== undefined &&
+            new Set([floorRef, left, right]).size === 3,
+          'three distinct tokens',
+        );
         before = dynamic(world.readBodyState(body.body));
         requireFact(close(before.massKg, 4) && norm(before.localComMeters) <= 4e-4, 'mass and COM');
-        requireFact(close(before.linearVelocityMetersPerSecond.y, -2) && Math.abs(before.linearVelocityMetersPerSecond.x) <= 1e-6 && Math.abs(before.linearVelocityMetersPerSecond.z) <= 1e-6, 'initial velocity');
-        requireFact(world.counts().bodies === 2 && world.counts().colliders === 3, 'native inventory');
+        requireFact(
+          close(before.linearVelocityMetersPerSecond.y, -2) &&
+            Math.abs(before.linearVelocityMetersPerSecond.x) <= 1e-6 &&
+            Math.abs(before.linearVelocityMetersPerSecond.z) <= 1e-6,
+          'initial velocity',
+        );
+        requireFact(
+          world.counts().bodies === 2 && world.counts().colliders === 3,
+          'native inventory',
+        );
       });
       const mapped = test(prefix + 'sample and map', () => {
-        requireFact(admitted && world !== undefined && body !== undefined && floorRef !== undefined, 'admission prerequisite');
+        requireFact(
+          admitted && world !== undefined && body !== undefined && floorRef !== undefined,
+          'admission prerequisite',
+        );
         const side = (pair: readonly iSimulationColliderRef[]): 'left' | 'right' => {
-          requireFact(pair.length === 2 && floorRef !== undefined && pair.includes(floorRef), 'unknown floor pair');
+          requireFact(
+            pair.length === 2 && floorRef !== undefined && pair.includes(floorRef),
+            'unknown floor pair',
+          );
           const other = pair[0] === floorRef ? pair[1] : pair[0];
           requireFact(other === left || other === right, 'unknown child token');
           return other === left ? 'left' : 'right';
@@ -116,19 +141,49 @@ export async function runCompoundContact() {
         for (let k = 0; k < 30 * n; k++) {
           const batch = world.step();
           steps++;
-          requireFact(batch.stepIndex === k + 1 && Math.abs(batch.dtSeconds - 1 / (60 * n)) <= 1e-8, 'sample ordinal and interval');
-          requireFact(Object.isFrozen(batch) && Object.isFrozen(batch.manifolds) && Object.isFrozen(batch.forces), 'copied batch');
-          const sample = { ordinal: batch.stepIndex, dt: batch.dtSeconds, left: 0, right: 0, forceLeft: 0, forceRight: 0 };
+          requireFact(
+            batch.stepIndex === k + 1 && Math.abs(batch.dtSeconds - 1 / (60 * n)) <= 1e-8,
+            'sample ordinal and interval',
+          );
+          requireFact(
+            Object.isFrozen(batch) &&
+              Object.isFrozen(batch.manifolds) &&
+              Object.isFrozen(batch.forces),
+            'copied batch',
+          );
+          const sample = {
+            ordinal: batch.stepIndex,
+            dt: batch.dtSeconds,
+            left: 0,
+            right: 0,
+            forceLeft: 0,
+            forceRight: 0,
+          };
           for (const event of batch.collisions) side(event.pair);
           for (const manifold of batch.manifolds) {
             const id = side(manifold.pair);
-            requireFact((reverse ? manifold.pair[1] : manifold.pair[0]) === floorRef, 'canonical manifold pair');
-            requireFact(Object.isFrozen(manifold) && Object.isFrozen(manifold.points) && finite(manifold.normalWorld), 'copied manifold');
+            requireFact(
+              (reverse ? manifold.pair[1] : manifold.pair[0]) === floorRef,
+              'canonical manifold pair',
+            );
+            requireFact(
+              Object.isFrozen(manifold) &&
+                Object.isFrozen(manifold.points) &&
+                finite(manifold.normalWorld),
+              'copied manifold',
+            );
             for (const point of manifold.points) {
               const impulse = point.contactImpulseNewtonSeconds;
               requireFact(Number.isFinite(impulse) && impulse >= 0, 'nonnegative normal impulse');
               if (impulse > 0) {
-                requireFact(Math.hypot(manifold.normalWorld.x, manifold.normalWorld.y - (reverse ? -1 : 1), manifold.normalWorld.z) <= 0.0011, 'positive impulse vertical normal');
+                requireFact(
+                  Math.hypot(
+                    manifold.normalWorld.x,
+                    manifold.normalWorld.y - (reverse ? -1 : 1),
+                    manifold.normalWorld.z,
+                  ) <= 0.0011,
+                  'positive impulse vertical normal',
+                );
                 positive[id]++;
                 if (!retained) {
                   retained = batch;
@@ -141,30 +196,56 @@ export async function runCompoundContact() {
           }
           for (const event of batch.forces) {
             const id = side(event.pair);
-            requireFact(Number.isFinite(event.totalForceMagnitudeNewtons) && event.totalForceMagnitudeNewtons >= 0, 'force magnitude');
+            requireFact(
+              Number.isFinite(event.totalForceMagnitudeNewtons) &&
+                event.totalForceMagnitudeNewtons >= 0,
+              'force magnitude',
+            );
             const value = event.totalForceMagnitudeNewtons * batch.dtSeconds;
             integral[id] += value;
             if (id === 'left') sample.forceLeft += value;
             else sample.forceRight += value;
           }
           after = dynamic(world.readBodyState(body.body));
-          requireFact(finite(after.linearVelocityMetersPerSecond) && finite(after.pose.position), 'finite body state');
+          requireFact(
+            finite(after.linearVelocityMetersPerSecond) && finite(after.pose.position),
+            'finite body state',
+          );
           samples.push({ ...sample, velocity: after.linearVelocityMetersPerSecond });
         }
         retainedChecked = retained !== undefined && JSON.stringify(retained) === retainedJson;
       });
       test(prefix + 'both child observations', () => {
-        requireFact(mapped && positive.left > 0 && positive.right > 0 && sum.left > 0 && sum.right > 0, 'missing positive child observation');
+        requireFact(
+          mapped && positive.left > 0 && positive.right > 0 && sum.left > 0 && sum.right > 0,
+          'missing positive child observation',
+        );
       });
       test(prefix + 'linear momentum closure', () => {
         requireFact(mapped && before !== undefined && after !== undefined, 'sample prerequisite');
-        const delta = 4 * (after.linearVelocityMetersPerSecond.y - before.linearVelocityMetersPerSecond.y);
-        requireFact(after.pose.position.y >= 0.45 && Math.abs(after.linearVelocityMetersPerSecond.y) <= 0.25, 'bounded stopped motion');
-        requireFact(Math.hypot(after.linearVelocityMetersPerSecond.x, after.linearVelocityMetersPerSecond.z) <= 0.0011, 'no lateral momentum');
-        requireFact(delta > 0 && close(sum.left + sum.right, delta), 'normal impulse versus measured delta momentum');
+        const delta =
+          4 * (after.linearVelocityMetersPerSecond.y - before.linearVelocityMetersPerSecond.y);
+        requireFact(
+          after.pose.position.y >= 0.45 && Math.abs(after.linearVelocityMetersPerSecond.y) <= 0.25,
+          'bounded stopped motion',
+        );
+        requireFact(
+          Math.hypot(
+            after.linearVelocityMetersPerSecond.x,
+            after.linearVelocityMetersPerSecond.z,
+          ) <= 0.0011,
+          'no lateral momentum',
+        );
+        requireFact(
+          delta > 0 && close(sum.left + sum.right, delta),
+          'normal impulse versus measured delta momentum',
+        );
       });
       test(prefix + 'separate scalar force integral', () => {
-        requireFact(mapped && close(integral.left, sum.left) && close(integral.right, sum.right), 'pair force integral versus geometric normal impulse');
+        requireFact(
+          mapped && close(integral.left, sum.left) && close(integral.right, sum.right),
+          'pair force integral versus geometric normal impulse',
+        );
       });
       test(prefix + 'retention and disposal', () => {
         requireFact(world !== undefined && body !== undefined, 'acquisition prerequisite');
@@ -183,7 +264,13 @@ export async function runCompoundContact() {
         } catch {
           rejected = true;
         }
-        requireFact(rejected && retainedChecked && retained !== undefined && JSON.stringify(retained) === retainedJson, 'stale rejection or retained batch');
+        requireFact(
+          rejected &&
+            retainedChecked &&
+            retained !== undefined &&
+            JSON.stringify(retained) === retainedJson,
+          'stale rejection or retained batch',
+        );
       });
       observations.push({ n, reverse, before, after, sum, integral, positive, samples });
       if (world && world.status() !== 'disposed') {
@@ -197,7 +284,21 @@ export async function runCompoundContact() {
     }
   }
   return {
-    status: cases.length === 36 && failures.length === 0 && cleanupErrors.length === 0 && worlds === 6 && steps === 420 && owned === 0 ? 'PASS' : 'FAIL',
-    cases, failures, observations, steps, worlds, ownedRemaining: owned, cleanupErrors,
+    status:
+      cases.length === 36 &&
+      failures.length === 0 &&
+      cleanupErrors.length === 0 &&
+      worlds === 6 &&
+      steps === 420 &&
+      owned === 0
+        ? 'PASS'
+        : 'FAIL',
+    cases,
+    failures,
+    observations,
+    steps,
+    worlds,
+    ownedRemaining: owned,
+    cleanupErrors,
   };
 }

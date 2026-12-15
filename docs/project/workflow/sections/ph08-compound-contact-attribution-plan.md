@@ -1,13 +1,30 @@
 # PH08 — Bounded compound contact attribution experiment
 
-**PREPARED / NOT_RUN.** Stage11 / IT03 / M02 / Q03, PHY-A16/A17 supporting observation evidence only. Exact main `7679ba18e1c72871c4393148f3fac6fc15fb0bae`. New hypothesis: existing PH03 public manifold observations may support fixture-local attribution of normal impulses to two distinct compound collider tokens, and sum to independent body linear momentum change. This does not realize the T1 supported cantilever or T3 torque fixture in [8.11](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md); those remain BLOCKED. No Q02/Q03/M02 closure or native motor/CCD experiment.
+**PASS — bounded observation only.** Executed on exact base `7679ba18e1c72871c4393148f3fac6fc15fb0bae` with pinned Rapier 0.21.0, Node 24.23.0, npm 11.21.3, Playwright 1.65.2 and Chromium 159.0.8154.6. Workflow `49433376967` completed SUCCESS. Actual public-only Node and Chromium runs each passed 36/36 assertions, 420 physics substeps, six worlds, zero failed cases, zero cleanup errors, zero remaining owned worlds, zero browser page errors and zero external requests. Strict Game TypeScript diagnostics and platform-source exclusions both empty. Root six-stage quality gate passed.
 
-## Frozen experiment and oracle
+## Frozen setup and observed results
 
-Existing pinned production Rapier 0.21.0 public PH03 simulation profile, no dependency/API/backend change. Fixed floor center y=-0.5 m, half extents (4,0.5,4) m; moving compound two unit cubes density2, local x=-1,+1 m, initial origin (0,0.6,0), velocity (0,-2,0) m/s, zero gravity, no continuous effects, no sleep, both collision/solver masks1. Existing adapter explicitly sets friction and restitution zero. Authored mass4 kg, COM zero; no assumption of equal contact sharing. N=1/2/4, two registration orders (floor first, children left/right; compound first, children right/left), 30 logical ticks each, 420 substeps/six worlds per environment. Separate body and child token identity; map each manifold/force pair to actual known floor and child tokens, no raw handles, do not associate geometric and solver points by index.
+Fixed floor center y=-0.5 m, half extents (4,0.5,4) m; moving compound two unit cubes, local x=-1,+1 m, density 2 kg/m³ each, initial origin (0,0.6,0), velocity (0,-2,0) m/s, zero gravity, no sleep, both collision/solver masks 1, existing adapter friction and restitution zero. Measured mass 4 kg and local COM zero. Substeps N=1/2/4, two collider/body registration orders, six worlds and 30 logical ticks per world. 36 assertions per environment, 420 physical substeps per environment.
 
-Six assertions per world: admission, sample/order/mapping/finite/copy, positive impulses on both children, total normal impulse vs independent mass4 times measured change in vertical velocity, separate scalar force magnitude integral vs normal impulse per child, retained batch and disposed token rejection. Use prior PH03 comparison tolerances absolute 1e-4 plus relative 1e-3, dt 1e-8, vertical normal chord 0.0011, final center y>=0.45 and |vy|<=0.25, lateral velocity norm<=0.0011. No equality claim between registration orders, no force vector sign or per-contact moment oracle. Retain all observed per-step samples, counts, failures and cleanup. Any mismatch fails the experiment, not evidence to tune thresholds. Scalar force integral comparison is corroboration, not independent momentum oracle.
+| Substeps | Registration | Sum normal impulse (N·s) | Measured Δp_y (N·s) | Absolute residual (N·s) |
+|---:|---|---:|---:|---:|
+| 1 | floor first | 8.664783 | 8.664784 | 0.00000039 |
+| 1 | compound first | 8.664783 | 8.664783 | 0.00000057 |
+| 2 | floor first | 8.664722 | 8.664721 | 0.00000099 |
+| 2 | compound first | 8.664721 | 8.664721 | 0.00000030 |
+| 4 | floor first | 8.538391 | 8.538391 | 0.00000035 |
+| 4 | compound first | 8.538412 | 8.538412 | 0.00000011 |
 
-## Execution
+Node and Chromium results matched for all six conditions. Each child collider had positive normal impulse observations. Per-child scalar force magnitude integrated over dt agreed with the respective manifold normal impulse within frozen tolerance. Batch/manifold copies remained retained after world disposal; stale world reads rejected. No raw Rapier handles or private SDK API were used.
 
-Exact new leaves: game/tests/qualification/ph08CompoundContactConsumer.ts, engine/tests/qualification/ph08CompoundContact.mjs, this plan. Reuse reviewed [PH08 freefall harness](ph08-native-freefall-execution-plan.md): strict public-only Game compilation, Node SSR and isolated Chromium page using loopback, no external browser requests. Pinned Node24.23.0/npm11.21.3/Rapier0.21.0/Playwright1.65.2. Expected 36/36 checks and 420 substeps each environment; exact ordered case parity, zero cleanup errors and browser errors/external requests. Temporary branch workflow only; run root six-stage quality gate and retain any first failure. No permanent CI or release. Actual execution pending separately. No native solver alternative, CCD campaign, contact-capacity or general support/torque claims.
+The solver did not split contact impulse equally: at N=1 left/right were 3.704317 / 4.960466 N·s. This is recorded rather than normalized away. The final body also acquired nonzero angular velocity (about 0.1054 rad/s at N=1), so this experiment does not claim zero torque or a validated contact moment. Registration order was tested for each condition; exact equal-result invariance across N is not claimed.
+
+## Disposition and limitations
+
+**PASS:** bounded public attribution of geometric normal impulse to two distinct child collider tokens, and closure of their sum against independently measured vertical linear momentum change in this frictionless, zero-gravity, two-collider impact profile. Scalar force integral is corroboration, not an independent momentum oracle.
+
+**NOT QUALIFIED:** PH08 T1 supported cantilever, T3 torque/contact moment, general multi-contact load attribution, motor reactions, CCD, sustained support, stress/strength or release physics. No Q02/Q03/M02/Q15 closure. This is not a native gameplay or performance benchmark.
+
+## Initial infrastructure failure
+
+The first workflow attempt `49360625156` failed before executing physics because the qualification workflow addressed the WASM artifact at the wrong package path. Corrected the path to `@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm` and added exact SHA-256 checks for `dist/rapier.mjs` and the WASM binary using the existing private SDK manifest hashes. No production, dependency or lockfile changes. The corrected run `49433376967` passed all steps, including exact package artifact identity, actual Node/Chromium experiment, root quality gate and cleanup.

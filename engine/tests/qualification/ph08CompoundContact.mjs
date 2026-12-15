@@ -22,7 +22,8 @@ import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph08-compound-contact-')));
 const fixture = 'game/tests/qualification/ph08CompoundContactConsumer.ts';
-const emit = (label, data) => console.log('PH08_COMPOUND_CONTACT_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH08_COMPOUND_CONTACT_' + label + ' ' + JSON.stringify(data));
 let browser;
 let server;
 try {
@@ -90,10 +91,7 @@ try {
     join(scratch, 'index.html'),
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
   );
-  writeFileSync(
-    join(scratch, 'browser.mjs'),
-    entry + 'window.result=await runCompoundContact();',
-  );
+  writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runCompoundContact();');
   await build({
     root: scratch,
     configFile: false,
