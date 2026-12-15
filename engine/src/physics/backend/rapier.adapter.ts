@@ -820,26 +820,6 @@ function createGeometryRegistry(world: RAPIER.World) {
       throw Error('Geometry world integrity fault');
     }
   }
-  function verifyProfileTopology(): void {
-    if (profile !== 'ph08-two-pad-clamp-v1') return;
-    if (bodies.size !== 4 || colliders.size !== 4) throw Error('PH08 clamp topology count');
-    const descriptors = [...bodies.values()].map((entry) => entry.descriptor);
-    const top = descriptors.filter(
-      (d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, -0.1, 0.15, 0),
-    );
-    const bottom = descriptors.filter(
-      (d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, 0.1, -0.15, 0),
-    );
-    const beam = descriptors.filter(
-      (d) => d.kind === 'dynamic' && simulationMatches(d.positionMeters, 1, 0, 0),
-    );
-    const load = descriptors.filter(
-      (d) => d.kind === 'dynamic' && simulationMatches(d.positionMeters, 2, 0.25, 0),
-    );
-    if (top.length !== 1 || bottom.length !== 1 || beam.length !== 1 || load.length !== 1)
-      throw Error('PH08 clamp topology roles');
-  }
-
   function verify(): void {
     if (
       world.bodies.len() !== bodies.size ||
@@ -1661,6 +1641,26 @@ function createSimulationRegistry(
   config: iSimulationConfig,
   profile: tSimulationProfile,
 ): iPhysicsSimulationWorld {
+  function verifyProfileTopology(): void {
+    if (profile !== 'ph08-two-pad-clamp-v1') return;
+    if (bodies.size !== 4 || colliders.size !== 4) throw Error('PH08 clamp topology count');
+    const descriptors = [...bodies.values()].map((entry) => entry.descriptor);
+    const top = descriptors.filter(
+      (d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, -0.1, 0.15, 0),
+    );
+    const bottom = descriptors.filter(
+      (d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, 0.1, -0.15, 0),
+    );
+    const beam = descriptors.filter(
+      (d) => d.kind === 'dynamic' && simulationMatches(d.positionMeters, 1, 0, 0),
+    );
+    const load = descriptors.filter(
+      (d) => d.kind === 'dynamic' && simulationMatches(d.positionMeters, 2, 0.25, 0),
+    );
+    if (top.length !== 1 || bottom.length !== 1 || beam.length !== 1 || load.length !== 1)
+      throw Error('PH08 clamp topology roles');
+  }
+
   let state: 'ready' | 'faulted' | 'disposed' = 'ready';
   let stepIndex = 0;
   const bodies = new Map<iSimulationBodyRef, iSimulationBodyEntry>();
