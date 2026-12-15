@@ -29,7 +29,7 @@ The first follow-up attempt compared moments reconstructed from manifold collide
 | 2 | 0.000871 | 0.000973 | 0.001256 |
 | 4 | 0.000219 | 0.000299 | 0.000512 |
 
-For the first impact manifold of each child, the adapter exposed two geometric points but four solver points. The arrays have no documented one-to-one association, and the per-geometric-point normal impulses cannot safely be redistributed over four solver points. Node and Chromium diagnostic observations matched; strict compilation, root six-stage gate, 454/1362 reference checks and cleanup passed. Residuals are not a basis for tolerance widening. The current seam does not provide sufficient point/impulse correspondence to claim angular-moment attribution; keep T1 supported cantilever and T3 supported lever BLOCKED.
+For the first impact manifold of each child, the adapter exposed two geometric points but four solver points. The arrays have no documented one-to-one association, and the per-geometric-point normal impulses cannot safely be redistributed over four solver points. Node and Chromium diagnostic observations matched; strict compilation, root six-stage gate, 454/1362 reference checks and cleanup passed. Residuals are not a basis for tolerance widening. The current seam does not provide sufficient point/impulse correspondence to claim angular-moment attribution; keep T1 supported cantilever and T3 supported lever BLOCKED. The exact-source diagnostic rerun is [CI 49436685385](https://github.com/djakuzi/build-and-break/actions/runs/49436685385), and the upstream API reason is documented in [PH08 solver contact API gap](ph08-solver-contact-api-gap.md).
 
 ## Impact-moment diagnostic method
 
