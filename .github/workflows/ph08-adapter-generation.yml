@@ -33,7 +33,7 @@ jobs:
           set -Eeuo pipefail
           out="$RUNNER_TEMP/ph08-adapter-output"
           mkdir -p "$out"
-          node node_modules/typescript/bin/tsc -p engine/tsconfig.rapier.json --outDir "$out" --noEmit false --declaration true
+          node node_modules/typescript/bin/tsc -p engine/tsconfig.rapier.json --outDir "$out" --rootDir engine/src/physics/backend --noEmit false --declaration true
           find "$out" -type f -maxdepth 6 -print
           js="$(find "$out" -type f -name 'rapier.adapter.js' -print -quit)"
           dts="$(find "$out" -type f -name 'rapier.adapter.d.ts' -print -quit)"
