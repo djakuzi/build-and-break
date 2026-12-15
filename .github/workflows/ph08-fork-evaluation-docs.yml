@@ -1,0 +1,82 @@
+name: PH08 fork evaluation docs qualification
+'on':
+  push:
+    branches: [stage11/ph08-fork-evaluation-ci-v1]
+    paths: [.github/workflows/ph08-fork-evaluation-docs.yml]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 89fbbd3814a800c44920a8673e519e2bb623490a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Exact source and locked tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(git rev-parse HEAD)" = 89fbbd3814a800c44920a8673e519e2bb623490a
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/ph08-fork-doc-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
+      - name: Markdown format and relative-link validation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          files=(docs/project/workflow/sections/ph08-solver-contact-api-gap.md docs/project/workflow/sections/ph08-native-attribution-review.md docs/project/workflow/sections/ph08-compound-contact-attribution-plan.md)
+          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
+          python3 - <<'PY'
+          import pathlib,re,urllib.parse
+          files=[pathlib.Path(x) for x in [
+            'docs/project/workflow/sections/ph08-solver-contact-api-gap.md',
+            'docs/project/workflow/sections/ph08-native-attribution-review.md',
+            'docs/project/workflow/sections/ph08-compound-contact-attribution-plan.md']]
+          missing=[]
+          for source in files:
+              for target in re.findall(r'\[[^\]]*\]\(([^)]+)\)',source.read_text()):
+                  target=target.strip().split()[0].strip('<>')
+                  if not target or target.startswith(('#','http://','https://','mailto:','data:')): continue
+                  path=urllib.parse.unquote(target.split('#',1)[0].split('?',1)[0])
+                  if path and not (source.parent/path).resolve().exists(): missing.append((str(source),target))
+          print('PH08_FORK_DOC_LINKS',len(files),'FILES','MISSING',len(missing))
+          for item in missing: print('MISSING_LINK',*item)
+          assert not missing,missing
+          PY
+      - name: Six-stage root quality gate
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm run check | tee "$RUNNER_TEMP/ph08-fork-root.log"
+          python3 - <<'PY'
+          import json,os,pathlib
+          lines=(pathlib.Path(os.environ['RUNNER_TEMP'])/'ph08-fork-root.log').read_text().splitlines()
+          marker='F07_CHECK_SUMMARY '
+          records=[json.loads(s[len(marker):]) for s in lines if s.startswith(marker)]
+          assert len(records)==1,records
+          r=records[0]
+          expected=['typecheck','architecture:check','lint','format:check','test','test:reference']
+          assert r['status']=='FOUNDATION_LOCAL_CHECK_SCOPE_PASS'
+          assert [x['command'] for x in r['results']]==expected
+          assert all(x['status']=='PASS' and x['exit']==0 for x in r['results'])
+          assert r['gameplay']=='NOT_RUN'
+          print('PH08_FORK_DOC_ROOT_PASS 6/6')
+          PY
+      - name: Cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/ph08-fork-doc-cache"
+          test ! -e "$RUNNER_TEMP/ph08-fork-doc-cache"
+          echo PH08_FORK_DOC_CLEANUP_PASS
