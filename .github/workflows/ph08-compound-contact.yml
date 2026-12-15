@@ -68,7 +68,9 @@ jobs:
           node node_modules/playwright/cli.js install chromium
           node --version
           npm --version
-          sha256sum package-lock.json node_modules/@dimforge/rapier3d-compat/rapier_wasm3d_bg.wasm
+          test "$(sha256sum node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs | cut -d' ' -f1)" = 02dc6a4e2fffc013bab08fbb44fa68f501d8303615e9afe4c7d89ad4eedda0d0
+          test "$(sha256sum node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm | cut -d' ' -f1)" = 17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b
+          sha256sum package-lock.json node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm
       - name: Actual public Node and Chromium compound contact experiment
         shell: bash
         run: |
