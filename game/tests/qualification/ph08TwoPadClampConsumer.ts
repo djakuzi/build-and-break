@@ -127,6 +127,8 @@ export async function runTwoPadClamp() {
       let retained: ReturnType<iPhysicsSimulationWorld['step']> | undefined;
       let beamBefore: Dynamic | undefined;
       let loadBefore: Dynamic | undefined;
+      let windowStartBeam: Dynamic | undefined;
+      let windowStartLoad: Dynamic | undefined;
       let beamAfter: Dynamic | undefined;
       let loadAfter: Dynamic | undefined;
       const topImpulse = { x: 0, y: 0, z: 0 };
@@ -215,6 +217,10 @@ export async function runTwoPadClamp() {
           requireFact(batch.stepIndex === k + 1 && close(batch.dtSeconds, 1 / (60 * n), 0, 1e-8), 'substep clock');
           const tick = Math.floor(k / n) + 1;
           if (tick <= 120) continue;
+          if (tick === 121 && windowStartBeam === undefined && windowStartLoad === undefined) {
+            windowStartBeam = preBeam;
+            windowStartLoad = preLoad;
+          }
           duration += batch.dtSeconds;
           sampleCount++;
           beamComX += com(afterBeam).x;
@@ -294,9 +300,17 @@ export async function runTwoPadClamp() {
         }
         requireFact(beamAfter !== undefined && loadAfter !== undefined && retained !== undefined, 'final state and retained batch');
       });
+      const pointMapping = test(prefix + 'single-point cardinality and anchor mapping', () => {
+        requireFact(mapped && singlePointViolations === 0, 'every active pair has exactly one geometric and solver point');
+        requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'point anchor agreement and vertical normal');
+        requireFact(topContacts >= 0.95 * 60 * n && bottomContacts >= 0.95 * 60 * n && loadContacts >= 0.95 * 60 * n, 'persistent three-point contact coverage');
+      });
+      const staticState = test(prefix + 'settled system state', () => {
+        requireFact(mapped && beamAfter !== undefined && loadAfter !== undefined, 'final state prerequisite');
+      });
       const forceEquilibrium = test(prefix + 'two-pad reaction force equilibrium', () => {
-        requireFact(mapped && beamBefore !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'mapping prerequisite');
-        requireFact(duration > 0.99 && sampleCount === 60 * n, 'one-second measurement window');
+        requireFact(pointMapping && staticState && beamAfter !== undefined && loadAfter !== undefined, 'mapping and settled-state prerequisite');
+        requireFact(duration > 0.99 && sampleCount === 60 * n && topWeight > 0 && bottomWeight > 0, 'one-second measurement window and positive support impulses');
         requireFact(
           topContacts >= 0.95 * 60 * n &&
             bottomContacts >= 0.95 * 60 * n &&
@@ -348,8 +362,8 @@ export async function runTwoPadClamp() {
         requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'single-point world anchor and vertical normal');
       });
       const systemClosure = test(prefix + 'system linear and angular impulse closure', () => {
-        requireFact(mapped && beamBefore !== undefined && loadBefore !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'state prerequisite');
-        const start = systemMomentum(beamBefore, loadBefore);
+        requireFact(mapped && windowStartBeam !== undefined && windowStartLoad !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'measurement-window state prerequisite');
+        const start = systemMomentum(windowStartBeam, windowStartLoad);
         const end = systemMomentum(beamAfter, loadAfter);
         const deltaP = subtract(end.p, start.p);
         const deltaL = subtract(end.l, start.l);
