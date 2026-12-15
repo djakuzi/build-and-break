@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 754da80dc40c49f8ced681ad0cad3022f7e6d3d9
+          ref: 6de95b9c3f5d82d9b912c23f5b709da2b6b2f3ec
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 754da80dc40c49f8ced681ad0cad3022f7e6d3d9
+          test "$(git rev-parse HEAD)" = 6de95b9c3f5d82d9b912c23f5b709da2b6b2f3ec
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -38,7 +38,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           files=(game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs)
-          test "$(git hash-object "${files[0]}")" = fe6539b693c55c6248e22079745b65547e14d15d
+          test "$(git hash-object "${files[0]}")" = d70a8d5107c698949b21460ea39f169c7c8a7fa7
           test "$(git hash-object "${files[1]}")" = 613bddcc36c591c807234602b7a5afd40d10f189
           before=0
           node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
