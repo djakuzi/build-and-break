@@ -187,17 +187,23 @@ export async function runTwoPadClamp() {
             ]).size === 4,
           'four distinct bodies and collider tokens',
         );
-        beamBefore = dynamic(world.readBodyState(beamBody.body));
-        loadBefore = dynamic(world.readBodyState(loadBody.body));
+        beamBefore = dynamic(activeWorld.readBodyState(activeBeam.body));
+        loadBefore = dynamic(activeWorld.readBodyState(activeLoad.body));
         requireFact(close(beamBefore.massKg, 2) && close(loadBefore.massKg, 1), 'beam and load masses');
         requireFact(norm(beamBefore.localComMeters) <= 1e-5 && norm(loadBefore.localComMeters) <= 1e-5, 'local COM');
       });
       const mapped = test(prefix + 'single solver point per contact pair', () => {
-        requireFact(admission && world !== undefined && beamBody !== undefined, 'admission prerequisite');
-        const beamToken = beamBody.colliders[0];
-        const topToken = topBody!.colliders[0];
-        const bottomToken = bottomBody!.colliders[0];
-        const loadToken = loadBody!.colliders[0];
+        requireFact(
+          admission && world !== undefined && beamBody !== undefined && loadBody !== undefined && topBody !== undefined && bottomBody !== undefined,
+          'admission prerequisite',
+        );
+        const activeWorld = world;
+        const activeBeam = beamBody;
+        const activeLoad = loadBody;
+        const beamToken = activeBeam.colliders[0];
+        const topToken = topBody.colliders[0];
+        const bottomToken = bottomBody.colliders[0];
+        const loadToken = activeLoad.colliders[0];
         const target = new Map([
           [topToken, 'top'],
           [bottomToken, 'bottom'],
@@ -206,7 +212,7 @@ export async function runTwoPadClamp() {
         for (let k = 0; k < 180 * n; k++) {
           const preBeam = dynamic(world.readBodyState(beamBody.body));
           const preLoad = dynamic(world.readBodyState(loadBody.body));
-          const batch = world.step();
+          const batch = activeWorld.step();
           steps++;
           retained = batch;
           const afterBeam = dynamic(world.readBodyState(beamBody.body));
@@ -253,7 +259,9 @@ export async function runTwoPadClamp() {
             }
             const point = manifold.points[0];
             const solverPoint = manifold.solverPointsWorldMeters[0];
+            requireFact(point !== undefined && solverPoint !== undefined, 'one geometric and solver point exist');
             const localPoint = beamIsA ? point.localPointAMeters : point.localPointBMeters;
+            requireFact(localPoint !== undefined, 'beam-local geometric anchor exists');
             const geometryWorld = add(
               afterBeam.pose.position,
               rotate(afterBeam.pose.rotation, localPoint),
