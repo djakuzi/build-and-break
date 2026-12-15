@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c95d5ada8e615785fc51bd78e476397fefde1eab
+          ref: a48848e32606a081293d722b486eeeea1d011bd5
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = c95d5ada8e615785fc51bd78e476397fefde1eab
+          test "$(git rev-parse HEAD)" = a48848e32606a081293d722b486eeeea1d011bd5
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,33 +33,16 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Scope formatting and retain exact candidate bytes
+      - name: Verify exact committed PH08 source
         shell: bash
         run: |
           set -Eeuo pipefail
-          files=(game/tests/qualification/ph08CompoundContactConsumer.ts engine/tests/qualification/ph08CompoundContact.mjs)
-          test "$(git hash-object "${files[0]}")" = dfedb6572ee706106001c33d0a8a78458ef31942
-          test "$(git hash-object "${files[1]}")" = 856916f7529571cd61841ae369981230d49cc99c
-          before=0
-          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}" || before=$?
-          echo "PH08_COMPOUND_PRE_FORMAT_EXIT $before"
-          test "$before" -le 1
-          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
-          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
-          node --check "${files[1]}"
-          python3 - <<'PY'
-          import base64, hashlib, pathlib, subprocess
-          paths=[pathlib.Path('game/tests/qualification/ph08CompoundContactConsumer.ts'),pathlib.Path('engine/tests/qualification/ph08CompoundContact.mjs')]
-          for p in paths:
-              data=p.read_bytes()
-              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-              print('PH08_COMPOUND_BLOB',p,blob,len(data))
-              encoded=base64.b64encode(data).decode()
-              for i in range(0,len(encoded),1200):
-                  print('PH08_COMPOUND_CHUNK',p,i//1200,encoded[i:i+1200])
-          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
-          assert set(changed)<=set(map(str,paths)),changed
-          PY
+          test "$(git hash-object game/tests/qualification/ph08CompoundContactConsumer.ts)" = 457882fe2bb8048eeb8f8cd531799562ddc0dbcd
+          test "$(git hash-object engine/tests/qualification/ph08CompoundContact.mjs)" = 01fc5a5ff4cc824cca0233b64103402982b44308
+          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph08CompoundContactConsumer.ts engine/tests/qualification/ph08CompoundContact.mjs
+          node --check engine/tests/qualification/ph08CompoundContact.mjs
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH08_COMPOUND_COMMITTED_SOURCE_PASS
       - name: Pinned browser and artifact identity
         shell: bash
         run: |
