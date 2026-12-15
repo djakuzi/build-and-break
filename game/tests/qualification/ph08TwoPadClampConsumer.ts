@@ -187,8 +187,8 @@ export async function runTwoPadClamp() {
             ]).size === 4,
           'four distinct bodies and collider tokens',
         );
-        beamBefore = dynamic(activeWorld.readBodyState(activeBeam.body));
-        loadBefore = dynamic(activeWorld.readBodyState(activeLoad.body));
+        beamBefore = dynamic(world.readBodyState(beamBody.body));
+        loadBefore = dynamic(world.readBodyState(loadBody.body));
         requireFact(close(beamBefore.massKg, 2) && close(loadBefore.massKg, 1), 'beam and load masses');
         requireFact(norm(beamBefore.localComMeters) <= 1e-5 && norm(loadBefore.localComMeters) <= 1e-5, 'local COM');
       });
@@ -210,13 +210,13 @@ export async function runTwoPadClamp() {
           [loadToken, 'load'],
         ]);
         for (let k = 0; k < 180 * n; k++) {
-          const preBeam = dynamic(world.readBodyState(beamBody.body));
-          const preLoad = dynamic(world.readBodyState(loadBody.body));
+          const preBeam = dynamic(activeWorld.readBodyState(activeBeam.body));
+          const preLoad = dynamic(activeWorld.readBodyState(activeLoad.body));
           const batch = activeWorld.step();
           steps++;
           retained = batch;
-          const afterBeam = dynamic(world.readBodyState(beamBody.body));
-          const afterLoad = dynamic(world.readBodyState(loadBody.body));
+          const afterBeam = dynamic(activeWorld.readBodyState(activeBeam.body));
+          const afterLoad = dynamic(activeWorld.readBodyState(activeLoad.body));
           beamAfter = afterBeam;
           loadAfter = afterLoad;
           requireFact(batch.stepIndex === k + 1 && close(batch.dtSeconds, 1 / (60 * n), 0, 1e-8), 'substep clock');
