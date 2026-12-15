@@ -1,6 +1,6 @@
 # PH08.3A — Native observation attribution readiness
 
-**Status:** bounded native contact attribution PASS; solver-point moment attribution and supported T1/T3 remain BLOCKED. Current baseline `f628bbfd2557e0d0fb8a0b7259891923af92c235`. Evidence: [PH08 bounded load-model acceptance](ph08-final-acceptance.md), [compound contact result](ph08-compound-contact-attribution-plan.md), [solver contact API gap](ph08-solver-contact-api-gap.md), [8.11 section 7](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md).
+**Status:** bounded native contact attribution PASS; solver-point moment attribution and supported T1/T3 remain BLOCKED. Current baseline `7d79336eaad7d4243b0926d59a6aa12b670322f4`. Evidence: [PH08 bounded load-model acceptance](ph08-final-acceptance.md), [compound contact result](ph08-compound-contact-attribution-plan.md), [solver contact API gap](ph08-solver-contact-api-gap.md), [8.11 section 7](../../../stages/08-roadmap/11-physics-and-structural-feasibility-plan.md).
 
 ## Actual source boundary
 
@@ -32,12 +32,16 @@ The pinned Rapier 0.21 JavaScript API exposes geometric `contactImpulse(i)`, `nu
 
 Consequently, do not infer a moment by distributing a geometric impulse over solver points, pairing the arrays by index, or choosing the closest time sample after seeing results. Do not use the WASM raw object, private SDK handles or an unpinned native field to bypass the boundary.
 
+## Alternative backend probe
+
+The isolated `@absolutejs/rapier3d@0.21.0` Node probe [49438962471](https://github.com/djakuzi/build-and-break/actions/runs/49438962471) tested clustering on/off across twelve N/order combinations. It exposed solver-point positions and a clustering switch but no solver-point impulse. The moment residual was unchanged by the switch; the package also reported `solverChanges: true` and a custom collision-library source. It is not adopted: it does not meet the solver-wrench contract and would introduce an unqualified native kernel. No project dependency or lockfile changed. Full evidence is in [solver API assessment](ph08-solver-contact-api-gap.md).
+
 ## Next engineering prerequisite
 
 Before any PH08 T1/T3 execution, select and qualify a supported solver-wrench source:
 
 1. A versioned Engine adapter contract exposing per-solver-contact endpoint identity, world anchors, normal and tangential impulse vectors, orientation/sign, substep index and dt; or
-2. A separately audited and pinned backend distribution that exposes equivalent data and a controlled contact-clustering policy.
+2. A separately audited and pinned backend distribution that exposes equivalent data and a controlled contact-clustering policy. The evaluated AbsoluteJS distribution does not satisfy this requirement and is rejected for adoption.
 
 The source must be copied into immutable Engine observations, survive world disposal, and close both linear and angular momentum against independent analytic oracles in Node and Chromium. It must preserve the public/private SDK boundary and exact native build identity. Evaluate licensing, source ancestry, build reproducibility, security, maintenance and full solver behavior before changing dependencies. No backend switch, private API access, production change or tolerance adjustment is authorized by the current bounded evidence.
 
