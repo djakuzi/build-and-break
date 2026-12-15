@@ -42,6 +42,36 @@ const finite = (a: iGeometryVector) => [a.x, a.y, a.z].every(Number.isFinite);
 const norm = (a: iGeometryVector) => Math.hypot(a.x, a.y, a.z);
 const close = (actual: number, expected: number) =>
   Number.isFinite(actual) && Math.abs(actual - expected) <= 1e-4 + 1e-3 * Math.abs(expected);
+const add = (a: iGeometryVector, b: iGeometryVector) => v(a.x + b.x, a.y + b.y, a.z + b.z);
+const subtract = (a: iGeometryVector, b: iGeometryVector) => v(a.x - b.x, a.y - b.y, a.z - b.z);
+const multiply = (a: iGeometryVector, n: number) => v(a.x * n, a.y * n, a.z * n);
+const cross = (a: iGeometryVector, b: iGeometryVector) =>
+  v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+function rotate(
+  q: { readonly x: number; readonly y: number; readonly z: number; readonly w: number },
+  p: iGeometryVector,
+): iGeometryVector {
+  const tx = 2 * (q.y * p.z - q.z * p.y);
+  const ty = 2 * (q.z * p.x - q.x * p.z);
+  const tz = 2 * (q.x * p.y - q.y * p.x);
+  return v(
+    p.x + q.w * tx + q.y * tz - q.z * ty,
+    p.y + q.w * ty + q.z * tx - q.x * tz,
+    p.z + q.w * tz + q.x * ty - q.y * tx,
+  );
+}
+function angularMomentum(state: Dynamic): iGeometryVector {
+  // Two 2 kg unit cubes at x=+-1 m: I_local=diag(2/3,14/3,14/3) kg*m^2.
+  const q = state.pose.rotation;
+  const localOmega = rotate(
+    { x: -q.x, y: -q.y, z: -q.z, w: q.w },
+    state.angularVelocityRadiansPerSecond,
+  );
+  return rotate(
+    q,
+    v((2 / 3) * localOmega.x, (14 / 3) * localOmega.y, (14 / 3) * localOmega.z),
+  );
+}
 
 export async function runCompoundContact() {
   const cases: { name: string; pass: boolean }[] = [];
@@ -76,6 +106,8 @@ export async function runCompoundContact() {
       const sum = { left: 0, right: 0 };
       const integral = { left: 0, right: 0 };
       const positive = { left: 0, right: 0 };
+      const linearImpulse = { x: 0, y: 0, z: 0 };
+      const angularImpulse = { x: 0, y: 0, z: 0 };
       const samples: unknown[] = [];
       let retained: iSimulationStepObservation | undefined;
       let retainedJson: string | undefined;
@@ -159,6 +191,9 @@ export async function runCompoundContact() {
             forceLeft: 0,
             forceRight: 0,
           };
+          after = dynamic(world.readBodyState(body.body));
+          const q = after.pose.rotation;
+          const worldCom = add(after.pose.position, rotate(q, after.localComMeters));
           for (const event of batch.collisions) side(event.pair);
           for (const manifold of batch.manifolds) {
             const id = side(manifold.pair);
@@ -192,6 +227,20 @@ export async function runCompoundContact() {
               }
               sum[id] += impulse;
               sample[id] += impulse;
+              const dynamicIsA = manifold.pair[0] === left || manifold.pair[0] === right;
+              const dynamicIsB = manifold.pair[1] === left || manifold.pair[1] === right;
+              requireFact(dynamicIsA !== dynamicIsB, 'unique dynamic endpoint');
+              const localContact = dynamicIsA ? point.localPointAMeters : point.localPointBMeters;
+              const bodyLocalContact = add(localContact, v(id === 'left' ? -1 : 1));
+              const worldContact = add(after.pose.position, rotate(q, bodyLocalContact));
+              const signedImpulse = multiply(manifold.normalWorld, impulse * (dynamicIsA ? -1 : 1));
+              const angular = cross(subtract(worldContact, worldCom), signedImpulse);
+              linearImpulse.x += signedImpulse.x;
+              linearImpulse.y += signedImpulse.y;
+              linearImpulse.z += signedImpulse.z;
+              angularImpulse.x += angular.x;
+              angularImpulse.y += angular.y;
+              angularImpulse.z += angular.z;
             }
           }
           for (const event of batch.forces) {
@@ -206,9 +255,10 @@ export async function runCompoundContact() {
             if (id === 'left') sample.forceLeft += value;
             else sample.forceRight += value;
           }
-          after = dynamic(world.readBodyState(body.body));
           requireFact(
-            finite(after.linearVelocityMetersPerSecond) && finite(after.pose.position),
+            finite(after.linearVelocityMetersPerSecond) &&
+              finite(after.angularVelocityRadiansPerSecond) &&
+              finite(after.pose.position),
             'finite body state',
           );
           samples.push({ ...sample, velocity: after.linearVelocityMetersPerSecond });
@@ -223,8 +273,10 @@ export async function runCompoundContact() {
       });
       test(prefix + 'linear momentum closure', () => {
         requireFact(mapped && before !== undefined && after !== undefined, 'sample prerequisite');
-        const delta =
-          4 * (after.linearVelocityMetersPerSecond.y - before.linearVelocityMetersPerSecond.y);
+        const delta = multiply(
+          subtract(after.linearVelocityMetersPerSecond, before.linearVelocityMetersPerSecond),
+          4,
+        );
         requireFact(
           after.pose.position.y >= 0.45 && Math.abs(after.linearVelocityMetersPerSecond.y) <= 0.25,
           'bounded stopped motion',
@@ -237,8 +289,23 @@ export async function runCompoundContact() {
           'no lateral momentum',
         );
         requireFact(
-          delta > 0 && close(sum.left + sum.right, delta),
-          'normal impulse versus measured delta momentum',
+          delta.y > 0 &&
+            close(sum.left + sum.right, delta.y) &&
+            close(linearImpulse.x, delta.x) &&
+            close(linearImpulse.y, delta.y) &&
+            close(linearImpulse.z, delta.z),
+          'normal impulse vector versus measured delta momentum',
+        );
+      });
+      test(prefix + 'contact angular impulse closure', () => {
+        requireFact(mapped && before !== undefined && after !== undefined, 'sample prerequisite');
+        const delta = subtract(angularMomentum(after), angularMomentum(before));
+        requireFact(norm(angularImpulse) > 0.01 && norm(delta) > 0.01, 'nonzero contact moment');
+        requireFact(
+          close(angularImpulse.x, delta.x) &&
+            close(angularImpulse.y, delta.y) &&
+            close(angularImpulse.z, delta.z),
+          'contact point normal moment versus measured angular momentum change',
         );
       });
       test(prefix + 'separate scalar force integral', () => {
@@ -272,7 +339,7 @@ export async function runCompoundContact() {
           'stale rejection or retained batch',
         );
       });
-      observations.push({ n, reverse, before, after, sum, integral, positive, samples });
+      observations.push({ n, reverse, before, after, sum, integral, positive, linearImpulse, angularImpulse, deltaAngularMomentum: before && after ? subtract(angularMomentum(after), angularMomentum(before)) : null, samples });
       if (world && world.status() !== 'disposed') {
         try {
           world.dispose();
@@ -285,7 +352,7 @@ export async function runCompoundContact() {
   }
   return {
     status:
-      cases.length === 36 &&
+      cases.length === 42 &&
       failures.length === 0 &&
       cleanupErrors.length === 0 &&
       worlds === 6 &&

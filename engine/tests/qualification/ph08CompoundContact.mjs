@@ -146,7 +146,7 @@ try {
   emit('BROWSER', { browser: browser.version(), result: web, errors, external });
   for (const result of [node, web]) {
     assert.equal(result.status, 'PASS');
-    assert.equal(result.cases.length, 36);
+    assert.equal(result.cases.length, 42);
     assert.ok(result.cases.every((c) => c.pass));
     assert.deepEqual(result.failures, []);
     assert.deepEqual(result.cleanupErrors, []);
@@ -159,8 +159,8 @@ try {
   assert.deepEqual(external, []);
   emit('DISPOSITION', {
     status: 'PASS',
-    scope: 'PH08_BOUNDED_COMPOUND_CONTACT_OBSERVATION',
-    casesPerEnvironment: 36,
+    scope: 'PH08_BOUNDED_COMPOUND_CONTACT_AND_MOMENT_OBSERVATION',
+    casesPerEnvironment: 42,
   });
 } finally {
   try {

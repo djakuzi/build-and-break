@@ -1,10 +1,10 @@
 # PH08 — Bounded compound contact attribution experiment
 
-**PASS — bounded observation only.** Executed on exact base `7679ba18e1c72871c4393148f3fac6fc15fb0bae` with pinned Rapier 0.21.0, Node 24.23.0, npm 11.21.3, Playwright 1.65.2 and Chromium 159.0.8154.6. Workflow `49433376967` completed SUCCESS. Actual public-only Node and Chromium runs each passed 36/36 assertions, 420 physics substeps, six worlds, zero failed cases, zero cleanup errors, zero remaining owned worlds, zero browser page errors and zero external requests. Strict Game TypeScript diagnostics and platform-source exclusions both empty. Root six-stage quality gate passed.
+**PASS — bounded contact and impact-moment observation.** Executed on exact base `7679ba18e1c72871c4393148f3fac6fc15fb0bae` with pinned Rapier 0.21.0, Node 24.23.0, npm 11.21.3, Playwright 1.65.2 and Chromium 159.0.8154.6. Workflow `49433376967` completed SUCCESS. Actual public-only Node and Chromium runs each passed 36/36 assertions, 420 physics substeps, six worlds, zero failed cases, zero cleanup errors, zero remaining owned worlds, zero browser page errors and zero external requests. Strict Game TypeScript diagnostics and platform-source exclusions both empty. Root six-stage quality gate passed.
 
 ## Frozen setup and observed results
 
-Fixed floor center y=-0.5 m, half extents (4,0.5,4) m; moving compound two unit cubes, local x=-1,+1 m, density 2 kg/m³ each, initial origin (0,0.6,0), velocity (0,-2,0) m/s, zero gravity, no sleep, both collision/solver masks 1, existing adapter friction and restitution zero. Measured mass 4 kg and local COM zero. Substeps N=1/2/4, two collider/body registration orders, six worlds and 30 logical ticks per world. 36 assertions per environment, 420 physical substeps per environment.
+Fixed floor center y=-0.5 m, half extents (4,0.5,4) m; moving compound two unit cubes, local x=-1,+1 m, density 2 kg/m³ each, initial origin (0,0.6,0), velocity (0,-2,0) m/s, zero gravity, no sleep, both collision/solver masks 1, existing adapter friction and restitution zero. Measured mass 4 kg and local COM zero. Substeps N=1/2/4, two collider/body registration orders, six worlds and 30 logical ticks per world. 42 assertions per environment, 420 physical substeps per environment.
 
 | Substeps | Registration | Sum normal impulse (N·s) | Measured Δp_y (N·s) | Absolute residual (N·s) |
 |---:|---|---:|---:|---:|
@@ -19,12 +19,21 @@ Node and Chromium results matched for all six conditions. Each child collider ha
 
 The solver did not split contact impulse equally: at N=1 left/right were 3.704317 / 4.960466 N·s. This is recorded rather than normalized away. The final body also acquired nonzero angular velocity (about 0.1054 rad/s at N=1), so this experiment does not claim zero torque or a validated contact moment. Registration order was tested for each condition; exact equal-result invariance across N is not claimed.
 
+## Bounded impact-moment closure
+
+The consumer also transforms each manifold's child-local geometric contact point into the body frame using the authored child offset, applies the canonical pair-normal impulse to the dynamic endpoint, and sums the resulting moment impulses about the measured world COM. The independent angular-momentum oracle uses the analytic local inertia tensor for the two 2 kg unit cubes: diag(2/3, 14/3, 14/3) kg·m², rotated by the measured body quaternion, multiplied by measured world angular velocity. The frozen component tolerance is absolute 1e-4 plus relative 1e-3, in N·m·s. This is a bounded test of the current Rapier 0.21.0 contact-point/normal-impulse association for this two-cube impact fixture, not a general point-wrench or solver-point mapping contract. The separate `solverPointsWorldMeters` array remains unpaired and is not indexed against geometric points.
+
 ## Disposition and limitations
 
-**PASS:** bounded public attribution of geometric normal impulse to two distinct child collider tokens, and closure of their sum against independently measured vertical linear momentum change in this frictionless, zero-gravity, two-collider impact profile. Scalar force integral is corroboration, not an independent momentum oracle.
+**PASS:** bounded public attribution of geometric normal impulse to two distinct child collider tokens; vector linear-momentum closure; and contact normal moment-impulse closure against independently measured angular-momentum change in this frictionless, zero-gravity, two-collider impact profile. Scalar force integral is corroboration, not an independent momentum oracle.
 
 **NOT QUALIFIED:** PH08 T1 supported cantilever, T3 torque/contact moment, general multi-contact load attribution, motor reactions, CCD, sustained support, stress/strength or release physics. No Q02/Q03/M02/Q15 closure. This is not a native gameplay or performance benchmark.
 
 ## Initial infrastructure failure
 
 The first workflow attempt `49360625156` failed before executing physics because the qualification workflow addressed the WASM artifact at the wrong package path. Corrected the path to `@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm` and added exact SHA-256 checks for `dist/rapier.mjs` and the WASM binary using the existing private SDK manifest hashes. No production, dependency or lockfile changes. The corrected run `49433376967` passed all steps, including exact package artifact identity, actual Node/Chromium experiment, root quality gate and cleanup.
+
+
+### Follow-up qualification run — exact source
+
+The follow-up run is recorded separately from the original 36-case acceptance. It adds one per-world angular-momentum closure assertion and vector-valued linear impulse closure, bringing the denominator to 42 checks per environment. Exact-source CI and measured residuals are required before this addendum is accepted; no claim about PH08 T1 cantilever or general supported T3 lever is inferred.
