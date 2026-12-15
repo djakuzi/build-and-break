@@ -48,11 +48,12 @@ export function createPhysicsGeometryWorld(profile: 'ph02-geometry-v1'): iPhysic
 }
 
 export function createPhysicsSimulationWorld(
-  profile: 'ph03-simulation-v1',
+  profile: 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v1',
   config: iSimulationConfig,
 ): iPhysicsSimulationWorld {
-  if (profile !== 'ph03-simulation-v1') throw Error('Unsupported simulation physics profile');
-  return createOwnedSimulationWorld(config);
+  if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v1')
+    throw Error('Unsupported simulation physics profile');
+  return createOwnedSimulationWorld(profile, config);
 }
 
 export function createPhysicsPassiveJointWorld(

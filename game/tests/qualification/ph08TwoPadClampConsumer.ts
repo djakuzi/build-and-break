@@ -155,7 +155,7 @@ export async function runTwoPadClamp() {
       const pointCounts: { geometry: number; solver: number; type: string }[] = [];
       const samples: unknown[] = [];
       const admission = test(prefix + 'admission and measured mass', () => {
-        world = createPhysicsSimulationWorld('ph03-simulation-v1', {
+        world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v1', {
           substeps: n,
           baseGravityMetersPerSecondSquared: v(0, -9.81, 0),
         });

@@ -1312,38 +1312,66 @@ function simulationPackedGroups(value: iSimulationGroups): number {
   return ((value.membership << 16) | value.filter) >>> 0;
 }
 
-function simulationConfig(value: iSimulationConfig): iSimulationConfig {
+type tSimulationProfile = 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v1';
+
+function simulationConfig(value: iSimulationConfig, profile: tSimulationProfile): iSimulationConfig {
   const substeps = value.substeps;
   if (substeps !== 1 && substeps !== 2 && substeps !== 4)
     throw Error('Unsupported simulation substeps');
   const gravity = simulationVector(value.baseGravityMetersPerSecondSquared);
   if (!simulationMatches(gravity, 0, 0, 0) && !simulationMatches(gravity, 0, -9.81, 0))
     throw Error('Unsupported simulation gravity');
+  if (profile === 'ph08-two-pad-clamp-v1' && !simulationMatches(gravity, 0, -9.81, 0))
+    throw Error('Unsupported PH08 clamp gravity');
   return Object.freeze({ substeps, baseGravityMetersPerSecondSquared: gravity });
 }
 
-function simulationCollider(value: iSimulationColliderDescriptor): iSimulationColliderDescriptor {
+function simulationCollider(
+  value: iSimulationColliderDescriptor,
+  profile: tSimulationProfile,
+): iSimulationColliderDescriptor {
   const p = simulationVector(value.localPositionMeters, 100);
   const density = value.densityKgPerM3;
   const sensor = geometryBoolean(value.sensor);
-  if ((density !== 0 && density !== 2) || (sensor && density !== 0))
-    throw Error('Unsupported simulation density');
   const raw = value.shape;
   let shape: iSimulationColliderDescriptor['shape'];
-  switch (raw.kind) {
-    case 'cuboid': {
-      const extents = simulationVector(raw.halfExtentsMeters, 10);
-      if (!simulationMatches(extents, 4, 0.5, 4) && !simulationMatches(extents, 0.5, 0.5, 0.5))
-        throw Error('Unsupported simulation cuboid');
-      shape = Object.freeze({ kind: 'cuboid', halfExtentsMeters: extents });
-      break;
+  if (profile === 'ph03-simulation-v1') {
+    if ((density !== 0 && density !== 2) || (sensor && density !== 0))
+      throw Error('Unsupported simulation density');
+    switch (raw.kind) {
+      case 'cuboid': {
+        const extents = simulationVector(raw.halfExtentsMeters, 10);
+        if (!simulationMatches(extents, 4, 0.5, 4) && !simulationMatches(extents, 0.5, 0.5, 0.5))
+          throw Error('Unsupported simulation cuboid');
+        shape = Object.freeze({ kind: 'cuboid', halfExtentsMeters: extents });
+        break;
+      }
+      case 'ball':
+        if (raw.radiusMeters !== 0.5) throw Error('Unsupported simulation ball');
+        shape = Object.freeze({ kind: 'ball', radiusMeters: 0.5 });
+        break;
+      default:
+        throw Error('Unsupported simulation shape');
     }
-    case 'ball':
-      if (raw.radiusMeters !== 0.5) throw Error('Unsupported simulation ball');
-      shape = Object.freeze({ kind: 'ball', radiusMeters: 0.5 });
-      break;
-    default:
-      throw Error('Unsupported simulation shape');
+  } else {
+    const beamDensity = 2 / (2.4 * 0.2 * 0.2);
+    const loadDensity = 1 / ((4 / 3) * Math.PI * 0.05 ** 3);
+    if (sensor) throw Error('Unsupported PH08 clamp sensor');
+    if (
+      raw.kind === 'cuboid' &&
+      simulationMatches(simulationVector(raw.halfExtentsMeters, 10), 1.2, 0.1, 0.1) &&
+      simulationMatches(density, beamDensity, 0, 1e-8)
+    ) {
+      shape = Object.freeze({ kind: 'cuboid', halfExtentsMeters: v(1.2, 0.1, 0.1) });
+    } else if (
+      raw.kind === 'ball' &&
+      simulationMatches(raw.radiusMeters, 0.05, 0, 1e-8) &&
+      (density === 0 || simulationMatches(density, loadDensity, 0, 1e-8))
+    ) {
+      shape = Object.freeze({ kind: 'ball', radiusMeters: 0.05 });
+    } else {
+      throw Error('Unsupported PH08 clamp collider');
+    }
   }
   return Object.freeze({
     shape,
@@ -1375,7 +1403,10 @@ function simulationIsBall(d: iSimulationColliderDescriptor, sensor: boolean, y: 
   );
 }
 
-function simulationBody(value: iSimulationBodyDescriptor): iSimulationBodyDescriptor {
+function simulationBody(
+  value: iSimulationBodyDescriptor,
+  profile: tSimulationProfile,
+): iSimulationBodyDescriptor {
   const kind = value.kind;
   if (kind !== 'fixed' && kind !== 'dynamic') throw Error('Unsupported simulation body kind');
   const positionMeters = simulationVector(value.positionMeters, 100);
@@ -1391,38 +1422,81 @@ function simulationBody(value: iSimulationBodyDescriptor): iSimulationBodyDescri
   for (let i = 0; i < source.length; i++) {
     const child = source[i];
     if (!child) throw Error('Invalid simulation collider');
-    colliders.push(simulationCollider(child));
+    colliders.push(simulationCollider(child, profile));
   }
-  const first = colliders[0],
-    second = colliders[1];
+  const first = colliders[0];
   if (!first) throw Error('Missing simulation collider');
-  if (kind === 'fixed') {
+  if (profile === 'ph03-simulation-v1') {
+    const second = colliders[1];
+    if (kind === 'fixed') {
+      if (
+        gravityScale !== 0 ||
+        canSleep ||
+        !simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) ||
+        colliders.length !== 1 ||
+        first.densityKgPerM3 !== 0 ||
+        first.shape.kind !== 'cuboid' ||
+        !simulationMatches(first.shape.halfExtentsMeters, 4, 0.5, 4) ||
+        !simulationMatches(first.localPositionMeters, 0, 0, 0)
+      )
+        throw Error('Unsupported fixed simulation descriptor');
+    } else {
+      const single =
+        colliders.length === 1 && (simulationIsCube(first, 0) || simulationIsBall(first, false, 0));
+      const compound =
+        colliders.length === 2 &&
+        second !== undefined &&
+        ((simulationIsCube(first, -1) && simulationIsCube(second, 1)) ||
+          (simulationIsCube(first, 1) && simulationIsCube(second, -1)));
+      const cubeWithSensor =
+        colliders.length === 2 &&
+        second !== undefined &&
+        ((simulationIsCube(first, 0) && simulationIsBall(second, true, 2)) ||
+          (simulationIsCube(second, 0) && simulationIsBall(first, true, 2)));
+      if (!single && !compound && !cubeWithSensor)
+        throw Error('Unsupported dynamic simulation descriptor');
+    }
+  } else if (kind === 'fixed') {
+    const padPosition =
+      simulationMatches(positionMeters, -0.1, 0.15, 0) ||
+      simulationMatches(positionMeters, 0.1, -0.15, 0);
     if (
+      !padPosition ||
       gravityScale !== 0 ||
       canSleep ||
       !simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) ||
       colliders.length !== 1 ||
+      first.sensor ||
       first.densityKgPerM3 !== 0 ||
-      first.shape.kind !== 'cuboid' ||
-      !simulationMatches(first.shape.halfExtentsMeters, 4, 0.5, 4) ||
+      first.shape.kind !== 'ball' ||
+      first.shape.radiusMeters !== 0.05 ||
       !simulationMatches(first.localPositionMeters, 0, 0, 0)
     )
-      throw Error('Unsupported fixed simulation descriptor');
+      throw Error('Unsupported PH08 clamp pad descriptor');
   } else {
-    const single =
-      colliders.length === 1 && (simulationIsCube(first, 0) || simulationIsBall(first, false, 0));
-    const compound =
-      colliders.length === 2 &&
-      second !== undefined &&
-      ((simulationIsCube(first, -1) && simulationIsCube(second, 1)) ||
-        (simulationIsCube(first, 1) && simulationIsCube(second, -1)));
-    const cubeWithSensor =
-      colliders.length === 2 &&
-      second !== undefined &&
-      ((simulationIsCube(first, 0) && simulationIsBall(second, true, 2)) ||
-        (simulationIsCube(second, 0) && simulationIsBall(first, true, 2)));
-    if (!single && !compound && !cubeWithSensor)
-      throw Error('Unsupported dynamic simulation descriptor');
+    const beam =
+      colliders.length === 1 &&
+      gravityScale === 1 &&
+      !canSleep &&
+      simulationMatches(positionMeters, 1, 0, 0) &&
+      simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) &&
+      first.shape.kind === 'cuboid' &&
+      simulationMatches(first.shape.halfExtentsMeters, 1.2, 0.1, 0.1) &&
+      simulationMatches(first.densityKgPerM3, 2 / (2.4 * 0.2 * 0.2), 0, 1e-8) &&
+      !first.sensor &&
+      simulationMatches(first.localPositionMeters, 0, 0, 0);
+    const load =
+      colliders.length === 1 &&
+      gravityScale === 1 &&
+      !canSleep &&
+      simulationMatches(positionMeters, 2, 0.25, 0) &&
+      simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) &&
+      first.shape.kind === 'ball' &&
+      first.shape.radiusMeters === 0.05 &&
+      simulationMatches(first.densityKgPerM3, 1 / ((4 / 3) * Math.PI * 0.05 ** 3), 0, 1e-8) &&
+      !first.sensor &&
+      simulationMatches(first.localPositionMeters, 0, 0, 0);
+    if (!beam && !load) throw Error('Unsupported PH08 clamp dynamic descriptor');
   }
   return Object.freeze({
     kind,
@@ -1434,11 +1508,26 @@ function simulationBody(value: iSimulationBodyDescriptor): iSimulationBodyDescri
   });
 }
 
-function simulationExpectedMass(descriptor: iSimulationBodyDescriptor): number {
+function simulationExpectedMass(
+  descriptor: iSimulationBodyDescriptor,
+  profile: tSimulationProfile,
+): number {
   if (descriptor.kind !== 'dynamic') throw Error('Dynamic simulation mass required');
   let mass = 0;
   for (const child of descriptor.colliders) {
-    if (!child.sensor) mass += child.shape.kind === 'ball' ? 1.0471975511965976 : 2;
+    if (child.sensor || child.densityKgPerM3 === 0) continue;
+    if (profile === 'ph03-simulation-v1') {
+      mass += child.shape.kind === 'ball' ? 1.0471975511965976 : 2;
+    } else if (child.shape.kind === 'ball') {
+      mass += (4 / 3) * Math.PI * child.shape.radiusMeters ** 3 * child.densityKgPerM3;
+    } else {
+      mass +=
+        8 *
+        child.shape.halfExtentsMeters.x *
+        child.shape.halfExtentsMeters.y *
+        child.shape.halfExtentsMeters.z *
+        child.densityKgPerM3;
+    }
   }
   return mass;
 }
@@ -1485,6 +1574,7 @@ function simulationNativePose(native: RAPIER.RigidBody): iGeometryPose {
 function simulationReadState(
   native: RAPIER.RigidBody,
   descriptor: iSimulationBodyDescriptor,
+  profile: tSimulationProfile,
 ): iSimulationBodyState {
   const common = {
     pose: simulationNativePose(native),
@@ -1494,7 +1584,7 @@ function simulationReadState(
   };
   if (descriptor.kind === 'fixed') return Object.freeze({ kind: 'fixed', ...common });
   const massKg = native.mass();
-  const expected = simulationExpectedMass(descriptor);
+  const expected = simulationExpectedMass(descriptor, profile);
   const tolerance = 0.00001 + 0.0001 * expected;
   if (!Number.isFinite(massKg) || massKg < expected - tolerance || massKg > expected + tolerance)
     throw Error('Invalid simulation mass');
@@ -1550,6 +1640,7 @@ function createSimulationRegistry(
   world: RAPIER.World,
   queue: RAPIER.EventQueue,
   config: iSimulationConfig,
+  profile: tSimulationProfile,
 ): iPhysicsSimulationWorld {
   let state: 'ready' | 'faulted' | 'disposed' = 'ready';
   let stepIndex = 0;
@@ -1602,7 +1693,7 @@ function createSimulationRegistry(
       )
         throw Error('Simulation body integrity');
       handles.add(n.handle);
-      simulationReadState(n, d);
+      simulationReadState(n, d, profile);
     }
     for (const [ref, entry] of colliders) {
       const n = entry.native;
@@ -1662,7 +1753,7 @@ function createSimulationRegistry(
       live();
       if (stepIndex !== 0 || bodies.size >= 32)
         throw Error('Simulation topology closed or body capacity reached');
-      const descriptor = simulationBody(value);
+      const descriptor = simulationBody(value, profile);
       if (colliders.size + descriptor.colliders.length > 64)
         throw Error('Simulation collider capacity reached');
       return checked(() => {
@@ -1693,7 +1784,7 @@ function createSimulationRegistry(
       const entry = bodyEntry(body);
       return checked(() => {
         verify();
-        return simulationReadState(entry.native, entry.descriptor);
+        return simulationReadState(entry.native, entry.descriptor, profile);
       });
     },
     replaceContinuousEffects(body, forceNewtons, torqueNewtonMeters, wake) {
@@ -1784,16 +1875,21 @@ function simulationVerifyEffect(actual: iGeometryVector, expected: iGeometryVect
     throw Error('Native simulation effect mismatch');
 }
 
-export function createOwnedSimulationWorld(value: iSimulationConfig): iPhysicsSimulationWorld {
+export function createOwnedSimulationWorld(
+  profile: tSimulationProfile,
+  value: iSimulationConfig,
+): iPhysicsSimulationWorld {
   if (readiness !== 'ready') throw Error('Physics runtime not ready');
-  const config = simulationConfig(value);
+  if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v1')
+    throw Error('Unsupported simulation physics profile');
+  const config = simulationConfig(value, profile);
   const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });
   let queue: RAPIER.EventQueue | undefined;
   try {
     world.timestep = 1 / (60 * config.substeps);
     simulationVerifyConfig(world, config);
     queue = new RAPIER.EventQueue(false);
-    return createSimulationRegistry(world, queue, config);
+    return createSimulationRegistry(world, queue, config, profile);
   } catch {
     try {
       simulationRelease(world, queue);
