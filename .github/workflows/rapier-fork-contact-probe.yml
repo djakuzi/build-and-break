@@ -1,0 +1,66 @@
+name: Isolated AbsoluteJS Rapier contact-clustering probe
+'on':
+  push:
+    branches: [stage11/rapier-fork-contact-probe-ci-v1]
+    paths: [.github/workflows/rapier-fork-contact-probe.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: 45adfddcc74b404736c7334fc0312a3efb6c661c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.23.0'
+          check-latest: false
+      - name: Install isolated research package only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test "$(node --version)" = v24.23.0
+          export npm_config_registry=https://registry.npmjs.org/
+          export npm_config_cache="$RUNNER_TEMP/absolute-rapier-cache"
+          npm view @absolutejs/rapier3d@0.21.0 version dist.integrity dist.tarball
+          mkdir -p "$RUNNER_TEMP/absolute-rapier-probe"
+          npm install --prefix "$RUNNER_TEMP/absolute-rapier-probe" --no-save --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund @absolutejs/rapier3d@0.21.0
+          test "$(node -p "require('$RUNNER_TEMP/absolute-rapier-probe/node_modules/@absolutejs/rapier3d/package.json').version")" = 0.21.0
+      - name: Run isolated clustering on/off moment probe
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export ABSOLUTE_RAPIER_PACKAGE="$RUNNER_TEMP/absolute-rapier-probe/node_modules/@absolutejs/rapier3d"
+          node engine/tests/qualification/ph08AbsoluteRapierMomentProbe.mjs | tee "$RUNNER_TEMP/absolute-rapier-probe.log"
+          python3 - <<'PY'
+          import json, os, pathlib
+          lines=(pathlib.Path(os.environ['RUNNER_TEMP'])/'absolute-rapier-probe.log').read_text().splitlines()
+          prefix='ABSOLUTE_RAPIER_MOMENT_PROBE '
+          rows=[json.loads(line[len(prefix):]) for line in lines if line.startswith(prefix)]
+          assert len(rows)==1
+          report=rows[0]
+          assert report['status']=='PROBE_COMPLETE' and len(report['cases'])==12
+          info=report['package']
+          assert info['packageVersion']=='0.21.0' and info['solverChanges'] is True
+          for row in report['cases']:
+              assert row['steps']==30*row['n']
+              assert row['worlds']==1
+              assert row['solverDistanceRange'] is None or row['solverDistanceRange']['min']>=0
+          for cluster in [True,False]:
+              subset=[x for x in report['cases'] if x['clustering'] is cluster]
+              assert len(subset)==6
+              print('CLUSTERING_MODE',cluster,'cases',len(subset),'mean_pre_moment_residual',sum(x['preMomentResidual'] for x in subset)/len(subset),'mean_post_moment_residual',sum(x['postMomentResidual'] for x in subset)/len(subset),'max_linear_residual',max(min(x['linearResiduals'].values()) for x in subset))
+          print('ABSOLUTE_RAPIER_PROBE_PASS 12/12_EXECUTIONS')
+          PY
+      - name: Cleanup isolated package and cache
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          rm -rf -- "$RUNNER_TEMP/absolute-rapier-probe" "$RUNNER_TEMP/absolute-rapier-cache"
+          test ! -e "$RUNNER_TEMP/absolute-rapier-probe"
+          test ! -e "$RUNNER_TEMP/absolute-rapier-cache"
+          echo ABSOLUTE_RAPIER_PROBE_CLEANUP_PASS
