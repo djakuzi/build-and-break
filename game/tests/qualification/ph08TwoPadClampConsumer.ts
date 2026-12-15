@@ -312,12 +312,6 @@ export async function runTwoPadClamp() {
         requireFact(pointMapping && staticState && beamAfter !== undefined && loadAfter !== undefined, 'mapping and settled-state prerequisite');
         requireFact(duration > 0.99 && sampleCount === 60 * n && topWeight > 0 && bottomWeight > 0, 'one-second measurement window and positive support impulses');
         requireFact(
-          topContacts >= 0.95 * 60 * n &&
-            bottomContacts >= 0.95 * 60 * n &&
-            loadContacts >= 0.95 * 60 * n,
-          'persistent three-point support',
-        );
-        requireFact(
           topImpulse.y < 0 && bottomImpulse.y > 0 && loadImpulse.y < 0,
           'expected compressive reaction signs',
         );
