@@ -1,6 +1,6 @@
 # PH08 — Two-pad clamp-supported beam experiment
 
-**PREPARED / NOT_RUN.** Dedicated public qualification profile `ph08-two-pad-clamp-v1`; exact baseline `ae4dcb9435770bba2a2d03cdb627bf92c229985d`. This is a bounded native support experiment intended to test whether a physically explicit two-pad contact clamp can provide actual support force and moment observations through the current public Engine API without a fixed-joint reaction channel.
+**ACTUAL FAIL / HOLD.** Dedicated public qualification profile `ph08-two-pad-clamp-v1`; exact baseline `ae4dcb9435770bba2a2d03cdb627bf92c229985d`. This is a bounded native support experiment intended to test whether a physically explicit two-pad contact clamp can provide actual support force and moment observations through the current public Engine API without a fixed-joint reaction channel.
 
 ## Dedicated simulation profile
 
@@ -48,3 +48,13 @@ The system momentum oracle treats beam/load contact as internal: total external 
 ## Scope and limitations
 
 A pass establishes only this explicit two-pad clamp-supported beam and distal 1 kg load under gravity. It does not establish a general fixed joint, arbitrary support geometry, structural strength, material stress, motor reaction, CCD, or broad PH08 T1/T3 closure. If any support pair produces multiple geometric or solver points, moment attribution is BLOCKED; do not distribute impulses or widen thresholds. The dedicated profile is an Engine API qualification contract only; it adds no gameplay behavior and is not a release benchmark.
+
+## Exact committed native failure — 2026-12-16
+
+[Run 49780997330](https://github.com/djakuzi/build-and-break/actions/runs/49780997330), job 153363929660, exact source `b9af97fdf0ed5149a4ca30ca1adfdd39703825e1`: canonical generated adapter check, strict Game TypeScript and platform closure, root quality gate 6/6, 454 reference controls (1362 executions) and cleanup passed. The native experiment failed. Node and Chromium reports were identical: 18/42 assertions passed per runtime, six worlds, 2520 physical substeps and zero remaining owned worlds. The absolute substep clock check passed in all six configurations.
+
+Every configuration had zero observed target contact manifolds in the final 60-tick measurement window (top, bottom and load counts all zero, no point-count or anchor samples). Final beam center y ranged from -16.557 to -10.360 m. The beam and load did not remain supported. The three-contact coverage assertion failed; force, moment and system-closure assertions then failed their prerequisites. Zero single-point violations or zero anchor-distance maxima are empty observations, not proof of mapping. These data do not establish which transient mechanism caused loss of support.
+
+The frictionless two-pad geometry has no explicit lateral restraint. The static force solution is not a proof of dynamic stability, and the initial load center is 0.10 m above the nominal touching position. These are hypotheses for fixture investigation, not measured causes. Do not change the accepted measurement window or weaken the coverage, force, point, moment or velocity thresholds to produce a pass.
+
+Diagnostic follow-up: retain the first and last observed substep, manifold count and positive geometric impulse manifold count for each target pair during ticks 1–120, plus five bounded pose/velocity snapshots per world at ticks 1, 10, 30, 60 and 120. These diagnostics do not infer solver-point impulses or participate in the steady-state acceptance oracle. Geometry, Engine profile, step budget and 42 assertions remain unchanged. The new source is unqualified until an exact committed Node/Chromium rerun. Keep PR #45 in draft and T1/T3 blocked.
