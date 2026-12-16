@@ -1354,6 +1354,8 @@ function simulationCollider(
         throw Error('Unsupported simulation shape');
     }
   } else {
+    if (value.collisionGroups.membership !== 1 || value.collisionGroups.filter !== 1 || value.solverGroups.membership !== 1 || value.solverGroups.filter !== 1)
+      throw Error('Unsupported PH08 clamp groups');
     const beamDensity = 2 / (2.4 * 0.2 * 0.2);
     const loadDensity = 1 / ((4 / 3) * Math.PI * 0.05 ** 3);
     if (sensor) throw Error('Unsupported PH08 clamp sensor');
@@ -1773,6 +1775,8 @@ function createSimulationRegistry(
       if (stepIndex !== 0 || bodies.size >= 32)
         throw Error('Simulation topology closed or body capacity reached');
       const descriptor = simulationBody(value, profile);
+      if (profile === 'ph08-two-pad-clamp-v1' && (bodies.size >= 4 || [...bodies.values()].some((entry) => simulationMatches(entry.descriptor.positionMeters, descriptor.positionMeters.x, descriptor.positionMeters.y, descriptor.positionMeters.z))))
+        throw Error('Duplicate or excess PH08 clamp body');
       if (colliders.size + descriptor.colliders.length > 64)
         throw Error('Simulation collider capacity reached');
       return checked(() => {
@@ -1864,9 +1868,9 @@ function createSimulationRegistry(
     step() {
       live();
       if (stepIndex === Number.MAX_SAFE_INTEGER) throw Error('Simulation step index overflow');
+      verifyProfileTopology();
       return checked(() => {
         verify();
-        verifyProfileTopology();
         world.step(queue);
         verify();
         const next = stepIndex + 1;
@@ -1902,8 +1906,8 @@ function simulationVerifyEffect(actual: iGeometryVector, expected: iGeometryVect
 }
 
 export function createOwnedSimulationWorld(
-  profile: tSimulationProfile,
   value: iSimulationConfig,
+  profile: 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v1' = 'ph03-simulation-v1',
 ): iPhysicsSimulationWorld {
   if (readiness !== 'ready') throw Error('Physics runtime not ready');
   if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v1')

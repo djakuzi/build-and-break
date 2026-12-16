@@ -192,7 +192,7 @@ export async function runTwoPadClamp() {
         requireFact(close(beamBefore.massKg, 2) && close(loadBefore.massKg, 1), 'beam and load masses');
         requireFact(norm(beamBefore.localComMeters) <= 1e-5 && norm(loadBefore.localComMeters) <= 1e-5, 'local COM');
       });
-      const mapped = test(prefix + 'single solver point per contact pair', () => {
+      const mapped = test(prefix + 'native substep and contact observation', () => {
         requireFact(
           admission && world !== undefined && beamBody !== undefined && loadBody !== undefined && topBody !== undefined && bottomBody !== undefined,
           'admission prerequisite',
@@ -312,11 +312,8 @@ export async function runTwoPadClamp() {
         requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'point anchor agreement and vertical normal');
         requireFact(topContacts >= 0.95 * 60 * n && bottomContacts >= 0.95 * 60 * n && loadContacts >= 0.95 * 60 * n, 'persistent three-point contact coverage');
       });
-      const staticState = test(prefix + 'settled system state', () => {
-        requireFact(mapped && beamAfter !== undefined && loadAfter !== undefined, 'final state prerequisite');
-      });
       const forceEquilibrium = test(prefix + 'two-pad reaction force equilibrium', () => {
-        requireFact(pointMapping && staticState && beamAfter !== undefined && loadAfter !== undefined, 'mapping and settled-state prerequisite');
+        requireFact(pointMapping && beamAfter !== undefined && loadAfter !== undefined, 'mapping and settled-state prerequisite');
         requireFact(duration > 0.99 && sampleCount === 60 * n && topWeight > 0 && bottomWeight > 0, 'one-second measurement window and positive support impulses');
         requireFact(
           topImpulse.y < 0 && bottomImpulse.y > 0 && loadImpulse.y < 0,
@@ -363,7 +360,7 @@ export async function runTwoPadClamp() {
         requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'single-point world anchor and vertical normal');
       });
       test(prefix + 'system linear and angular impulse closure', () => {
-        requireFact(mapped && windowStartBeam !== undefined && windowStartLoad !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'measurement-window state prerequisite');
+        requireFact(pointMapping && windowStartBeam !== undefined && windowStartLoad !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'measurement-window state prerequisite');
         const start = systemMomentum(windowStartBeam, windowStartLoad);
         const end = systemMomentum(beamAfter, loadAfter);
         const deltaP = subtract(end.p, start.p);

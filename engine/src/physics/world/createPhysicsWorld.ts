@@ -53,7 +53,7 @@ export function createPhysicsSimulationWorld(
 ): iPhysicsSimulationWorld {
   if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v1')
     throw Error('Unsupported simulation physics profile');
-  return createOwnedSimulationWorld(profile, config);
+  return createOwnedSimulationWorld(config, profile);
 }
 
 export function createPhysicsPassiveJointWorld(
