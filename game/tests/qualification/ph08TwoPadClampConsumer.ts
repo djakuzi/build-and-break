@@ -237,7 +237,7 @@ export async function runTwoPadClamp() {
           beamAfter = afterBeam;
           loadAfter = afterLoad;
           requireFact(
-            batch.stepIndex === k + 1 && close(batch.dtSeconds, 1 / (60 * n), 0, 1e-8),
+            batch.stepIndex === k + 1 && Math.abs(batch.dtSeconds - 1 / (60 * n)) <= 1e-8,
             'substep clock',
           );
           const tick = Math.floor(k / n) + 1;
