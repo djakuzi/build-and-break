@@ -1,4 +1,4 @@
-name: PH08 V2 measured singleton load bridge research
+name: PH08 pinned Rapier artifact provenance (read-only research)
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 69afcdcb3b58517fea5a68894b1f6faf61c62d32
+          ref: 6c8696d7e5d780497be7cb4457765a6e70c69992
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 69afcdcb3b58517fea5a68894b1f6faf61c62d32
+          test "$(git rev-parse HEAD)" = 6c8696d7e5d780497be7cb4457765a6e70c69992
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,71 +33,48 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Exact canonical adapter and committed source check
+      - name: Record pinned package provenance without native access
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git hash-object engine/src/physics/backend/rapier.adapter.ts)" = 1bfadf3cc4c2f76e4979f44c5ae809f43e13021c
-          test "$(git hash-object engine/src/physics/backend/rapier.generated.js)" = 1ac28a527ab919e29974a8bbb561f18c93131b6d
-          test "$(git hash-object engine/src/physics/backend/rapier.generated.d.ts)" = 0cd3dd24a636c8d9e48bbe4925e06ea9f5db734b
-          test "$(git hash-object engine/src/physics/world/createPhysicsWorld.ts)" = f494a1a0555afbdfef6a178f6933b2fb59d6ff12
-          test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = aa2bde1dc4a3522b13547c20caa52015773fd84b
-          test "$(git hash-object engine/tests/qualification/ph08TwoPadClamp.mjs)" = f8cf5872c37d0ef4d0b8217372c02ac0b7b1e284
-          test "$(git hash-object game/tests/qualification/ph08ClampLoadBridgeConsumer.ts)" = c5fa24b8d758c7a8c79b2edc992e41d32e2742b0
-          test "$(git hash-object engine/tests/qualification/ph08ClampLoadBridge.mjs)" = bbb9d678b755f6b250cc77e9c662da6ccd2d5037
-          node tests/architecture/private-rapier.mjs --check
-          node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs
-          node --check engine/tests/qualification/ph08TwoPadClamp.mjs
-          test -z "$(git status --porcelain --untracked-files=all)"
-          echo PH08_CLAMP_COMMITTED_SOURCE_PASS
-      - name: Install pinned Chromium
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
-          node node_modules/playwright/cli.js install chromium
-      - name: Actual public Node and Chromium clamp experiment
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
-          node engine/tests/qualification/ph08TwoPadClamp.mjs
-      - name: Actual measured Game load bridge screen
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
-          node engine/tests/qualification/ph08ClampLoadBridge.mjs
-      - name: New fixture formatting diagnostics
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          node --input-type=module <<'JS'
-          import prettier from 'prettier';
-          import {readFileSync} from 'node:fs';
-          for (const path of ['game/tests/qualification/ph08ClampLoadBridgeConsumer.ts','engine/tests/qualification/ph08ClampLoadBridge.mjs']) {
-            const source=readFileSync(path,'utf8');
-            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
-            if(source!==formatted)console.log('PH08_BRIDGE_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          export npm_config_cache="$RUNNER_TEMP/ph08-two-pad-cache"
+          npm view @dimforge/rapier3d-compat@0.21.0 --json --registry=https://registry.npmjs.org/ --fetch-retries=1 --fetch-timeout=30000 > "$RUNNER_TEMP/ph08-npm-metadata.json"
+          node --input-type=module - "$RUNNER_TEMP/ph08-npm-metadata.json" <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, readdirSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import { join } from 'node:path';
+          const root='node_modules/@dimforge/rapier3d-compat';
+          const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
+          const remote=JSON.parse(readFileSync(process.argv[2],'utf8'));
+          const lock=JSON.parse(readFileSync('package-lock.json','utf8')).packages[root];
+          const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+          assert.equal(pkg.version,'0.21.0');
+          assert.equal(remote.version,pkg.version);
+          assert.equal(remote.dist.integrity,lock.integrity);
+          assert.equal(sha(join(root,'dist/rapier_wasm3d_bg.wasm')),'17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b');
+          const maps=[];
+          function walk(dir){
+            for(const e of readdirSync(dir,{withFileTypes:true})){
+              const path=join(dir,e.name);
+              if(e.isDirectory())walk(path);
+              else if(e.isFile()&&e.name.endsWith('.map')){
+                const m=JSON.parse(readFileSync(path,'utf8'));
+                maps.push({path,sha256:sha(path),sources:m.sources,embedded:(m.sourcesContent??[]).filter(x=>typeof x==='string').length});
+              }
+            }
           }
+          walk(root);
+          console.log('PH08_PROVENANCE '+JSON.stringify({installed:{version:pkg.version,repository:pkg.repository??null,gitHead:pkg.gitHead??null,license:pkg.license},registry:{version:remote.version,gitHead:remote.gitHead??null,repository:remote.repository??null,dist:{integrity:remote.dist.integrity,tarball:remote.dist.tarball,attestations:remote.dist.attestations??null}},lock:{version:lock.version,integrity:lock.integrity,resolved:lock.resolved},maps,wasm:sha(join(root,'dist/rapier_wasm3d_bg.wasm'))}));
           JS
-          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph08ClampLoadBridgeConsumer.ts engine/tests/qualification/ph08ClampLoadBridge.mjs
-      - name: Root six-stage quality gate
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          npm run check
           git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=all)"
-          echo PH08_TWO_PAD_ROOT_PASS
-      - name: Cleanup temporary dependency and browser caches
+      - name: Cleanup provenance scratch
         if: always()
         shell: bash
         run: |
           set -Eeuo pipefail
-          rm -rf -- "$RUNNER_TEMP/ph08-two-pad-cache" "$RUNNER_TEMP/ph08-two-pad-browser"
+          rm -rf -- "$RUNNER_TEMP/ph08-two-pad-cache"
+          rm -f -- "$RUNNER_TEMP/ph08-npm-metadata.json"
           test ! -e "$RUNNER_TEMP/ph08-two-pad-cache"
-          test ! -e "$RUNNER_TEMP/ph08-two-pad-browser"
-          echo PH08_TWO_PAD_CACHE_CLEANUP_PASS
+          test ! -e "$RUNNER_TEMP/ph08-npm-metadata.json"
