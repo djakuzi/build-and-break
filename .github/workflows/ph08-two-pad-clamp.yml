@@ -1,4 +1,4 @@
-name: PH08 two-pad clamp-supported beam qualification
+name: PH08 wide V2 loaded clamp qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 52ec13dccad889dd56f02b369b4fbcbd9114e007
+          ref: ca86ee7ead7eca2e0373346622cefac6805298a4
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 52ec13dccad889dd56f02b369b4fbcbd9114e007
+          test "$(git rev-parse HEAD)" = ca86ee7ead7eca2e0373346622cefac6805298a4
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -37,159 +37,17 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git hash-object engine/src/physics/backend/rapier.adapter.ts)" = bf205fef17da5a43933afdddab978969380631e4
-          test "$(git hash-object engine/src/physics/backend/rapier.generated.js)" = 798d68006d2478d330672cbc266b31283ebaa091
-          test "$(git hash-object engine/src/physics/backend/rapier.generated.d.ts)" = bc3532affce7d2de691dcaaa4c5d2c173922549d
-          test "$(git hash-object engine/src/physics/world/createPhysicsWorld.ts)" = e86f0241aca1e622f507a442d8489defd9e8e4e8
-          test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = 6d9c8c0e1804f3fa688d713f08da374f35a416a3
-          test "$(git hash-object engine/tests/qualification/ph08TwoPadClamp.mjs)" = 3a7545db643d2b72bdda6b3daf105e6db6abc726
+          test "$(git hash-object engine/src/physics/backend/rapier.adapter.ts)" = 1bfadf3cc4c2f76e4979f44c5ae809f43e13021c
+          test "$(git hash-object engine/src/physics/backend/rapier.generated.js)" = 1ac28a527ab919e29974a8bbb561f18c93131b6d
+          test "$(git hash-object engine/src/physics/backend/rapier.generated.d.ts)" = 0cd3dd24a636c8d9e48bbe4925e06ea9f5db734b
+          test "$(git hash-object engine/src/physics/world/createPhysicsWorld.ts)" = f494a1a0555afbdfef6a178f6933b2fb59d6ff12
+          test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = 1fb00fa528fe6c7f5fce1fadcfe795ec0509dcd8
+          test "$(git hash-object engine/tests/qualification/ph08TwoPadClamp.mjs)" = f8cf5872c37d0ef4d0b8217372c02ac0b7b1e284
           node tests/architecture/private-rapier.mjs --check
           node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs
           node --check engine/tests/qualification/ph08TwoPadClamp.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
           echo PH08_CLAMP_COMMITTED_SOURCE_PASS
-      - name: Isolated Node geometry screening (not qualification)
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          probe=$(mktemp --suffix=.mjs "$PWD/.ph08-geometry-XXXXXX")
-          trap 'rm -f -- "$probe"' EXIT
-          cat > "$probe" <<'PH08_PROBE'
-          import RAPIER from '@dimforge/rapier3d-compat';
-          await RAPIER.init();
-          const norm = v => Math.hypot(v.x, v.y, v.z);
-          const results = [];
-          let disposed = 0;
-          for (const variant of ['narrow', 'wide', 'wide-stops']) {
-            for (const n of [1, 2, 4]) {
-              for (const reverse of [false, true]) {
-                const world = new RAPIER.World({x:0,y:-9.81,z:0});
-                try {
-                  world.timestep = 1/(60*n);
-                  world.numSolverIterations = 4;
-                  world.maxCcdSubsteps = 1;
-                  const specs = [
-                    ['top', -0.1, 0.15], ['bottom', variant === 'narrow' ? 0.1 : 0.8, -0.15],
-                    ['beam', 1, 0],
-                    ...(variant === 'wide-stops' ? [['left',-0.25,0],['right',2.25,0]] : [])
-                  ];
-                  const colliders = new Map();
-                  let beam;
-                  for (const [role,x,y] of reverse ? [...specs].reverse() : specs) {
-                    const dynamic = role === 'beam';
-                    const d = dynamic ? RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(0).setAngularDamping(0) : RAPIER.RigidBodyDesc.fixed().setGravityScale(0);
-                    const body = world.createRigidBody(d.setTranslation(x,y,0));
-                    const shape = dynamic ? RAPIER.ColliderDesc.cuboid(1.2,0.1,0.1).setDensity(2/(2.4*0.2*0.2)) : RAPIER.ColliderDesc.ball(0.05).setDensity(0);
-                    const c = world.createCollider(shape.setFriction(0).setRestitution(0).setCollisionGroups(65537).setSolverGroups(65537),body);
-                    colliders.set(role,c);
-                    if(dynamic) { beam = body; body.recomputeMassPropertiesFromColliders(); }
-                  }
-                  const observations = {};
-                  for (const [role] of specs) if(role !== 'beam') observations[role] = {active:0, positive:0, impulse:0, cardinality:{}};
-                  let maxDisplacement = 0;
-                  for(let k=0;k<180*n;k++) {
-                    world.step();
-                    if(k<120*n) continue;
-                    const p=beam.translation();
-                    maxDisplacement=Math.max(maxDisplacement,Math.hypot(p.x-1,p.y,p.z));
-                    for(const [role,o] of Object.entries(observations)) {
-                      let present=false, positive=false;
-                      world.contactPair(colliders.get('beam'),colliders.get(role),(m)=>{
-                        present=true;
-                        const a=m.numContacts(), b=m.numSolverContacts();
-                        const key=a+':'+b;
-                        o.cardinality[key]=(o.cardinality[key]??0)+1;
-                        for(let i=0;i<a;i++){const j=m.contactImpulse(i);if(!Number.isFinite(j)||j<0) throw Error('invalid impulse');o.impulse+=j;positive ||= j>0;}
-                      });
-                      o.active+=Number(present); o.positive+=Number(positive);
-                    }
-                  }
-                  const position=beam.translation(), rotation=beam.rotation(), velocity=norm(beam.linvel()), angular=norm(beam.angvel());
-                  const mass=beam.mass();
-                  const pass=Number.isFinite(mass)&&Math.abs(mass-2)<=0.002&&maxDisplacement<=0.1&&velocity<=0.02&&angular<=0.02&&observations.top.positive>=0.95*60*n&&observations.bottom.positive>=0.95*60*n;
-                  results.push({variant,n,reverse,pass,mass,position,rotation,velocity,angular,maxDisplacement,observations});
-                } finally {world.free();disposed++;}
-              }
-            }
-          }
-          if(results.length!==18||disposed!==18) throw Error('incomplete screening');
-          console.log('PH08_GEOMETRY_SCREEN '+JSON.stringify({scope:'NODE_ONLY_RESEARCH',results,disposed}));
-          PH08_PROBE
-          node "$probe"
-      - name: Isolated loaded Node geometry screening (not qualification)
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          probe=$(mktemp --suffix=.mjs "$PWD/.ph08-loaded-XXXXXX")
-          trap 'rm -f -- "$probe"' EXIT
-          cat > "$probe" <<'PH08_PROBE'
-          import RAPIER from '@dimforge/rapier3d-compat';
-          await RAPIER.init();
-          const norm = v => Math.hypot(v.x, v.y, v.z);
-          const results = [];
-          let disposed = 0;
-          for (const loadY of [0.25, 0.15]) {
-          for (const variant of ['narrow', 'wide', 'wide-stops']) {
-            for (const n of [1, 2, 4]) {
-              for (const reverse of [false, true]) {
-                const world = new RAPIER.World({x:0,y:-9.81,z:0});
-                try {
-                  world.timestep = 1/(60*n);
-                  world.numSolverIterations = 4;
-                  world.maxCcdSubsteps = 1;
-                  const specs = [
-                    ['top', -0.1, 0.15], ['bottom', variant === 'narrow' ? 0.1 : 0.8, -0.15],
-                    ['beam', 1, 0], ['load', 2, loadY],
-                    ...(variant === 'wide-stops' ? [['left',-0.25,0],['right',2.25,0]] : [])
-                  ];
-                  const colliders = new Map();
-                  let beam, load;
-                  for (const [role,x,y] of reverse ? [...specs].reverse() : specs) {
-                    const dynamic = role === 'beam' || role === 'load';
-                    const d = dynamic ? RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(0).setAngularDamping(0) : RAPIER.RigidBodyDesc.fixed().setGravityScale(0);
-                    const body = world.createRigidBody(d.setTranslation(x,y,0));
-                    const shape = role === 'beam' ? RAPIER.ColliderDesc.cuboid(1.2,0.1,0.1).setDensity(2/(2.4*0.2*0.2)) : RAPIER.ColliderDesc.ball(0.05).setDensity(role === 'load' ? 1/((4/3)*Math.PI*0.05**3) : 0);
-                    const c = world.createCollider(shape.setFriction(0).setRestitution(0).setCollisionGroups(65537).setSolverGroups(65537),body);
-                    colliders.set(role,c);
-                    if(dynamic) { if(role === 'beam') beam = body; else load = body; body.recomputeMassPropertiesFromColliders(); }
-                  }
-                  const observations = {};
-                  for (const [role] of specs) if(role !== 'beam') observations[role] = {active:0, positive:0, impulse:0, cardinality:{}};
-                  let maxDisplacement = 0, maxLoadDisplacement = 0;
-                  for(let k=0;k<180*n;k++) {
-                    world.step();
-                    if(k<120*n) continue;
-                    const p=beam.translation();
-                    maxDisplacement=Math.max(maxDisplacement,Math.hypot(p.x-1,p.y,p.z));
-                    const lp=load.translation();
-                    maxLoadDisplacement=Math.max(maxLoadDisplacement,Math.hypot(lp.x-2,lp.y-0.15,lp.z));
-                    for(const [role,o] of Object.entries(observations)) {
-                      let present=false, positive=false;
-                      world.contactPair(colliders.get('beam'),colliders.get(role),(m)=>{
-                        present=true;
-                        const a=m.numContacts(), b=m.numSolverContacts();
-                        const key=a+':'+b;
-                        o.cardinality[key]=(o.cardinality[key]??0)+1;
-                        for(let i=0;i<a;i++){const j=m.contactImpulse(i);if(!Number.isFinite(j)||j<0) throw Error('invalid impulse');o.impulse+=j;positive ||= j>0;}
-                      });
-                      o.active+=Number(present); o.positive+=Number(positive);
-                    }
-                  }
-                  const position=beam.translation(), rotation=beam.rotation(), velocity=norm(beam.linvel()), angular=norm(beam.angvel());
-                  const mass=beam.mass(), loadMass=load.mass(), loadPosition=load.translation(), loadVelocity=norm(load.linvel()), loadAngular=norm(load.angvel());
-                  const pass=Number.isFinite(mass)&&Math.abs(mass-2)<=0.002&&maxDisplacement<=0.1&&velocity<=0.02&&angular<=0.02&&observations.top.positive>=0.95*60*n&&observations.bottom.positive>=0.95*60*n&&Number.isFinite(loadMass)&&Math.abs(loadMass-1)<=0.001&&maxLoadDisplacement<=0.1&&loadVelocity<=0.02&&loadAngular<=0.02&&observations.load.positive>=0.95*60*n;
-                  const bottomX=variant==='narrow'?0.1:0.8;
-                  const nominalTop=(39.24-bottomX*29.43)/(bottomX+0.1);
-                  results.push({variant,loadY,n,reverse,pass,mass,position,rotation,velocity,angular,maxDisplacement,loadMass,loadPosition,loadVelocity,loadAngular,maxLoadDisplacement,nominalTop,nominalBottom:nominalTop+29.43,nominalLoad:9.81,observations});
-                } finally {world.free();disposed++;}
-              }
-            }
-          }
-          }
-          if(results.length!==36||disposed!==36) throw Error('incomplete loaded screening');
-          console.log('PH08_LOADED_GEOMETRY_SCREEN '+JSON.stringify({scope:'NODE_ONLY_RESEARCH',results,disposed}));
-          PH08_PROBE
-          node "$probe"
       - name: Install pinned Chromium
         shell: bash
         run: |
