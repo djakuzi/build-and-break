@@ -54,8 +54,14 @@ function systemMomentum(beam: Dynamic, load: Dynamic): { p: iGeometryVector; l: 
   const beamP = multiply(beam.linearVelocityMetersPerSecond, beam.massKg);
   const loadP = multiply(load.linearVelocityMetersPerSecond, load.massKg);
   const root = v();
-  const beamL = add(spinMomentum(beam, v(0.013333333333333334, 0.9666666666666667, 0.9666666666666667)), cross(subtract(com(beam), root), beamP));
-  const loadL = add(spinMomentum(load, v(0.001, 0.001, 0.001)), cross(subtract(com(load), root), loadP));
+  const beamL = add(
+    spinMomentum(beam, v(0.013333333333333334, 0.9666666666666667, 0.9666666666666667)),
+    cross(subtract(com(beam), root), beamP),
+  );
+  const loadL = add(
+    spinMomentum(load, v(0.001, 0.001, 0.001)),
+    cross(subtract(com(load), root), loadP),
+  );
   return { p: add(beamP, loadP), l: add(beamL, loadL) };
 }
 const groups = { membership: 1, filter: 1 };
@@ -189,12 +195,23 @@ export async function runTwoPadClamp() {
         );
         beamBefore = dynamic(world.readBodyState(beamBody.body));
         loadBefore = dynamic(world.readBodyState(loadBody.body));
-        requireFact(close(beamBefore.massKg, 2) && close(loadBefore.massKg, 1), 'beam and load masses');
-        requireFact(norm(beamBefore.localComMeters) <= 1e-5 && norm(loadBefore.localComMeters) <= 1e-5, 'local COM');
+        requireFact(
+          close(beamBefore.massKg, 2) && close(loadBefore.massKg, 1),
+          'beam and load masses',
+        );
+        requireFact(
+          norm(beamBefore.localComMeters) <= 1e-5 && norm(loadBefore.localComMeters) <= 1e-5,
+          'local COM',
+        );
       });
       const mapped = test(prefix + 'native substep and contact observation', () => {
         requireFact(
-          admission && world !== undefined && beamBody !== undefined && loadBody !== undefined && topBody !== undefined && bottomBody !== undefined,
+          admission &&
+            world !== undefined &&
+            beamBody !== undefined &&
+            loadBody !== undefined &&
+            topBody !== undefined &&
+            bottomBody !== undefined,
           'admission prerequisite',
         );
         const activeWorld = world;
@@ -219,7 +236,10 @@ export async function runTwoPadClamp() {
           const afterLoad = dynamic(activeWorld.readBodyState(activeLoad.body));
           beamAfter = afterBeam;
           loadAfter = afterLoad;
-          requireFact(batch.stepIndex === k + 1 && close(batch.dtSeconds, 1 / (60 * n), 0, 1e-8), 'substep clock');
+          requireFact(
+            batch.stepIndex === k + 1 && close(batch.dtSeconds, 1 / (60 * n), 0, 1e-8),
+            'substep clock',
+          );
           const tick = Math.floor(k / n) + 1;
           if (tick <= 120) continue;
           if (tick === 121 && windowStartBeam === undefined && windowStartLoad === undefined) {
@@ -259,7 +279,10 @@ export async function runTwoPadClamp() {
             }
             const point = manifold.points[0];
             const solverPoint = manifold.solverPointsWorldMeters[0];
-            requireFact(point !== undefined && solverPoint !== undefined, 'one geometric and solver point exist');
+            requireFact(
+              point !== undefined && solverPoint !== undefined,
+              'one geometric and solver point exist',
+            );
             const localPoint = beamIsA ? point.localPointAMeters : point.localPointBMeters;
             requireFact(localPoint !== undefined, 'beam-local geometric anchor exists');
             const geometryWorld = add(
@@ -269,7 +292,10 @@ export async function runTwoPadClamp() {
             const pointDistance = norm(subtract(geometryWorld, solverPoint));
             maxPointMatchDistance = Math.max(maxPointMatchDistance, pointDistance);
             const impulse = point.contactImpulseNewtonSeconds;
-            requireFact(Number.isFinite(impulse) && impulse >= 0 && finite(solverPoint), 'finite point impulse and solver point');
+            requireFact(
+              Number.isFinite(impulse) && impulse >= 0 && finite(solverPoint),
+              'finite point impulse and solver point',
+            );
             const tilt = Math.hypot(manifold.normalWorld.x, manifold.normalWorld.z);
             maxNormalTilt = Math.max(maxNormalTilt, tilt);
             const signedImpulse = multiply(manifold.normalWorld, impulse * (beamIsA ? -1 : 1));
@@ -301,20 +327,48 @@ export async function runTwoPadClamp() {
               loadImpulse.z += signedImpulse.z;
             }
             if (samples.length < 12 && impulse > 0) {
-              samples.push({ tick, type, impulse, normal: manifold.normalWorld, solverPoint, geometryWorld, pointDistance });
+              samples.push({
+                tick,
+                type,
+                impulse,
+                normal: manifold.normalWorld,
+                solverPoint,
+                geometryWorld,
+                pointDistance,
+              });
             }
           }
         }
-        requireFact(beamAfter !== undefined && loadAfter !== undefined && retained !== undefined, 'final state and retained batch');
+        requireFact(
+          beamAfter !== undefined && loadAfter !== undefined && retained !== undefined,
+          'final state and retained batch',
+        );
       });
       const pointMapping = test(prefix + 'single-point cardinality and anchor mapping', () => {
-        requireFact(mapped && singlePointViolations === 0, 'every active pair has exactly one geometric and solver point');
-        requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'point anchor agreement and vertical normal');
-        requireFact(topContacts >= 0.95 * 60 * n && bottomContacts >= 0.95 * 60 * n && loadContacts >= 0.95 * 60 * n, 'persistent three-point contact coverage');
+        requireFact(
+          mapped && singlePointViolations === 0,
+          'every active pair has exactly one geometric and solver point',
+        );
+        requireFact(
+          maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011,
+          'point anchor agreement and vertical normal',
+        );
+        requireFact(
+          topContacts >= 0.95 * 60 * n &&
+            bottomContacts >= 0.95 * 60 * n &&
+            loadContacts >= 0.95 * 60 * n,
+          'persistent three-point contact coverage',
+        );
       });
       const forceEquilibrium = test(prefix + 'two-pad reaction force equilibrium', () => {
-        requireFact(pointMapping && beamAfter !== undefined && loadAfter !== undefined, 'mapping and settled-state prerequisite');
-        requireFact(duration > 0.99 && sampleCount === 60 * n && topWeight > 0 && bottomWeight > 0, 'one-second measurement window and positive support impulses');
+        requireFact(
+          pointMapping && beamAfter !== undefined && loadAfter !== undefined,
+          'mapping and settled-state prerequisite',
+        );
+        requireFact(
+          duration > 0.99 && sampleCount === 60 * n && topWeight > 0 && bottomWeight > 0,
+          'one-second measurement window and positive support impulses',
+        );
         requireFact(
           topImpulse.y < 0 && bottomImpulse.y > 0 && loadImpulse.y < 0,
           'expected compressive reaction signs',
@@ -337,7 +391,10 @@ export async function runTwoPadClamp() {
         requireFact(close(topForce, expectedTop, 0.5, 0.02), 'top clamp reaction');
         requireFact(close(bottomForce, expectedBottom, 0.5, 0.02), 'bottom clamp reaction');
         requireFact(close(loadForce, loadWeight, 0.5, 0.02), 'distal load transfer');
-        requireFact(close(bottomForce - topForce, totalWeight, 0.5, 0.02), 'vertical force balance');
+        requireFact(
+          close(bottomForce - topForce, totalWeight, 0.5, 0.02),
+          'vertical force balance',
+        );
         requireFact(
           norm(beamAfter.linearVelocityMetersPerSecond) <= 0.02 &&
             norm(loadAfter.linearVelocityMetersPerSecond) <= 0.02 &&
@@ -357,22 +414,37 @@ export async function runTwoPadClamp() {
         const expected = beamWeight * beamX + loadWeight * loadX;
         const measured = topMoment.z / duration + bottomMoment.z / duration;
         requireFact(close(measured, expected, 0.5, 0.02), 'support couple against gravity moment');
-        requireFact(maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011, 'single-point world anchor and vertical normal');
+        requireFact(
+          maxPointMatchDistance <= 0.02 && maxNormalTilt <= 0.0011,
+          'single-point world anchor and vertical normal',
+        );
       });
       test(prefix + 'system linear and angular impulse closure', () => {
-        requireFact(pointMapping && windowStartBeam !== undefined && windowStartLoad !== undefined && beamAfter !== undefined && loadAfter !== undefined, 'measurement-window state prerequisite');
+        requireFact(
+          pointMapping &&
+            windowStartBeam !== undefined &&
+            windowStartLoad !== undefined &&
+            beamAfter !== undefined &&
+            loadAfter !== undefined,
+          'measurement-window state prerequisite',
+        );
         const start = systemMomentum(windowStartBeam, windowStartLoad);
         const end = systemMomentum(beamAfter, loadAfter);
         const deltaP = subtract(end.p, start.p);
         const deltaL = subtract(end.l, start.l);
         const externalL = add(add(topMoment, bottomMoment), gravityMoment);
-        const pResidual = norm(subtract(deltaP, add(add(topImpulse, bottomImpulse), gravityImpulse)));
+        const pResidual = norm(
+          subtract(deltaP, add(add(topImpulse, bottomImpulse), gravityImpulse)),
+        );
         const lResidual = norm(subtract(deltaL, externalL));
         requireFact(pResidual <= 0.1, 'system external linear impulse closure');
         requireFact(lResidual <= 0.1, 'system external angular impulse closure');
       });
       test(prefix + 'retention and disposal', () => {
-        requireFact(world !== undefined && beamBody !== undefined && retained !== undefined, 'acquisition prerequisite');
+        requireFact(
+          world !== undefined && beamBody !== undefined && retained !== undefined,
+          'acquisition prerequisite',
+        );
         try {
           world.dispose();
           world.dispose();
@@ -388,7 +460,10 @@ export async function runTwoPadClamp() {
         } catch {
           rejected = true;
         }
-        requireFact(rejected && Object.isFrozen(retained) && Object.isFrozen(retained.manifolds), 'stale rejection and retained immutable batch');
+        requireFact(
+          rejected && Object.isFrozen(retained) && Object.isFrozen(retained.manifolds),
+          'stale rejection and retained immutable batch',
+        );
       });
       observations.push({
         n,

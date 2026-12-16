@@ -22,7 +22,8 @@ import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph08-two-pad-clamp-')));
 const fixture = 'game/tests/qualification/ph08TwoPadClampConsumer.ts';
-const emit = (label, data) => console.log('PH08_TWO_PAD_CLAMP_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH08_TWO_PAD_CLAMP_' + label + ' ' + JSON.stringify(data));
 let browser;
 let server;
 try {
@@ -33,7 +34,13 @@ try {
   const cfgPath = join(scratch, 'game/tsconfig.json');
   const cfg = ts.readConfigFile(cfgPath, ts.sys.readFile);
   assert.equal(cfg.error, undefined);
-  const parsed = ts.parseJsonConfigFileContent(cfg.config, ts.sys, dirname(cfgPath), undefined, cfgPath);
+  const parsed = ts.parseJsonConfigFileContent(
+    cfg.config,
+    ts.sys,
+    dirname(cfgPath),
+    undefined,
+    cfgPath,
+  );
   assert.deepEqual(parsed.errors, []);
   assert.deepEqual(parsed.options.lib, ['lib.es2022.d.ts']);
   assert.deepEqual(parsed.options.types, []);
@@ -45,10 +52,16 @@ try {
     code: d.code,
     message: ts.flattenDiagnosticMessageText(d.messageText, ' '),
     file: d.file?.fileName.replace(scratch, ''),
-    line: d.file && d.start !== undefined ? d.file.getLineAndCharacterOfPosition(d.start).line + 1 : undefined,
+    line:
+      d.file && d.start !== undefined
+        ? d.file.getLineAndCharacterOfPosition(d.start).line + 1
+        : undefined,
   }));
-  const platform = program.getSourceFiles()
-    .filter((f) => /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName))
+  const platform = program
+    .getSourceFiles()
+    .filter((f) =>
+      /lib\.(?:dom|webworker)|@types\/node\/|@dimforge\/rapier3d-compat\//.test(f.fileName),
+    )
     .map((f) => f.fileName);
   emit('TYPES', { diagnostics, platform });
   assert.deepEqual(diagnostics, []);
@@ -71,7 +84,10 @@ try {
   });
   const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs'))).then((m) => m.run());
   emit('NODE', node);
-  writeFileSync(join(scratch, 'index.html'), '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>');
+  writeFileSync(
+    join(scratch, 'index.html'),
+    '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
+  );
   writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runTwoPadClamp();');
   await build({
     root: scratch,
@@ -82,12 +98,21 @@ try {
   });
   const dir = join(scratch, 'web');
   const routes = new Map([['/', join(dir, 'index.html')]]);
-  for (const name of readdirSync(join(dir, 'assets'))) routes.set('/assets/' + name, join(dir, 'assets', name));
+  for (const name of readdirSync(join(dir, 'assets')))
+    routes.set('/assets/' + name, join(dir, 'assets', name));
   server = createServer((req, res) => {
     const path = routes.get(req.url);
-    if (!path) { res.writeHead(404); res.end(); return; }
+    if (!path) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
     res.writeHead(200, {
-      'content-type': path.endsWith('.html') ? 'text/html' : path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
+      'content-type': path.endsWith('.html')
+        ? 'text/html'
+        : path.endsWith('.wasm')
+          ? 'application/wasm'
+          : 'text/javascript',
     });
     res.end(readFileSync(path));
   });
@@ -98,9 +123,16 @@ try {
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const address = 'http://127.0.0.1:' + server.address().port;
-  const errors = [], external = [];
+  const errors = [],
+    external = [];
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith(address + '/')) return route.continue();
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(address + '/')
+    )
+      return route.continue();
     external.push(route.request().url());
     return route.abort();
   });

@@ -963,8 +963,13 @@ function simulationCollider(value, profile) {
         }
     }
     else {
+        if (value.collisionGroups.membership !== 1 ||
+            value.collisionGroups.filter !== 1 ||
+            value.solverGroups.membership !== 1 ||
+            value.solverGroups.filter !== 1)
+            throw Error('Unsupported PH08 clamp groups');
         const beamDensity = 2 / (2.4 * 0.2 * 0.2);
-        const loadDensity = 1 / ((4 / 3) * Math.PI * 0.05 ** 3);
+        const loadDensity = 1 / ((4 / 3) * 3.141592653589793 * 0.05 ** 3);
         if (sensor)
             throw Error('Unsupported PH08 clamp sensor');
         if (raw.kind === 'cuboid') {
@@ -1088,7 +1093,7 @@ function simulationBody(value, profile) {
             simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) &&
             first.shape.kind === 'ball' &&
             first.shape.radiusMeters === 0.05 &&
-            first.densityKgPerM3 === 1 / ((4 / 3) * Math.PI * 0.05 ** 3) &&
+            first.densityKgPerM3 === 1 / ((4 / 3) * 3.141592653589793 * 0.05 ** 3) &&
             !first.sensor &&
             simulationMatches(first.localPositionMeters, 0, 0, 0);
         if (!beam && !load)
@@ -1114,7 +1119,7 @@ function simulationExpectedMass(descriptor, profile) {
             mass += child.shape.kind === 'ball' ? 1.0471975511965976 : 2;
         }
         else if (child.shape.kind === 'ball') {
-            mass += (4 / 3) * Math.PI * child.shape.radiusMeters ** 3 * child.densityKgPerM3;
+            mass += (4 / 3) * 3.141592653589793 * child.shape.radiusMeters ** 3 * child.densityKgPerM3;
         }
         else {
             mass +=
@@ -1328,6 +1333,10 @@ function createSimulationRegistry(world, queue, config, profile) {
             if (stepIndex !== 0 || bodies.size >= 32)
                 throw Error('Simulation topology closed or body capacity reached');
             const descriptor = simulationBody(value, profile);
+            if (profile === 'ph08-two-pad-clamp-v1' &&
+                (bodies.size >= 4 ||
+                    [...bodies.values()].some((entry) => simulationMatches(entry.descriptor.positionMeters, descriptor.positionMeters.x, descriptor.positionMeters.y, descriptor.positionMeters.z))))
+                throw Error('Duplicate or excess PH08 clamp body');
             if (colliders.size + descriptor.colliders.length > 64)
                 throw Error('Simulation collider capacity reached');
             return checked(() => {
@@ -1422,9 +1431,9 @@ function createSimulationRegistry(world, queue, config, profile) {
             live();
             if (stepIndex === Number.MAX_SAFE_INTEGER)
                 throw Error('Simulation step index overflow');
+            verifyProfileTopology();
             return checked(() => {
                 verify();
-                verifyProfileTopology();
                 world.step(queue);
                 verify();
                 const next = stepIndex + 1;
@@ -1459,7 +1468,7 @@ function simulationVerifyEffect(actual, expected) {
     if (simulationNorm(delta) > 0.0001 + 0.001 * simulationNorm(expected))
         throw Error('Native simulation effect mismatch');
 }
-export function createOwnedSimulationWorld(profile, value) {
+export function createOwnedSimulationWorld(value, profile = 'ph03-simulation-v1') {
     if (readiness !== 'ready')
         throw Error('Physics runtime not ready');
     if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v1')

@@ -1314,7 +1314,10 @@ function simulationPackedGroups(value: iSimulationGroups): number {
 
 type tSimulationProfile = 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v1';
 
-function simulationConfig(value: iSimulationConfig, profile: tSimulationProfile): iSimulationConfig {
+function simulationConfig(
+  value: iSimulationConfig,
+  profile: tSimulationProfile,
+): iSimulationConfig {
   const substeps = value.substeps;
   if (substeps !== 1 && substeps !== 2 && substeps !== 4)
     throw Error('Unsupported simulation substeps');
@@ -1354,7 +1357,12 @@ function simulationCollider(
         throw Error('Unsupported simulation shape');
     }
   } else {
-    if (value.collisionGroups.membership !== 1 || value.collisionGroups.filter !== 1 || value.solverGroups.membership !== 1 || value.solverGroups.filter !== 1)
+    if (
+      value.collisionGroups.membership !== 1 ||
+      value.collisionGroups.filter !== 1 ||
+      value.solverGroups.membership !== 1 ||
+      value.solverGroups.filter !== 1
+    )
       throw Error('Unsupported PH08 clamp groups');
     const beamDensity = 2 / (2.4 * 0.2 * 0.2);
     const loadDensity = 1 / ((4 / 3) * 3.141592653589793 * 0.05 ** 3);
@@ -1775,7 +1783,18 @@ function createSimulationRegistry(
       if (stepIndex !== 0 || bodies.size >= 32)
         throw Error('Simulation topology closed or body capacity reached');
       const descriptor = simulationBody(value, profile);
-      if (profile === 'ph08-two-pad-clamp-v1' && (bodies.size >= 4 || [...bodies.values()].some((entry) => simulationMatches(entry.descriptor.positionMeters, descriptor.positionMeters.x, descriptor.positionMeters.y, descriptor.positionMeters.z))))
+      if (
+        profile === 'ph08-two-pad-clamp-v1' &&
+        (bodies.size >= 4 ||
+          [...bodies.values()].some((entry) =>
+            simulationMatches(
+              entry.descriptor.positionMeters,
+              descriptor.positionMeters.x,
+              descriptor.positionMeters.y,
+              descriptor.positionMeters.z,
+            ),
+          ))
+      )
         throw Error('Duplicate or excess PH08 clamp body');
       if (colliders.size + descriptor.colliders.length > 64)
         throw Error('Simulation collider capacity reached');
