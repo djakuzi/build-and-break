@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 6c8696d7e5d780497be7cb4457765a6e70c69992
+          ref: 9bea21efaf0bcddc427082ed8390d0046b4ae0b6
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 6c8696d7e5d780497be7cb4457765a6e70c69992
+          test "$(git rev-parse HEAD)" = 9bea21efaf0bcddc427082ed8390d0046b4ae0b6
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -69,6 +69,100 @@ jobs:
           JS
           git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Isolated default versus public contact filter research
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          probe=$(mktemp --suffix=.mjs "$PWD/.ph08-recycle-XXXXXX")
+          trap 'rm -f -- "$probe"' EXIT
+          cat > "$probe" <<'JS'
+          import assert from 'node:assert/strict';
+          import R from '@dimforge/rapier3d-compat';
+          await R.init();
+          const v=(x=0,y=0,z=0)=>({x,y,z});
+          const add=(a,b)=>v(a.x+b.x,a.y+b.y,a.z+b.z);
+          const sub=(a,b)=>v(a.x-b.x,a.y-b.y,a.z-b.z);
+          const mul=(a,k)=>v(a.x*k,a.y*k,a.z*k);
+          const cross=(a,b)=>v(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+          const norm=a=>Math.hypot(a.x,a.y,a.z);
+          const finite=a=>Object.values(a).every(Number.isFinite);
+          function rotate(q,p){const t=mul(cross(q,p),2);return add(add(p,mul(t,q.w)),cross(q,t));}
+          function state(b){
+            const q=b.rotation(), p=b.translation(), mass=b.mass(), velocity=b.linvel(), omega=b.angvel();
+            const com=add(p,rotate(q,b.localCom()));
+            const local=rotate({...q,x:-q.x,y:-q.y,z:-q.z},omega);
+            const spin=rotate(q,v(local.x*mass*0.02/3,local.y*mass*1.45/3,local.z*mass*1.45/3));
+            const momentum=mul(velocity,mass);
+            return {com,momentum,angular:add(spin,cross(com,momentum)),velocity,omega,mass};
+          }
+          const results=[];let disposed=0,steps=0;
+          for(const mode of ['default','filter'])for(const n of [1,2,4])for(const reverse of [false,true]){
+            const w=new R.World(v(0,-9.81,0)), queue=new R.EventQueue(false);
+            try{
+              w.timestep=1/(60*n);w.numSolverIterations=4;w.maxCcdSubsteps=1;
+              const specs=[['top',-.1,.15],['bottom',.8,-.15],['beam',1,0],['load',2,.25]];
+              const colliders=new Map();let beam,load;
+              for(const [role,x,y] of reverse?[...specs].reverse():specs){
+                const dyn=role==='beam'||role==='load';
+                const desc=dyn?R.RigidBodyDesc.dynamic().setCanSleep(false):R.RigidBodyDesc.fixed().setGravityScale(0);
+                const b=w.createRigidBody(desc.setTranslation(x,y,0));
+                const c=role==='beam'?R.ColliderDesc.cuboid(1.2,.1,.1).setDensity(2/(2.4*.2*.2)):R.ColliderDesc.ball(.05).setDensity(role==='load'?1/((4/3)*Math.PI*.05**3):0);
+                c.setFriction(0).setRestitution(0).setCollisionGroups(65537).setSolverGroups(65537).setActiveEvents(R.ActiveEvents.COLLISION_EVENTS|R.ActiveEvents.CONTACT_FORCE_EVENTS);
+                if(mode==='filter'&&role==='beam')c.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS);
+                colliders.set(role,w.createCollider(c,b));
+                if(dyn){b.recomputeMassPropertiesFromColliders();if(role==='beam')beam=b;else load=b;}
+              }
+              const beamCollider=colliders.get('beam'), targets=new Set(['top','bottom','load'].map(x=>colliders.get(x).handle));
+              let tick=0,hookCalls=0,measuredHooks=0,unknownHooks=0;
+              const hooks={filterContactPair(a,b){
+                hookCalls++;if(tick>=150*n)measuredHooks++;
+                if(!((a===beamCollider.handle&&targets.has(b))||(b===beamCollider.handle&&targets.has(a))))unknownHooks++;
+                return R.SolverFlags.COMPUTE_IMPULSE;
+              },filterIntersectionPair(){throw Error('unexpected sensor hook');}};
+              let dt=0,first,last,externalP=v(),externalL=v(),coverage=true;
+              let maxPointDistance=0,maxTilt=0;
+              const counts={top:0,bottom:0,load:0};
+              for(tick=0;tick<180*n;tick++){
+                const pre=state(beam);
+                w.step(queue,mode==='filter'?hooks:undefined);steps++;
+                queue.drainCollisionEvents(()=>{});queue.drainContactForceEvents(()=>{});
+                const post=state(beam);
+                if(tick<150*n)continue;
+                first??=pre;last=post;dt+=w.timestep;
+                const g=v(0,-post.mass*9.81*w.timestep,0);
+                externalP=add(externalP,g);externalL=add(externalL,cross(mul(add(pre.com,post.com),.5),g));
+                for(const role of ['top','bottom','load']){
+                  let seen=0;
+                  w.contactPair(beamCollider,colliders.get(role),(m,flipped)=>{
+                    seen++;
+                    if(m.numContacts()!==1||m.numSolverContacts()!==1){coverage=false;return;}
+                    const j=m.contactImpulse(0),anchor=m.solverContactPoint(0),normal=m.normal();
+                    const local=flipped?m.localContactPoint2(0):m.localContactPoint1(0);
+                    if(!anchor||!local||!finite(anchor)||!finite(normal)||!Number.isFinite(j)||j<=0){coverage=false;return;}
+                    counts[role]++;
+                    const geo=add(beam.translation(),rotate(beam.rotation(),local));
+                    maxPointDistance=Math.max(maxPointDistance,norm(sub(geo,anchor)));
+                    maxTilt=Math.max(maxTilt,Math.hypot(normal.x,normal.z));
+                    const impulse=mul(normal,j*(flipped?1:-1));
+                    externalP=add(externalP,impulse);externalL=add(externalL,cross(anchor,impulse));
+                  });
+                  if(seen!==1)coverage=false;
+                }
+              }
+              assert.ok(first&&last&&dt>.49&&dt<.51);
+              coverage&&=maxPointDistance<=.02&&maxTilt<=.0011&&Object.values(counts).every(c=>c===30*n);
+              const forceResidual=norm(sub(sub(last.momentum,first.momentum),externalP))/dt;
+              const momentResidual=norm(sub(sub(last.angular,first.angular),externalL))/dt;
+              assert.ok(Number.isFinite(forceResidual)&&Number.isFinite(momentResidual));
+              const eligible=coverage&&Math.abs(last.mass-2)<=.002&&norm(last.velocity)<=.02&&norm(last.omega)<=.02&&norm(load.linvel())<=.02&&norm(load.angvel())<=.02;
+              results.push({mode,n,reverse,dt,coverage,counts,maxPointDistance,maxTilt,forceResidual,momentResidual,eligible,within:eligible&&forceResidual<=.001&&momentResidual<=.001,hookCalls,measuredHooks,unknownHooks,finalBeam:beam.translation(),finalLoad:load.translation()});
+            }finally{try{queue.free();}finally{w.free();disposed++;}}
+          }
+          assert.equal(results.length,12);assert.equal(disposed,12);assert.equal(steps,5040);
+          console.log('PH08_RECYCLE_RESEARCH '+JSON.stringify({results,steps,disposed}));
+          assert.ok(results.every(x=>x.unknownHooks===0&&(x.mode==='default'?x.hookCalls===0:x.measuredHooks>0)));
+          JS
+          node "$probe"
       - name: Cleanup provenance scratch
         if: always()
         shell: bash
