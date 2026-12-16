@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c98b7ae85199bf137e82159576155acddd7605f0
+          ref: 8f4991f6f99e36bd8ef18de9eae84c48df654763
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = c98b7ae85199bf137e82159576155acddd7605f0
+          test "$(git rev-parse HEAD)" = 8f4991f6f99e36bd8ef18de9eae84c48df654763
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -41,7 +41,7 @@ jobs:
           test "$(git hash-object engine/src/physics/backend/rapier.generated.js)" = 798d68006d2478d330672cbc266b31283ebaa091
           test "$(git hash-object engine/src/physics/backend/rapier.generated.d.ts)" = bc3532affce7d2de691dcaaa4c5d2c173922549d
           test "$(git hash-object engine/src/physics/world/createPhysicsWorld.ts)" = e86f0241aca1e622f507a442d8489defd9e8e4e8
-          test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = f245c8c39749161b3c74136a4d96774469bee044
+          test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = 6d9c8c0e1804f3fa688d713f08da374f35a416a3
           test "$(git hash-object engine/tests/qualification/ph08TwoPadClamp.mjs)" = 3a7545db643d2b72bdda6b3daf105e6db6abc726
           node tests/architecture/private-rapier.mjs --check
           node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs
