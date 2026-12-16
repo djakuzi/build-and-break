@@ -1,4 +1,4 @@
-name: PH08 full integration regression (temporary)
+name: PH08 V2 full integration regression (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 0e0f0e703096cfc3d484f5434dc215daebbc827c
+          ref: bbeab327b0545ee51145e921e46c816e5c657a1d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "0e0f0e703096cfc3d484f5434dc215daebbc827c"
+          test "$(git rev-parse HEAD)" = "bbeab327b0545ee51145e921e46c816e5c657a1d"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -185,6 +185,9 @@ jobs:
           run ph08-synthetic ph08_synthetic
           run ph08-native node engine/tests/qualification/ph08NativeFreefall.mjs
           run ph08-production node engine/tests/qualification/ph08ProductionLoad.mjs
+          run ph04-passive node engine/tests/qualification/ph04PublicPassiveJoints.mjs
+          run ph08-compound node engine/tests/qualification/ph08CompoundContact.mjs
+          run ph08-clamp-v2 node engine/tests/qualification/ph08TwoPadClamp.mjs
           run lint npm run lint
           run format npm run format:check
           run root-check npm run check
