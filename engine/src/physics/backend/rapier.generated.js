@@ -932,7 +932,7 @@ function simulationConfig(value, profile) {
     const gravity = simulationVector(value.baseGravityMetersPerSecondSquared);
     if (!simulationMatches(gravity, 0, 0, 0) && !simulationMatches(gravity, 0, -9.81, 0))
         throw Error('Unsupported simulation gravity');
-    if (profile === 'ph08-two-pad-clamp-v1' && !simulationMatches(gravity, 0, -9.81, 0))
+    if (profile === 'ph08-two-pad-clamp-v2' && !simulationMatches(gravity, 0, -9.81, 0))
         throw Error('Unsupported PH08 clamp gravity');
     return Object.freeze({ substeps, baseGravityMetersPerSecondSquared: gravity });
 }
@@ -1062,7 +1062,7 @@ function simulationBody(value, profile) {
     }
     else if (kind === 'fixed') {
         const padPosition = simulationMatches(positionMeters, -0.1, 0.15, 0) ||
-            simulationMatches(positionMeters, 0.1, -0.15, 0);
+            simulationMatches(positionMeters, 0.8, -0.15, 0);
         if (!padPosition ||
             gravityScale !== 0 ||
             canSleep ||
@@ -1216,13 +1216,13 @@ function simulationRelease(world, queue) {
 }
 function createSimulationRegistry(world, queue, config, profile) {
     function verifyProfileTopology() {
-        if (profile !== 'ph08-two-pad-clamp-v1')
+        if (profile !== 'ph08-two-pad-clamp-v2')
             return;
         if (bodies.size !== 4 || colliders.size !== 4)
             throw Error('PH08 clamp topology count');
         const descriptors = [...bodies.values()].map((entry) => entry.descriptor);
         const top = descriptors.filter((d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, -0.1, 0.15, 0));
-        const bottom = descriptors.filter((d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, 0.1, -0.15, 0));
+        const bottom = descriptors.filter((d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, 0.8, -0.15, 0));
         const beam = descriptors.filter((d) => d.kind === 'dynamic' && simulationMatches(d.positionMeters, 1, 0, 0));
         const load = descriptors.filter((d) => d.kind === 'dynamic' && simulationMatches(d.positionMeters, 2, 0.25, 0));
         if (top.length !== 1 || bottom.length !== 1 || beam.length !== 1 || load.length !== 1)
@@ -1333,7 +1333,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             if (stepIndex !== 0 || bodies.size >= 32)
                 throw Error('Simulation topology closed or body capacity reached');
             const descriptor = simulationBody(value, profile);
-            if (profile === 'ph08-two-pad-clamp-v1' &&
+            if (profile === 'ph08-two-pad-clamp-v2' &&
                 (bodies.size >= 4 ||
                     [...bodies.values()].some((entry) => simulationMatches(entry.descriptor.positionMeters, descriptor.positionMeters.x, descriptor.positionMeters.y, descriptor.positionMeters.z))))
                 throw Error('Duplicate or excess PH08 clamp body');
@@ -1371,7 +1371,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             });
         },
         replaceContinuousEffects(body, forceNewtons, torqueNewtonMeters, wake) {
-            if (profile === 'ph08-two-pad-clamp-v1')
+            if (profile === 'ph08-two-pad-clamp-v2')
                 throw Error('PH08 clamp profile does not accept external force or torque');
             const entry = dynamicEntry(body);
             const force = simulationVector(forceNewtons, 100);
@@ -1390,7 +1390,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             });
         },
         applyImpulse(body, impulseNewtonSeconds, wake) {
-            if (profile === 'ph08-two-pad-clamp-v1')
+            if (profile === 'ph08-two-pad-clamp-v2')
                 throw Error('PH08 clamp profile does not accept external impulses');
             const entry = dynamicEntry(body);
             const impulse = simulationVector(impulseNewtonSeconds, 20);
@@ -1414,7 +1414,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             });
         },
         setBodyTranslationAndLinearVelocity(body, positionMeters, velocityMetersPerSecond, wake) {
-            if (profile === 'ph08-two-pad-clamp-v1')
+            if (profile === 'ph08-two-pad-clamp-v2')
                 throw Error('PH08 clamp profile does not accept state overrides');
             const entry = dynamicEntry(body);
             const position = simulationVector(positionMeters, 100);
@@ -1471,7 +1471,7 @@ function simulationVerifyEffect(actual, expected) {
 export function createOwnedSimulationWorld(value, profile = 'ph03-simulation-v1') {
     if (readiness !== 'ready')
         throw Error('Physics runtime not ready');
-    if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v1')
+    if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v2')
         throw Error('Unsupported simulation physics profile');
     const config = simulationConfig(value, profile);
     const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });

@@ -178,14 +178,14 @@ export async function runTwoPadClamp() {
       const lastContactGeometry = new Map<string, unknown>();
       const firstAbsentGeometry = new Map<string, unknown>();
       const admission = test(prefix + 'admission and measured mass', () => {
-        world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v1', {
+        world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', {
           substeps: n,
           baseGravityMetersPerSecondSquared: v(0, -9.81, 0),
         });
         worlds++;
         owned++;
         const makeTop = () => world!.createBody(fixed(v(-0.1, 0.15, 0)));
-        const makeBottom = () => world!.createBody(fixed(v(0.1, -0.15, 0)));
+        const makeBottom = () => world!.createBody(fixed(v(0.8, -0.15, 0)));
         const makeBeam = () => world!.createBody(dynamicBody(v(1, 0, 0), [beamCollider]));
         const makeLoad = () => world!.createBody(dynamicBody(v(2, 0.25, 0), [ball(loadDensity)]));
         if (reverse) {
@@ -284,7 +284,7 @@ export async function runTwoPadClamp() {
                 type === 'top'
                   ? v(-0.1, 0.15, 0)
                   : type === 'bottom'
-                    ? v(0.1, -0.15, 0)
+                    ? v(0.8, -0.15, 0)
                     : preLoad.pose.position;
               const postCenter = type === 'load' ? afterLoad.pose.position : preCenter;
               const sample = {

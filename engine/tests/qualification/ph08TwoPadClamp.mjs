@@ -1,4 +1,4 @@
-// PH08 two-pad clamp-supported beam public-only qualification host.
+// PH08 two-pad clamp-supported beam V2 public-only qualification host.
 import assert from 'node:assert/strict';
 import {
   cpSync,
@@ -23,7 +23,7 @@ const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph08-two-pad-clamp-')));
 const fixture = 'game/tests/qualification/ph08TwoPadClampConsumer.ts';
 const emit = (label, data) =>
-  console.log('PH08_TWO_PAD_CLAMP_' + label + ' ' + JSON.stringify(data));
+  console.log('PH08_TWO_PAD_CLAMP_V2_' + label + ' ' + JSON.stringify(data));
 let browser;
 let server;
 try {
@@ -156,7 +156,7 @@ try {
   assert.deepEqual(external, []);
   emit('DISPOSITION', {
     status: 'PASS',
-    scope: 'PH08_TWO_PAD_CLAMP_SUPPORTED_BEAM_OBSERVATION',
+    scope: 'PH08_TWO_PAD_CLAMP_V2_SUPPORTED_BEAM_OBSERVATION',
     casesPerEnvironment: 42,
   });
 } finally {
