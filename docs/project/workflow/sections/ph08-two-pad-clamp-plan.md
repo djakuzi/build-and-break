@@ -58,3 +58,20 @@ Every configuration had zero observed target contact manifolds in the final 60-t
 The frictionless two-pad geometry has no explicit lateral restraint. The static force solution is not a proof of dynamic stability, and the initial load center is 0.10 m above the nominal touching position. These are hypotheses for fixture investigation, not measured causes. Do not change the accepted measurement window or weaken the coverage, force, point, moment or velocity thresholds to produce a pass.
 
 Diagnostic follow-up: retain the first and last observed substep, manifold count and positive geometric impulse manifold count for each target pair during ticks 1–120, plus five bounded pose/velocity snapshots per world at ticks 1, 10, 30, 60 and 120. These diagnostics do not infer solver-point impulses or participate in the steady-state acceptance oracle. Geometry, Engine profile, step budget and 42 assertions remain unchanged. The new source is unqualified until an exact committed Node/Chromium rerun. Keep PR #45 in draft and T1/T3 blocked.
+
+## Warm-up diagnostic result — 2026-12-16
+
+[Run 49786565228](https://github.com/djakuzi/build-and-break/actions/runs/49786565228), job 153383033142, candidate `c98b7ae85199bf137e82159576155acddd7605f0`: actual Node and Chromium each completed 2520 steps, 18/42 checks passed, root 6/6 and cleanup passed. Browser errors and external requests were empty. Both environments reported the following identical last observed manifold substeps (not necessarily exact separation instants):
+
+| N | Reverse | Top | Bottom | Load |
+| --- | --- | --- | --- | --- |
+| 1 | false | 70 | 90 | 72 |
+| 1 | true | 73 | 93 | 77 |
+| 2 | false | 151 | 192 | 158 |
+| 2 | true | 153 | 191 | 161 |
+| 4 | false | 314 | 395 | 328 |
+| 4 | true | 370 | 443 | 387 |
+
+Both support manifolds appeared at the first substep, and load contact first appeared at substeps 10/10/18/18/38/37. Top contact disappeared before load and bottom in all cases. For the direct N=1 configuration beam center x was 1.111774 m at tick 60, and y was -3.511169 m at tick 120. At the nominal orientation the upper pad center is only 0.1 m inward from the left beam end. The observed translation is consistent with edge escape, but rotation, contact offsets and temporal association must be accounted for before assigning cause. Do not infer native solver defects from this result alone.
+
+Follow-up `67b22ceb1bace3782152bede5dc67e9b6a78dc7a` computes an independent sphere/cuboid signed distance using the measured beam pose and authored geometry, retaining the last observed and first subsequently absent manifold sample for each pair, with pre/post poses represented by local ball center and signed gap. A negative gap means geometric overlap; positive means separation, not necessarily absence of a speculative native manifold. No solver-point impulse is inferred. This is diagnostic only; acceptance remains unchanged and native rerun is pending. A future stable clamp would need an explicit, qualified lateral restraint and retained load; any added external reaction must enter the independent momentum oracle. Do not introduce hidden kinematic constraints or change this fixture's criteria retroactively.
