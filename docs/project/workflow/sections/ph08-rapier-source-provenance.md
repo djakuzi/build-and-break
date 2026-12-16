@@ -1,6 +1,6 @@
 # PH08 — Rapier provenance and recycled contact anchor research
 
-Stage11 / IT03 / Q03 / M02. Baseline `6c8696d7e5d780497be7cb4457765a6e70c69992`. Status SOURCE_METADATA_MATCH / NATIVE_BUILD_ATTESTATION_UNVERIFIED / RESEARCH_NOT_RUN. No production modification or solver adoption.
+Stage11 / IT03 / Q03 / M02. Baseline `6c8696d7e5d780497be7cb4457765a6e70c69992`. Status SOURCE_METADATA_MATCH / NATIVE_BUILD_ATTESTATION_UNVERIFIED / ISOLATED_NODE_RESEARCH_PASS / ENGINE_QUALIFICATION_NOT_RUN. No production modification or solver adoption.
 
 ## Actual artifact evidence
 
@@ -20,3 +20,22 @@ This provides a concrete candidate mechanism for the observed moment discrepancy
 ## Frozen isolated next experiment
 
 Use the exact locked public SDK only, outside Engine production code. Compare default versus beam FILTER_CONTACT_PAIRS with always-COMPUTE_IMPULSE callback, all fixture collision/solver groups identical, no other physical settings changed. V2 geometry and initial drop, N=1/2/4, two registration orders, 180 logical ticks, final 30 ticks, 12 worlds / 5040 steps. Independent measured momentum delta, actual dt, complete positive one-to-one contact coverage, signed solver-point moment plus midpoint gravity, 0.001 N / 0.001 N m bounds. Record every residual and hook call count; verify hook callbacks active in measurement window, no unknown pair admitted. Do not select only good N/order or retune criteria. Compare default control with prior Engine observations; differences limit interpretation. Public SDK probe is Node-only research, not Engine acceptance or general contact wrench proof. Even 6/6 in intervention requires separate design/performance/semantic review and actual Engine Node/Chromium qualification before any production change. No raw fields or snapshots decoded, no dependencies changed. General T1/T3, Q02/Q03/M02 remain open.
+
+## Actual paired intervention — 2026-12-16
+
+[Run 49891667205](https://github.com/djakuzi/build-and-break/actions/runs/49891667205), job 153753985712, exact source `9bea21efaf0bcddc427082ed8390d0046b4ae0b6`, temporary workflow 62a6d2e4baedde83b8c760510eea7cb4fb96cbd5: SUCCESS. Pinned package provenance repeated; all 12 worlds disposed, 5040 steps. Both arms have complete positive single-point coverage of all three targets throughout the final 30 logical ticks; all eligible. Default controls reproduce previous public Engine force and moment residuals within 1e-12 N/N m. Actual dt 0.5000000260770321 s. No unknown hooks; default calls zero; intervention measured calls exactly 90/90/180/180/360/360, total calls 539/539/1079/1079/2159/2159.
+
+| N | Reverse | Default moment residual N m | Filter moment residual N m | Filter force residual N | Filter disposition |
+| --- | --- | --- | --- | --- | --- |
+| 1 | false | 0.002109828 | 0.000929264 | 9.38339e-7 | within |
+| 1 | true | 0.001407734 | 0.000956795 | 9.01807e-7 | within |
+| 2 | false | 0.001619190 | 0.000447701 | 1.35148e-6 | within |
+| 2 | true | 0.000800611 | 0.000452215 | 1.58944e-6 | within |
+| 4 | false | 0.001581911 | 0.000228837 | 2.50364e-6 | within |
+| 4 | true | 0.001584340 | 0.000228038 | 1.00794e-6 | within |
+
+Default within 1/6, intervention within 6/6. Maximum geometric/solver point distance reduced from 0.00447966547 m to 0.00035069858 m; max normal tilt increases to 0.000454155 (still within original 0.0011). Trajectory changes: default final beam x 0.99703–0.99799 m, intervention 1.01601–1.01701 m; default final load x 2.00402–2.00593 m, intervention 2.01663–2.01866 m. This is a material physical intervention, not an observation-only fix; no equivalence claim. N=1 reverse margin only 0.0000432052 N m, so robust transfer beyond this frozen fixture unproved. No direct recycling flag or frozen-arm readback; public callback comparison corroborates but cannot uniquely isolate native cause. Node only; no Engine, Chromium or internal edge load acceptance. Preserve all original results and V2 profile. General T1/T3, PH04, PH06, Q02/Q03/M02 remain open.
+
+## Next bounded qualification decision
+
+Evaluate a separately named experimental Engine profile, never change the existing V2 default. Before production adoption require exact explicit filter semantics, callback lifetime/exception safety, no accidental widening of collision/solver groups, unchanged legacy behavior, bounded registration/order and resource tests, fixed V2 geometry and identical force/moment oracles, and strict Game singleton balance across all six cases in both Node and Chromium. Retain the default controls and both old screens. General collision filtering, performance, tangential/multipoint moments and internal part attribution remain outside this experiment. No selection of favorable N/order or revised tolerances. First inspect existing public profile admission and native world ownership to determine the smallest safe change. Source attestation verification still open.
