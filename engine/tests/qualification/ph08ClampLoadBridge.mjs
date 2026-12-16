@@ -68,7 +68,10 @@ try {
   assert.deepEqual(platform, []);
   const alias = { '@engine': join(scratch, 'engine/src/index.ts') };
   const entry = "import {runClampLoadBridge} from './" + fixture + "';";
-  writeFileSync(join(scratch, 'node-entry.mjs'), entry + 'export const run=()=>runClampLoadBridge();');
+  writeFileSync(
+    join(scratch, 'node-entry.mjs'),
+    entry + 'export const run=()=>runClampLoadBridge();',
+  );
   await build({
     root: scratch,
     configFile: false,

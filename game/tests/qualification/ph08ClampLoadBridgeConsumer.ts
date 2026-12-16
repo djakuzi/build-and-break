@@ -86,7 +86,6 @@ const dynamicBody = (
 });
 const loadDensity = 1 / ((4 / 3) * Math.PI * 0.05 ** 3);
 
-
 // One actual native beam is one projected part. The loose load is external.
 const tuple = (a: iGeometryVector) => [a.x, a.y, a.z] as const;
 function momentum(state: Dynamic) {
@@ -186,22 +185,33 @@ export async function runClampLoadBridge() {
             if (role === 'top' || role === 'bottom' || role === 'load') counts[role]++;
             const point = manifold.points[0];
             const anchor = manifold.solverPointsWorldMeters[0];
-            if (manifold.points.length !== 1 || manifold.solverPointsWorldMeters.length !== 1 ||
-              !point || !anchor) {
+            if (
+              manifold.points.length !== 1 ||
+              manifold.solverPointsWorldMeters.length !== 1 ||
+              !point ||
+              !anchor
+            ) {
               coverage = false;
               continue;
             }
             const local = a ? point.localPointAMeters : point.localPointBMeters;
-            if (!local || !finite(anchor) || !finite(manifold.normalWorld) ||
+            if (
+              !local ||
+              !finite(anchor) ||
+              !finite(manifold.normalWorld) ||
               !Number.isFinite(point.contactImpulseNewtonSeconds) ||
-              point.contactImpulseNewtonSeconds <= 0) {
+              point.contactImpulseNewtonSeconds <= 0
+            ) {
               coverage = false;
               continue;
             }
             const geometric = add(post.pose.position, rotate(post.pose.rotation, local));
             maxPointDistance = Math.max(maxPointDistance, norm(subtract(geometric, anchor)));
             maxTilt = Math.max(maxTilt, Math.hypot(manifold.normalWorld.x, manifold.normalWorld.z));
-            const j = multiply(manifold.normalWorld, point.contactImpulseNewtonSeconds * (a ? -1 : 1));
+            const j = multiply(
+              manifold.normalWorld,
+              point.contactImpulseNewtonSeconds * (a ? -1 : 1),
+            );
             externalP = add(externalP, j);
             externalL = add(externalL, cross(anchor, j));
           }
@@ -237,11 +247,24 @@ export async function runClampLoadBridge() {
         const solve = (input: unknown) => evaluateStructuralLoads(built.state, group.id, input);
         const result = solve(capture);
         observations.push({
-          n, reverse, dt, counts, coverage, maxPointDistance, maxTilt, required, external,
-          forceResidual, momentResidual, result,
+          n,
+          reverse,
+          dt,
+          counts,
+          coverage,
+          maxPointDistance,
+          maxTilt,
+          required,
+          external,
+          forceResidual,
+          momentResidual,
+          result,
         });
         test(prefix + 'measured coverage and mass', () => {
-          requireFact(coverage && Object.values(counts).every((count) => count === 30 * n), 'coverage');
+          requireFact(
+            coverage && Object.values(counts).every((count) => count === 30 * n),
+            'coverage',
+          );
           requireFact(Math.abs(end.massKg - 2) <= 0.002, 'beam mass');
         });
         test(prefix + 'unmodified collector balance disposition', () => {
@@ -255,7 +278,10 @@ export async function runClampLoadBridge() {
         });
         test(prefix + 'missing coverage', () => {
           const r = solve({ ...capture, coverage: 'missing' });
-          requireFact(r.kind === 'uncertain' && r.reason === 'coverage' && !('loads' in r), 'missing');
+          requireFact(
+            r.kind === 'uncertain' && r.reason === 'coverage' && !('loads' in r),
+            'missing',
+          );
         });
         test(prefix + 'stale representation', () => {
           const r = solve({ ...capture, representationRevision: group.representationRevision + 1 });
@@ -263,7 +289,10 @@ export async function runClampLoadBridge() {
         });
         test(prefix + 'unsupported mapping', () => {
           const r = solve({ ...capture, coverage: 'unsupported' });
-          requireFact(r.kind === 'uncertain' && r.reason === 'unsupported' && !('loads' in r), 'unsupported');
+          requireFact(
+            r.kind === 'uncertain' && r.reason === 'unsupported' && !('loads' in r),
+            'unsupported',
+          );
         });
         test(prefix + 'no fabricated second part', () => {
           const pair = prepareProductionFixture([1, 2], [{ id: 1, a: 1, b: 2, kind: 'rigid' }]);
@@ -271,11 +300,17 @@ export async function runClampLoadBridge() {
           const g = pair.state.groups[0];
           requireFact(g !== undefined && g.memberIds.length === 2, 'two-part group');
           const r = evaluateStructuralLoads(pair.state, g.id, {
-            ...capture, groupId: g.id, graphRevision: pair.state.graphRevision,
-            representationRevision: g.representationRevision, coverage: 'missing',
+            ...capture,
+            groupId: g.id,
+            graphRevision: pair.state.graphRevision,
+            representationRevision: g.representationRevision,
+            coverage: 'missing',
             edges: [{ id: 1, anchor: [1, 0, 0], forceScale: 1, momentScale: 1, dof: 'full6' }],
           });
-          requireFact(r.kind === 'uncertain' && r.reason === 'coverage' && !('loads' in r), 'no inferred split');
+          requireFact(
+            r.kind === 'uncertain' && r.reason === 'coverage' && !('loads' in r),
+            'no inferred split',
+          );
         });
       } finally {
         try {
@@ -290,8 +325,21 @@ export async function runClampLoadBridge() {
     }
   }
   return {
-    status: cases.length === 36 && failures.length === 0 && cleanupErrors.length === 0 &&
-      steps === 2520 && worlds === 6 && ownedRemaining === 0 ? 'PASS' : 'FAIL',
-    cases, failures, observations, steps, worlds, ownedRemaining, cleanupErrors,
+    status:
+      cases.length === 36 &&
+      failures.length === 0 &&
+      cleanupErrors.length === 0 &&
+      steps === 2520 &&
+      worlds === 6 &&
+      ownedRemaining === 0
+        ? 'PASS'
+        : 'FAIL',
+    cases,
+    failures,
+    observations,
+    steps,
+    worlds,
+    ownedRemaining,
+    cleanupErrors,
   };
 }
