@@ -64,6 +64,16 @@ function systemMomentum(beam: Dynamic, load: Dynamic): { p: iGeometryVector; l: 
   );
   return { p: add(beamP, loadP), l: add(beamL, loadL) };
 }
+// Independent signed distance for the authored cuboid and radius-0.05 ball.
+function clampGap(beam: Dynamic, center: iGeometryVector) {
+  const local = rotate(conjugate(beam.pose.rotation), subtract(center, beam.pose.position));
+  const q = v(Math.abs(local.x) - 1.2, Math.abs(local.y) - 0.1, Math.abs(local.z) - 0.1);
+  const gap =
+    Math.hypot(Math.max(q.x, 0), Math.max(q.y, 0), Math.max(q.z, 0)) +
+    Math.min(Math.max(q.x, q.y, q.z), 0) -
+    0.05;
+  return { localCenter: local, gap };
+}
 const groups = { membership: 1, filter: 1 };
 const ball = (densityKgPerM3: number): iSimulationColliderDescriptor => ({
   shape: { kind: 'ball', radiusMeters: 0.05 },
@@ -165,6 +175,8 @@ export async function runTwoPadClamp() {
         { firstSubstep: number; lastSubstep: number; manifolds: number; positiveImpulse: number }
       >();
       const warmupSnapshots: unknown[] = [];
+      const lastContactGeometry = new Map<string, unknown>();
+      const firstAbsentGeometry = new Map<string, unknown>();
       const admission = test(prefix + 'admission and measured mass', () => {
         world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v1', {
           substeps: n,
@@ -247,12 +259,14 @@ export async function runTwoPadClamp() {
           );
           const tick = Math.floor(k / n) + 1;
           if (tick <= 120) {
+            const present = new Set<string>();
             for (const manifold of batch.manifolds) {
               const beamIsA = manifold.pair[0] === beamToken;
               const beamIsB = manifold.pair[1] === beamToken;
               if (beamIsA === beamIsB) continue;
               const type = target.get(beamIsA ? manifold.pair[1] : manifold.pair[0]);
               if (!type) continue;
+              present.add(type);
               const entry = warmupContacts.get(type) ?? {
                 firstSubstep: k + 1,
                 lastSubstep: k + 1,
@@ -264,6 +278,27 @@ export async function runTwoPadClamp() {
               if (manifold.points.some((point) => point.contactImpulseNewtonSeconds > 0))
                 entry.positiveImpulse++;
               warmupContacts.set(type, entry);
+            }
+            for (const type of ['top', 'bottom', 'load']) {
+              const preCenter =
+                type === 'top'
+                  ? v(-0.1, 0.15, 0)
+                  : type === 'bottom'
+                    ? v(0.1, -0.15, 0)
+                    : preLoad.pose.position;
+              const postCenter = type === 'load' ? afterLoad.pose.position : preCenter;
+              const sample = {
+                substep: k + 1,
+                pre: clampGap(preBeam, preCenter),
+                post: clampGap(afterBeam, postCenter),
+                beamPosition: afterBeam.pose.position,
+              };
+              if (present.has(type)) {
+                lastContactGeometry.set(type, sample);
+                firstAbsentGeometry.delete(type);
+              } else if (lastContactGeometry.has(type) && !firstAbsentGeometry.has(type)) {
+                firstAbsentGeometry.set(type, sample);
+              }
             }
             if ((k + 1) % n === 0 && [1, 10, 30, 60, 120].includes(tick)) {
               warmupSnapshots.push({
@@ -523,6 +558,8 @@ export async function runTwoPadClamp() {
         loadForce: duration ? -loadImpulse.y / duration : null,
         warmupContacts: Array.from(warmupContacts.entries()),
         warmupSnapshots,
+        lastContactGeometry: Array.from(lastContactGeometry.entries()),
+        firstAbsentGeometry: Array.from(firstAbsentGeometry.entries()),
         pointCounts: pointCounts.slice(0, 12),
         samples,
         finalBeam: beamAfter,
