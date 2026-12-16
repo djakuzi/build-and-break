@@ -142,7 +142,7 @@ async function qualifyFaults() {
 
   const lateAcquire = await load(
     'post-queue-acquisition',
-    'return createSimulationRegistry(world, queue, config);',
+    'return createSimulationRegistry(world, queue, config, profile);',
     'throw Error("injected after successful queue acquisition");',
   );
   assert.throws(() => lateAcquire.createOwnedSimulationWorld(config), {
