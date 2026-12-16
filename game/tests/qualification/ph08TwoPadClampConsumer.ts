@@ -22,6 +22,15 @@ type Dynamic = Extract<iSimulationBodyState, { kind: 'dynamic' }>;
 function requireFact(value: boolean, message: string): asserts value {
   if (!value) throw Error(message);
 }
+function requireRejection(operation: () => void, message: string): void {
+  try {
+    operation();
+  } catch (error) {
+    requireFact(String(error) === 'Error: ' + message, 'unexpected rejection: ' + String(error));
+    return;
+  }
+  throw Error('operation accepted: ' + message);
+}
 function dynamic(state: iSimulationBodyState): Dynamic {
   requireFact(state.kind === 'dynamic', 'dynamic state');
   return state;
@@ -178,23 +187,50 @@ export async function runTwoPadClamp() {
       const lastContactGeometry = new Map<string, unknown>();
       const firstAbsentGeometry = new Map<string, unknown>();
       const admission = test(prefix + 'admission and measured mass', () => {
-        world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', {
-          substeps: n,
-          baseGravityMetersPerSecondSquared: v(0, -9.81, 0),
-        });
+        const config = { substeps: n, baseGravityMetersPerSecondSquared: v(0, -9.81, 0) };
+        requireRejection(
+          () =>
+            createPhysicsSimulationWorld(
+              'ph08-two-pad-clamp-v1' as Parameters<typeof createPhysicsSimulationWorld>[0],
+              config,
+            ).dispose(),
+          'Unsupported simulation physics profile',
+        );
+        requireRejection(
+          () =>
+            createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', {
+              ...config,
+              baseGravityMetersPerSecondSquared: v(),
+            }).dispose(),
+          'Unsupported PH08 clamp gravity',
+        );
+        world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', config);
         worlds++;
         owned++;
+        requireRejection(() => world!.step(), 'PH08 clamp topology count');
+        requireRejection(
+          () => world!.createBody(fixed(v(0.1, -0.15, 0))),
+          'Unsupported PH08 clamp pad descriptor',
+        );
+        requireFact(
+          world.status() === 'ready' &&
+            world.counts().bodies === 0 &&
+            world.counts().colliders === 0,
+          'rejected topology leaves empty world ready',
+        );
         const makeTop = () => world!.createBody(fixed(v(-0.1, 0.15, 0)));
         const makeBottom = () => world!.createBody(fixed(v(0.8, -0.15, 0)));
         const makeBeam = () => world!.createBody(dynamicBody(v(1, 0, 0), [beamCollider]));
         const makeLoad = () => world!.createBody(dynamicBody(v(2, 0.25, 0), [ball(loadDensity)]));
         if (reverse) {
           loadBody = makeLoad();
+          requireRejection(() => makeLoad(), 'Duplicate or excess PH08 clamp body');
           beamBody = makeBeam();
           bottomBody = makeBottom();
           topBody = makeTop();
         } else {
           topBody = makeTop();
+          requireRejection(() => makeTop(), 'Duplicate or excess PH08 clamp body');
           bottomBody = makeBottom();
           beamBody = makeBeam();
           loadBody = makeLoad();
@@ -209,6 +245,28 @@ export async function runTwoPadClamp() {
               loadBody.colliders[0],
             ]).size === 4,
           'four distinct bodies and collider tokens',
+        );
+        const beforeRejectedEffects = JSON.stringify(world.readBodyState(beamBody.body));
+        requireRejection(() => makeTop(), 'Duplicate or excess PH08 clamp body');
+        requireRejection(
+          () => world!.replaceContinuousEffects(beamBody!.body, v(1), v(0, 0, 1), true),
+          'PH08 clamp profile does not accept external force or torque',
+        );
+        requireRejection(
+          () => world!.applyImpulse(beamBody!.body, v(1), true),
+          'PH08 clamp profile does not accept external impulses',
+        );
+        requireRejection(
+          () => world!.setBodyTranslationAndLinearVelocity(beamBody!.body, v(1, 1), v(1), true),
+          'PH08 clamp profile does not accept state overrides',
+        );
+        requireRejection(() => world!.sleep(beamBody!.body), 'Simulation body cannot sleep');
+        requireFact(
+          world.status() === 'ready' &&
+            world.counts().bodies === 4 &&
+            world.counts().colliders === 4 &&
+            JSON.stringify(world.readBodyState(beamBody.body)) === beforeRejectedEffects,
+          'rejected effects leave topology and beam state unchanged',
         );
         beamBefore = dynamic(world.readBodyState(beamBody.body));
         loadBefore = dynamic(world.readBodyState(loadBody.body));
