@@ -1357,7 +1357,7 @@ function simulationCollider(
     if (value.collisionGroups.membership !== 1 || value.collisionGroups.filter !== 1 || value.solverGroups.membership !== 1 || value.solverGroups.filter !== 1)
       throw Error('Unsupported PH08 clamp groups');
     const beamDensity = 2 / (2.4 * 0.2 * 0.2);
-    const loadDensity = 1 / ((4 / 3) * Math.PI * 0.05 ** 3);
+    const loadDensity = 1 / ((4 / 3) * 3.141592653589793 * 0.05 ** 3);
     if (sensor) throw Error('Unsupported PH08 clamp sensor');
     if (raw.kind === 'cuboid') {
       const extents = simulationVector(raw.halfExtentsMeters, 10);
@@ -1494,7 +1494,7 @@ function simulationBody(
       simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) &&
       first.shape.kind === 'ball' &&
       first.shape.radiusMeters === 0.05 &&
-      first.densityKgPerM3 === 1 / ((4 / 3) * Math.PI * 0.05 ** 3) &&
+      first.densityKgPerM3 === 1 / ((4 / 3) * 3.141592653589793 * 0.05 ** 3) &&
       !first.sensor &&
       simulationMatches(first.localPositionMeters, 0, 0, 0);
     if (!beam && !load) throw Error('Unsupported PH08 clamp dynamic descriptor');
@@ -1520,7 +1520,7 @@ function simulationExpectedMass(
     if (profile === 'ph03-simulation-v1') {
       mass += child.shape.kind === 'ball' ? 1.0471975511965976 : 2;
     } else if (child.shape.kind === 'ball') {
-      mass += (4 / 3) * Math.PI * child.shape.radiusMeters ** 3 * child.densityKgPerM3;
+      mass += (4 / 3) * 3.141592653589793 * child.shape.radiusMeters ** 3 * child.densityKgPerM3;
     } else {
       mass +=
         8 *
