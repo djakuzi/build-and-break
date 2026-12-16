@@ -1,4 +1,4 @@
-name: PH08 wide V2 loaded clamp qualification
+name: PH08 V2 measured singleton load bridge research
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: bbeab327b0545ee51145e921e46c816e5c657a1d
+          ref: 9b4306c60beea8dc928fd43af4667768ff96bc80
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = bbeab327b0545ee51145e921e46c816e5c657a1d
+          test "$(git rev-parse HEAD)" = 9b4306c60beea8dc928fd43af4667768ff96bc80
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -43,6 +43,8 @@ jobs:
           test "$(git hash-object engine/src/physics/world/createPhysicsWorld.ts)" = f494a1a0555afbdfef6a178f6933b2fb59d6ff12
           test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = aa2bde1dc4a3522b13547c20caa52015773fd84b
           test "$(git hash-object engine/tests/qualification/ph08TwoPadClamp.mjs)" = f8cf5872c37d0ef4d0b8217372c02ac0b7b1e284
+          test "$(git hash-object game/tests/qualification/ph08ClampLoadBridgeConsumer.ts)" = 91479c4d32ecff220fe7160f3b786dc224b1faff
+          test "$(git hash-object engine/tests/qualification/ph08ClampLoadBridge.mjs)" = 6ea78a9e98770823f5a970efca7686766fe8d056
           node tests/architecture/private-rapier.mjs --check
           node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs
           node --check engine/tests/qualification/ph08TwoPadClamp.mjs
@@ -60,6 +62,27 @@ jobs:
           set -Eeuo pipefail
           export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
           node engine/tests/qualification/ph08TwoPadClamp.mjs
+      - name: Actual measured Game load bridge screen
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
+          node engine/tests/qualification/ph08ClampLoadBridge.mjs
+      - name: New fixture formatting diagnostics
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node --input-type=module <<'JS'
+          import prettier from 'prettier';
+          import {readFileSync} from 'node:fs';
+          for (const path of ['game/tests/qualification/ph08ClampLoadBridgeConsumer.ts','engine/tests/qualification/ph08ClampLoadBridge.mjs']) {
+            const source=readFileSync(path,'utf8');
+            const formatted=await prettier.format(source,{...await prettier.resolveConfig(path,{editorconfig:true}),filepath:path});
+            if(source!==formatted)console.log('PH08_BRIDGE_FORMAT_CANDIDATE '+JSON.stringify({path,content:formatted}));
+          }
+          JS
+          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph08ClampLoadBridgeConsumer.ts engine/tests/qualification/ph08ClampLoadBridge.mjs
       - name: Root six-stage quality gate
         if: ${{ !cancelled() }}
         shell: bash
