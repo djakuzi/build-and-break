@@ -259,7 +259,7 @@ export interface iPhysicsSimulationWorld {
     step(): iSimulationStepObservation;
     dispose(): void;
 }
-export declare function createOwnedSimulationWorld(value: iSimulationConfig, profile?: 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v2'): iPhysicsSimulationWorld;
+export declare function createOwnedSimulationWorld(value: iSimulationConfig, profile?: 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1'): iPhysicsSimulationWorld;
 export interface iPassiveJointConfig {
     readonly substeps: 1 | 2 | 4;
 }

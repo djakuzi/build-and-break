@@ -932,7 +932,7 @@ function simulationConfig(value, profile) {
     const gravity = simulationVector(value.baseGravityMetersPerSecondSquared);
     if (!simulationMatches(gravity, 0, 0, 0) && !simulationMatches(gravity, 0, -9.81, 0))
         throw Error('Unsupported simulation gravity');
-    if (profile === 'ph08-two-pad-clamp-v2' && !simulationMatches(gravity, 0, -9.81, 0))
+    if (profile !== 'ph03-simulation-v1' && !simulationMatches(gravity, 0, -9.81, 0))
         throw Error('Unsupported PH08 clamp gravity');
     return Object.freeze({ substeps, baseGravityMetersPerSecondSquared: gravity });
 }
@@ -1216,7 +1216,7 @@ function simulationRelease(world, queue) {
 }
 function createSimulationRegistry(world, queue, config, profile) {
     function verifyProfileTopology() {
-        if (profile !== 'ph08-two-pad-clamp-v2')
+        if (profile === 'ph03-simulation-v1')
             return;
         if (bodies.size !== 4 || colliders.size !== 4)
             throw Error('PH08 clamp topology count');
@@ -1259,6 +1259,13 @@ function createSimulationRegistry(world, queue, config, profile) {
             throw Error('Simulation world integrity fault');
         }
     }
+    function expectedHooks(owner) {
+        return profile === 'ph08-two-pad-clamp-filter-v1' &&
+            owner.descriptor.kind === 'dynamic' &&
+            simulationMatches(owner.descriptor.positionMeters, 1, 0, 0)
+            ? RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS
+            : RAPIER.ActiveHooks.NONE;
+    }
     function verify() {
         simulationVerifyConfig(world, config);
         if (world.bodies.len() !== bodies.size ||
@@ -1291,7 +1298,8 @@ function createSimulationRegistry(world, queue, config, profile) {
                 n.parent()?.handle !== owner.native.handle ||
                 n.isSensor() !== d.sensor ||
                 n.collisionGroups() !== simulationPackedGroups(d.collisionGroups) ||
-                n.solverGroups() !== simulationPackedGroups(d.solverGroups))
+                n.solverGroups() !== simulationPackedGroups(d.solverGroups) ||
+                (profile === 'ph08-two-pad-clamp-filter-v1' && n.activeHooks() !== expectedHooks(owner)))
                 throw Error('Simulation collider integrity');
         }
     }
@@ -1302,7 +1310,10 @@ function createSimulationRegistry(world, queue, config, profile) {
         return Object.freeze([ar, br]);
     }
     function attach(body, owner, descriptor) {
-        const native = world.createCollider(simulationNativeCollider(descriptor), owner.native);
+        const nativeDescriptor = simulationNativeCollider(descriptor);
+        if (profile === 'ph08-two-pad-clamp-filter-v1')
+            nativeDescriptor.setActiveHooks(expectedHooks(owner));
+        const native = world.createCollider(nativeDescriptor, owner.native);
         if (!Number.isFinite(native.handle) || colliderHandles.has(native.handle))
             throw Error('Invalid simulation collider handle');
         const ref = Object.freeze({ kind: 'simulation-collider' });
@@ -1333,7 +1344,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             if (stepIndex !== 0 || bodies.size >= 32)
                 throw Error('Simulation topology closed or body capacity reached');
             const descriptor = simulationBody(value, profile);
-            if (profile === 'ph08-two-pad-clamp-v2' &&
+            if (profile !== 'ph03-simulation-v1' &&
                 (bodies.size >= 4 ||
                     [...bodies.values()].some((entry) => simulationMatches(entry.descriptor.positionMeters, descriptor.positionMeters.x, descriptor.positionMeters.y, descriptor.positionMeters.z))))
                 throw Error('Duplicate or excess PH08 clamp body');
@@ -1371,7 +1382,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             });
         },
         replaceContinuousEffects(body, forceNewtons, torqueNewtonMeters, wake) {
-            if (profile === 'ph08-two-pad-clamp-v2')
+            if (profile !== 'ph03-simulation-v1')
                 throw Error('PH08 clamp profile does not accept external force or torque');
             const entry = dynamicEntry(body);
             const force = simulationVector(forceNewtons, 100);
@@ -1390,7 +1401,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             });
         },
         applyImpulse(body, impulseNewtonSeconds, wake) {
-            if (profile === 'ph08-two-pad-clamp-v2')
+            if (profile !== 'ph03-simulation-v1')
                 throw Error('PH08 clamp profile does not accept external impulses');
             const entry = dynamicEntry(body);
             const impulse = simulationVector(impulseNewtonSeconds, 20);
@@ -1414,7 +1425,7 @@ function createSimulationRegistry(world, queue, config, profile) {
             });
         },
         setBodyTranslationAndLinearVelocity(body, positionMeters, velocityMetersPerSecond, wake) {
-            if (profile === 'ph08-two-pad-clamp-v2')
+            if (profile !== 'ph03-simulation-v1')
                 throw Error('PH08 clamp profile does not accept state overrides');
             const entry = dynamicEntry(body);
             const position = simulationVector(positionMeters, 100);
@@ -1434,7 +1445,42 @@ function createSimulationRegistry(world, queue, config, profile) {
             verifyProfileTopology();
             return checked(() => {
                 verify();
-                world.step(queue);
+                if (profile === 'ph08-two-pad-clamp-filter-v1') {
+                    const beamHandles = new Set();
+                    const otherHandles = new Set();
+                    for (const entry of colliders.values()) {
+                        const owner = bodies.get(entry.body);
+                        if (!owner)
+                            throw Error('Missing PH08 filter owner');
+                        const handles = expectedHooks(owner) === RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS
+                            ? beamHandles
+                            : otherHandles;
+                        handles.add(entry.native.handle);
+                    }
+                    if (beamHandles.size !== 1 || otherHandles.size !== 3)
+                        throw Error('Invalid PH08 filter topology');
+                    let rejected = false;
+                    let calls = 0;
+                    world.step(queue, {
+                        filterContactPair(a, b) {
+                            calls++;
+                            if ((beamHandles.has(a) && otherHandles.has(b)) ||
+                                (beamHandles.has(b) && otherHandles.has(a)))
+                                return RAPIER.SolverFlags.COMPUTE_IMPULSE;
+                            rejected = true;
+                            return null;
+                        },
+                        filterIntersectionPair() {
+                            rejected = true;
+                            return false;
+                        },
+                    });
+                    if (rejected || calls === 0)
+                        throw Error('Invalid PH08 filter callback');
+                }
+                else {
+                    world.step(queue);
+                }
                 verify();
                 const next = stepIndex + 1;
                 const observation = simulationObserve(world, queue, colliders, pair, next);
@@ -1471,7 +1517,7 @@ function simulationVerifyEffect(actual, expected) {
 export function createOwnedSimulationWorld(value, profile = 'ph03-simulation-v1') {
     if (readiness !== 'ready')
         throw Error('Physics runtime not ready');
-    if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v2')
+    if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v2' && profile !== 'ph08-two-pad-clamp-filter-v1')
         throw Error('Unsupported simulation physics profile');
     const config = simulationConfig(value, profile);
     const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });

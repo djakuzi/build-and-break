@@ -22,8 +22,11 @@ import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph08-two-pad-clamp-')));
 const fixture = 'game/tests/qualification/ph08ClampLoadBridgeConsumer.ts';
+const filter = process.argv[2] === '--filter';
+assert.ok(process.argv.length === 2 || (filter && process.argv.length === 3));
+const profile = filter ? 'ph08-two-pad-clamp-filter-v1' : 'ph08-two-pad-clamp-v2';
 const emit = (label, data) =>
-  console.log('PH08_CLAMP_LOAD_BRIDGE_' + label + ' ' + JSON.stringify(data));
+  console.log((filter ? 'PH08_CLAMP_LOAD_BRIDGE_FILTER_' : 'PH08_CLAMP_LOAD_BRIDGE_') + label + ' ' + JSON.stringify(data));
 let browser;
 let server;
 try {
@@ -70,7 +73,7 @@ try {
   const entry = "import {runClampLoadBridge} from './" + fixture + "';";
   writeFileSync(
     join(scratch, 'node-entry.mjs'),
-    entry + 'export const run=()=>runClampLoadBridge();',
+    entry + 'export const run=()=>runClampLoadBridge(' + JSON.stringify(profile) + ');',
   );
   await build({
     root: scratch,
@@ -91,7 +94,7 @@ try {
     join(scratch, 'index.html'),
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
   );
-  writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runClampLoadBridge();');
+  writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runClampLoadBridge(' + JSON.stringify(profile) + ');');
   await build({
     root: scratch,
     configFile: false,

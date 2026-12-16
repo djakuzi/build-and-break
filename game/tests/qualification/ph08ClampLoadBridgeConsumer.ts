@@ -108,7 +108,9 @@ function emptyFrames(): MomentFrames {
   return { solver: v(), pre: v(), mid: v(), post: v() };
 }
 
-export async function runClampLoadBridge() {
+export async function runClampLoadBridge(
+  profile: 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1' = 'ph08-two-pad-clamp-v2',
+) {
   const cases: { name: string; pass: boolean }[] = [];
   const failures: { name: string; error: string }[] = [];
   const observations: unknown[] = [];
@@ -129,7 +131,7 @@ export async function runClampLoadBridge() {
   for (const n of [1, 2, 4] as const) {
     for (const reverse of [false, true]) {
       const prefix = 'N=' + n + ' reverse=' + reverse + ' ';
-      const world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', {
+      const world = createPhysicsSimulationWorld(profile, {
         substeps: n,
         baseGravityMetersPerSecondSquared: v(0, -9.81, 0),
       });
@@ -350,6 +352,8 @@ export async function runClampLoadBridge() {
         });
         test(prefix + 'unmodified collector balance disposition', () => {
           const expected = forceResidual <= 0.001 && momentResidual <= 0.001;
+          if (profile === 'ph08-two-pad-clamp-filter-v1')
+            requireFact(expected, 'experimental filtered beam must satisfy unchanged balance');
           requireFact(
             expected
               ? result.kind === 'ok' && result.loads.length === 0
