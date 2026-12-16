@@ -98,6 +98,16 @@ function wrench(p: iGeometryVector, l: iGeometryVector, dt: number): iLoadWrench
   return { force: tuple(multiply(p, 1 / dt)), moment: tuple(multiply(l, 1 / dt)) };
 }
 
+type MomentFrames = {
+  solver: iGeometryVector;
+  pre: iGeometryVector;
+  mid: iGeometryVector;
+  post: iGeometryVector;
+};
+function emptyFrames(): MomentFrames {
+  return { solver: v(), pre: v(), mid: v(), post: v() };
+}
+
 export async function runClampLoadBridge() {
   const cases: { name: string; pass: boolean }[] = [];
   const failures: { name: string; error: string }[] = [];
@@ -155,6 +165,12 @@ export async function runClampLoadBridge() {
         let maxPointDistance = 0;
         let maxTilt = 0;
         const counts = { top: 0, bottom: 0, load: 0 };
+        // Diagnostic alternatives only; the accepted capture still uses solver anchors.
+        const byPair = { top: emptyFrames(), bottom: emptyFrames(), load: emptyFrames() };
+        const gravityFrames = { pre: v(), mid: v(), post: v() };
+        const frameKeys = ['solver', 'pre', 'mid', 'post'] as const;
+        const maxStepMomentResidual = { solver: 0, pre: 0, mid: 0, post: 0 };
+        let diagnosticSteps = 0;
         for (let k = 0; k < 180 * n; k++) {
           const pre = dynamic(world.readBodyState(beam.body));
           const batch = world.step();
@@ -171,7 +187,14 @@ export async function runClampLoadBridge() {
           dt += batch.dtSeconds;
           const g = v(0, -post.massKg * 9.81 * batch.dtSeconds, 0);
           externalP = add(externalP, g);
-          externalL = add(externalL, cross(multiply(add(com(pre), com(post)), 0.5), g));
+          const gPre = cross(com(pre), g);
+          const gMid = cross(multiply(add(com(pre), com(post)), 0.5), g);
+          const gPost = cross(com(post), g);
+          externalL = add(externalL, gMid);
+          gravityFrames.pre = add(gravityFrames.pre, gPre);
+          gravityFrames.mid = add(gravityFrames.mid, gMid);
+          gravityFrames.post = add(gravityFrames.post, gPost);
+          const stepMoments = emptyFrames();
           const seen = new Set<string>();
           for (const manifold of batch.manifolds) {
             const a = manifold.pair[0] === beamToken;
@@ -214,8 +237,28 @@ export async function runClampLoadBridge() {
             );
             externalP = add(externalP, j);
             externalL = add(externalL, cross(anchor, j));
+            if (role === 'top' || role === 'bottom' || role === 'load') {
+              const preAnchor = add(pre.pose.position, rotate(pre.pose.rotation, local));
+              const anchors = {
+                solver: anchor,
+                pre: preAnchor,
+                mid: multiply(add(preAnchor, geometric), 0.5),
+                post: geometric,
+              };
+              for (const key of frameKeys) {
+                const impulseMoment = cross(anchors[key], j);
+                byPair[role][key] = add(byPair[role][key], impulseMoment);
+                stepMoments[key] = add(stepMoments[key], impulseMoment);
+              }
+            }
           }
           if (seen.size !== 3) coverage = false;
+          const stepDelta = subtract(momentum(post).l, momentum(pre).l);
+          for (const key of frameKeys) {
+            const error = norm(subtract(stepDelta, add(stepMoments[key], gMid)));
+            maxStepMomentResidual[key] = Math.max(maxStepMomentResidual[key], error);
+          }
+          diagnosticSteps++;
         }
         requireFact(start !== undefined && end !== undefined, 'measurement endpoints');
         requireFact(dt > 0.49 && dt < 0.51, 'actual interval');
@@ -228,6 +271,16 @@ export async function runClampLoadBridge() {
         const external = wrench(externalP, externalL, dt);
         const forceResidual = norm(subtract(deltaP, externalP)) / dt;
         const momentResidual = norm(subtract(deltaL, externalL)) / dt;
+        const frameResiduals = frameKeys.map((frame) => {
+          const contact = add(add(byPair.top[frame], byPair.bottom[frame]), byPair.load[frame]);
+          return {
+            frame,
+            contact,
+            midGravityResidual: multiply(subtract(deltaL, add(contact, gravityFrames.mid)), 1 / dt),
+            preGravityResidual: multiply(subtract(deltaL, add(contact, gravityFrames.pre)), 1 / dt),
+            postGravityResidual: multiply(subtract(deltaL, add(contact, gravityFrames.post)), 1 / dt),
+          };
+        });
         const built = prepareProductionFixture([1], []);
         requireFact(built.kind === 'ok', 'actual registry admission');
         const group = built.state.groups[0];
@@ -259,6 +312,14 @@ export async function runClampLoadBridge() {
           forceResidual,
           momentResidual,
           result,
+          momentDiagnostics: {
+            diagnosticSteps,
+            byPair,
+            gravityFrames,
+            deltaL,
+            frameResiduals,
+            maxStepMomentResidual,
+          },
         });
         test(prefix + 'measured coverage and mass', () => {
           requireFact(
@@ -266,6 +327,22 @@ export async function runClampLoadBridge() {
             'coverage',
           );
           requireFact(Math.abs(end.massKg - 2) <= 0.002, 'beam mass');
+          requireFact(diagnosticSteps === 30 * n, 'diagnostic denominator');
+          for (const entry of frameResiduals) {
+            requireFact(
+              finite(entry.contact) &&
+                finite(entry.midGravityResidual) &&
+                finite(entry.preGravityResidual) &&
+                finite(entry.postGravityResidual) &&
+                Number.isFinite(maxStepMomentResidual[entry.frame]),
+              'finite moment diagnostics',
+            );
+          }
+          const solver = frameResiduals.find((entry) => entry.frame === 'solver');
+          requireFact(
+            solver !== undefined && Math.abs(norm(solver.midGravityResidual) - momentResidual) <= 1e-10,
+            'diagnostic reproduces unchanged solver-anchor oracle',
+          );
         });
         test(prefix + 'unmodified collector balance disposition', () => {
           const expected = forceResidual <= 0.001 && momentResidual <= 0.001;
