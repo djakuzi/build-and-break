@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9be5910680744dbdb5568033273667ac08e8bfae
+          ref: 94032f2170f15481911ac82268637a083891f27d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 9be5910680744dbdb5568033273667ac08e8bfae
+          test "$(git rev-parse HEAD)" = 94032f2170f15481911ac82268637a083891f27d
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -38,7 +38,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           files=(engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs)
-          test "$(git hash-object "${files[0]}")" = 99351b8c5874734f188a592f08234efc9f9344c3
+          test "$(git hash-object "${files[0]}")" = fe8ac1b39fde7017011c3b5d5de7de60b011b7d8
           test "$(git hash-object "${files[1]}")" = e86f0241aca1e622f507a442d8489defd9e8e4e8
           test "$(git hash-object "${files[2]}")" = 2a2697aa96a855da43b382124ff10a7f17733c38
           test "$(git hash-object "${files[3]}")" = 613bddcc36c591c807234602b7a5afd40d10f189
