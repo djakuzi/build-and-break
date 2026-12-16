@@ -278,7 +278,10 @@ export async function runClampLoadBridge() {
             contact,
             midGravityResidual: multiply(subtract(deltaL, add(contact, gravityFrames.mid)), 1 / dt),
             preGravityResidual: multiply(subtract(deltaL, add(contact, gravityFrames.pre)), 1 / dt),
-            postGravityResidual: multiply(subtract(deltaL, add(contact, gravityFrames.post)), 1 / dt),
+            postGravityResidual: multiply(
+              subtract(deltaL, add(contact, gravityFrames.post)),
+              1 / dt,
+            ),
           };
         });
         const built = prepareProductionFixture([1], []);
@@ -340,7 +343,8 @@ export async function runClampLoadBridge() {
           }
           const solver = frameResiduals.find((entry) => entry.frame === 'solver');
           requireFact(
-            solver !== undefined && Math.abs(norm(solver.midGravityResidual) - momentResidual) <= 1e-10,
+            solver !== undefined &&
+              Math.abs(norm(solver.midGravityResidual) - momentResidual) <= 1e-10,
             'diagnostic reproduces unchanged solver-anchor oracle',
           );
         });

@@ -28,3 +28,18 @@ Only one configuration admits the singleton capture; no internal edge load was c
 [Run 49885548838](https://github.com/djakuzi/build-and-break/actions/runs/49885548838), job 153732392325, source `7659629ba95c6702320d282d8e8f8d0d016bdbf0`: SUCCESS; canonical source, retained V2, both bridge runtimes 36/36, formatting, root 6/6 and cleanup pass. Exact Node/Chromium parity, all six force/moment residuals and dispositions reproduce the first screen. One singleton admitted, five uncertain balance. No internal edge load or robust bridge claim.
 
 Diagnostic extension `ca7170fc10c5011f797b36b6cbfb4dc4ea164f44`: retain the same 30-tick interval, actual dt, six cases, 36 groups and solver-anchor capture. For each of top/bottom/load, independently accumulate signed contact impulse moments about the world origin at the reported solver anchor and at geometric beam-side contact anchors transformed by the pre-step pose, arithmetic pre/post midpoint and post-step pose. Record gravity moments at pre/mid/post COM and all 4 x 3 interval residual vectors against measured beam angular momentum change. Also record maximum absolute per-step residual in N m s per contact frame using midpoint gravity. All diagnostic vectors finite, count exactly 30*N, and solver/mid reconstruction must reproduce original moment residual within 1e-10 N m; original capture and acceptance remain untouched. These are diagnostic alternatives only, not qualified solver impulse timestamps or a basis for post-hoc best-frame selection. No production code, geometry, threshold or main change. Exact new runtime and format check pending.
+
+## Moment-frame diagnostic outcome — 2026-12-16
+
+[Run 49886095232](https://github.com/djakuzi/build-and-break/actions/runs/49886095232), job 153734348454, exact source `c80f5eb734c8455dc3e19893c1f287acd8296db0`: retained V2 and bridge diagnostic runtime PASS; complete Node/Chromium reports identical. Overall FAIL due to one new consumer formatting projection and root format failure. Cleanup PASS. All original six balance dispositions retained. All diagnostic denominators and original-oracle equivalence assertions pass. Interval residual norms in 0.001 N m (midpoint gravity):
+
+| N | Reverse | Solver | Geometric pre | Geometric mid | Geometric post |
+| --- | --- | --- | --- | --- | --- |
+| 1 | false | 2.109828 | 2.810350 | 3.107194 | 3.404038 |
+| 1 | true | 1.407734 | 2.827216 | 3.111527 | 3.395839 |
+| 2 | false | 1.619190 | 2.966092 | 3.110060 | 3.254028 |
+| 2 | true | 0.800611 | 2.994743 | 3.123674 | 3.252605 |
+| 4 | false | 1.581911 | 3.049166 | 3.117009 | 3.184851 |
+| 4 | true | 1.584340 | 3.096784 | 3.147056 | 3.197327 |
+
+Across all 12 fixed combinations (four contact frames x three gravity frames), no common combination meets 0.001 N m in all six configurations. Solver anchors with post-step gravity are the numerical minimum in each row, but still admit only N=2 reverse. This is diagnostic, not proof of correct force application time. Geometric anchor variants are worse. Retain the original solver/midpoint oracle; no post-hoc acceptance selection. General attributed bridge remains blocked. The next eligible investigation is an isolated source-level review of the pinned SDK's actual solver wrench and integration order (no private runtime access or dependency change), not repeated arbitrary frame tuning. Apply exact hosted formatting projection; revalidate before accepting the fail-closed research record. Main unchanged.
