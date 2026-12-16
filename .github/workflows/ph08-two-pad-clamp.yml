@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 94032f2170f15481911ac82268637a083891f27d
+          ref: b9af97fdf0ed5149a4ca30ca1adfdd39703825e1
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = 94032f2170f15481911ac82268637a083891f27d
+          test "$(git rev-parse HEAD)" = b9af97fdf0ed5149a4ca30ca1adfdd39703825e1
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
@@ -33,33 +33,21 @@ jobs:
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Canonical adapter generation and scoped formatting
+      - name: Exact canonical adapter and committed source check
         shell: bash
         run: |
           set -Eeuo pipefail
-          files=(engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs)
-          test "$(git hash-object "${files[0]}")" = fe8ac1b39fde7017011c3b5d5de7de60b011b7d8
-          test "$(git hash-object "${files[1]}")" = e86f0241aca1e622f507a442d8489defd9e8e4e8
-          test "$(git hash-object "${files[2]}")" = 2a2697aa96a855da43b382124ff10a7f17733c38
-          test "$(git hash-object "${files[3]}")" = 613bddcc36c591c807234602b7a5afd40d10f189
-          node node_modules/prettier/bin/prettier.cjs --write "${files[@]}"
-          node tests/architecture/private-rapier.mjs --emit
+          test "$(git hash-object engine/src/physics/backend/rapier.adapter.ts)" = bf205fef17da5a43933afdddab978969380631e4
+          test "$(git hash-object engine/src/physics/backend/rapier.generated.js)" = 798d68006d2478d330672cbc266b31283ebaa091
+          test "$(git hash-object engine/src/physics/backend/rapier.generated.d.ts)" = bc3532affce7d2de691dcaaa4c5d2c173922549d
+          test "$(git hash-object engine/src/physics/world/createPhysicsWorld.ts)" = e86f0241aca1e622f507a442d8489defd9e8e4e8
+          test "$(git hash-object game/tests/qualification/ph08TwoPadClampConsumer.ts)" = 72884673f7e3cc0eff68f9e525b150e8c2ad7225
+          test "$(git hash-object engine/tests/qualification/ph08TwoPadClamp.mjs)" = 3a7545db643d2b72bdda6b3daf105e6db6abc726
           node tests/architecture/private-rapier.mjs --check
-          node node_modules/prettier/bin/prettier.cjs --check "${files[@]}"
-          node --check "${files[3]}"
-          python3 - <<'PY'
-          import base64,hashlib,pathlib,subprocess
-          paths=[pathlib.Path(x) for x in ['engine/src/physics/backend/rapier.adapter.ts','engine/src/physics/world/createPhysicsWorld.ts','game/tests/qualification/ph08TwoPadClampConsumer.ts','engine/tests/qualification/ph08TwoPadClamp.mjs','engine/src/physics/backend/rapier.generated.js','engine/src/physics/backend/rapier.generated.d.ts']]
-          for p in paths:
-              data=p.read_bytes()
-              blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
-              print('PH08_CLAMP_BLOB',p,blob,len(data))
-              encoded=base64.b64encode(data).decode()
-              for i in range(0,len(encoded),1200):
-                  print('PH08_CLAMP_CHUNK',p,i//1200,encoded[i:i+1200])
-          changed=subprocess.check_output(['git','diff','--name-only'],text=True).splitlines()
-          assert set(changed)<=set(map(str,paths)),changed
-          PY
+          node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoPadClampConsumer.ts engine/tests/qualification/ph08TwoPadClamp.mjs
+          node --check engine/tests/qualification/ph08TwoPadClamp.mjs
+          test -z "$(git status --porcelain --untracked-files=all)"
+          echo PH08_CLAMP_COMMITTED_SOURCE_PASS
       - name: Install pinned Chromium
         shell: bash
         run: |
@@ -78,8 +66,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           npm run check
-          git diff --check
-          test -z "$(git ls-files --others --exclude-standard)"
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
           echo PH08_TWO_PAD_ROOT_PASS
       - name: Cleanup temporary dependency and browser caches
         if: always()
