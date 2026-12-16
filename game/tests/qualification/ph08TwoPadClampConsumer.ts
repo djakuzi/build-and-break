@@ -160,6 +160,11 @@ export async function runTwoPadClamp() {
       let maxNormalTilt = 0;
       const pointCounts: { geometry: number; solver: number; type: string }[] = [];
       const samples: unknown[] = [];
+      const warmupContacts = new Map<
+        string,
+        { firstSubstep: number; lastSubstep: number; manifolds: number; positiveImpulse: number }
+      >();
+      const warmupSnapshots: unknown[] = [];
       const admission = test(prefix + 'admission and measured mass', () => {
         world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v1', {
           substeps: n,
@@ -241,7 +246,37 @@ export async function runTwoPadClamp() {
             'substep clock',
           );
           const tick = Math.floor(k / n) + 1;
-          if (tick <= 120) continue;
+          if (tick <= 120) {
+            for (const manifold of batch.manifolds) {
+              const beamIsA = manifold.pair[0] === beamToken;
+              const beamIsB = manifold.pair[1] === beamToken;
+              if (beamIsA === beamIsB) continue;
+              const type = target.get(beamIsA ? manifold.pair[1] : manifold.pair[0]);
+              if (!type) continue;
+              const entry = warmupContacts.get(type) ?? {
+                firstSubstep: k + 1,
+                lastSubstep: k + 1,
+                manifolds: 0,
+                positiveImpulse: 0,
+              };
+              entry.lastSubstep = k + 1;
+              entry.manifolds++;
+              if (manifold.points.some((point) => point.contactImpulseNewtonSeconds > 0))
+                entry.positiveImpulse++;
+              warmupContacts.set(type, entry);
+            }
+            if ((k + 1) % n === 0 && [1, 10, 30, 60, 120].includes(tick)) {
+              warmupSnapshots.push({
+                tick,
+                beamPosition: afterBeam.pose.position,
+                beamRotation: afterBeam.pose.rotation,
+                loadPosition: afterLoad.pose.position,
+                beamVelocity: afterBeam.linearVelocityMetersPerSecond,
+                loadVelocity: afterLoad.linearVelocityMetersPerSecond,
+              });
+            }
+            continue;
+          }
           if (tick === 121 && windowStartBeam === undefined && windowStartLoad === undefined) {
             windowStartBeam = preBeam;
             windowStartLoad = preLoad;
@@ -486,6 +521,8 @@ export async function runTwoPadClamp() {
         topForce: duration ? -topImpulse.y / duration : null,
         bottomForce: duration ? bottomImpulse.y / duration : null,
         loadForce: duration ? -loadImpulse.y / duration : null,
+        warmupContacts: Array.from(warmupContacts.entries()),
+        warmupSnapshots,
         pointCounts: pointCounts.slice(0, 12),
         samples,
         finalBeam: beamAfter,
