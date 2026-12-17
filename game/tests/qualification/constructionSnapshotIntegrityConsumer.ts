@@ -5,6 +5,7 @@ import type {
   iGeometryColliderRef,
   iGeometryBodyRef,
   iGeometryPose,
+  iGeometryVector,
   iPhysicsGeometryWorld,
 } from '@engine';
 import { createCatalog } from '../../src/definitions/catalog/createCatalog';
@@ -280,7 +281,10 @@ export async function runConstructionSnapshotIntegrity() {
   // Test-local snapshot: exact references and observed poses, not live authority.
   function snapshot(s: tScene, p: iProjection) {
     check(p.world.status() === 'ready', 'world not ready');
-    equal(p.world.counts(), { bodies: s.state.topology.groups.length, colliders: s.state.parts.length });
+    equal(p.world.counts(), {
+      bodies: s.state.topology.groups.length,
+      colliders: s.state.parts.length,
+    });
     equal(p.byPart.size, s.state.parts.length);
     equal(p.byRef.size, s.state.parts.length);
     return {
@@ -290,7 +294,13 @@ export async function runConstructionSnapshotIntegrity() {
         const r = token(p, part.partId);
         const m = p.byRef.get(r);
         check(m !== undefined && m.partId === part.partId, 'mapping mismatch');
-        return { partId: part.partId, ref: r, body: m.body, pose: p.world.readColliderPose(r), bodyPose: p.world.readBodyPose(m.body) };
+        return {
+          partId: part.partId,
+          ref: r,
+          body: m.body,
+          pose: p.world.readColliderPose(r),
+          bodyPose: p.world.readBodyPose(m.body),
+        };
       }),
     };
   }
@@ -298,30 +308,42 @@ export async function runConstructionSnapshotIntegrity() {
     check(old.state === s.state && old.world === p.world, 'snapshot provenance');
     const fresh = snapshot(s, p);
     for (let i = 0; i < old.entries.length; i++) {
-      const a = old.entries[i], b = fresh.entries[i];
-      check(a !== undefined && b !== undefined && a.ref === b.ref && a.body === b.body, 'reference changed');
+      const a = old.entries[i],
+        b = fresh.entries[i];
+      check(
+        a !== undefined && b !== undefined && a.ref === b.ref && a.body === b.body,
+        'reference changed',
+      );
       equal(a.pose, b.pose);
       equal(a.bodyPose, b.bodyPose);
     }
   }
   test('S01', 'unchanged fixed snapshot', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     verify(s, p, snapshot(s, p));
   });
   test('S02', 'pose mutation with unchanged counts', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.world.setColliderLocalPose(token(p, 3), technical(at(v(2))));
     rejects(() => verify(s, p, old));
     verify(s, p, snapshot(s, p));
   });
   test('S03', 'removed collider', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.world.removeCollider(token(p, 3));
     rejects(() => verify(s, p, old));
   });
   test('S04', 'same-count replacement with stale token', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
-    const r = token(p, 3), m = p.byRef.get(r);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
+    const r = token(p, 3),
+      m = p.byRef.get(r);
     check(m !== undefined, 'mapping missing');
     p.world.removeCollider(r);
     p.world.attachCollider(m.body, m.descriptor);
@@ -329,8 +351,11 @@ export async function runConstructionSnapshotIntegrity() {
     rejects(() => verify(s, p, old));
   });
   test('S05', 'same-count replacement with updated mapping', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
-    const r = token(p, 3), m = p.byRef.get(r);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
+    const r = token(p, 3),
+      m = p.byRef.get(r);
     check(m !== undefined, 'mapping missing');
     p.world.removeCollider(r);
     const next = p.world.attachCollider(m.body, m.descriptor);
@@ -341,39 +366,60 @@ export async function runConstructionSnapshotIntegrity() {
     verify(s, p, snapshot(s, p));
   });
   test('S06', 'foreign world snapshot', () => {
-    const s = scene(), p = project(s), other = project(s);
+    const s = scene(),
+      p = project(s),
+      other = project(s);
     rejects(() => verify(s, other, snapshot(s, p)));
   });
   test('S07', 'incomplete mapping', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.byPart.delete(3);
     rejects(() => verify(s, p, old));
   });
   test('S08', 'same-count inconsistent mapping', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.byPart.set(3, token(p, 1));
     rejects(() => verify(s, p, old));
   });
   test('S09', 'distinct draft provenance', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     rejects(() => verify(scene(), p, old));
   });
   test('S10', 'disposed world', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.world.dispose();
     rejects(() => verify(s, p, old));
   });
   test('S11', 'rejection preserves semantic draft', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const before = JSON.stringify(s.state);
     p.world.setColliderLocalPose(token(p, 3), technical(at(v(2))));
     rejects(() => verify(s, p, old));
     equal(JSON.stringify(s.state), before);
   });
   test('S12', 'unmapped extra obstacle', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.world.createBody('fixed', technical(at(v(9, 9))), [
-      { shape: { kind: 'cuboid', halfExtentsMeters: v(0.5, 0.5, 0.5) }, localPose: technical(at()), densityKgPerM3: 0, membership: 1, filter: 2, sensor: false },
+      {
+        shape: { kind: 'cuboid', halfExtentsMeters: v(0.5, 0.5, 0.5) },
+        localPose: technical(at()),
+        densityKgPerM3: 0,
+        membership: 1,
+        filter: 2,
+        sensor: false,
+      },
     ]);
     rejects(() => verify(s, p, old));
   });
