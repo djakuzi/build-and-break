@@ -20,7 +20,7 @@ function exact(x) {
   const u = bits.getBigUint64(0);
   const e = Number((u >> 52n) & 2047n);
   const significand = (u & ((1n << 52n) - 1n)) | (e === 0 ? 0n : 1n << 52n);
-  const n = (u >> 63n) === 0n ? significand : -significand;
+  const n = u >> 63n === 0n ? significand : -significand;
   const power = (e === 0 ? -1022 : e - 1023) - 52;
   return power >= 0 ? rational(n << BigInt(power)) : rational(n, 1n << BigInt(-power));
 }
@@ -40,7 +40,11 @@ const dot = (a, b) => sum(a.map((x, i) => mul(x, b[i])));
 const mv = (m, v) => m.map((row) => dot(row, v));
 const va = (a, b) => a.map((x, i) => add(x, b[i]));
 const scale = (v, s) => v.map((x) => mul(x, s));
-const diag = (a, b, c) => [[a, 0, 0], [0, b, 0], [0, 0, c]];
+const diag = (a, b, c) => [
+  [a, 0, 0],
+  [0, b, 0],
+  [0, 0, c],
+];
 
 // Independent expected-result oracle: solve using forward inertia and exact
 // rational Gauss-Jordan elimination. Reconstruct the kinetic energy polynomial
@@ -68,7 +72,9 @@ function oracle(inertia, initial, q) {
     const rate = va(w, scale(delta, t));
     return div(dot(rate, mv(m, rate)), two);
   };
-  const e0 = energy(zero), e1 = energy(one), em = energy(neg(one));
+  const e0 = energy(zero),
+    e1 = energy(one),
+    em = energy(neg(one));
   const curvature = sub(add(e1, em), mul(two, e0));
   const slope = div(sub(e1, em), two);
   assert(le(zero, curvature));
@@ -112,8 +118,16 @@ function contains(center, value, radius) {
 }
 const isotropic = diag(0.125, 0.125, 0.125);
 const invIso = diag(8, 8, 8);
-const unequalA = [[2, 1, 0], [1, 2, 0], [0, 0, 3]];
-const invA = [[2 / 3, -1 / 3, 0], [-1 / 3, 2 / 3, 0], [0, 0, 1 / 3]];
+const unequalA = [
+  [2, 1, 0],
+  [1, 2, 0],
+  [0, 0, 3],
+];
+const invA = [
+  [2 / 3, -1 / 3, 0],
+  [-1 / 3, 2 / 3, 0],
+  [0, 0, 1 / 3],
+];
 const unequalB = diag(1, 2, 4);
 const invB = diag(1, 0.5, 0.25);
 const z = [0, 0, 0];
@@ -130,7 +144,11 @@ function pair(name, matrices, inverses, rates, j, axis, expected) {
     const endpoints = matrices.map((m, i) => oracle(m, rates[i], impulses[i]));
     const positive = sum(endpoints.map((x) => x.positive));
     const negative = sum(endpoints.map((x) => x.negative));
-    assert.deepEqual(va(endpoints[0].momentumDelta, endpoints[1].momentumDelta), [zero, zero, zero]);
+    assert.deepEqual(va(endpoints[0].momentumDelta, endpoints[1].momentumDelta), [
+      zero,
+      zero,
+      zero,
+    ]);
     if (expected) {
       assert.deepEqual(positive, exact(expected[0]));
       assert.deepEqual(negative, exact(expected[1]));
@@ -140,7 +158,8 @@ function pair(name, matrices, inverses, rates, j, axis, expected) {
       const o = endpoints[i];
       const w = rates[i].map(Math.fround);
       const k = inverses[i].map((row) => row.map(Math.fround));
-      const radiusW = 2 ** -20, radiusK = 2 ** -20;
+      const radiusW = 2 ** -20,
+        radiusK = 2 ** -20;
       // Independently establish the fixture's assumed intervals, using columns
       // from the exact forward-tensor solve, not from the candidate inverse.
       for (let r = 0; r < 3; r++) {
@@ -165,15 +184,81 @@ function pair(name, matrices, inverses, rates, j, axis, expected) {
     }
   });
 }
-const both = [isotropic, isotropic], kinv = [invIso, invIso], x = [1, 0, 0];
+const both = [isotropic, isotropic],
+  kinv = [invIso, invIso],
+  x = [1, 0, 0];
 pair('rest-to-rotation', both, kinv, [z, z], 0.125, x, [0.125, 0]);
-pair('brake-to-rest', both, kinv, [[1, 0, 0], [-1, 0, 0]], 0.125, x, [0, 0.125]);
-pair('zero-net-reversal', both, kinv, [[1, 0, 0], [-1, 0, 0]], 0.25, x, [0.125, 0.125]);
-pair('opposing-endpoint-work', both, kinv, [[1, 0, 0], [1, 0, 0]], 0.125, x, [0.1875, 0.0625]);
+pair(
+  'brake-to-rest',
+  both,
+  kinv,
+  [
+    [1, 0, 0],
+    [-1, 0, 0],
+  ],
+  0.125,
+  x,
+  [0, 0.125],
+);
+pair(
+  'zero-net-reversal',
+  both,
+  kinv,
+  [
+    [1, 0, 0],
+    [-1, 0, 0],
+  ],
+  0.25,
+  x,
+  [0.125, 0.125],
+);
+pair(
+  'opposing-endpoint-work',
+  both,
+  kinv,
+  [
+    [1, 0, 0],
+    [1, 0, 0],
+  ],
+  0.125,
+  x,
+  [0.1875, 0.0625],
+);
 pair('negative-impulse', both, kinv, [z, z], -0.125, x, [0.125, 0]);
-pair('zero-effect', both, kinv, [[1, 2, 3], [-3, 2, 1]], 0, x, [0, 0]);
-pair('asymmetric-off-diagonal', [unequalA, unequalB], [invA, invB], [[0.3, -0.7, 0.2], [-0.8, 0.2, 0.4]], 0.3, [0.6, 0.8, 0]);
-pair('asymmetric-reverse-order', [unequalB, unequalA], [invB, invA], [[-0.8, 0.2, 0.4], [0.3, -0.7, 0.2]], -0.3, [0.6, 0.8, 0]);
+pair(
+  'zero-effect',
+  both,
+  kinv,
+  [
+    [1, 2, 3],
+    [-3, 2, 1],
+  ],
+  0,
+  x,
+  [0, 0],
+);
+pair(
+  'asymmetric-off-diagonal',
+  [unequalA, unequalB],
+  [invA, invB],
+  [
+    [0.3, -0.7, 0.2],
+    [-0.8, 0.2, 0.4],
+  ],
+  0.3,
+  [0.6, 0.8, 0],
+);
+pair(
+  'asymmetric-reverse-order',
+  [unequalB, unequalA],
+  [invB, invA],
+  [
+    [-0.8, 0.2, 0.4],
+    [0.3, -0.7, 0.2],
+  ],
+  -0.3,
+  [0.6, 0.8, 0],
+);
 check('binary32-uncertainty-required', () => {
   assert.equal(contains(Math.fround(1 / 3), rational(1n, 3n), 0), false);
   assert.equal(contains(Math.fround(1 / 3), rational(1n, 3n), 2 ** -20), true);
@@ -184,9 +269,26 @@ check('binary32-vector-rounded-before-bound', () => {
   assert.notEqual(q[0], 0.3 * 0.6);
   assert.notEqual(q[1], 0.3 * 0.8);
   const o = oracle(unequalA, [0.3, -0.7, 0.2], q);
-  assert(le(o.positive, intervalBound([0.3, -0.7, 0.2].map(Math.fround), invA.map((row) => row.map(Math.fround)), q, 2 ** -20, 2 ** -20)));
+  assert(
+    le(
+      o.positive,
+      intervalBound(
+        [0.3, -0.7, 0.2].map(Math.fround),
+        invA.map((row) => row.map(Math.fround)),
+        q,
+        2 ** -20,
+        2 ** -20,
+      ),
+    ),
+  );
 });
 assert.equal(cases.length, 10);
-console.log('PH04_PAIRED_WORK_SCREEN ' + JSON.stringify({
-  status: 'CONDITIONAL_REFERENCE_PASS', cases, nativeExecuted: false, workQualified: false,
-}));
+console.log(
+  'PH04_PAIRED_WORK_SCREEN ' +
+    JSON.stringify({
+      status: 'CONDITIONAL_REFERENCE_PASS',
+      cases,
+      nativeExecuted: false,
+      workQualified: false,
+    }),
+);
