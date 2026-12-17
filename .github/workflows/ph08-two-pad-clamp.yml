@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: b43246726ea628cda85b90b44058dadf8aa20eb7
+          ref: 369120b6bbe985433f8f0cd3247e4b10b085312a
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "b43246726ea628cda85b90b44058dadf8aa20eb7"
+          test "$(git rev-parse HEAD)" = "369120b6bbe985433f8f0cd3247e4b10b085312a"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -30,15 +30,14 @@ jobs:
           trap 'rm -rf -- "$RUNNER_TEMP/ph02-native-cuboid-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Canonical projection and native regression
+      - name: Exact committed source and native regression
         shell: bash
         run: |
           set -Eeuo pipefail
           sha256sum package-lock.json
           find node_modules/@dimforge/rapier3d-compat -type f -name '*.wasm' -exec sha256sum {} +
-          trap 'git restore --worktree -- .' EXIT
-          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/ph02NativeCuboidIntersection.mjs
-          node --input-type=module -e 'import {execFileSync} from "node:child_process"; console.log("PH02_NATIVE_CUBOID_FORMAT_PATCH "+JSON.stringify(execFileSync("git",["diff","--","engine/tests/qualification/ph02NativeCuboidIntersection.mjs"],{encoding:"utf8"})))'
+          test "$(git rev-parse HEAD:engine/tests/qualification/ph02NativeCuboidIntersection.mjs)" = bff55f2c28ae4c33750ecee7d80bdf2447e4e654
+          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph02NativeCuboidIntersection.mjs
           fail=0
           run() {
             local label="$1"
@@ -73,5 +72,4 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
           test "$fail" = 0
-          git restore --worktree -- engine/tests/qualification/ph02NativeCuboidIntersection.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
