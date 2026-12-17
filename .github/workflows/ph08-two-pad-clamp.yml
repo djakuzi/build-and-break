@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c49bbb6a3f0258c9e6b99610a0a76f5c33d819f8
+          ref: e0bc67afb6a94a531825a9a8dd1da061f7e2ae89
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,21 +22,18 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "c49bbb6a3f0258c9e6b99610a0a76f5c33d819f8"
+          test "$(git rev-parse HEAD)" = "e0bc67afb6a94a531825a9a8dd1da061f7e2ae89"
           test "$(node --version)" = v24.23.0
           test -z "$(git status --porcelain --untracked-files=all)"
           node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
-      - name: Canonical format projection only
+      - name: Committed canonical formatting
         shell: bash
         run: |
           set -Eeuo pipefail
           export npm_config_cache="$RUNNER_TEMP/ph04-paired-work-cache"
-          trap 'git restore --worktree -- .; rm -rf -- "$RUNNER_TEMP/ph04-paired-work-cache"' EXIT
+          trap 'rm -rf -- "$RUNNER_TEMP/ph04-paired-work-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
-          node --input-type=module <<'JS'
-          import {execFileSync} from 'node:child_process';
-          console.log('PH04_PAIRED_WORK_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
-          JS
-          node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
+          test "$(git rev-parse HEAD:engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs)" = 827b4c2142f83cb068529931c34674772a76ab31
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
+          node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
+          test -z "$(git status --porcelain --untracked-files=all)"
