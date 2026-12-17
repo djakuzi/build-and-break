@@ -23,7 +23,8 @@ import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph02-cuboid-query-')));
 const fixture = 'game/tests/qualification/ph02CuboidQueryConsumer.ts';
-const emit = (label, data) => console.log('PH02_CUBOID_QUERY_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH02_CUBOID_QUERY_' + label + ' ' + JSON.stringify(data));
 const put = (p, data) => writeFileSync(join(scratch, p), data);
 function compile(path, emitDeclarations = false) {
   const cfgPath = join(scratch, 'game/tsconfig.json');
@@ -172,7 +173,10 @@ try {
   assert.equal(node.status, 'PASS');
   assert.deepEqual(node.failures, []);
   assert.equal(node.ownedRemaining, 0);
-  assert.deepEqual(node.cases.map((c) => c.id), Array.from({ length: 18 }, (_, i) => 'N' + String(i + 1).padStart(2, '0')));
+  assert.deepEqual(
+    node.cases.map((c) => c.id),
+    Array.from({ length: 18 }, (_, i) => 'N' + String(i + 1).padStart(2, '0')),
+  );
   assert.ok(node.cases.every((c) => c.pass));
   emit('DISPOSITION', {
     status: 'PASS',
@@ -183,5 +187,9 @@ try {
   if (browser) await browser.close();
   if (server) await new Promise((ok) => server.close(ok));
   rmSync(scratch, { recursive: true, force: true });
-  emit('CLEANUP', { scratchRemoved: !existsSync(scratch), serverListening: server?.listening ?? false, browserConnected: browser?.isConnected() ?? false });
+  emit('CLEANUP', {
+    scratchRemoved: !existsSync(scratch),
+    serverListening: server?.listening ?? false,
+    browserConnected: browser?.isConnected() ?? false,
+  });
 }
