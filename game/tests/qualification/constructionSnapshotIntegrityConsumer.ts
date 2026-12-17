@@ -5,7 +5,6 @@ import type {
   iGeometryColliderRef,
   iGeometryBodyRef,
   iGeometryPose,
-  iGeometryVector,
   iPhysicsGeometryWorld,
 } from '@engine';
 import { createCatalog } from '../../src/definitions/catalog/createCatalog';
@@ -273,11 +272,6 @@ export async function runConstructionSnapshotIntegrity() {
   }
   // Qualification-only closed fixture. Resolve definitions and poses before any
   // native candidate query. The batch is not admitted or published by Game.
-  type tCandidate = {
-    readonly label: number;
-    readonly worldFromPart: iConstructionPose;
-    readonly halfExtentsMeters: iGeometryVector;
-  };
   // Test-local snapshot: exact references and observed poses, not live authority.
   function snapshot(s: tScene, p: iProjection) {
     check(p.world.status() === 'ready', 'world not ready');
