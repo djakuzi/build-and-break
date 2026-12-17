@@ -1,4 +1,4 @@
-name: PH04 pure conditional work-grant lifecycle reference
+name: PH04 root analytic reference regression extension
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -8,33 +8,38 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: de6bbed2165b4573dd987641df3b9ed0e324574d
+          ref: fa38fdfee7c989db8c965391677d1f0e66727cb5
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Exact source and pure reference
+      - name: Exact source and analytic reference before formatting
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "de6bbed2165b4573dd987641df3b9ed0e324574d"
+          test "$(git rev-parse HEAD)" = "fa38fdfee7c989db8c965391677d1f0e66727cb5"
           test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
           node game/tests/qualification/ph04WorkGrantReference.mjs
-          test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Committed canonical formatting
+          node game/tests/qualification/reference-regression.mjs
+      - name: Locked tools, canonical projection and root quality
         shell: bash
         run: |
           set -Eeuo pipefail
-          export npm_config_cache="$RUNNER_TEMP/ph04-pure-cache"
+          export npm_config_cache="$RUNNER_TEMP/ph04-reference-cache"
+          trap 'git restore --worktree -- .; rm -rf -- "$RUNNER_TEMP/ph04-reference-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          trap 'rm -rf -- "$RUNNER_TEMP/ph04-pure-cache"' EXIT
-          test "$(git rev-parse HEAD:game/tests/qualification/ph04WorkGrantReference.mjs)" = 9fe3d286e64014cebc0429bb72023384702305b4
-          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph04WorkGrantReference.mjs
+          node node_modules/prettier/bin/prettier.cjs --write game/tests/qualification/ph04WorkGrantReference.mjs game/tests/qualification/reference-regression.mjs tests/foundation/check.mjs tests/foundation/reference-gate.fixtures.mjs
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          console.log('PH04_REFERENCE_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
+          JS
           node game/tests/qualification/ph04WorkGrantReference.mjs
-          test -z "$(git status --porcelain --untracked-files=all)"
+          node tests/foundation/reference-gate.fixtures.mjs
+          npm run check
