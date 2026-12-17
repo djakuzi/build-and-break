@@ -42,18 +42,31 @@ function referenceGrant({ tick, incarnation, device, grant, budget, auxiliary, n
     plan(key, step, requested, variationBound, proof) {
       // Proof is deliberately a synthetic fixture tag, NOT authority to execute.
       if (
-        state !== 'ready' || !match(key) || outstanding || step !== next || next >= n ||
-        proof !== 'synthetic-assumption' || !valid(requested) || !valid(variationBound) ||
+        state !== 'ready' ||
+        !match(key) ||
+        outstanding ||
+        step !== next ||
+        next >= n ||
+        proof !== 'synthetic-assumption' ||
+        !valid(requested) ||
+        !valid(variationBound) ||
         variationBound <= 0
-      ) return Object.freeze({ kind: 'rejected' });
+      )
+        return Object.freeze({ kind: 'rejected' });
       const d = BigInt(variationBound);
       // Exact conservative 50% efficiency fixture: input >= 2 * positive work.
       // Torque * milliradian / 1000 gives mechanical mJ.
-      const limit = remaining * 1000n / (2n * d);
+      const limit = (remaining * 1000n) / (2n * d);
       const magnitude = abs(BigInt(requested)) < limit ? abs(BigInt(requested)) : limit;
       const effort = requested < 0 ? -magnitude : magnitude;
       const reserve = ceil(2n * magnitude * d, 1000n);
-      outstanding = Object.freeze({ kind: 'plan', step, effort: Number(effort), reserve: Number(reserve), variationBound });
+      outstanding = Object.freeze({
+        kind: 'plan',
+        step,
+        effort: Number(effort),
+        reserve: Number(reserve),
+        variationBound,
+      });
       return outstanding;
     },
     observe(key, plan, increments) {
@@ -63,16 +76,23 @@ function referenceGrant({ tick, incarnation, device, grant, budget, auxiliary, n
         return Object.freeze({ kind: 'rejected' });
       if (!Array.isArray(increments) || increments.length < 1 || increments.length > 16)
         return fault();
-      let variation = 0n, pos = 0n, neg = 0n;
+      let variation = 0n,
+        pos = 0n,
+        neg = 0n;
       for (let i = 0; i < increments.length; i++) {
         const d = increments[i];
         if (!Object.hasOwn(increments, i) || !valid(d)) return fault();
         variation += abs(BigInt(d));
         const w = BigInt(plan.effort) * BigInt(d);
-        if (w >= 0n) pos += w; else neg -= w;
+        if (w >= 0n) pos += w;
+        else neg -= w;
       }
       const debit = ceil(2n * pos, 1000n);
-      if (variation > BigInt(plan.variationBound) || debit > BigInt(plan.reserve) || debit > remaining)
+      if (
+        variation > BigInt(plan.variationBound) ||
+        debit > BigInt(plan.reserve) ||
+        debit > remaining
+      )
         return fault();
       remaining -= debit;
       spent += debit;
@@ -109,7 +129,7 @@ for (const n of [1, 2, 4]) {
       rejected(g.plan(g.scope, i, 1, 1, 'synthetic-assumption'));
       assert.deepEqual(g.observe(g.scope, p, [200 / n]), { kind: 'observed', debit: 8000 / n });
       rejected(g.observe(g.scope, p, [200 / n]));
-      assert.equal(g.snapshot().spent, 2000 + (i + 1) * 8000 / n);
+      assert.equal(g.snapshot().spent, 2000 + ((i + 1) * 8000) / n);
     }
     const s = g.settle(g.scope);
     assert.equal(s.kind, 'settled');
@@ -199,6 +219,12 @@ for (const n of [1, 2, 4]) {
   });
 }
 assert.equal(cases.length, 24);
-console.log('PH04_WORK_GRANT_REFERENCE ' + JSON.stringify({
-  status: 'PASS', scope: 'SYNTHETIC_CONDITIONAL_LEDGER_ONLY', cases, nativeExecuted: false,
-}));
+console.log(
+  'PH04_WORK_GRANT_REFERENCE ' +
+    JSON.stringify({
+      status: 'PASS',
+      scope: 'SYNTHETIC_CONDITIONAL_LEDGER_ONLY',
+      cases,
+      nativeExecuted: false,
+    }),
+);
