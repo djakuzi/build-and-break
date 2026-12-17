@@ -42,7 +42,10 @@ function first(refs: readonly iGeometryColliderRef[]): iGeometryColliderRef {
   return ref;
 }
 function hits(actual: readonly iGeometryColliderRef[], expected: readonly iGeometryColliderRef[]) {
-  check(actual.length === expected.length && actual.every((r, i) => r === expected[i]), 'hit identity/order');
+  check(
+    actual.length === expected.length && actual.every((r, i) => r === expected[i]),
+    'hit identity/order',
+  );
 }
 function rejects(operation: () => unknown): void {
   let rejected = false;
@@ -113,26 +116,39 @@ export async function runOverlapCuboid() {
   test('C04', 'face gap', () => pair(v(1.001), false));
   test('C05', 'face penetration', () => pair(v(0.999), true));
   test('C06', 'diagonal separation', () => pair(v(1.05, 1.05), false));
-  test('C07', 'containment', () => pair(v(0.4, 0.1, 0.2), true, v(0.1, 0.2, 0.3), I, pose(), desc(v(2, 2, 2))));
-  test('C08', 'rotated obstacle gap', () => pair(v(3, 3), false, U, I, pose(v(2, 3), R), desc(v(1, 0.25, 0.25))));
+  test('C07', 'containment', () =>
+    pair(v(0.4, 0.1, 0.2), true, v(0.1, 0.2, 0.3), I, pose(), desc(v(2, 2, 2))),
+  );
+  test('C08', 'rotated obstacle gap', () =>
+    pair(v(3, 3), false, U, I, pose(v(2, 3), R), desc(v(1, 0.25, 0.25))),
+  );
   test('C09', 'exact axis permutation', () => pair(v(1), false, E, P));
   test('C10', 'rounded rotation overlap', () => pair(v(0, 0.8), true, v(1, 0.25, 0.25), R));
   test('C11', 'quaternion sign', () => {
-    const w = own(), e = v(1, 0.25, 0.25);
+    const w = own(),
+      e = v(1, 0.25, 0.25);
     const a = fixed(w, pose(v(2, 3)), desc(e));
     hits(query(w, v(2, 3.8), e, P), [a]);
     hits(query(w, v(2, 3.8), e, q(-0.5, -0.5, -0.5, -0.5)), [a]);
   });
-  test('C12', 'edge-only SAT witness', () => pair(v(-1.2, -0.7, 0.4), false, E, q(0.5, 0.5, 0, Math.SQRT1_2), pose(), desc(E)));
+  test('C12', 'edge-only SAT witness', () =>
+    pair(v(-1.2, -0.7, 0.4), false, E, q(0.5, 0.5, 0, Math.SQRT1_2), pose(), desc(E)),
+  );
   test('C13', 'parallel rotated beams', () => {
     const r = q(0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8));
     pair(v(-0.3 / Math.SQRT2, 0.3 / Math.SQRT2), false, E, r, pose(v(), r), desc(E));
   });
-  test('C14', 'translated negative positions', () => pair(v(-2.8, -2, 3), false, U, I, pose(v(-4, -2, 3))));
+  test('C14', 'translated negative positions', () =>
+    pair(v(-2.8, -2, 3), false, U, I, pose(v(-4, -2, 3))),
+  );
   test('C15', 'ball and capsule', () => {
     const w = own();
     const a = fixed(w, pose(), desc(U, pose(), { shape: { kind: 'ball', radiusMeters: 0.5 } }));
-    const b = fixed(w, pose(v(4)), desc(U, pose(), { shape: { kind: 'capsule', radiusMeters: 0.25, halfHeightMeters: 0.75 } }));
+    const b = fixed(
+      w,
+      pose(v(4)),
+      desc(U, pose(), { shape: { kind: 'capsule', radiusMeters: 0.25, halfHeightMeters: 0.75 } }),
+    );
     hits(query(w, v(0.8)), [a]);
     hits(query(w, v(1.2)), []);
     hits(query(w, v(4, 1.2)), [b]);
@@ -148,7 +164,8 @@ export async function runOverlapCuboid() {
     check(JSON.stringify(before) === JSON.stringify(w.readMassProperties(b.body)), 'mass changed');
   });
   test('C17', 'exact contact observation and bracket', () => {
-    const w = own(), a = fixed(w);
+    const w = own(),
+      a = fixed(w);
     for (const p of [v(1), v(1, 1), v(1, 1, 1)]) {
       const result = query(w, p);
       check(result.length <= 1 && result.every((r) => r === a), 'contact identity');
@@ -166,7 +183,8 @@ export async function runOverlapCuboid() {
     hits(query(w, v(3, 4)), []);
   });
   test('C19', 'zero step rotate then move', () => {
-    const w = own(), a = fixed(w, pose(), desc(E));
+    const w = own(),
+      a = fixed(w, pose(), desc(E));
     hits(query(w, v(0.9)), [a]);
     hits(query(w, v(0, 0.9)), []);
     w.setColliderLocalPose(a, pose(v(), R));
@@ -177,7 +195,8 @@ export async function runOverlapCuboid() {
     hits(query(w, v(4, 0.9)), [a]);
   });
   test('C20', 'removed and replacement identity', () => {
-    const w = own(), b = w.createBody('fixed', pose(), [desc()]);
+    const w = own(),
+      b = w.createBody('fixed', pose(), [desc()]);
     const a = first(b.colliders);
     w.removeCollider(a);
     hits(query(w), []);
@@ -187,7 +206,8 @@ export async function runOverlapCuboid() {
     rejects(() => w.readColliderPose(a));
   });
   test('C21', 'body removal cascade', () => {
-    const w = own(), b = w.createBody('fixed', pose(), [desc(), desc()]);
+    const w = own(),
+      b = w.createBody('fixed', pose(), [desc(), desc()]);
     const a = fixed(w);
     hits(query(w), [...b.colliders, a]);
     w.removeBody(b.body);
@@ -195,7 +215,10 @@ export async function runOverlapCuboid() {
     for (const r of b.colliders) rejects(() => w.readColliderPose(r));
   });
   test('C22', 'independent worlds', () => {
-    const w = own(), other = own(), a = fixed(w), b = fixed(other);
+    const w = own(),
+      other = own(),
+      a = fixed(w),
+      b = fixed(other);
     check(a !== b, 'shared ref');
     hits(query(w), [a]);
     hits(query(other), [b]);
@@ -203,7 +226,9 @@ export async function runOverlapCuboid() {
     hits(query(other), [b]);
   });
   test('C23', 'ordered bilateral filter and sensor', () => {
-    const w = own(), a = fixed(w), b = fixed(w, pose(), desc(U, pose(), { sensor: true }));
+    const w = own(),
+      a = fixed(w),
+      b = fixed(w, pose(), desc(U, pose(), { sensor: true }));
     const c = fixed(w, pose(), desc(U, pose(), { membership: 4, filter: 8 }));
     hits(query(w), [a, b]);
     hits(query(w, v(), U, I, { ...policy, includeSensors: false }), [a]);
@@ -212,11 +237,19 @@ export async function runOverlapCuboid() {
   test('C24', 'zero and one-way masks', () => {
     const w = own();
     fixed(w);
-    for (const [membership, filter] of [[0, 1], [2, 0], [4, 1], [2, 4]] as const)
+    for (const [membership, filter] of [
+      [0, 1],
+      [2, 0],
+      [4, 1],
+      [2, 4],
+    ] as const)
       hits(query(w, v(), U, I, { membership, filter, includeSensors: true }), []);
   });
   test('C25', 'fresh frozen arrays and tokens', () => {
-    const w = own(), a = fixed(w), x = query(w), y = query(w);
+    const w = own(),
+      a = fixed(w),
+      x = query(w),
+      y = query(w);
     hits(x, [a]);
     hits(y, [a]);
     check(x !== y && Object.isFrozen(x) && Object.isFrozen(y) && Object.isFrozen(a), 'freeze');
@@ -224,13 +257,20 @@ export async function runOverlapCuboid() {
     check(Object.isFrozen(empty) && empty !== query(w, v(3)), 'empty freeze');
   });
   test('C26', 'historical result unchanged', () => {
-    const w = own(), a = fixed(w), b = fixed(w), old = query(w);
+    const w = own(),
+      a = fixed(w),
+      b = fixed(w),
+      old = query(w);
     w.removeCollider(a);
     hits(query(w), [b]);
     hits(old, [a, b]);
   });
   test('C27', 'input values not retained or changed', () => {
-    const w = own(), a = fixed(w), p = pose(v(), q()), half = v(0.5, 0.5, 0.5), f = { ...policy };
+    const w = own(),
+      a = fixed(w),
+      p = pose(v(), q()),
+      half = v(0.5, 0.5, 0.5),
+      f = { ...policy };
     const before = JSON.stringify([p, half, f]);
     const result = w.overlapCuboid(p, half, f);
     hits(result, [a]);
@@ -242,7 +282,9 @@ export async function runOverlapCuboid() {
     hits(result, [a]);
   });
   test('C28', 'counts and pose unchanged', () => {
-    const w = own(), a = fixed(w), before = JSON.stringify(w.readColliderPose(a));
+    const w = own(),
+      a = fixed(w),
+      before = JSON.stringify(w.readColliderPose(a));
     for (let i = 0; i < 32; i++) {
       hits(query(w), [a]);
       counts(w, 1, 1);
@@ -250,18 +292,35 @@ export async function runOverlapCuboid() {
     check(JSON.stringify(w.readColliderPose(a)) === before, 'pose changed');
   });
   test('C29', 'center and extent endpoints', () => {
-    for (const [x, e] of [[100, 0.01], [-100, 10]] as const) {
-      const w = own(), half = v(e, e, e), a = fixed(w, pose(v(x)), desc(half));
+    for (const [x, e] of [
+      [100, 0.01],
+      [-100, 10],
+    ] as const) {
+      const w = own(),
+        half = v(e, e, e),
+        a = fixed(w, pose(v(x)), desc(half));
       hits(query(w, v(x), half), [a]);
       hits(query(w, v(), half), []);
     }
   });
   test('C30', 'near unit quaternion normalized', () => pair(v(), true, U, q(0, 0, 0, 1.0000005)));
   test('C31', '64 collider order', () => {
-    const w = own(), refs: iGeometryColliderRef[] = [];
-    const b = w.createBody('fixed', pose(), Array.from({ length: 8 }, () => desc()));
+    const w = own(),
+      refs: iGeometryColliderRef[] = [];
+    const b = w.createBody(
+      'fixed',
+      pose(),
+      Array.from({ length: 8 }, () => desc()),
+    );
     refs.push(...b.colliders);
-    for (let i = 1; i < 8; i++) refs.push(...w.createBody('fixed', pose(), Array.from({ length: 8 }, () => desc())).colliders);
+    for (let i = 1; i < 8; i++)
+      refs.push(
+        ...w.createBody(
+          'fixed',
+          pose(),
+          Array.from({ length: 8 }, () => desc()),
+        ).colliders,
+      );
     counts(w, 8, 64);
     hits(query(w), refs);
     const a = first(refs);
@@ -276,14 +335,17 @@ export async function runOverlapCuboid() {
     counts(w, 8, 64);
   });
   test('C32', 'repeat ordered results', () => {
-    const w = own(), a = fixed(w), b = fixed(w);
+    const w = own(),
+      a = fixed(w),
+      b = fixed(w);
     for (let i = 0; i < 8; i++) {
       hits(query(w, v(), v(0.5, 0.5, 0.5), q(), { ...policy }), [a, b]);
       hits(query(w, v(3)), []);
     }
   });
   function badInputs(run: (w: iPhysicsGeometryWorld, accept: (op: () => unknown) => void) => void) {
-    const w = own(), a = fixed(w);
+    const w = own(),
+      a = fixed(w);
     run(w, (op) => {
       rejects(op);
       check(w.status() === 'ready', 'invalid input faulted world');
@@ -292,41 +354,69 @@ export async function runOverlapCuboid() {
     });
   }
   const invalidNumbers: unknown[] = [NaN, Infinity, '0', true, null, undefined];
-  test('C33', 'invalid position', () => badInputs((w, reject) => {
-    for (const x of [...invalidNumbers, 100.001, -100.001])
-      reject(() => w.overlapCuboid(pose({ x: x as number, y: 0, z: 0 }), U, policy));
-  }));
-  test('C34', 'invalid extents', () => badInputs((w, reject) => {
-    for (const x of [...invalidNumbers, 0, -1, 0.009, 10.001])
-      reject(() => w.overlapCuboid(pose(), { x: x as number, y: 0.5, z: 0.5 }, policy));
-  }));
-  test('C35', 'invalid quaternion', () => badInputs((w, reject) => {
-    for (const x of [...invalidNumbers, 0, 1.01])
-      reject(() => w.overlapCuboid(pose(v(), { x: 0, y: 0, z: 0, w: x as number }), U, policy));
-  }));
-  test('C36', 'invalid masks', () => badInputs((w, reject) => {
-    for (const x of [...invalidNumbers, -1, 65536, 1.5]) {
-      reject(() => w.overlapCuboid(pose(), U, { ...policy, membership: x as number }));
-      reject(() => w.overlapCuboid(pose(), U, { ...policy, filter: x as number }));
-    }
-  }));
-  test('C37', 'invalid sensor flag', () => badInputs((w, reject) => {
-    for (const x of [0, 1, 'true', null, undefined])
-      reject(() => w.overlapCuboid(pose(), U, { ...policy, includeSensors: x as unknown as boolean }));
-  }));
-  test('C38', 'malformed objects', () => badInputs((w, reject) => {
-    for (const x of [null, undefined, {}, { position: v() }, { rotation: I }, { position: null, rotation: I }, { position: v(), rotation: null }])
-      reject(() => w.overlapCuboid(x as unknown as iGeometryPose, U, policy));
-    for (const x of [null, undefined, {}, { x: 0.5 }])
-      reject(() => w.overlapCuboid(pose(), x as unknown as iGeometryVector, policy));
-    for (const x of [null, undefined, {}, { membership: 2 }])
-      reject(() => w.overlapCuboid(pose(), U, x as unknown as iGeometryFilter));
-  }));
+  test('C33', 'invalid position', () =>
+    badInputs((w, reject) => {
+      for (const x of [...invalidNumbers, 100.001, -100.001])
+        reject(() => w.overlapCuboid(pose({ x: x as number, y: 0, z: 0 }), U, policy));
+    }),
+  );
+  test('C34', 'invalid extents', () =>
+    badInputs((w, reject) => {
+      for (const x of [...invalidNumbers, 0, -1, 0.009, 10.001])
+        reject(() => w.overlapCuboid(pose(), { x: x as number, y: 0.5, z: 0.5 }, policy));
+    }),
+  );
+  test('C35', 'invalid quaternion', () =>
+    badInputs((w, reject) => {
+      for (const x of [...invalidNumbers, 0, 1.01])
+        reject(() => w.overlapCuboid(pose(v(), { x: 0, y: 0, z: 0, w: x as number }), U, policy));
+    }),
+  );
+  test('C36', 'invalid masks', () =>
+    badInputs((w, reject) => {
+      for (const x of [...invalidNumbers, -1, 65536, 1.5]) {
+        reject(() => w.overlapCuboid(pose(), U, { ...policy, membership: x as number }));
+        reject(() => w.overlapCuboid(pose(), U, { ...policy, filter: x as number }));
+      }
+    }),
+  );
+  test('C37', 'invalid sensor flag', () =>
+    badInputs((w, reject) => {
+      for (const x of [0, 1, 'true', null, undefined])
+        reject(() =>
+          w.overlapCuboid(pose(), U, { ...policy, includeSensors: x as unknown as boolean }),
+        );
+    }),
+  );
+  test('C38', 'malformed objects', () =>
+    badInputs((w, reject) => {
+      for (const x of [
+        null,
+        undefined,
+        {},
+        { position: v() },
+        { rotation: I },
+        { position: null, rotation: I },
+        { position: v(), rotation: null },
+      ])
+        reject(() => w.overlapCuboid(x as unknown as iGeometryPose, U, policy));
+      for (const x of [null, undefined, {}, { x: 0.5 }])
+        reject(() => w.overlapCuboid(pose(), x as unknown as iGeometryVector, policy));
+      for (const x of [null, undefined, {}, { membership: 2 }])
+        reject(() => w.overlapCuboid(pose(), U, x as unknown as iGeometryFilter));
+    }),
+  );
   test('C39', 'all input rejection recovery checks', () => {
-    check(cases.filter((c) => c.id >= 'C33' && c.id <= 'C38').length === 6 && cases.filter((c) => c.id >= 'C33' && c.id <= 'C38').every((c) => c.pass), 'input recovery');
+    check(
+      cases.filter((c) => c.id >= 'C33' && c.id <= 'C38').length === 6 &&
+        cases.filter((c) => c.id >= 'C33' && c.id <= 'C38').every((c) => c.pass),
+      'input recovery',
+    );
   });
   test('C40', 'disposed rejection', () => {
-    const w = own(), survivor = own(), a = fixed(survivor);
+    const w = own(),
+      survivor = own(),
+      a = fixed(survivor);
     w.dispose();
     w.dispose();
     check(w.status() === 'disposed', 'disposed');
@@ -334,5 +424,11 @@ export async function runOverlapCuboid() {
     rejects(() => w.overlapCuboid(null as unknown as iGeometryPose, U, policy));
     hits(query(survivor), [a]);
   });
-  return { status: failures.length === 0 && owned.size === 0 ? 'PASS' : 'FAIL', cases, failures, observations, ownedRemaining: owned.size };
+  return {
+    status: failures.length === 0 && owned.size === 0 ? 'PASS' : 'FAIL',
+    cases,
+    failures,
+    observations,
+    ownedRemaining: owned.size,
+  };
 }
