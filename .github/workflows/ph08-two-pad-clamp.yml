@@ -35,10 +35,9 @@ jobs:
           import {build} from 'vite';
           import {pathToFileURL} from 'node:url';
           import {join} from 'node:path';
-          import {readFileSync} from 'node:fs';
           import {execFileSync} from 'node:child_process';
           const path='game/src/commands/admission/pendingQueue.ts';
-          assert.equal(execFileSync('git',['rev-parse','HEAD:'+path],{encoding:'utf8'}).trim(),execFileSync('git',['rev-parse','294dfac8b0c2f9afde7b4401ff7279e6e674dd35:'+path],{encoding:'utf8'}).trim());
+          assert.equal(execFileSync('git',['rev-parse','HEAD:'+path],{encoding:'utf8'}).trim(),"b11ff30706a65378fb937ff4432609674db638a1");
           await build({configFile:false,logLevel:'error',build:{ssr:'game/tests/qualification/dc04ResultEvent.mjs',outDir:process.env.DC04_SCRATCH,emptyOutDir:false,target:'node24',rollupOptions:{output:{entryFileNames:'consumer.mjs'}}}});
           const result=(await import(pathToFileURL(join(process.env.DC04_SCRATCH,'consumer.mjs')).href)).run();
           console.log('DC04_FIFO_RED '+JSON.stringify(result));
