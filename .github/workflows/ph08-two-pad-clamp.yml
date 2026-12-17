@@ -1,4 +1,4 @@
-name: Construction exact committed mapping regression
+name: Construction candidate overlap qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 3695fcb37d377024ed52527d0bfebf6dcd1ca28d
+          ref: 27d64109cd0ca117b9364f815585a2bf1242662a
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "3695fcb37d377024ed52527d0bfebf6dcd1ca28d"
+          test "$(git rev-parse HEAD)" = "27d64109cd0ca117b9364f815585a2bf1242662a"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -46,13 +46,18 @@ jobs:
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionCuboidMapping.mjs)" = e1b85549b20497b827c3c38dfe859fca2ecbd1b8
           test "$(git rev-parse HEAD:game/tests/qualification/constructionCuboidMappingConsumer.ts)" = 0e518d6293776e9b8dab0b1a7c15e29775884b08
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionCuboidMapping.mjs game/tests/qualification/constructionCuboidMappingConsumer.ts
+          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/constructionCandidateOverlap.mjs game/tests/qualification/constructionCandidateOverlapConsumer.ts
+          git diff --no-color -- engine/tests/qualification/constructionCandidateOverlap.mjs game/tests/qualification/constructionCandidateOverlapConsumer.ts
+          git hash-object engine/tests/qualification/constructionCandidateOverlap.mjs game/tests/qualification/constructionCandidateOverlapConsumer.ts
+          node -e 'const fs=require("node:fs"); for(const p of ["engine/tests/qualification/constructionCandidateOverlap.mjs","game/tests/qualification/constructionCandidateOverlapConsumer.ts"]){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("CANDIDATE_OVERLAP_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}'
+          trap 'git restore -- engine/tests/qualification/constructionCandidateOverlap.mjs game/tests/qualification/constructionCandidateOverlapConsumer.ts' EXIT
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'CONSTRUCTION_MAPPING_GATE %s %s\n' "$label" "$code"
+            printf 'CANDIDATE_OVERLAP_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
           run private-projection node tests/architecture/private-rapier.mjs --check
@@ -112,6 +117,7 @@ jobs:
           PH04_SCRIPT
           run ph04-public bash "$ph04_script"
           rm -f -- "$ph04_script"
+          run construction-candidate-overlap node engine/tests/qualification/constructionCandidateOverlap.mjs
           run construction-cuboid-mapping node engine/tests/qualification/constructionCuboidMapping.mjs
           run overlap-cuboid node engine/tests/qualification/ph02OverlapCuboid.mjs
           run native-cuboid node engine/tests/qualification/ph02NativeCuboidIntersection.mjs
@@ -138,5 +144,6 @@ jobs:
           run artifact npm run artifact:check
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
+          git restore -- engine/tests/qualification/constructionCandidateOverlap.mjs game/tests/qualification/constructionCandidateOverlapConsumer.ts
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
