@@ -2494,7 +2494,10 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal([result.kind, result.reason], ['completed', 'none']);
-    equal(result.attempts.map((entry) => [entry.kind, entry.disposition]), [['held', 'renewed']]);
+    equal(
+      result.attempts.map((entry) => [entry.kind, entry.disposition]),
+      [['held', 'renewed']],
+    );
     equal(f.queued(), []);
     equal(f.scheduler.snapshot().uncertain, null);
     equal(f.accepted, []);
@@ -2509,7 +2512,10 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal([result.kind, result.reason], ['completed', 'none']);
-    equal(result.attempts.map((entry) => [entry.kind, entry.disposition]), [['release', 'renewed']]);
+    equal(
+      result.attempts.map((entry) => [entry.kind, entry.disposition]),
+      [['release', 'renewed']],
+    );
     equal(result.budgets[0].releaseAttempts, 1);
     equal(f.queued(), []);
     equal(f.scheduler.snapshot().uncertain, null);
@@ -2524,8 +2530,14 @@ export function run() {
     f.begin();
     const result = f.batch();
     equal([result.kind, result.reason], ['held', 'unknownAdmission']);
-    equal(result.attempts.map((entry) => [entry.expired, entry.disposition]), [[true, 'unknown']]);
-    check(f.scheduler.snapshot().uncertain === original && f.queued()[0] === original, 'lost expiry custody');
+    equal(
+      result.attempts.map((entry) => [entry.expired, entry.disposition]),
+      [[true, 'unknown']],
+    );
+    check(
+      f.scheduler.snapshot().uncertain === original && f.queued()[0] === original,
+      'lost expiry custody',
+    );
     equal(f.dispatches, []);
     equal(f.retired, [[1, 'expired']]);
   });
