@@ -1,4 +1,4 @@
-name: PH02 public cuboid compiler projection
+name: PH02 public cuboid overlap qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9825ecf1a7da28fff2740a5ff372b472b8cd5074
+          ref: 328f4a38c9235a885f3d8cca8ebcfcf08e17b707
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,29 +22,69 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "9825ecf1a7da28fff2740a5ff372b472b8cd5074"
+          test "$(git rev-parse HEAD)" = "328f4a38c9235a885f3d8cca8ebcfcf08e17b707"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
           export npm_config_cache="$RUNNER_TEMP/ph02-native-cuboid-cache"
           trap 'rm -rf -- "$RUNNER_TEMP/ph02-native-cuboid-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-      - name: Canonical private compiler output
+          node node_modules/@playwright/test/cli.js install chromium --only-shell
+      - name: Exact committed source and native regression
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.adapter.ts)" = 8d6adb11fc67dfea19ce463beb0fa21b8021c7c5
-          test "$(git rev-parse HEAD:engine/src/physics/world/world.types.ts)" = 60bf7ef82949af2104f877c9ac4304355b036760
           sha256sum package-lock.json
-          node node_modules/prettier/bin/prettier.cjs --check engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/world.types.ts
-          node tests/architecture/private-rapier.mjs --emit
-          node tests/architecture/private-rapier.mjs --check
-          git diff --name-only
-          git diff --check
-          git diff --no-color -- engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts
-          git hash-object engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts
-          sha256sum engine/src/physics/backend/rapier.generated.js engine/src/physics/backend/rapier.generated.d.ts
-          node -e 'const fs=require("node:fs"); for(const p of ["engine/src/physics/backend/rapier.generated.js","engine/src/physics/backend/rapier.generated.d.ts"]){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("PH02_C2_EMIT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}'
-          npm run typecheck:engine
-          npm run typecheck:game
-          npm run architecture:check:actual
+          find node_modules/@dimforge/rapier3d-compat -type f -name '*.wasm' -exec sha256sum {} +
+          test "$(git rev-parse HEAD:engine/tests/qualification/ph02NativeCuboidIntersection.mjs)" = bff55f2c28ae4c33750ecee7d80bdf2447e4e654
+          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph02NativeCuboidIntersection.mjs
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 60ba99fe18cf78c5c67adac4b6bb64f5136511d8
+          test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = 2c220c58715cc105ad5ac7c4b70e82c4da82a855
+          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
+          git diff --no-color -- engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
+          git hash-object engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
+          node -e 'const fs=require("node:fs"); for(const p of ["engine/tests/qualification/ph02OverlapCuboid.mjs","game/tests/qualification/ph02OverlapCuboidConsumer.ts"]){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("PH02_C2_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}'
+          trap 'git restore -- engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts' EXIT
+          fail=0
+          run() {
+            local label="$1"
+            shift
+            local code=0
+            "$@" || code=$?
+            printf 'PH02_C2_GATE %s %s\n' "$label" "$code"
+            if [ "$code" -ne 0 ]; then fail=1; fi
+          }
+          run private-projection node tests/architecture/private-rapier.mjs --check
+          run actual-architecture npm run architecture:check:actual
+          run ph01-public node engine/tests/qualification/ph01PublicPhysics.mjs
+          run ph01-lifetime node engine/tests/qualification/ph01WorldLifetime.mjs
+          run ph03-public node engine/tests/qualification/ph03PublicSimulation.mjs
+          run ph04-public node engine/tests/qualification/ph04PublicPassiveJoints.mjs
+          run overlap-cuboid node engine/tests/qualification/ph02OverlapCuboid.mjs
+          run native-cuboid node engine/tests/qualification/ph02NativeCuboidIntersection.mjs
+          run ph02-direct node engine/tests/qualification/ph02DirectQuery.mjs
+          run ph02-cuboid-query node engine/tests/qualification/ph02CuboidQuery.mjs
+          run ph02-public node engine/tests/qualification/ph02PublicGeometry.mjs
+          run cuboid-spatial-screen node game/tests/qualification/cuboidSpatialScreenHost.mjs
+          run rigid-group-geometry node game/tests/qualification/rigidGroupGeometryHost.mjs
+          run construction-execution node game/tests/qualification/rigidConstructionExecutionHost.mjs
+          run construction-draft node game/tests/qualification/rigidConstructionDraftHost.mjs
+          run construction-plan node game/tests/qualification/rigidConstructionPlanHost.mjs
+          run dc02-definitions node game/tests/qualification/dc02DefinitionsHost.mjs
+          run dc02-resources node game/tests/qualification/dc02ResourcesHost.mjs
+          run dc02-permissions node game/tests/qualification/dc02PermissionsHost.mjs
+          run dc02-discrete node game/tests/qualification/dc02DiscreteCommandsHost.mjs
+          run dc02-context node game/tests/qualification/dc02ContextHost.mjs
+          run typed-graph-change node game/tests/qualification/ph05TypedGraphChange.mjs
+          run typed-rigid-groups node game/tests/qualification/ph05TypedRigidGroups.mjs
+          run dc03-held node game/tests/qualification/dc03HeldBindingHost.mjs
+          run dc04-result-event node game/tests/qualification/dc04ResultEventHost.mjs
+          run root-check npm run check
+          run e2e npm run test:e2e
+          run build npm run build
+          run artifact npm run artifact:check
+          run inventory npm run artifact:inventory
+          run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
+          git restore -- engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$fail" = 0
