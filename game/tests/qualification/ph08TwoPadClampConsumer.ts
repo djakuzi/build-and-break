@@ -121,7 +121,9 @@ const dynamicBody = (
 });
 const loadDensity = 1 / ((4 / 3) * Math.PI * 0.05 ** 3);
 
-export async function runTwoPadClamp() {
+export async function runTwoPadClamp(
+  profile: 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1' = 'ph08-two-pad-clamp-v2',
+) {
   const cases: { name: string; pass: boolean }[] = [];
   const failures: { name: string; error: string }[] = [];
   const observations: unknown[] = [];
@@ -198,13 +200,13 @@ export async function runTwoPadClamp() {
         );
         requireRejection(
           () =>
-            createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', {
+            createPhysicsSimulationWorld(profile, {
               ...config,
               baseGravityMetersPerSecondSquared: v(),
             }).dispose(),
           'Unsupported PH08 clamp gravity',
         );
-        world = createPhysicsSimulationWorld('ph08-two-pad-clamp-v2', config);
+        world = createPhysicsSimulationWorld(profile, config);
         worlds++;
         owned++;
         requireRejection(() => world!.step(), 'PH08 clamp topology count');

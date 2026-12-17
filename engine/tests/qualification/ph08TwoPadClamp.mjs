@@ -22,8 +22,16 @@ import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph08-two-pad-clamp-')));
 const fixture = 'game/tests/qualification/ph08TwoPadClampConsumer.ts';
+const filter = process.argv[2] === '--filter';
+assert.ok(process.argv.length === 2 || (filter && process.argv.length === 3));
+const profile = filter ? 'ph08-two-pad-clamp-filter-v1' : 'ph08-two-pad-clamp-v2';
 const emit = (label, data) =>
-  console.log('PH08_TWO_PAD_CLAMP_V2_' + label + ' ' + JSON.stringify(data));
+  console.log(
+    (filter ? 'PH08_TWO_PAD_CLAMP_V2_FILTER_' : 'PH08_TWO_PAD_CLAMP_V2_') +
+      label +
+      ' ' +
+      JSON.stringify(data),
+  );
 let browser;
 let server;
 try {
@@ -68,7 +76,10 @@ try {
   assert.deepEqual(platform, []);
   const alias = { '@engine': join(scratch, 'engine/src/index.ts') };
   const entry = "import {runTwoPadClamp} from './" + fixture + "';";
-  writeFileSync(join(scratch, 'node-entry.mjs'), entry + 'export const run=()=>runTwoPadClamp();');
+  writeFileSync(
+    join(scratch, 'node-entry.mjs'),
+    entry + 'export const run=()=>runTwoPadClamp(' + JSON.stringify(profile) + ');',
+  );
   await build({
     root: scratch,
     configFile: false,
@@ -88,7 +99,10 @@ try {
     join(scratch, 'index.html'),
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
   );
-  writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runTwoPadClamp();');
+  writeFileSync(
+    join(scratch, 'browser.mjs'),
+    entry + 'window.result=await runTwoPadClamp(' + JSON.stringify(profile) + ');',
+  );
   await build({
     root: scratch,
     configFile: false,
