@@ -49,9 +49,13 @@ function axes(q: iConstructionRotation): iCuboid['axes'] {
   ];
 }
 
-type tRead = { readonly kind: 'ok'; readonly value: iCuboid } | Extract<tCuboidPairScreen, { kind: 'rejected' }>;
+type tRead =
+  | { readonly kind: 'ok'; readonly value: iCuboid }
+  | Extract<tCuboidPairScreen, { kind: 'rejected' }>;
 
-function reject(reason: 'invalidShape' | 'invalidValue'): Extract<tCuboidPairScreen, { kind: 'rejected' }> {
+function reject(
+  reason: 'invalidShape' | 'invalidValue',
+): Extract<tCuboidPairScreen, { kind: 'rejected' }> {
   return Object.freeze({ kind: 'rejected', reason });
 }
 
@@ -70,13 +74,18 @@ function read(input: unknown): tRead {
   if (!halfExtent(x) || !halfExtent(y) || !halfExtent(z)) return reject('invalidValue');
   const pose = validateConstructionPose(record.worldFromPart);
   if (pose.kind === 'rejected') return pose;
-  return { kind: 'ok', value: { pose: pose.value, halfExtents: [x,y,z], axes: axes(pose.value.rotation) } };
+  return {
+    kind: 'ok',
+    value: { pose: pose.value, halfExtents: [x, y, z], axes: axes(pose.value.rotation) },
+  };
 }
 
 function radius(box: iCuboid, axis: iConstructionPosition): number {
-  return box.halfExtents[0] * Math.abs(dot(box.axes[0], axis)) +
+  return (
+    box.halfExtents[0] * Math.abs(dot(box.axes[0], axis)) +
     box.halfExtents[1] * Math.abs(dot(box.axes[1], axis)) +
-    box.halfExtents[2] * Math.abs(dot(box.axes[2], axis));
+    box.halfExtents[2] * Math.abs(dot(box.axes[2], axis))
+  );
 }
 
 /**
@@ -91,23 +100,28 @@ export function screenCuboidPair(a: unknown, b: unknown): tCuboidPairScreen {
   if (first.kind === 'rejected') return first;
   const second = read(b);
   if (second.kind === 'rejected') return second;
-  const left = first.value, right = second.value;
-  const p = left.pose.positionMeters, q = right.pose.positionMeters;
+  const left = first.value,
+    right = second.value;
+  const p = left.pose.positionMeters,
+    q = right.pose.positionMeters;
   const delta = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z };
   let maximum = -Infinity;
   let ambiguous = false;
   function sample(raw: iConstructionPosition): void {
-    const n = Math.hypot(raw.x,raw.y,raw.z);
+    const n = Math.hypot(raw.x, raw.y, raw.z);
     if (n === 0) return; // exact parallel axes add no independent separator
-    if (n < nearParallel) { ambiguous = true; return; }
-    const axis = { x: raw.x/n, y: raw.y/n, z: raw.z/n };
+    if (n < nearParallel) {
+      ambiguous = true;
+      return;
+    }
+    const axis = { x: raw.x / n, y: raw.y / n, z: raw.z / n };
     const gap = Math.abs(dot(delta, axis)) - radius(left, axis) - radius(right, axis);
     maximum = Math.max(maximum, gap);
   }
   for (const axis of [...left.axes, ...right.axes]) sample(axis);
-  for (const u of left.axes) for (const v of right.axes) sample(cross(u,v));
+  for (const u of left.axes) for (const v of right.axes) sample(cross(u, v));
   if (!Number.isFinite(maximum)) throw Error('Cuboid analytical screen invariant');
-  const classification = maximum > band ? 'separated' :
-    maximum < -band && !ambiguous ? 'interiorOverlap' : 'uncertain';
+  const classification =
+    maximum > band ? 'separated' : maximum < -band && !ambiguous ? 'interiorOverlap' : 'uncertain';
   return Object.freeze({ kind: 'screened', classification, maximumAxisGapMeters: maximum });
 }
