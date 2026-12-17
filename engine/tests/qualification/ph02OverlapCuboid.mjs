@@ -72,32 +72,67 @@ function replaceOnce(source, anchor, replacement) {
   return source.replace(anchor, replacement);
 }
 async function qualifyFaults() {
-  const projection = readFileSync(join(root, 'engine/src/physics/backend/rapier.generated.js'), 'utf8');
+  const projection = readFileSync(
+    join(root, 'engine/src/physics/backend/rapier.generated.js'),
+    'utf8',
+  );
   const start = projection.indexOf('function createGeometryRegistry(world)');
   const end = projection.indexOf('function simulationVector(value, cap)', start);
   assert.ok(start > 0 && end > start);
   const prefix = projection.slice(0, start);
   const suffix = projection.slice(end);
-  const instrumented = projection.slice(start, end).replaceAll('world.free();', 'world.free(); observedFrees++;');
+  const instrumented = projection
+    .slice(start, end)
+    .replaceAll('world.free();', 'world.free(); observedFrees++;');
   assert.equal(instrumented.split('observedFrees++;').length, 3);
   const pose = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
   const half = { x: 0.5, y: 0.5, z: 0.5 };
-  const descriptor = { shape: { kind: 'cuboid', halfExtentsMeters: half }, localPose: pose, densityKgPerM3: 0, sensor: false, membership: 1, filter: 2 };
+  const descriptor = {
+    shape: { kind: 'cuboid', halfExtentsMeters: half },
+    localPose: pose,
+    densityKgPerM3: 0,
+    sensor: false,
+    membership: 1,
+    filter: 2,
+  };
   const filter = { membership: 2, filter: 1, includeSensors: true };
-  const hitAnchor = 'const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation);';
-  const refreshAnchor = 'refresh();\n                const cuboid = new RAPIER.Cuboid(half.x, half.y, half.z);';
+  const hitAnchor =
+    'const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation);';
+  const refreshAnchor =
+    'refresh();\n                const cuboid = new RAPIER.Cuboid(half.x, half.y, half.z);';
   async function load(name, source) {
     const file = 'cuboid-' + name + '.mjs';
-    put(file, 'export let observedFrees = 0, observedCalls = 0, observedTrue = 0, observedSteps = 0, observedCreates = 0, observedRemoves = 0;\n' + prefix + source + suffix);
+    put(
+      file,
+      'export let observedFrees = 0, observedCalls = 0, observedTrue = 0, observedSteps = 0, observedCreates = 0, observedRemoves = 0;\n' +
+        prefix +
+        source +
+        suffix,
+    );
     const module = await import(pathToFileURL(join(scratch, file)));
     await module.prepareRuntime();
     return module;
   }
   const cases = [];
   for (const [id, anchor, replacement, expectedCalls] of [
-    ['F01', hitAnchor, 'const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation); observedCalls++; if (observedCalls === 1) throw Error("injected cuboid throw");', 1],
-    ['F02', hitAnchor, 'const nativeHit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation); observedCalls++; if (nativeHit === true) observedTrue++; const hit = observedCalls === 2 ? 7 : nativeHit;', 2],
-    ['F03', refreshAnchor, 'refresh(); observedCalls++; if (observedCalls === 1) throw Error("injected cuboid refresh");\n                const cuboid = new RAPIER.Cuboid(half.x, half.y, half.z);', 1],
+    [
+      'F01',
+      hitAnchor,
+      'const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation); observedCalls++; if (observedCalls === 1) throw Error("injected cuboid throw");',
+      1,
+    ],
+    [
+      'F02',
+      hitAnchor,
+      'const nativeHit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation); observedCalls++; if (nativeHit === true) observedTrue++; const hit = observedCalls === 2 ? 7 : nativeHit;',
+      2,
+    ],
+    [
+      'F03',
+      refreshAnchor,
+      'refresh(); observedCalls++; if (observedCalls === 1) throw Error("injected cuboid refresh");\n                const cuboid = new RAPIER.Cuboid(half.x, half.y, half.z);',
+      1,
+    ],
   ]) {
     const mod = await load(id, replaceOnce(instrumented, anchor, replacement));
     const broken = mod.createOwnedGeometryWorld();
@@ -106,12 +141,20 @@ async function qualifyFaults() {
       broken.createBody('fixed', pose, [descriptor, descriptor]);
       const own = survivor.createBody('fixed', pose, [descriptor]).colliders[0];
       let published = false;
-      assert.throws(() => { broken.overlapCuboid(pose, half, filter); published = true; }, { message: 'Geometry world integrity fault' });
+      assert.throws(
+        () => {
+          broken.overlapCuboid(pose, half, filter);
+          published = true;
+        },
+        { message: 'Geometry world integrity fault' },
+      );
       assert.equal(published, false);
       assert.equal(broken.status(), 'faulted');
       assert.equal(mod.observedCalls, expectedCalls);
       if (id === 'F02') assert.equal(mod.observedTrue, 2);
-      assert.throws(() => broken.overlapCuboid(null, half, filter), { message: 'Geometry world not ready' });
+      assert.throws(() => broken.overlapCuboid(null, half, filter), {
+        message: 'Geometry world not ready',
+      });
       assert.throws(() => broken.counts(), { message: 'Geometry world not ready' });
       broken.dispose();
       broken.dispose();
@@ -127,12 +170,26 @@ async function qualifyFaults() {
     assert.equal(mod.observedFrees, 2);
     cases.push(id);
   }
-  const disposalAnchor = "world.free(); observedFrees++;\n            }\n            catch {\n                throw Error('Geometry world disposal failed');";
-  const faulted = await load('F04', replaceOnce(replaceOnce(instrumented, hitAnchor, 'const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation); throw Error("injected query fault");'), disposalAnchor, "world.free(); observedFrees++; throw Error('injected after native free');\n            }\n            catch {\n                throw Error('Geometry world disposal failed');"));
+  const disposalAnchor =
+    "world.free(); observedFrees++;\n            }\n            catch {\n                throw Error('Geometry world disposal failed');";
+  const faulted = await load(
+    'F04',
+    replaceOnce(
+      replaceOnce(
+        instrumented,
+        hitAnchor,
+        'const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation); throw Error("injected query fault");',
+      ),
+      disposalAnchor,
+      "world.free(); observedFrees++; throw Error('injected after native free');\n            }\n            catch {\n                throw Error('Geometry world disposal failed');",
+    ),
+  );
   const broken = faulted.createOwnedGeometryWorld();
   try {
     broken.createBody('fixed', pose, [descriptor]);
-    assert.throws(() => broken.overlapCuboid(pose, half, filter), { message: 'Geometry world integrity fault' });
+    assert.throws(() => broken.overlapCuboid(pose, half, filter), {
+      message: 'Geometry world integrity fault',
+    });
     assert.equal(broken.status(), 'faulted');
     assert.throws(() => broken.dispose(), { message: 'Geometry world disposal failed' });
     assert.equal(broken.status(), 'disposed');
@@ -142,7 +199,11 @@ async function qualifyFaults() {
     broken.dispose();
   }
   cases.push('F04');
-  const instrumentation = replaceOnce(instrumented, 'function createGeometryRegistry(world) {', 'function createGeometryRegistry(world) {\n    for (const name of ["step","createCollider","createRigidBody","removeCollider","removeRigidBody"]) { const original = world[name].bind(world); world[name] = (...args) => { if (name === "step") observedSteps++; else if (name.startsWith("create")) observedCreates++; else observedRemoves++; return original(...args); }; }');
+  const instrumentation = replaceOnce(
+    instrumented,
+    'function createGeometryRegistry(world) {',
+    'function createGeometryRegistry(world) {\n    for (const name of ["step","createCollider","createRigidBody","removeCollider","removeRigidBody"]) { const original = world[name].bind(world); world[name] = (...args) => { if (name === "step") observedSteps++; else if (name.startsWith("create")) observedCreates++; else observedRemoves++; return original(...args); }; }',
+  );
   const mod = await load('instrumentation', instrumentation);
   const world = mod.createOwnedGeometryWorld();
   try {
@@ -155,7 +216,12 @@ async function qualifyFaults() {
     world.dispose();
   }
   assert.equal(mod.observedFrees, 1);
-  emit('FAULTS', { status: 'PASS', scope: 'INJECTED_NODE_ORCHESTRATION_ONLY', cases, explicitQueryStepCreateRemoveCalls: 0 });
+  emit('FAULTS', {
+    status: 'PASS',
+    scope: 'INJECTED_NODE_ORCHESTRATION_ONLY',
+    cases,
+    explicitQueryStepCreateRemoveCalls: 0,
+  });
 }
 let browser;
 let server;
@@ -182,13 +248,25 @@ try {
       path,
     );
   const negativePath = 'game/tests/qualification/ph02OverlapNegative.ts';
-  put(negativePath, "import {createPhysicsGeometryWorld} from '@engine';const w=createPhysicsGeometryWorld('ph02-geometry-v1');const p={position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0,w:1}},h={x:1,y:1,z:1},f={membership:1,filter:1,includeSensors:true};const r=w.overlapCuboid(p,h,f);r.push(r[0]);w.overlapCuboid(p,1,f);w.overlapCuboid(p,h,{...f,includeSensors:1});");
+  put(
+    negativePath,
+    "import {createPhysicsGeometryWorld} from '@engine';const w=createPhysicsGeometryWorld('ph02-geometry-v1');const p={position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0,w:1}},h={x:1,y:1,z:1},f={membership:1,filter:1,includeSensors:true};const r=w.overlapCuboid(p,h,f);r.push(r[0]);w.overlapCuboid(p,1,f);w.overlapCuboid(p,h,{...f,includeSensors:1});",
+  );
   const wrong = compile(negativePath);
-  assert.deepEqual(wrong.diagnostics.map((d) => d.code), [2339, 2345, 2322]);
+  assert.deepEqual(
+    wrong.diagnostics.map((d) => d.code),
+    [2339, 2345, 2322],
+  );
   assert.deepEqual(wrong.platform, []);
-  put(negativePath, "import {createOwnedGeometryWorld} from '@engine';import {createPhysicsGeometryWorld} from '@engine/physics';");
+  put(
+    negativePath,
+    "import {createOwnedGeometryWorld} from '@engine';import {createPhysicsGeometryWorld} from '@engine/physics';",
+  );
   const hidden = compile(negativePath);
-  assert.deepEqual(hidden.diagnostics.map((d) => d.code), [2305, 2307]);
+  assert.deepEqual(
+    hidden.diagnostics.map((d) => d.code),
+    [2305, 2307],
+  );
   rmSync(join(scratch, negativePath));
   emit('TYPES', {
     positive: positive.diagnostics,
