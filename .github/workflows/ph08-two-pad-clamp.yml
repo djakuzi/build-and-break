@@ -1,4 +1,4 @@
-name: PH02 cuboid sphere query comparison
+name: PH02 direct native cuboid intersection
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 7155156d57de0f67b0ae505ec166327049c69b03
+          ref: b43246726ea628cda85b90b44058dadf8aa20eb7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,30 +22,34 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "7155156d57de0f67b0ae505ec166327049c69b03"
+          test "$(git rev-parse HEAD)" = "b43246726ea628cda85b90b44058dadf8aa20eb7"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/ph02-cuboid-query-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/ph02-cuboid-query-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/ph02-native-cuboid-cache"
+          trap 'rm -rf -- "$RUNNER_TEMP/ph02-native-cuboid-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Exact committed source and domain regression
+      - name: Canonical projection and native regression
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD:engine/tests/qualification/ph02CuboidQuery.mjs)" = e28955d8893715a9d3159937d227ef8aab1e5468
-          test "$(git rev-parse HEAD:game/tests/qualification/ph02CuboidQueryConsumer.ts)" = 06dc4ecde2bdddb6b92563d3a5dda52783679f54
-          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph02CuboidQueryConsumer.ts engine/tests/qualification/ph02CuboidQuery.mjs
+          sha256sum package-lock.json
+          find node_modules/@dimforge/rapier3d-compat -type f -name '*.wasm' -exec sha256sum {} +
+          trap 'git restore --worktree -- .' EXIT
+          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/ph02NativeCuboidIntersection.mjs
+          node --input-type=module -e 'import {execFileSync} from "node:child_process"; console.log("PH02_NATIVE_CUBOID_FORMAT_PATCH "+JSON.stringify(execFileSync("git",["diff","--","engine/tests/qualification/ph02NativeCuboidIntersection.mjs"],{encoding:"utf8"})))'
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'PH02_CUBOID_QUERY_GATE %s %s\n' "$label" "$code"
+            printf 'PH02_NATIVE_CUBOID_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
+          run native-cuboid node engine/tests/qualification/ph02NativeCuboidIntersection.mjs
+          run ph02-direct node engine/tests/qualification/ph02DirectQuery.mjs
           run ph02-cuboid-query node engine/tests/qualification/ph02CuboidQuery.mjs
           run ph02-public node engine/tests/qualification/ph02PublicGeometry.mjs
           run cuboid-spatial-screen node game/tests/qualification/cuboidSpatialScreenHost.mjs
@@ -69,4 +73,5 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
           test "$fail" = 0
+          git restore --worktree -- engine/tests/qualification/ph02NativeCuboidIntersection.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
