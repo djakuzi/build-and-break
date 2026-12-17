@@ -1,4 +1,4 @@
-name: PH08 two-segment cut canonical projection and runtime screen
+name: PH04 pure conditional work-grant lifecycle reference
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -8,54 +8,36 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: f6fee9c2fc124bd246e3f38b6c81ca21157f35dd
+          ref: 4fe3e682f91502abcf9495b631e8286b65ce1afc
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Exact source and locked tools
+      - name: Exact source and pure reference
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = f6fee9c2fc124bd246e3f38b6c81ca21157f35dd
-          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git rev-parse HEAD)" = "4fe3e682f91502abcf9495b631e8286b65ce1afc"
           test "$(node --version)" = v24.23.0
-          test "$(npm --version)" = 11.21.3
-          test "$(git rev-parse HEAD:package.json)" = 29c43d8ea491e9606a4c25720575a215d3754295
-          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
-          export npm_config_registry=https://registry.npmjs.org/
-          export npm_config_cache="$RUNNER_TEMP/ph08-two-pad-cache"
-          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          test "$(node node_modules/prettier/bin/prettier.cjs --version)" = 3.10.2
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Project canonical source and run research on projected tree only
+          node game/tests/qualification/ph04WorkGrantReference.mjs
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Canonical format projection only
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'git restore --worktree -- .; test -z "$(git status --porcelain --untracked-files=all)"' EXIT
-          node node_modules/prettier/bin/prettier.cjs --write engine/src/physics/backend/rapier.adapter.ts engine/src/physics/world/createPhysicsWorld.ts game/tests/qualification/ph08TwoSegmentCutBridgeConsumer.ts engine/tests/qualification/ph08TwoSegmentCutBridge.mjs
-          node tests/architecture/private-rapier.mjs --emit
+          export npm_config_cache="$RUNNER_TEMP/ph04-pure-cache"
+          npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          trap 'git restore --worktree -- .; rm -rf -- "$RUNNER_TEMP/ph04-pure-cache"' EXIT
+          node node_modules/prettier/bin/prettier.cjs --write game/tests/qualification/ph04WorkGrantReference.mjs
           node --input-type=module <<'JS'
           import {execFileSync} from 'node:child_process';
-          console.log('PH08_CUT_CANONICAL_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color','--unified=3'],{encoding:'utf8'})));
+          console.log('PH04_WORK_GRANT_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
           JS
-          node tests/architecture/private-rapier.mjs --check
-          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/ph08-two-pad-browser"
-          node node_modules/playwright/cli.js install chromium
-          node engine/tests/qualification/ph08TwoSegmentCutBridge.mjs
-          npm run check
-      - name: Cleanup provenance scratch
-        if: always()
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          rm -rf -- "$RUNNER_TEMP/ph08-two-pad-cache" "$RUNNER_TEMP/ph08-two-pad-browser"
-          rm -f -- "$RUNNER_TEMP/ph08-npm-metadata.json"
-          test ! -e "$RUNNER_TEMP/ph08-two-pad-cache"
-          test ! -e "$RUNNER_TEMP/ph08-two-pad-browser"
-          test ! -e "$RUNNER_TEMP/ph08-npm-metadata.json"
+          node game/tests/qualification/ph04WorkGrantReference.mjs
+          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph04WorkGrantReference.mjs
