@@ -454,20 +454,33 @@ export async function runConstructionCuboidMapping() {
     );
   });
   test('M12', 'resized beam fresh capture and detached projection', () => {
-    const old = scene(),
+    const connected = scene();
+    const resize = command('reconfigure', {
+      partId: 1,
+      expectedConfigRevision: 1,
+      configuration: { lengthMeters: 3 },
+    });
+    const connectedBefore = JSON.stringify(connected.state);
+    equal(connected.f.draft.prepare(connected.state, resize), {
+      kind: 'rejected',
+      stage: 'precheck',
+      reason: 'notPermitted',
+    });
+    equal(JSON.stringify(connected.state), connectedBefore);
+    const detached = apply(
+      connected.f,
+      connected.state,
+      command('disconnect', { connectionId: 1, expectedConnectionRevision: 1 }),
+    );
+    const old = { ...connected, state: detached },
       group = groupOf(old, 1),
       cap = capture(old, group);
+    equal(group.memberIds, [1]);
     const before = project(old);
     equal(mapped(before, v(3, 2.7), v(0.1, 0.1, 0.1)), []);
-    const state = apply(
-      old.f,
-      old.state,
-      command('reconfigure', {
-        partId: 1,
-        expectedConfigRevision: 1,
-        configuration: { lengthMeters: 3 },
-      }),
-    );
+    const state = apply(old.f, old.state, resize);
+    equal(state.topology.graphRevision, old.state.topology.graphRevision);
+    equal(state.parts.find((part) => part.partId === 1)?.configRevision, 2);
     const next = { ...old, state };
     const newGroup = groupOf(next, 1);
     equal(prepareRigidGroupGeometry(next.f.catalog, next.state, newGroup.id, cap), {
