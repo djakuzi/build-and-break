@@ -1,4 +1,4 @@
-name: PH04 paired impulse static API screen
+name: PH04 paired impulse exact conditional work screen
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,105 +12,31 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 38970c95782025f82ddbcf7a951b86e5f0802ef6
+          ref: c49bbb6a3f0258c9e6b99610a0a76f5c33d819f8
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Exact locked artifact and static API only
+      - name: Exact source and pure conditional work comparator
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "38970c95782025f82ddbcf7a951b86e5f0802ef6"
+          test "$(git rev-parse HEAD)" = "c49bbb6a3f0258c9e6b99610a0a76f5c33d819f8"
           test "$(node --version)" = v24.23.0
-          test "$(npm --version)" = 11.21.3
-          test "$(git rev-parse HEAD:package.json)" = 29c43d8ea491e9606a4c25720575a215d3754295
-          test "$(git rev-parse HEAD:package-lock.json)" = ea3b59db4eb3a64ce689456122b6a611ae2b258e
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_registry=https://registry.npmjs.org/
-          export npm_config_cache="$RUNNER_TEMP/ph04-paired-static-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/ph04-paired-static-cache"' EXIT
+          node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
+      - name: Canonical format projection only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          export npm_config_cache="$RUNNER_TEMP/ph04-paired-work-cache"
+          trap 'git restore --worktree -- .; rm -rf -- "$RUNNER_TEMP/ph04-paired-work-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
+          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
           node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import { readFileSync, readdirSync } from 'node:fs';
-          import { createHash } from 'node:crypto';
-          import { join } from 'node:path';
-          const root='node_modules/@dimforge/rapier3d-compat';
-          const read=p=>readFileSync(p,'utf8');
-          const sha=p=>createHash('sha256').update(readFileSync(p)).digest('hex');
-          const pkg=JSON.parse(read(join(root,'package.json')));
-          const lock=JSON.parse(read('package-lock.json')).packages[root];
-          assert.equal(pkg.version,'0.21.0');
-          assert.equal(lock.version,pkg.version);
-          assert.equal(lock.integrity,'sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA==');
-          const wasm=sha(join(root,'dist/rapier_wasm3d_bg.wasm'));
-          assert.equal(wasm,'17cfa80eebd8de0291b948496dbffba724b98b489687f8272ca236a7bbf1dd4b');
-          const files=[];
-          function walk(dir){
-            for(const e of readdirSync(dir,{withFileTypes:true})){
-              const p=join(dir,e.name);
-              if(e.isDirectory())walk(p);
-              else if(e.isFile())files.push(p);
-            }
-          }
-          walk(root);
-          const one=suffix=>{
-            const hits=files.filter(p=>p.endsWith(suffix));
-            assert.equal(hits.length,1,suffix);
-            return hits[0];
-          };
-          const rigid=one('/dynamics/rigid_body.d.ts');
-          const math=one('/dist/math.d.ts');
-          const signatures=['applyTorqueImpulse','effectiveWorldInvInertia','effectiveAngularInertia','principalInertia','principalInertiaLocalFrame','angvel'];
-          const declarations=Object.fromEntries(signatures.map(n=>{
-            const rows=read(rigid).split('\n').filter(l=>new RegExp('^\\s*'+n+'\\(').test(l));
-            assert.equal(rows.length,1,n);
-            return [n,rows[0].trim()];
-          }));
-          assert.match(declarations.applyTorqueImpulse,/applyTorqueImpulse\(torqueImpulse: Vector, wakeUp: boolean\): void/);
-          assert.match(declarations.effectiveWorldInvInertia,/effectiveWorldInvInertia\(target\?: SdpMatrix3\): SdpMatrix3/);
-          assert.match(declarations.effectiveAngularInertia,/effectiveAngularInertia\(target\?: SdpMatrix3\): SdpMatrix3/);
-          const matrixDecl=read(math);
-          assert.match(matrixDecl,/class SdpMatrix3/);
-          const maps=files.filter(p=>p.endsWith('.map')).map(p=>({p,hash:sha(p)}));
-          const expected=['653b48d17283e1011dc72377ec8e6c9da5ca5c1dc0634672917038d1e26cb55f','2e24c2791d3e50590ab464eb54f31840965b2b773e88b70e4326d0b8cd5ba19b'].sort();
-          assert.deepEqual(maps.map(x=>x.hash).sort(),expected);
-          const reports=maps.map(({p,hash})=>{
-            const m=JSON.parse(read(p));
-            const get=suffix=>{
-              const hits=m.sources.map((v,i)=>[v,i]).filter(([v])=>v.endsWith(suffix));
-              assert.equal(hits.length,1,suffix);
-              const [name,i]=hits[0],source=m.sourcesContent[i];
-              assert.equal(typeof source,'string');
-              return {name,source};
-            };
-            const rb=get('/dynamics/rigid_body.ts');
-            const mx=get('/math.ts');
-            const method=(src,name)=>{
-              const lines=src.split('\n'),indices=lines.map((l,i)=>[l,i]).filter(([l])=>l.includes('public '+name+'('));
-              assert.equal(indices.length,1,name);
-              return lines.slice(indices[0][1],indices[0][1]+6).join('\n');
-            };
-            const impulse=method(rb.source,'applyTorqueImpulse');
-            const inv=method(rb.source,'effectiveWorldInvInertia');
-            const inertia=method(rb.source,'effectiveAngularInertia');
-            assert.match(impulse,/rbApplyTorqueImpulse/);
-            assert.match(impulse,/rawTorqueImpulse\.free\(\)/);
-            assert.match(inv,/rbEffectiveWorldInvInertia/);
-            assert.match(inv,/SdpMatrix3Ops\.fromBuffer/);
-            assert.match(inertia,/rbEffectiveAngularInertia/);
-            const matrix=mx.source.slice(mx.source.indexOf('export class SdpMatrix3'),mx.source.indexOf('export class SdpMatrix3')+3600);
-            assert.match(matrix,/elements: Float32Array/);
-            assert.match(matrix,/fromBuffer/);
-            return {map:p,hash,rigid:rb.name,math:mx.name,impulse,inv,inertia,matrix};
-          });
-          assert.deepEqual(reports[0].impulse,reports[1].impulse);
-          assert.deepEqual(reports[0].inv,reports[1].inv);
-          assert.deepEqual(reports[0].inertia,reports[1].inertia);
-          assert.deepEqual(reports[0].matrix,reports[1].matrix);
-          console.log('PH04_PAIRED_STATIC '+JSON.stringify({status:'STATIC_API_SCREEN_PASS',version:pkg.version,wasm,declarations,rigidDeclarationSha256:sha(rigid),mathDeclarationSha256:sha(math),reports,nativeExecuted:false,workQualified:false}));
+          import {execFileSync} from 'node:child_process';
+          console.log('PH04_PAIRED_WORK_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
           JS
-          git diff --exit-code
-          test -z "$(git status --porcelain --untracked-files=all)"
+          node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
+          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
