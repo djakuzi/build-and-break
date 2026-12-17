@@ -1,4 +1,4 @@
-name: PH04 paired impulse exact conditional work screen
+name: PH04 conditional comparator root integration check
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -8,11 +8,11 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: e0bc67afb6a94a531825a9a8dd1da061f7e2ae89
+          ref: 354ca21e8dba4f5f4a953acd675313b4570d9399
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,11 +22,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "e0bc67afb6a94a531825a9a8dd1da061f7e2ae89"
+          test "$(git rev-parse HEAD)" = "354ca21e8dba4f5f4a953acd675313b4570d9399"
           test "$(node --version)" = v24.23.0
           test -z "$(git status --porcelain --untracked-files=all)"
           node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
-      - name: Committed canonical formatting
+      - name: Committed canonical formatting and existing root quality
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -36,4 +36,5 @@ jobs:
           test "$(git rev-parse HEAD:engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs)" = 827b4c2142f83cb068529931c34674772a76ab31
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
           node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
+          npm run check
           test -z "$(git status --porcelain --untracked-files=all)"
