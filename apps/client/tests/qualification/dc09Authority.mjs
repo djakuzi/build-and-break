@@ -1,4 +1,4 @@
-// DC09.7H — complete A001–A132 register, qualification-only Match.
+// DC09.7H — complete A001–A137 register, qualification-only Match.
 // Runtime and exact source-closure evidence are collected by the host.
 import * as fc from 'fast-check';
 import { evaluateInputSafety } from '../../src/match/authority/input/evaluateInputSafety.ts';
@@ -2542,8 +2542,95 @@ export function run() {
     equal(f.retired, [[1, 'expired']]);
   });
 
+  function assertInvalidReceipt(f, ordinal) {
+    const before = f.state();
+    const result = f.ledger.dispatch(f.address(ordinal));
+    check(
+      result.kind === 'held' && result.reason === 'unknownAdmission',
+      'nonmonotone correlation did not hold',
+    );
+    const after = f.state();
+    equal(after.fenced, true);
+    equal(after.unresolvedRef, f.address(ordinal).ref);
+    const entry = after.pending.find((e) => e.ref.operationOrdinal === ordinal);
+    equal([entry.custody, entry.mapping], ['unknown', null]);
+    check(
+      after.terminal.every((e, i) => e === before.terminal[i]) &&
+        after.terminal.length === before.terminal.length,
+      'prior terminal custody changed',
+    );
+    for (const prior of before.pending)
+      if (prior.ref.operationOrdinal !== ordinal)
+        check(after.pending.includes(prior), 'prior pending custody changed');
+    const count = f.calls.length;
+    equal(f.ledger.dispatch(f.address(ordinal)), evidence(unknownFact()));
+    equal(f.ledger.reserve(f.offer(ordinal + 1, f.env.now)), denied('notEligible'));
+    equal(f.calls.length, count);
+  }
+  test('A133', 'committed correlation cannot be allocated again', () => {
+    const f = ledgerFixture();
+    f.submit(1);
+    f.ownerCommit(1);
+    f.capture(1);
+    f.reserve(2);
+    f.env.nextCorrelation = 1;
+    assertInvalidReceipt(f, 2);
+    equal(f.ledger.status(f.address(1)), evidence(terminalFact()));
+    equal(f.calls.length, 2);
+  });
+  test('A134', 'retired correlation cannot be allocated again', () => {
+    const f = ledgerFixture();
+    f.submit(1);
+    f.ownerCommit(1);
+    f.capture(1);
+    f.env.now = 121000;
+    equal(f.ledger.maintenance(), ok('unchanged'));
+    equal(f.state().terminal, []);
+    equal(f.ledger.status(f.address(1)), evidence(retiredFact()));
+    f.reserve(2, 121000);
+    f.env.nextCorrelation = 1;
+    assertInvalidReceipt(f, 2);
+    equal(f.calls.length, 2);
+  });
+  test('A135', 'decreasing distinct correlation cannot be allocated', () => {
+    const f = ledgerFixture();
+    f.env.nextCorrelation = 7;
+    f.submit(1);
+    f.reserve(2);
+    f.env.nextCorrelation = 6;
+    assertInvalidReceipt(f, 2);
+    equal(f.state().pending[0].mapping.correlationId, 7);
+    equal(f.calls.length, 2);
+  });
+  test('A136', 'correlation gaps and route rotation remain valid', () => {
+    const f = ledgerFixture();
+    f.env.nextCorrelation = 3;
+    f.submit(1);
+    f.ownerCommit(3);
+    f.capture(1);
+    f.routes[0].generation = 2;
+    equal(f.ledger.reserve(f.offer(2, 1000, 'part21', 2)), evidence(queuedFact()));
+    f.env.nextCorrelation = 7;
+    equal(f.ledger.dispatch(f.address(2, 2)), evidence(acceptedFact(2)));
+    equal(f.state().pending[0].mapping.correlationId, 7);
+    equal(f.state().terminal[0].mapping.correlationId, 3);
+    equal(f.calls.length, 2);
+  });
+  test('A137', 'equal correlations across participants remain distinct', () => {
+    const f = ledgerFixture([ledgerScope(1), ledgerScope(2)]);
+    f.submit(1);
+    const s = ledgerScope(2);
+    const address = ledgerAddress(1, s);
+    equal(f.ledger.reserve(ledgerOffer(1, s)), evidence(queuedFact()));
+    f.env.nextCorrelation = 1;
+    equal(f.ledger.dispatch(address), evidence(acceptedFact()));
+    equal(f.state(0).pending[0].mapping.correlationId, 1);
+    equal(f.state(1).pending[0].mapping.correlationId, 1);
+    equal(f.calls.length, 2);
+  });
+
   check(
-    cases.length === 132 && new Set(cases.map((item) => item.id)).size === 132,
+    cases.length === 137 && new Set(cases.map((item) => item.id)).size === 137,
     'complete register',
   );
   return { cases, failures };

@@ -39,7 +39,7 @@ const roots = [
   'apps/client/src/match/runner/simulationRunner.ts',
 ];
 const expectedClosure = [...roots];
-const expectedIds = Array.from({ length: 132 }, (_, i) => 'A' + String(i + 1).padStart(3, '0'));
+const expectedIds = Array.from({ length: 137 }, (_, i) => 'A' + String(i + 1).padStart(3, '0'));
 // Frozen literal names at authoring time, not runtime discovery from the subject.
 const expectedNames = [
   'Fixed catalog copied frozen',
@@ -174,6 +174,11 @@ const expectedNames = [
   'held renewal remains valid',
   'release no-submit disposition remains valid',
   'expired retirement rejects renewal evidence',
+  'committed correlation cannot be allocated again',
+  'retired correlation cannot be allocated again',
+  'decreasing distinct correlation cannot be allocated',
+  'correlation gaps and route rotation remain valid',
+  'equal correlations across participants remain distinct',
 ];
 const verify = (result) => {
   assert.deepEqual(Object.keys(result).sort(), ['cases', 'failures']);
@@ -375,8 +380,8 @@ try {
   disposition = {
     status: 'PASS',
     scope: 'DC09_QUALIFICATION_ONLY_MATCH_AUTHORITY',
-    casesPerEnvironment: 132,
-    total: 264,
+    casesPerEnvironment: 137,
+    total: 274,
   };
 } finally {
   try {
