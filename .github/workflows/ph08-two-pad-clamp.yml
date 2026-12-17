@@ -1,4 +1,4 @@
-name: DC04 FIFO prefix correction and dependent domain regression
+name: DC09 scheduler incompatible disposition red reproduction
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -8,63 +8,41 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 8581a79c8b792e5b4a2fb734b0d8fdfd7dd24067
+          ref: b03cafcb1c254372111eced490677792bd8e4be3
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Exact source and locked tools
+      - name: Confirm exact baseline and expected regression failure
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "8581a79c8b792e5b4a2fb734b0d8fdfd7dd24067"
+          test "$(git rev-parse HEAD)" = "b03cafcb1c254372111eced490677792bd8e4be3"
+          test "$(git rev-parse HEAD:apps/client/src/match/authority/commands/scheduleCommandBatch.ts)" = 73551a545f8f4bb4aac66d6709aceb1264156f28
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/dc04-prefix-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/dc04-prefix-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/dc09-disposition-cache"
+          export DC09_SCRATCH="$(mktemp -d)"
+          trap 'rm -rf -- "$DC09_SCRATCH" "$RUNNER_TEMP/dc09-disposition-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Canonical projection and domain regression
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          trap 'git restore --worktree -- .' EXIT
-          node node_modules/prettier/bin/prettier.cjs --write game/src/commands/admission/pendingQueue.ts game/tests/qualification/dc04ResultEvent.mjs game/tests/qualification/dc04ResultEventHost.mjs
           node --input-type=module <<'JS'
-          import {execFileSync} from 'node:child_process';
-          console.log('DC04_FIFO_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
+          import assert from 'node:assert/strict';
+          import {build} from 'vite';
+          import {pathToFileURL} from 'node:url';
+          import {join} from 'node:path';
+          await build({configFile:false,logLevel:'error',build:{ssr:'apps/client/tests/qualification/dc09Authority.mjs',outDir:process.env.DC09_SCRATCH,emptyOutDir:false,target:'node24',rollupOptions:{external:[],output:{entryFileNames:'consumer.mjs'}}},ssr:{noExternal:['fast-check','pure-rand']}});
+          const result=(await import(pathToFileURL(join(process.env.DC09_SCRATCH,'consumer.mjs')).href)).run();
+          console.log('DC09_DISPOSITION_RED '+JSON.stringify(result));
+          assert.deepEqual(result.cases.map(x=>x.id),Array.from({length:132},(_,i)=>'A'+String(i+1).padStart(3,'0')));
+          assert.deepEqual(result.failures,[{id:'A129',message:'incompatible discrete renewal did not hold'}]);
+          assert.equal(result.cases.filter(x=>x.pass===true).length,131);
+          console.log('DC09_DISPOSITION_EXPECTED_RED_CONFIRMED');
           JS
-          fail=0
-          run() {
-            local label="$1"
-            shift
-            local code=0
-            "$@" || code=$?
-            printf 'DC04_FIFO_GATE %s %s\n' "$label" "$code"
-            if [ "$code" -ne 0 ]; then fail=1; fi
-          }
-          run dc04-result-event node game/tests/qualification/dc04ResultEventHost.mjs
-          run dc05-scoped-state node game/tests/qualification/dc05ScopedStateHost.mjs
-          run dc06-complete-leaf node game/tests/qualification/dc06CompleteLeafHost.mjs
-          run dc07-strict-thin node apps/client/tests/qualification/dc07StrictThinCodecHost.mjs
-          run dc08-game-neutral node game/tests/qualification/dc08NeutralRevocationHost.mjs
-          run dc08-client-input node apps/client/tests/qualification/dc08InputHost.mjs
-          run dc09-game-fifo node game/tests/qualification/dc09LeaseFifoHost.mjs
-          run dc09-match-authority node apps/client/tests/qualification/dc09AuthorityHost.mjs
-          run dc10-game-safe-end node game/tests/qualification/dc10SafeEndHost.mjs
-          run dc10-match-recovery node apps/client/tests/qualification/dc10RecoveryHost.mjs
-          run dc11-game-semantic-parity node game/tests/qualification/dc11SemanticParityHost.mjs
-          run dc11-match-input-faults node apps/client/tests/qualification/dc11InputFaultsHost.mjs
-          run root-check npm run check
-          run e2e npm run test:e2e
-          run build npm run build
-          run artifact npm run artifact:check
-          run inventory npm run artifact:inventory
-          run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
-          test "$fail" = 0
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=all)"
