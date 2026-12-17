@@ -1,4 +1,4 @@
-name: PH02 public cuboid overlap qualification
+name: PH02 exact committed cuboid regression
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 328f4a38c9235a885f3d8cca8ebcfcf08e17b707
+          ref: be92d4de3e2ef9ca918964609180685f76c385ce
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "328f4a38c9235a885f3d8cca8ebcfcf08e17b707"
+          test "$(git rev-parse HEAD)" = "be92d4de3e2ef9ca918964609180685f76c385ce"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -40,11 +40,9 @@ jobs:
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph02NativeCuboidIntersection.mjs
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.js)" = 60ba99fe18cf78c5c67adac4b6bb64f5136511d8
           test "$(git rev-parse HEAD:engine/src/physics/backend/rapier.generated.d.ts)" = 2c220c58715cc105ad5ac7c4b70e82c4da82a855
-          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
-          git diff --no-color -- engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
-          git hash-object engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
-          node -e 'const fs=require("node:fs"); for(const p of ["engine/tests/qualification/ph02OverlapCuboid.mjs","game/tests/qualification/ph02OverlapCuboidConsumer.ts"]){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("PH02_C2_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}'
-          trap 'git restore -- engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts' EXIT
+          test "$(git rev-parse HEAD:engine/tests/qualification/ph02OverlapCuboid.mjs)" = 4f1efa9cc3012fe35cb0f46b5123400b5d6beb31
+          test "$(git rev-parse HEAD:game/tests/qualification/ph02OverlapCuboidConsumer.ts)" = 00e2df4a526570b6f4c0e65af8b6ba4a993b68dd
+          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
           fail=0
           run() {
             local label="$1"
@@ -59,7 +57,58 @@ jobs:
           run ph01-public node engine/tests/qualification/ph01PublicPhysics.mjs
           run ph01-lifetime node engine/tests/qualification/ph01WorldLifetime.mjs
           run ph03-public node engine/tests/qualification/ph03PublicSimulation.mjs
-          run ph04-public node engine/tests/qualification/ph04PublicPassiveJoints.mjs
+          # Exact historical sandbox provisioning, scoped to PH04 only.
+          ph04_script="$(mktemp "$RUNNER_TEMP/ph04-sandbox.XXXXXXXX")"
+          cat > "$ph04_script" <<'PH04_SCRIPT'
+          set -Eeuo pipefail
+          # Permit user namespaces only for the pinned, root-owned browser on this ephemeral runner.
+          # Do not change global AppArmor sysctls or disable Chromium's sandbox.
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          browser_root="$(sudo mktemp -d /opt/rivet-ph04-browser.XXXXXXXX)"
+          profile_loaded=0
+          cleanup_browser_profile() {
+            local rc=$?
+            trap - EXIT
+            if test "$profile_loaded" = 1; then
+              sudo apparmor_parser -R "$browser_root/ph04.apparmor" || rc=1
+            fi
+            sudo rm -rf -- "$browser_root" || rc=1
+            exit "$rc"
+          }
+          trap cleanup_browser_profile EXIT
+          sudo chmod 755 "$browser_root"
+          sudo cp -a "$HOME/.cache/ms-playwright/chromium_headless_shell-1255" "$browser_root/"
+          sudo chown -R root:root "$browser_root"
+          sudo chmod -R go-w "$browser_root"
+          binary="$browser_root/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell"
+          test "$(realpath "$binary")" = "$binary"
+          test "$(stat -c '%u' "$binary")" = 0
+          test -x "$binary"
+          sha256sum "$binary"
+          printf "%s  %s\n" 24eb0a14de64ab0c9c2e283a5512ca817db64af8fd853cdb4d818f19a8e23b9b "$binary" | sha256sum -c -
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile rivet-ph04-browser %s flags=(unconfined) {\n  userns,\n}\n' "$binary" | sudo tee "$browser_root/ph04.apparmor" >/dev/null
+          sudo apparmor_parser -a "$browser_root/ph04.apparmor"
+          profile_loaded=1
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          if unshare --user --map-root-user true; then echo 'Unexpected unrestricted userns'; exit 1; fi
+          export PLAYWRIGHT_BROWSERS_PATH="$browser_root"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { chromium } from '@playwright/test';
+          const browser = await chromium.launch({headless:true,chromiumSandbox:true});
+          try {
+            assert.equal(browser.version(),'159.0.8154.6');
+            const page=await browser.newPage();
+            await page.setContent('<title>PH04 sandbox preflight</title>');
+            assert.equal(await page.title(),'PH04 sandbox preflight');
+            console.log('PH04_BROWSER_PREFLIGHT_PASS '+browser.version());
+          } finally { await browser.close(); }
+          JS
+          timeout 600s node engine/tests/qualification/ph04PublicPassiveJoints.mjs
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          PH04_SCRIPT
+          run ph04-public bash "$ph04_script"
+          rm -f -- "$ph04_script"
           run overlap-cuboid node engine/tests/qualification/ph02OverlapCuboid.mjs
           run native-cuboid node engine/tests/qualification/ph02NativeCuboidIntersection.mjs
           run ph02-direct node engine/tests/qualification/ph02DirectQuery.mjs
@@ -85,6 +134,5 @@ jobs:
           run artifact npm run artifact:check
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
-          git restore -- engine/tests/qualification/ph02OverlapCuboid.mjs game/tests/qualification/ph02OverlapCuboidConsumer.ts
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
