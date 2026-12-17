@@ -26,7 +26,12 @@ const filter = process.argv[2] === '--filter';
 assert.ok(process.argv.length === 2 || (filter && process.argv.length === 3));
 const profile = filter ? 'ph08-two-pad-clamp-filter-v1' : 'ph08-two-pad-clamp-v2';
 const emit = (label, data) =>
-  console.log((filter ? 'PH08_CLAMP_LOAD_BRIDGE_FILTER_' : 'PH08_CLAMP_LOAD_BRIDGE_') + label + ' ' + JSON.stringify(data));
+  console.log(
+    (filter ? 'PH08_CLAMP_LOAD_BRIDGE_FILTER_' : 'PH08_CLAMP_LOAD_BRIDGE_') +
+      label +
+      ' ' +
+      JSON.stringify(data),
+  );
 let browser;
 let server;
 try {
@@ -94,7 +99,10 @@ try {
     join(scratch, 'index.html'),
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
   );
-  writeFileSync(join(scratch, 'browser.mjs'), entry + 'window.result=await runClampLoadBridge(' + JSON.stringify(profile) + ');');
+  writeFileSync(
+    join(scratch, 'browser.mjs'),
+    entry + 'window.result=await runClampLoadBridge(' + JSON.stringify(profile) + ');',
+  );
   await build({
     root: scratch,
     configFile: false,

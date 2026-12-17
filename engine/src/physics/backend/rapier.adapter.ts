@@ -1312,7 +1312,8 @@ function simulationPackedGroups(value: iSimulationGroups): number {
   return ((value.membership << 16) | value.filter) >>> 0;
 }
 
-type tSimulationProfile = 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1';
+type tSimulationProfile =
+  'ph03-simulation-v1' | 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1';
 
 function simulationConfig(
   value: iSimulationConfig,
@@ -1761,7 +1762,8 @@ function createSimulationRegistry(
     descriptor: iSimulationColliderDescriptor,
   ): iSimulationColliderRef {
     const nativeDescriptor = simulationNativeCollider(descriptor);
-    if (profile === 'ph08-two-pad-clamp-filter-v1') nativeDescriptor.setActiveHooks(expectedHooks(owner));
+    if (profile === 'ph08-two-pad-clamp-filter-v1')
+      nativeDescriptor.setActiveHooks(expectedHooks(owner));
     const native = world.createCollider(nativeDescriptor, owner.native);
     if (!Number.isFinite(native.handle) || colliderHandles.has(native.handle))
       throw Error('Invalid simulation collider handle');
@@ -1906,9 +1908,10 @@ function createSimulationRegistry(
           for (const entry of colliders.values()) {
             const owner = bodies.get(entry.body);
             if (!owner) throw Error('Missing PH08 filter owner');
-            const handles = expectedHooks(owner) === RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS
-              ? beamHandles
-              : otherHandles;
+            const handles =
+              expectedHooks(owner) === RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS
+                ? beamHandles
+                : otherHandles;
             handles.add(entry.native.handle);
           }
           if (beamHandles.size !== 1 || otherHandles.size !== 3)
@@ -1970,10 +1973,17 @@ function simulationVerifyEffect(actual: iGeometryVector, expected: iGeometryVect
 
 export function createOwnedSimulationWorld(
   value: iSimulationConfig,
-  profile: 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1' = 'ph03-simulation-v1',
+  profile:
+    | 'ph03-simulation-v1'
+    | 'ph08-two-pad-clamp-v2'
+    | 'ph08-two-pad-clamp-filter-v1' = 'ph03-simulation-v1',
 ): iPhysicsSimulationWorld {
   if (readiness !== 'ready') throw Error('Physics runtime not ready');
-  if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v2' && profile !== 'ph08-two-pad-clamp-filter-v1')
+  if (
+    profile !== 'ph03-simulation-v1' &&
+    profile !== 'ph08-two-pad-clamp-v2' &&
+    profile !== 'ph08-two-pad-clamp-filter-v1'
+  )
     throw Error('Unsupported simulation physics profile');
   const config = simulationConfig(value, profile);
   const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });

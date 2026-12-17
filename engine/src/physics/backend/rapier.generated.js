@@ -1517,7 +1517,9 @@ function simulationVerifyEffect(actual, expected) {
 export function createOwnedSimulationWorld(value, profile = 'ph03-simulation-v1') {
     if (readiness !== 'ready')
         throw Error('Physics runtime not ready');
-    if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v2' && profile !== 'ph08-two-pad-clamp-filter-v1')
+    if (profile !== 'ph03-simulation-v1' &&
+        profile !== 'ph08-two-pad-clamp-v2' &&
+        profile !== 'ph08-two-pad-clamp-filter-v1')
         throw Error('Unsupported simulation physics profile');
     const config = simulationConfig(value, profile);
     const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });

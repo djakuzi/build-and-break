@@ -51,7 +51,11 @@ export function createPhysicsSimulationWorld(
   profile: 'ph03-simulation-v1' | 'ph08-two-pad-clamp-v2' | 'ph08-two-pad-clamp-filter-v1',
   config: iSimulationConfig,
 ): iPhysicsSimulationWorld {
-  if (profile !== 'ph03-simulation-v1' && profile !== 'ph08-two-pad-clamp-v2' && profile !== 'ph08-two-pad-clamp-filter-v1')
+  if (
+    profile !== 'ph03-simulation-v1' &&
+    profile !== 'ph08-two-pad-clamp-v2' &&
+    profile !== 'ph08-two-pad-clamp-filter-v1'
+  )
     throw Error('Unsupported simulation physics profile');
   return createOwnedSimulationWorld(config, profile);
 }
