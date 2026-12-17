@@ -49,15 +49,9 @@ jobs:
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionCandidateOverlap.mjs)" = d296c2691ecdef267e10d6d9aa1010c22fd43c08
           test "$(git rev-parse HEAD:game/tests/qualification/constructionCandidateOverlapConsumer.ts)" = db9c3bce5b0ed254c1a88fe19cf2995465f12d21
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionCandidateOverlap.mjs game/tests/qualification/constructionCandidateOverlapConsumer.ts
-          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/constructionSnapshotIntegrity.mjs game/tests/qualification/constructionSnapshotIntegrityConsumer.ts
-          node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
-          for (const p of ['engine/tests/qualification/constructionSnapshotIntegrity.mjs','game/tests/qualification/constructionSnapshotIntegrityConsumer.ts']) {
-            const s=readFileSync(p,'utf8');
-            for(let i=0;i<s.length;i+=3000) console.log('SNAPSHOT_INTEGRITY_FORMAT '+JSON.stringify({p,i,s:s.slice(i,i+3000)}));
-          }
-          JS
-          git hash-object engine/tests/qualification/constructionSnapshotIntegrity.mjs game/tests/qualification/constructionSnapshotIntegrityConsumer.ts
+          test "$(git rev-parse HEAD:engine/tests/qualification/constructionSnapshotIntegrity.mjs)" = 9aa732669ca41641042922082d33b592af16c7bd
+          test "$(git rev-parse HEAD:game/tests/qualification/constructionSnapshotIntegrityConsumer.ts)" = 881064cf506c2cd8d4b73dfb214515c4a3d3e55a
+          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionSnapshotIntegrity.mjs game/tests/qualification/constructionSnapshotIntegrityConsumer.ts
           fail=0
           run() {
             local label="$1"
@@ -152,6 +146,6 @@ jobs:
           run artifact npm run artifact:check
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
-          git restore -- engine/tests/qualification/constructionSnapshotIntegrity.mjs game/tests/qualification/constructionSnapshotIntegrityConsumer.ts
+
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
