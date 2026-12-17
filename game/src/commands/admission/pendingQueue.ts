@@ -83,14 +83,6 @@ function usage(entries: readonly iPendingEntry[], participantId?: number): iUsag
   return { count, retentionBytes, workUnits };
 }
 
-function within(current: iUsage, limit: iUsage): boolean {
-  return (
-    current.count <= limit.count &&
-    current.retentionBytes <= limit.retentionBytes &&
-    current.workUnits <= limit.workUnits
-  );
-}
-
 function fits(
   total: iUsage,
   own: iUsage,
@@ -245,15 +237,22 @@ export function assertPendingRoot(roster: iParticipantRegistry, root: iPendingRo
 
   if (tick === 0 && [...suffix.values()].some((counter) => counter !== 0)) invalidRoot();
 
-  // Only a batch containing neutralization may exceed the ordinary limits.
-  // All entries, including neutralizations, count against the selected limits.
-  const containsReserve = root.pending.some((entry) => entry.command.kind === 'neutralizeHeld');
-  if (!within(usage(root.pending), globalLimit(size, containsReserve))) invalidRoot();
-  for (const id of roster.participantIds) {
-    const hasReserve = root.pending.some(
-      (entry) => entry.command.participantId === id && entry.command.kind === 'neutralizeHeld',
-    );
-    if (!within(usage(root.pending, id), hasReserve ? actorAll : actorNormal)) invalidRoot();
+  // Reconstruct every admission prefix in FIFO order. A later neutralization
+  // cannot authorize an earlier over-limit ordinary admission, and an earlier
+  // neutralization still counts against all ordinary limits.
+  for (const [index, entry] of root.pending.entries()) {
+    const prefix = root.pending.slice(0, index);
+    const reserve = entry.command.kind === 'neutralizeHeld';
+    if (
+      !fits(
+        usage(prefix),
+        usage(prefix, entry.command.participantId),
+        entry.charge,
+        globalLimit(size, reserve),
+        reserve ? actorAll : actorNormal,
+      )
+    )
+      invalidRoot();
   }
 }
 
