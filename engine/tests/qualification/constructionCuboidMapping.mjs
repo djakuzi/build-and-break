@@ -119,7 +119,9 @@ try {
   );
   put(
     'browser.mjs',
-    "import {runConstructionCuboidMapping} from './" + fixture + "';window.result=await runConstructionCuboidMapping();",
+    "import {runConstructionCuboidMapping} from './" +
+      fixture +
+      "';window.result=await runConstructionCuboidMapping();",
   );
   await build({
     root: scratch,
