@@ -1,12 +1,10 @@
-// Test-only candidate-vs-world and candidate-vs-candidate geometry observations.
-// No live mapping, permission, native mass or placement decision.
+// Test-only fixed snapshot integrity; no live pose authority.
 import { createPhysicsGeometryWorld, preparePhysicsRuntime } from '@engine';
 import type {
   iGeometryColliderDescriptor,
   iGeometryColliderRef,
   iGeometryBodyRef,
   iGeometryPose,
-  iGeometryVector,
   iPhysicsGeometryWorld,
 } from '@engine';
 import { createCatalog } from '../../src/definitions/catalog/createCatalog';
@@ -20,9 +18,6 @@ import { prepareRigidGroupGeometry } from '../../src/construction/assemblies/pre
 import type { iRigidGroupGeometry } from '../../src/construction/assemblies/prepareRigidGroupGeometry';
 import type { iRigidGroup } from '../../src/construction/assemblies/rigidGroupRegistry';
 import type { iConstructionPose } from '../../src/commands/intents/constructionCommand.types';
-import { resolvePartDefinition } from '../../src/definitions/parts/resolvePartDefinition';
-import { validateConstructionPose } from '../../src/commands/validateConstructionPose';
-import { screenCuboidPair } from '../../src/construction/geometry/screenCuboidPair';
 
 const ref = (role: string, key: string, revision = 1) => ({
   id: 'qualification:' + role + '/' + key,
@@ -33,8 +28,6 @@ const v = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const q = (x = 0, y = 0, z = 0, w = 1) => ({ x, y, z, w });
 const I = q();
 const R = q(0, 0, Math.SQRT1_2, Math.SQRT1_2);
-const U = v(0.5, 0.5, 0.5);
-const policy = { membership: 2, filter: 1, includeSensors: false };
 const at = (positionMeters = v(), rotation = I) => ({ positionMeters, rotation });
 const technical = (p: iConstructionPose): iGeometryPose => ({
   position: p.positionMeters,
@@ -221,22 +214,6 @@ interface iProjection {
   readonly byRef: Map<iGeometryColliderRef, iMapped>;
   readonly byPart: Map<number, iGeometryColliderRef>;
 }
-function translate(projection: iProjection, refs: readonly iGeometryColliderRef[]): number[] {
-  return refs.map((r) => {
-    const record = projection.byRef.get(r);
-    check(
-      record !== undefined && projection.byPart.get(record.partId) === r,
-      'unmapped or inconsistent technical reference',
-    );
-    return record.partId;
-  });
-}
-function query(p: iProjection, position: iGeometryVector, half = U, rotation = I, filter = policy) {
-  return p.world.overlapCuboid({ position, rotation }, half, filter);
-}
-function mapped(p: iProjection, position: iGeometryVector, half = U) {
-  return translate(p, query(p, position, half));
-}
 function token(p: iProjection, partId: number) {
   const r = p.byPart.get(partId);
   check(r !== undefined, 'part not mapped');
@@ -395,7 +372,9 @@ export async function runConstructionSnapshotIntegrity() {
   });
   test('S12', 'unmapped extra obstacle', () => {
     const s = scene(), p = project(s), old = snapshot(s, p);
-    p.world.createBody('fixed', technical(at(v(9, 9))), []);
+    p.world.createBody('fixed', technical(at(v(9, 9))), [
+      { shape: { kind: 'cuboid', halfExtentsMeters: v(0.5, 0.5, 0.5) }, localPose: technical(at()), densityKgPerM3: 0, membership: 1, filter: 2, sensor: false },
+    ]);
     rejects(() => verify(s, p, old));
   });
   return {
