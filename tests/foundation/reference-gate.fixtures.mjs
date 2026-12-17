@@ -8,11 +8,17 @@ import { spawnSync } from 'node:child_process';
 
 const report = {
   status: 'REFERENCE_REGRESSION_PASS',
-  controls: 454,
-  executions: 1362,
-  modules: 11,
-  digest: '6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903',
+  controls: 478,
+  executions: 1434,
+  modules: 12,
+  digest: '20d7c12df85c576adb94832a9b5fe3962af372c0b460b324b6d839934c1fa4f8',
+  legacyDigest: '6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903',
   packets: [
+    {
+      phase: 'PH04',
+      count: 24,
+      digest: '1cc46a5ac6154f8c3ff90f8278808a9a9ea66fef371cdf1c5b9f62822fc3d489',
+    },
     {
       phase: 'PH06',
       count: 172,
@@ -60,10 +66,12 @@ const cases = [
   ['duplicate-marker', report, 'duplicate', 0],
   ['malformed-marker', report, 'malformed', 0],
   ['wrong-status', { ...report, status: 'FAIL' }, 'valid', 0],
-  ['wrong-count', { ...report, controls: 453 }, 'valid', 0],
-  ['wrong-executions', { ...report, executions: 454 }, 'valid', 0],
-  ['wrong-modules', { ...report, modules: 10 }, 'valid', 0],
+  ['wrong-count', { ...report, controls: 477 }, 'valid', 0],
+  ['wrong-executions', { ...report, executions: 478 }, 'valid', 0],
+  ['wrong-modules', { ...report, modules: 11 }, 'valid', 0],
   ['wrong-digest', { ...report, digest: 'wrong' }, 'valid', 0],
+  ['wrong-legacy-digest', { ...report, legacyDigest: 'wrong' }, 'valid', 0],
+  ['missing-ph04-packet', { ...report, packets: report.packets.slice(1) }, 'valid', 0],
   ['missing-packet', { ...report, packets: report.packets.slice(0, -1) }, 'valid', 0],
   [
     'wrong-packet-digest',

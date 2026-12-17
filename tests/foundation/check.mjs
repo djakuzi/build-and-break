@@ -21,14 +21,20 @@ const stages = [
   ['test', 'F06_REQUIRED_REPORT ', ['REQUIRED_VITEST_PASS']],
   ['test:reference', 'REFERENCE_REGRESSION_REPORT ', ['REFERENCE_REGRESSION_PASS']],
 ];
-// Stage11 report contract from actual aggregate run 49314839649, not native evidence.
+// Stage11 historical aggregate 49314839649 plus PH04 pure reference 50001351553; not native evidence.
 const referenceExpected = {
   status: 'REFERENCE_REGRESSION_PASS',
-  controls: 454,
-  executions: 1362,
-  modules: 11,
-  digest: '6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903',
+  controls: 478,
+  executions: 1434,
+  modules: 12,
+  digest: '20d7c12df85c576adb94832a9b5fe3962af372c0b460b324b6d839934c1fa4f8',
+  legacyDigest: '6cc9e5f2b0c4974c2ffd47e954d04b0669c06914f595444250966673a7ae8903',
   packets: [
+    {
+      phase: 'PH04',
+      count: 24,
+      digest: '1cc46a5ac6154f8c3ff90f8278808a9a9ea66fef371cdf1c5b9f62822fc3d489',
+    },
     {
       phase: 'PH06',
       count: 172,
