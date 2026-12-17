@@ -312,6 +312,8 @@ function reserveDetail(entry: iLedgerRecord): number {
 interface iScopeState {
   readonly scope: iLedgerScope;
   highWater: number;
+  // Retain the latest accepted owner correlation independently of terminal detail.
+  lastAcceptedMapping: iLedgerMapping | null;
   fenced: boolean;
   unresolvedRef: iCommandRef | null;
   readonly pending: iLedgerRecord[];
@@ -369,6 +371,7 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
   const states: iScopeState[] = cfg.scopes.map((scope) => ({
     scope,
     highWater: 0,
+    lastAcceptedMapping: null,
     fenced: false,
     unresolvedRef: null,
     pending: [],
@@ -642,7 +645,10 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
           accepted.kind !== 'accepted' ||
           !positive(accepted.correlationId) ||
           accepted.earliestEligibleTick !== boundary.completedTick + 1 ||
-          state.pending.some(
+          (state.lastAcceptedMapping?.incarnation === boundary.incarnation &&
+            state.lastAcceptedMapping.timeline === boundary.timeline &&
+            accepted.correlationId <= state.lastAcceptedMapping.correlationId) ||
+          [...state.pending, ...state.terminal].some(
             (item) =>
               item.mapping?.incarnation === boundary.incarnation &&
               item.mapping.timeline === boundary.timeline &&
@@ -661,6 +667,7 @@ export function createCommandLedger(config: unknown, ports: iLedgerPorts): iComm
           earliestEligibleTick: mapping.earliestEligibleTick,
         });
         replace(state, calling, { ...calling, custody: 'accepted', mapping, fact });
+        state.lastAcceptedMapping = mapping;
         return evidence(fact);
       } catch {
         // No retry after an indeterminate call. Preserve the reserved entry.
