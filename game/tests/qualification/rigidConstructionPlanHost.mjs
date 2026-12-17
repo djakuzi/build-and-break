@@ -21,7 +21,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-rigid-construction-plan-')));
-const emit = (label, data) => console.log('RIGID_CONSTRUCTION_PLAN_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('RIGID_CONSTRUCTION_PLAN_' + label + ' ' + JSON.stringify(data));
 const suite = 'game/tests/qualification/rigidConstructionPlan.mjs';
 const definitions = 'game/src/definitions/';
 const leaves = [
@@ -55,7 +56,15 @@ const planLeaves = [
   'game/src/construction/operations/prepareRigidConstructionPlan.ts',
   'game/src/construction/assemblies/rigidGroupRegistry.ts',
   'game/src/construction/assemblies/rigidGroupId.ts',
-  ...['structuralGraph.types.ts', 'validateStructuralGraph.ts', 'structuralGraph.ts', 'graphChange.types.ts', 'prepareGraphChange.ts', 'findAffectedParts.ts', 'buildArticulatedGraph.ts'].map((name) => 'game/src/construction/graph/' + name),
+  ...[
+    'structuralGraph.types.ts',
+    'validateStructuralGraph.ts',
+    'structuralGraph.ts',
+    'graphChange.types.ts',
+    'prepareGraphChange.ts',
+    'findAffectedParts.ts',
+    'buildArticulatedGraph.ts',
+  ].map((name) => 'game/src/construction/graph/' + name),
   'game/src/modes/resources/account/resourceAccount.types.ts',
   'game/src/modes/resources/account/resourceAccountRegistry.ts',
   'game/src/modes/resources/cost/resourceCost.types.ts',
