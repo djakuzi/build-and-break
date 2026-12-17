@@ -23,7 +23,8 @@ const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph08-two-segment-cut-')));
 const fixture = 'game/tests/qualification/ph08TwoSegmentCutBridgeConsumer.ts';
 assert.equal(process.argv.length, 2);
-const emit = (label, data) => console.log('PH08_TWO_SEGMENT_CUT_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH08_TWO_SEGMENT_CUT_' + label + ' ' + JSON.stringify(data));
 let browser;
 let server;
 try {

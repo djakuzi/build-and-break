@@ -974,7 +974,8 @@ function simulationCollider(value, profile) {
             throw Error('Unsupported PH08 clamp sensor');
         if (raw.kind === 'cuboid') {
             const extents = simulationVector(raw.halfExtentsMeters, 10);
-            if (!simulationMatches(extents, 1.2, 0.1, 0.1) || density !== beamDensity)
+            if (!simulationMatches(extents, profile === 'ph08-two-segment-cut-v1' ? 0.6 : 1.2, 0.1, 0.1) ||
+                density !== beamDensity)
                 throw Error('Unsupported PH08 clamp cuboid');
             shape = Object.freeze({ kind: 'cuboid', halfExtentsMeters: extents });
         }
@@ -1076,7 +1077,22 @@ function simulationBody(value, profile) {
             throw Error('Unsupported PH08 clamp pad descriptor');
     }
     else {
-        const beam = colliders.length === 1 &&
+        const half = (d, x) => d.shape.kind === 'cuboid' &&
+            simulationMatches(d.shape.halfExtentsMeters, 0.6, 0.1, 0.1) &&
+            d.densityKgPerM3 === 1 / (1.2 * 0.2 * 0.2) &&
+            !d.sensor &&
+            simulationMatches(d.localPositionMeters, x, 0, 0);
+        const second = colliders[1];
+        const splitBeam = profile === 'ph08-two-segment-cut-v1' &&
+            colliders.length === 2 &&
+            second !== undefined &&
+            gravityScale === 1 &&
+            !canSleep &&
+            simulationMatches(positionMeters, 1, 0, 0) &&
+            simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) &&
+            ((half(first, -0.6) && half(second, 0.6)) || (half(first, 0.6) && half(second, -0.6)));
+        const beam = profile !== 'ph08-two-segment-cut-v1' &&
+            colliders.length === 1 &&
             gravityScale === 1 &&
             !canSleep &&
             simulationMatches(positionMeters, 1, 0, 0) &&
@@ -1096,7 +1112,7 @@ function simulationBody(value, profile) {
             first.densityKgPerM3 === 1 / ((4 / 3) * 3.141592653589793 * 0.05 ** 3) &&
             !first.sensor &&
             simulationMatches(first.localPositionMeters, 0, 0, 0);
-        if (!beam && !load)
+        if (!beam && !splitBeam && !load)
             throw Error('Unsupported PH08 clamp dynamic descriptor');
     }
     return Object.freeze({
@@ -1218,7 +1234,7 @@ function createSimulationRegistry(world, queue, config, profile) {
     function verifyProfileTopology() {
         if (profile === 'ph03-simulation-v1')
             return;
-        if (bodies.size !== 4 || colliders.size !== 4)
+        if (bodies.size !== 4 || colliders.size !== (profile === 'ph08-two-segment-cut-v1' ? 5 : 4))
             throw Error('PH08 clamp topology count');
         const descriptors = [...bodies.values()].map((entry) => entry.descriptor);
         const top = descriptors.filter((d) => d.kind === 'fixed' && simulationMatches(d.positionMeters, -0.1, 0.15, 0));
@@ -1260,7 +1276,7 @@ function createSimulationRegistry(world, queue, config, profile) {
         }
     }
     function expectedHooks(owner) {
-        return profile === 'ph08-two-pad-clamp-filter-v1' &&
+        return (profile === 'ph08-two-pad-clamp-filter-v1' || profile === 'ph08-two-segment-cut-v1') &&
             owner.descriptor.kind === 'dynamic' &&
             simulationMatches(owner.descriptor.positionMeters, 1, 0, 0)
             ? RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS
@@ -1299,7 +1315,8 @@ function createSimulationRegistry(world, queue, config, profile) {
                 n.isSensor() !== d.sensor ||
                 n.collisionGroups() !== simulationPackedGroups(d.collisionGroups) ||
                 n.solverGroups() !== simulationPackedGroups(d.solverGroups) ||
-                (profile === 'ph08-two-pad-clamp-filter-v1' && n.activeHooks() !== expectedHooks(owner)))
+                ((profile === 'ph08-two-pad-clamp-filter-v1' || profile === 'ph08-two-segment-cut-v1') &&
+                    n.activeHooks() !== expectedHooks(owner)))
                 throw Error('Simulation collider integrity');
         }
     }
@@ -1311,7 +1328,7 @@ function createSimulationRegistry(world, queue, config, profile) {
     }
     function attach(body, owner, descriptor) {
         const nativeDescriptor = simulationNativeCollider(descriptor);
-        if (profile === 'ph08-two-pad-clamp-filter-v1')
+        if (profile === 'ph08-two-pad-clamp-filter-v1' || profile === 'ph08-two-segment-cut-v1')
             nativeDescriptor.setActiveHooks(expectedHooks(owner));
         const native = world.createCollider(nativeDescriptor, owner.native);
         if (!Number.isFinite(native.handle) || colliderHandles.has(native.handle))
@@ -1445,7 +1462,59 @@ function createSimulationRegistry(world, queue, config, profile) {
             verifyProfileTopology();
             return checked(() => {
                 verify();
-                if (profile === 'ph08-two-pad-clamp-filter-v1') {
+                if (profile === 'ph08-two-segment-cut-v1') {
+                    // Freeze exact allowed pairs before crossing the native callback boundary.
+                    const roles = new Map();
+                    for (const entry of colliders.values()) {
+                        const owner = bodies.get(entry.body);
+                        if (!owner)
+                            throw Error('Missing PH08 segment owner');
+                        const p = owner.descriptor.positionMeters;
+                        const x = entry.descriptor.localPositionMeters.x;
+                        const role = simulationMatches(p, 1, 0, 0)
+                            ? x === -0.6
+                                ? 'left'
+                                : 'right'
+                            : simulationMatches(p, -0.1, 0.15, 0)
+                                ? 'top'
+                                : simulationMatches(p, 0.8, -0.15, 0)
+                                    ? 'bottom'
+                                    : 'load';
+                        if (roles.has(role))
+                            throw Error('Duplicate PH08 segment role');
+                        roles.set(role, entry.native.handle);
+                    }
+                    const left = roles.get('left'), right = roles.get('right');
+                    const top = roles.get('top'), bottom = roles.get('bottom'), load = roles.get('load');
+                    if (roles.size !== 5 ||
+                        left === undefined ||
+                        right === undefined ||
+                        top === undefined ||
+                        bottom === undefined ||
+                        load === undefined)
+                        throw Error('Invalid PH08 segment topology');
+                    let rejected = false;
+                    let calls = 0;
+                    world.step(queue, {
+                        filterContactPair(a, b) {
+                            calls++;
+                            if ((a === left && (b === top || b === bottom)) ||
+                                (b === left && (a === top || a === bottom)) ||
+                                (a === right && b === load) ||
+                                (b === right && a === load))
+                                return RAPIER.SolverFlags.COMPUTE_IMPULSE;
+                            rejected = true;
+                            return null;
+                        },
+                        filterIntersectionPair() {
+                            rejected = true;
+                            return false;
+                        },
+                    });
+                    if (rejected || calls === 0)
+                        throw Error('Invalid PH08 segment callback');
+                }
+                else if (profile === 'ph08-two-pad-clamp-filter-v1') {
                     const beamHandles = new Set();
                     const otherHandles = new Set();
                     for (const entry of colliders.values()) {
@@ -1519,7 +1588,8 @@ export function createOwnedSimulationWorld(value, profile = 'ph03-simulation-v1'
         throw Error('Physics runtime not ready');
     if (profile !== 'ph03-simulation-v1' &&
         profile !== 'ph08-two-pad-clamp-v2' &&
-        profile !== 'ph08-two-pad-clamp-filter-v1')
+        profile !== 'ph08-two-pad-clamp-filter-v1' &&
+        profile !== 'ph08-two-segment-cut-v1')
         throw Error('Unsupported simulation physics profile');
     const config = simulationConfig(value, profile);
     const world = new RAPIER.World({ ...config.baseGravityMetersPerSecondSquared });

@@ -1373,7 +1373,10 @@ function simulationCollider(
     if (sensor) throw Error('Unsupported PH08 clamp sensor');
     if (raw.kind === 'cuboid') {
       const extents = simulationVector(raw.halfExtentsMeters, 10);
-      if (!simulationMatches(extents, profile === 'ph08-two-segment-cut-v1' ? 0.6 : 1.2, 0.1, 0.1) || density !== beamDensity)
+      if (
+        !simulationMatches(extents, profile === 'ph08-two-segment-cut-v1' ? 0.6 : 1.2, 0.1, 0.1) ||
+        density !== beamDensity
+      )
         throw Error('Unsupported PH08 clamp cuboid');
       shape = Object.freeze({ kind: 'cuboid', halfExtentsMeters: extents });
     } else if (
@@ -1502,8 +1505,7 @@ function simulationBody(
       !canSleep &&
       simulationMatches(positionMeters, 1, 0, 0) &&
       simulationMatches(linearVelocityMetersPerSecond, 0, 0, 0) &&
-      ((half(first, -0.6) && half(second, 0.6)) ||
-        (half(first, 0.6) && half(second, -0.6)));
+      ((half(first, -0.6) && half(second, 0.6)) || (half(first, 0.6) && half(second, -0.6)));
     const beam =
       profile !== 'ph08-two-segment-cut-v1' &&
       colliders.length === 1 &&
@@ -1934,7 +1936,9 @@ function createSimulationRegistry(
             const p = owner.descriptor.positionMeters;
             const x = entry.descriptor.localPositionMeters.x;
             const role = simulationMatches(p, 1, 0, 0)
-              ? x === -0.6 ? 'left' : 'right'
+              ? x === -0.6
+                ? 'left'
+                : 'right'
               : simulationMatches(p, -0.1, 0.15, 0)
                 ? 'top'
                 : simulationMatches(p, 0.8, -0.15, 0)
@@ -1943,10 +1947,19 @@ function createSimulationRegistry(
             if (roles.has(role)) throw Error('Duplicate PH08 segment role');
             roles.set(role, entry.native.handle);
           }
-          const left = roles.get('left'), right = roles.get('right');
-          const top = roles.get('top'), bottom = roles.get('bottom'), load = roles.get('load');
-          if (roles.size !== 5 || left === undefined || right === undefined ||
-              top === undefined || bottom === undefined || load === undefined)
+          const left = roles.get('left'),
+            right = roles.get('right');
+          const top = roles.get('top'),
+            bottom = roles.get('bottom'),
+            load = roles.get('load');
+          if (
+            roles.size !== 5 ||
+            left === undefined ||
+            right === undefined ||
+            top === undefined ||
+            bottom === undefined ||
+            load === undefined
+          )
             throw Error('Invalid PH08 segment topology');
           let rejected = false;
           let calls = 0;
@@ -1956,8 +1969,10 @@ function createSimulationRegistry(
               if (
                 (a === left && (b === top || b === bottom)) ||
                 (b === left && (a === top || a === bottom)) ||
-                (a === right && b === load) || (b === right && a === load)
-              ) return RAPIER.SolverFlags.COMPUTE_IMPULSE;
+                (a === right && b === load) ||
+                (b === right && a === load)
+              )
+                return RAPIER.SolverFlags.COMPUTE_IMPULSE;
               rejected = true;
               return null;
             },
