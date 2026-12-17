@@ -76,7 +76,8 @@ const planLeaves = [
   'game/src/modes/resources/operations/prepareResourcePlan.ts',
 ];
 const roots = [
-  'game/src/construction/assemblies/prepareRigidGroupGeometry.ts',  'game/src/construction/operations/createRigidConstructionDraft.ts',
+  'game/src/construction/assemblies/prepareRigidGroupGeometry.ts',
+  'game/src/construction/operations/createRigidConstructionDraft.ts',
   definitions + 'catalog/createCatalog.ts',
   'game/src/modes/rules/resolveModePermission.ts',
   'game/src/participants/participant/participantRegistry.ts',
