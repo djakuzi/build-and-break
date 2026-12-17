@@ -19,7 +19,8 @@ import { chromium } from '@playwright/test';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-ph02-native-cuboid-')));
-const emit = (label, data) => console.log('PH02_NATIVE_CUBOID_' + label + ' ' + JSON.stringify(data));
+const emit = (label, data) =>
+  console.log('PH02_NATIVE_CUBOID_' + label + ' ' + JSON.stringify(data));
 const put = (path, data) => writeFileSync(join(scratch, path), data);
 const runtime = `
 import sdk from '@dimforge/rapier3d-compat';
@@ -243,7 +244,10 @@ try {
   assert.deepEqual(web, node);
   assert.equal(node.steps, 0);
   assert.deepEqual(node.cleanup, { ownedRemaining: 0, errors: [] });
-  assert.deepEqual(node.cases.map((c) => c.id), Array.from({ length: 24 }, (_, i) => 'K' + String(i + 1).padStart(2, '0')));
+  assert.deepEqual(
+    node.cases.map((c) => c.id),
+    Array.from({ length: 24 }, (_, i) => 'K' + String(i + 1).padStart(2, '0')),
+  );
   assert.ok(node.cases.every((c) => c.pass));
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
@@ -256,5 +260,9 @@ try {
   if (browser) await browser.close();
   if (server) await new Promise((ok) => server.close(ok));
   rmSync(scratch, { recursive: true, force: true });
-  emit('CLEANUP', { scratchRemoved: !existsSync(scratch), serverListening: server?.listening ?? false, browserConnected: browser?.isConnected() ?? false });
+  emit('CLEANUP', {
+    scratchRemoved: !existsSync(scratch),
+    serverListening: server?.listening ?? false,
+    browserConnected: browser?.isConnected() ?? false,
+  });
 }
