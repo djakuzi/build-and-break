@@ -645,7 +645,13 @@ export function createCommandScheduler(config: unknown, ports: iSchedulePorts): 
         try {
           const result = expired ? port.retire(entry, 'expired') : port.dispatch(entry, clock);
           disposition = readDisposition(result) ?? 'unknown';
-          if (expired && disposition !== 'denied') disposition = 'unknown';
+          // Lease-only renewal (including a proven no-submit release fence)
+          // cannot establish a discrete command's admission outcome.
+          if (
+            (expired && disposition !== 'denied') ||
+            (entry.intent.kind === 'discrete' && disposition === 'renewed')
+          )
+            disposition = 'unknown';
         } catch {
           disposition = 'unknown';
         }
