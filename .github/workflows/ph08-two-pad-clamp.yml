@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: fa38fdfee7c989db8c965391677d1f0e66727cb5
+          ref: da1622bbf0673e2fbcfd5004128eb7aac1574cf2
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,24 +22,22 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "fa38fdfee7c989db8c965391677d1f0e66727cb5"
+          test "$(git rev-parse HEAD)" = "da1622bbf0673e2fbcfd5004128eb7aac1574cf2"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
           node game/tests/qualification/ph04WorkGrantReference.mjs
           node game/tests/qualification/reference-regression.mjs
-      - name: Locked tools, canonical projection and root quality
+      - name: Locked tools and committed root quality
         shell: bash
         run: |
           set -Eeuo pipefail
           export npm_config_cache="$RUNNER_TEMP/ph04-reference-cache"
-          trap 'git restore --worktree -- .; rm -rf -- "$RUNNER_TEMP/ph04-reference-cache"' EXIT
+          trap 'rm -rf -- "$RUNNER_TEMP/ph04-reference-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          node node_modules/prettier/bin/prettier.cjs --write game/tests/qualification/ph04WorkGrantReference.mjs game/tests/qualification/reference-regression.mjs tests/foundation/check.mjs tests/foundation/reference-gate.fixtures.mjs
-          node --input-type=module <<'JS'
-          import {execFileSync} from 'node:child_process';
-          console.log('PH04_REFERENCE_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
-          JS
+          test "$(git rev-parse HEAD:game/tests/qualification/reference-regression.mjs)" = 317bacbb0d67c5608e8cab1f7ddd989bfb7e7d8d
+          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph04WorkGrantReference.mjs game/tests/qualification/reference-regression.mjs tests/foundation/check.mjs tests/foundation/reference-gate.fixtures.mjs
           node game/tests/qualification/ph04WorkGrantReference.mjs
           node tests/foundation/reference-gate.fixtures.mjs
           npm run check
+          test -z "$(git status --porcelain --untracked-files=all)"
