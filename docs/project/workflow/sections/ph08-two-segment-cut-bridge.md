@@ -26,3 +26,18 @@ Use actual public state and copied observations; measure fixed final 30 logical 
 ## Implementation candidate
 
 New separate profile `ph08-two-segment-cut-v1`; exact two child offsets, geometry, density, pair allowlist and 4/5 registry admission. Original profiles untouched in behavior. Game fixture tests 11 named groups per N/order (66 per environment), with actual typed PH05 registry and unchanged evaluator, independent left/right reconstructed cut estimates, final measured seam and fixed nominal reference, explicit negative binding controls, disposal. Binding checker is fixture-local, not general live authority. First hosted projection compiles/formats source and reports exact diff before any canonical qualification; generated adapter in candidate remains previous until exact projection applied. No test claim yet.
+
+## Exact committed qualification and bounded acceptance — 2026-12-17
+
+Hosted projection run [49951116550](https://github.com/djakuzi/build-and-break/actions/runs/49951116550) passed 66 groups in each environment on the formatted/compiler-projected tree. Exact five-file projection committed at `809e7fe7cffaa156e4337f198df05d80d8e36bf3`. Fresh exact committed [49999708367](https://github.com/djakuzi/build-and-break/actions/runs/49999708367), job 154122765933, workflow 17b3376ddc5ce348d1251cff40ae47f82b7095ce: SUCCESS, all 48 distinct gates exit zero. Lock regeneration, sandboxed PH04 passive preflight Chromium 159.0.8154.6, expected PH02 negative control, build, E2E, artifact inventory and static bytes PASS. Production audit reports zero vulnerabilities at execution; not a security guarantee. Five public clamp/bridge harnesses: 444/444 named groups across Node and Chromium, exact full report parity per harness, 25200 steps and 60 disposed worlds, zero retained worlds, failures, cleanup errors, browser errors or external requests. New cut harness 132/132 groups, 5040 steps and 12 worlds included in those totals. All six attributed tree results ok/approximate, one edge, actual dt 0.5000000260770321 s. No general native joint measurement.
+
+| N | Reverse | Group force residual N | Group moment residual N m | Right edge Fy N | Right edge Mz N m (final measured seam) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | false | 1.7748346e-6 | .000930136288 | 19.619990123 | 15.653192105 |
+| 1 | true | 1.0704825e-6 | .000953853548 | 19.619988174 | 15.665663345 |
+| 2 | false | 1.4258686e-6 | .000447850515 | 19.619987474 | 15.643429605 |
+| 2 | true | 1.4325353e-6 | .000452539759 | 19.619988053 | 15.643369385 |
+| 4 | false | 2.3525530e-6 | .000230002248 | 19.619995587 | 15.641479669 |
+| 4 | true | 8.6287571e-7 | .000227056524 | 19.619994740 | 15.640845802 |
+
+Strict .001 N / .001 N m unchanged; N=1 reverse margin only 4.6146452e-5 N m. Actual negative mapping controls and bounded admission pass. Accept only this opt-in two-collider single rigid body and fixture-local semantic graph binding, not arbitrary geometry, a live native joint, continuous fracture, or general mapping authority. Full PH08 T1/T3, PH04 motor/work/CCD, PH06, Q02/Q03/M02 remain open. Under Solo Developer Mode this is AI engineering acceptance, no separate human review claimed. Final documentation-only descendant must have unchanged runtime tree and main base before merge; no fresh native run on that documentary descendant claimed. Next prioritize PH04 bounded actuation and work evidence for first playable scope; retain existing C3 authorization and runtime safety holds.
