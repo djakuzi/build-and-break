@@ -1,4 +1,4 @@
-name: DC09 scheduler disposition correction and dependent domain regression
+name: DC09 nonmonotone correlation red reproduction
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -8,60 +8,41 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9c78b3a50202604531099e9f94fc864e18967ff2
+          ref: 5afa51fac4150c61f367809e16b9ff435cc5c0e1
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Exact source and locked tools
+      - name: Confirm exact baseline and expected regression failure
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "9c78b3a50202604531099e9f94fc864e18967ff2"
+          test "$(git rev-parse HEAD)" = "5afa51fac4150c61f367809e16b9ff435cc5c0e1"
+          test "$(git rev-parse HEAD:apps/client/src/match/authority/commands/createCommandLedger.ts)" = 191b849801e55bfe7717abe2598970edac1185aa
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/dc09-disposition-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/dc09-disposition-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/dc09-correlation-cache"
+          export DC09_SCRATCH="$(mktemp -d)"
+          trap 'rm -rf -- "$DC09_SCRATCH" "$RUNNER_TEMP/dc09-correlation-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Exact committed source and domain regression
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          test "$(git rev-parse HEAD:apps/client/tests/qualification/dc09Authority.mjs)" = 64cd5ce66147eedccd5b4eb2ba34cfdbefb070e0
-          node node_modules/prettier/bin/prettier.cjs --check apps/client/src/match/authority/commands/scheduleCommandBatch.ts apps/client/tests/qualification/dc09Authority.mjs apps/client/tests/qualification/dc09AuthorityHost.mjs
-          fail=0
-          run() {
-            local label="$1"
-            shift
-            local code=0
-            "$@" || code=$?
-            printf 'DC09_DISPOSITION_GATE %s %s\n' "$label" "$code"
-            if [ "$code" -ne 0 ]; then fail=1; fi
-          }
-          run dc04-result-event node game/tests/qualification/dc04ResultEventHost.mjs
-          run dc05-scoped-state node game/tests/qualification/dc05ScopedStateHost.mjs
-          run dc06-complete-leaf node game/tests/qualification/dc06CompleteLeafHost.mjs
-          run dc07-strict-thin node apps/client/tests/qualification/dc07StrictThinCodecHost.mjs
-          run dc08-game-neutral node game/tests/qualification/dc08NeutralRevocationHost.mjs
-          run dc08-client-input node apps/client/tests/qualification/dc08InputHost.mjs
-          run dc09-game-fifo node game/tests/qualification/dc09LeaseFifoHost.mjs
-          run dc09-match-authority node apps/client/tests/qualification/dc09AuthorityHost.mjs
-          run dc10-game-safe-end node game/tests/qualification/dc10SafeEndHost.mjs
-          run dc10-match-recovery node apps/client/tests/qualification/dc10RecoveryHost.mjs
-          run dc11-game-semantic-parity node game/tests/qualification/dc11SemanticParityHost.mjs
-          run dc11-match-input-faults node apps/client/tests/qualification/dc11InputFaultsHost.mjs
-          run root-check npm run check
-          run e2e npm run test:e2e
-          run build npm run build
-          run artifact npm run artifact:check
-          run inventory npm run artifact:inventory
-          run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
-          test "$fail" = 0
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {build} from 'vite';
+          import {pathToFileURL} from 'node:url';
+          import {join} from 'node:path';
+          await build({configFile:false,logLevel:'error',build:{ssr:'apps/client/tests/qualification/dc09Authority.mjs',outDir:process.env.DC09_SCRATCH,emptyOutDir:false,target:'node24',rollupOptions:{external:[],output:{entryFileNames:'consumer.mjs'}}},ssr:{noExternal:['fast-check','pure-rand']}});
+          const result=(await import(pathToFileURL(join(process.env.DC09_SCRATCH,'consumer.mjs')).href)).run();
+          console.log('DC09_CORRELATION_RED '+JSON.stringify(result));
+          assert.deepEqual(result.cases.map(x=>x.id),Array.from({length:137},(_,i)=>'A'+String(i+1).padStart(3,'0')));
+          assert.deepEqual(result.failures,['A133','A134','A135'].map(id=>({id,message:'nonmonotone correlation did not hold'})));
+          assert.equal(result.cases.filter(x=>x.pass===true).length,134);
+          console.log('DC09_CORRELATION_EXPECTED_RED_CONFIRMED');
+          JS
+          git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=all)"
