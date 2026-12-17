@@ -1,6 +1,6 @@
 # PH08 — Rapier provenance and recycled contact anchor research
 
-Stage11 / IT03 / Q03 / M02. Baseline `6c8696d7e5d780497be7cb4457765a6e70c69992`. Status SOURCE_METADATA_MATCH / NATIVE_BUILD_ATTESTATION_UNVERIFIED / ISOLATED_NODE_RESEARCH_PASS / ENGINE_QUALIFICATION_NOT_RUN. No production modification or solver adoption.
+Stage11 / IT03 / Q03 / M02. Baseline `6c8696d7e5d780497be7cb4457765a6e70c69992`. Status SOURCE_METADATA_MATCH / NATIVE_BUILD_ATTESTATION_UNVERIFIED / ISOLATED_NODE_RESEARCH_PASS / BOUNDED_ENGINE_AND_GAME_QUALIFICATION_PASS / FULL_REGRESSION_PENDING. No production modification or solver adoption.
 
 ## Actual artifact evidence
 
@@ -43,3 +43,18 @@ Evaluate a separately named experimental Engine profile, never change the existi
 ## Experimental Engine candidate — 2026-12-17
 
 Separate profile `ph08-two-pad-clamp-filter-v1` only: same strict V2 shape, gravity, topology and no-effect admission, beam collider alone has public FILTER_CONTACT_PAIRS; native registry verifies expected flags. Before every step, precompute disjoint beam/other handle sets from verified registry. Hook admits only known beam-to-target pair with COMPUTE_IMPULSE, flags unknown/sensor invocation without throwing across native boundary, checks nonzero callback count and faults after native return on any violation; no callback/native object exposed. Existing PH03 and V2 call world.step(queue) without hooks. No new dependencies, no general filter API. Existing public fixtures parameterized with opt-in --filter: keep default clamp 42 groups and bridge 36 groups unchanged; filtered clamp retains original 42 groups including 10 nested admission negatives/case, filtered bridge requires all six strict singleton balances (no zero-edge claim beyond singleton), both Node/Chromium. Native trajectories may differ; no production adoption. Canonical compiler/formatter output and full regression must be verified before integration. Actual NOT_RUN.
+
+## Actual filtered profile qualification — 2026-12-17
+
+First candidate [49912355490](https://github.com/djakuzi/build-and-break/actions/runs/49912355490) failed formatting before runtime; hosted canonical compiler and formatter projection applied exactly in 917c31cedc4eb218a1a6400f8192e805e99f8197. Exact rerun [49949298417](https://github.com/djakuzi/build-and-break/actions/runs/49949298417), job 153956838512, workflow 3101d5766a28b8b46bf125b3f7224e111870fc73: SUCCESS. All four public harnesses PASS, full Node/Chromium reports identical for each. Default V2 42 groups, default bridge 36, filtered clamp 42, filtered bridge 36 per environment; 312 total groups, 20160 physical steps, 48 worlds disposed; zero remaining worlds, failures, browser errors or external requests. Canonical compiler/format, root six-stage gate and cleanup PASS. Default force and moment observations reproduce prior runs; original singleton remains 1/6 admitted. Filtered clamp measured top 17.799228–17.816783 N, bottom 47.229211–47.246768 N, distal load 9.809991–9.809994 N; changed trajectory is intentional, no equivalence claim.
+
+| N | Reverse | Filtered force residual N | Filtered moment residual N m | Actual Game disposition |
+| --- | --- | --- | --- | --- |
+| 1 | false | 9.3833926e-7 | 0.0009292640 | ok |
+| 1 | true | 9.0180699e-7 | 0.0009567948 | ok |
+| 2 | false | 1.3514813e-6 | 0.0004477014 | ok |
+| 2 | true | 1.5894435e-6 | 0.0004522148 | ok |
+| 4 | false | 2.5036428e-6 | 0.0002288372 | ok |
+| 4 | true | 1.0079436e-6 | 0.0002280379 | ok |
+
+All six filtered singleton captures accepted by unchanged evaluator; no internal edges or general load attribution established. Preserve default unhooked profile, narrow geometry and admission. Shared adapter changed: require full historical regression including PH03 acquisition fault injection, PH04 passive sandbox, V2, compound contacts, original bridge and both filtered harnesses before merging. No claim of full PH08 or M03 readiness. Native build attestation verification remains open.
