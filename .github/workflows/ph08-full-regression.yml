@@ -1,4 +1,4 @@
-name: PH08 V2 full integration regression (temporary)
+name: PH08 filtered profile full integration regression (temporary)
 'on':
   push:
     branches:
@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 6b48c942ad62c57ac0a751e332e9297e28f1c092
+          ref: d760dc12db0989d4218deba4b0b1b7cdc6ec2dfb
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "6b48c942ad62c57ac0a751e332e9297e28f1c092"
+          test "$(git rev-parse HEAD)" = "d760dc12db0989d4218deba4b0b1b7cdc6ec2dfb"
           test -z "$(git status --porcelain=v1)"
           test "$(node --version)" = "v24.23.0"
           test "$(npm --version)" = "11.21.3"
@@ -234,6 +234,9 @@ jobs:
           PH04_SANDBOX
           run ph08-compound node engine/tests/qualification/ph08CompoundContact.mjs
           run ph08-clamp-v2 node engine/tests/qualification/ph08TwoPadClamp.mjs
+          run ph08-bridge-v2 node engine/tests/qualification/ph08ClampLoadBridge.mjs
+          run ph08-clamp-filter node engine/tests/qualification/ph08TwoPadClamp.mjs --filter
+          run ph08-bridge-filter node engine/tests/qualification/ph08ClampLoadBridge.mjs --filter
           run lint npm run lint
           run format npm run format:check
           run root-check npm run check
