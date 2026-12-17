@@ -1,4 +1,4 @@
-name: PH04 CCD policy visibility read-only audit
+name: PH04 CCD policy and completed benign job identity read-only recheck
 'on':
   push:
     branches: [stage11/ph04-c3-ccd-policy-readonly-v1]
@@ -63,5 +63,20 @@ jobs:
           if isinstance(active,list):
               print('CCD_POLICY_MAIN_RULES_SUMMARY '+json.dumps({'count':len(active),'types':sorted(set(x.get('type','unknown') for x in active))},separators=(',',':')),flush=True)
           else:print('CCD_POLICY_MAIN_RULES_SUMMARY UNKNOWN',flush=True)
+          # Only fixed GETs for existing records, no new permission or OIDC.
+          detail=get('main-ruleset-detail','rulesets/29065334')
+          if isinstance(detail,dict):
+              print('CCD_POLICY_DETAIL '+json.dumps({'id':detail.get('id'),'enforcement':detail.get('enforcement'),'conditions':detail.get('conditions'),'types':sorted(x.get('type','unknown') for x in detail.get('rules',[])),'bypassTypes':[{'type':x.get('actor_type'),'mode':x.get('bypass_mode')} for x in detail.get('bypass_actors',[])]},separators=(',',':')),flush=True)
+          else:print('CCD_POLICY_DETAIL UNKNOWN',flush=True)
+          run=get('completed-benign-run','actions/runs/50001351553')
+          jobs=get('completed-benign-jobs','actions/runs/50001351553/jobs?per_page=100')
+          check=get('completed-benign-check','check-runs/154128186623')
+          expected='https://api.github.com/repos/djakuzi/build-and-break/check-runs/154128186623'
+          if isinstance(run,dict) and isinstance(jobs,dict) and isinstance(check,dict):
+              rows=jobs.get('jobs',[])
+              matched=[x for x in rows if x.get('id')==154128186623 and x.get('check_run_url')==expected]
+              linked=(len(matched)==1 and run.get('id')==50001351553 and run.get('run_attempt')==1 and run.get('head_sha')=='5b4bd41434d76397e8d60e528a8a9ab0c3c44847' and matched[0].get('run_id')==run.get('id') and matched[0].get('run_attempt')==1 and matched[0].get('head_sha')==run.get('head_sha') and check.get('id')==154128186623 and check.get('head_sha')==run.get('head_sha') and check.get('check_suite',{}).get('id')==run.get('check_suite_id') and all(x.get('status')=='completed' and x.get('conclusion')=='success' for x in [run,matched[0],check]))
+              print('CCD_POLICY_BENIGN_LINK '+json.dumps({'linked':linked,'run':run.get('id'),'attempt':run.get('run_attempt'),'job':154128186623,'checkRun':check.get('id'),'signedInstanceProof':False,'oidcRequested':False},separators=(',',':')),flush=True)
+          else:print('CCD_POLICY_BENIGN_LINK UNKNOWN',flush=True)
           print('CCD_POLICY_AUDIT_END readOnly=true settingsChanged=false nativeExecuted=false admissionEligible=false',flush=True)
           PY
