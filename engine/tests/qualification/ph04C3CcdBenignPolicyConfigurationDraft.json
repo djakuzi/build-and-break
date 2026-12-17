@@ -1,0 +1,206 @@
+{
+  "format": "ph04-admission-policy-proposal/v1",
+  "status": "REVIEW_ONLY_NOT_APPLYABLE",
+  "repository": {
+    "full_name": "djakuzi/build-and-break",
+    "id": "1484670982",
+    "visibility": "public"
+  },
+  "approvedArchitecture": "05ee08b5d02d2b4a84f2bb6e671bdeac95f053c5",
+  "policyEvidence": "05365bfe11724e06cc55b3f8ac384e9f864d8dd4",
+  "nativeAuthorized": false,
+  "settingsAuthorized": false,
+  "additionalSpendAuthorized": false,
+  "roles": {
+    "owner": "djakuzi",
+    "reviewer": {
+      "login": null,
+      "id": null,
+      "eligibility": "UNVERIFIED"
+    },
+    "operator": {
+      "login": null,
+      "id": null,
+      "eligibility": "UNVERIFIED"
+    },
+    "initiator": {
+      "login": null,
+      "id": null
+    },
+    "administrationMethod": null
+  },
+  "scope": {
+    "activationRef": "refs/heads/stage11/ph04-c3-ccd-admission-benign-v1",
+    "ledgerRef": "refs/heads/stage11/ph04-c3-ccd-admission-benign-ledger-v1",
+    "workflowPath": ".github/workflows/ph04-c3-ccd-admission-benign-v1.yml",
+    "base": "86b15242199ac0449ed605e9e72b3d3aad590a19",
+    "candidateHead": null,
+    "workflowBlob": null,
+    "operation": "PH04.6F.2/BENIGN_POLICY_ONLY/v1",
+    "attempt": 1,
+    "ledgerRecordPath": "evidence/ph04-admission-benign/state.json",
+    "nativePathsExcluded": true
+  },
+  "rulesets": [
+    {
+      "name": "ph04-benign-integrity-v1",
+      "target": "branch",
+      "proposedEnforcement": "active",
+      "include": [
+        "refs/heads/stage11/ph04-c3-ccd-admission-benign-v1",
+        "refs/heads/stage11/ph04-c3-ccd-admission-benign-ledger-v1"
+      ],
+      "exclude": [],
+      "bypassActors": [],
+      "rules": [
+        "deletion",
+        "non_fast_forward",
+        "required_linear_history"
+      ]
+    },
+    {
+      "name": "ph04-benign-writer-v1",
+      "target": "branch",
+      "proposedEnforcement": "active",
+      "include": [
+        "refs/heads/stage11/ph04-c3-ccd-admission-benign-v1",
+        "refs/heads/stage11/ph04-c3-ccd-admission-benign-ledger-v1"
+      ],
+      "exclude": [],
+      "bypassActors": "UNRESOLVED_EXACT_USER_IDENTITIES_NO_ROLE_WIDE_BYPASS",
+      "rules": [
+        "creation",
+        "update"
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "name": "ph04-benign-v1-inventory",
+      "job": "inventory",
+      "reviewerId": null,
+      "preventSelfReview": true,
+      "allowAdminBypass": false,
+      "waitTimerMinutes": 0,
+      "branchPolicy": {
+        "protectedBranches": false,
+        "customBranchPolicies": true,
+        "exactBranch": "stage11/ph04-c3-ccd-admission-benign-v1",
+        "allowTags": false
+      },
+      "secrets": [],
+      "variables": [],
+      "needs": []
+    },
+    {
+      "name": "ph04-benign-v1-custody",
+      "job": "custody",
+      "reviewerId": null,
+      "preventSelfReview": true,
+      "allowAdminBypass": false,
+      "waitTimerMinutes": 0,
+      "branchPolicy": {
+        "protectedBranches": false,
+        "customBranchPolicies": true,
+        "exactBranch": "stage11/ph04-c3-ccd-admission-benign-v1",
+        "allowTags": false
+      },
+      "secrets": [],
+      "variables": [],
+      "needs": []
+    },
+    {
+      "name": "ph04-benign-v1-signed-index",
+      "job": "signed-index",
+      "reviewerId": null,
+      "preventSelfReview": true,
+      "allowAdminBypass": false,
+      "waitTimerMinutes": 0,
+      "branchPolicy": {
+        "protectedBranches": false,
+        "customBranchPolicies": true,
+        "exactBranch": "stage11/ph04-c3-ccd-admission-benign-v1",
+        "allowTags": false
+      },
+      "secrets": [],
+      "variables": [],
+      "needs": []
+    },
+    {
+      "name": "ph04-benign-v1-chromium-custody",
+      "job": "chromium-custody",
+      "reviewerId": null,
+      "preventSelfReview": true,
+      "allowAdminBypass": false,
+      "waitTimerMinutes": 0,
+      "branchPolicy": {
+        "protectedBranches": false,
+        "customBranchPolicies": true,
+        "exactBranch": "stage11/ph04-c3-ccd-admission-benign-v1",
+        "allowTags": false
+      },
+      "secrets": [],
+      "variables": [],
+      "needs": []
+    },
+    {
+      "name": "ph04-benign-v1-binary-inventory",
+      "job": "binary-inventory",
+      "reviewerId": null,
+      "preventSelfReview": true,
+      "allowAdminBypass": false,
+      "waitTimerMinutes": 0,
+      "branchPolicy": {
+        "protectedBranches": false,
+        "customBranchPolicies": true,
+        "exactBranch": "stage11/ph04-c3-ccd-admission-benign-v1",
+        "allowTags": false
+      },
+      "secrets": [],
+      "variables": [],
+      "needs": [
+        "inventory",
+        "custody",
+        "signed-index",
+        "chromium-custody"
+      ]
+    }
+  ],
+  "workflow": {
+    "status": "NONACTIVE_TEMPLATE_ONLY",
+    "trigger": "push",
+    "permissions": {},
+    "runner": "ubuntu-24.04",
+    "timeoutMinutes": 2,
+    "checkout": false,
+    "downloads": false,
+    "oidc": false,
+    "jobBody": "fixed marker only",
+    "allJobsHeld": true
+  },
+  "ledger": {
+    "singleRef": true,
+    "expectedParentRequired": true,
+    "noForce": true,
+    "immutableHistory": true,
+    "bootstrapAndRecovery": "UNREVIEWED",
+    "operationState": [
+      "GENESIS",
+      "CLAIMED",
+      "PERMIT_CONSUMED",
+      "STOPPED"
+    ],
+    "appendOnlyMeaning": "history retained; semantic validation still required",
+    "publicEvidenceOnly": true
+  },
+  "reviewGates": {
+    "ownerArchitecture": "APPROVED_IN_CONVERSATION",
+    "independentHumanReview": "NOT_RECORDED",
+    "effectivePolicy": "NOT_VERIFIED",
+    "actualJobBinding": "NOT_RUN",
+    "oidc": "NOT_RUN",
+    "distributedStop": "NOT_RUN",
+    "rollbackProtection": "NOT_RUN",
+    "native": "NOT_RUN"
+  }
+}

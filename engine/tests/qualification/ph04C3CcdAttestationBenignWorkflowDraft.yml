@@ -1,0 +1,82 @@
+# NONACTIVE review-only template. Never install before independent review,
+# actual pre-created protected environments and separate exact activation.
+# The proposed job permissions below are NOT granted by this file.
+name: PH04 isolated attestation identity diagnostic
+'on':
+  push:
+    branches: [stage11/ph04-c3-ccd-attestation-benign-v1]
+    paths: [.github/workflows/ph04-c3-ccd-attestation-benign-v1.yml]
+permissions: {}
+jobs:
+  attest-a:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-attestation-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    environment: ph04-attest-benign-a-v1
+    steps:
+      - name: Generate nonsecret diagnostic bytes only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          python3 -I - <<'PY'
+          import json, pathlib, secrets
+          p = pathlib.Path("ph04-attest-a.json")
+          data = {"format":"ph04-attest-benign/v1","label":"a","challenge":secrets.token_hex(32)}
+          with p.open("xb") as f:
+              f.write(json.dumps(data,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii"))
+          PY
+          test "$(wc -c < ph04-attest-a.json)" -le 256
+          printf 'PH04_ATTEST_PUBLIC_FIXTURE_A '
+          cat ph04-attest-a.json
+          printf '\n'
+          sha256sum ph04-attest-a.json
+      - name: Attest only exact nonsecret fixture
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ph04-attest-a.json
+          predicate-type: https://github.com/djakuzi/build-and-break/attestation/benign-v1
+          predicate-path: ph04-attest-a.json
+          push-to-registry: false
+          create-storage-record: false
+          show-summary: false
+  attest-b:
+    if: ${{ false && github.repository == 'djakuzi/build-and-break' && github.event_name == 'push' && github.ref == 'refs/heads/stage11/ph04-c3-ccd-attestation-benign-v1' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    environment: ph04-attest-benign-b-v1
+    steps:
+      - name: Generate nonsecret diagnostic bytes only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          python3 -I - <<'PY'
+          import json, pathlib, secrets
+          p = pathlib.Path("ph04-attest-b.json")
+          data = {"format":"ph04-attest-benign/v1","label":"b","challenge":secrets.token_hex(32)}
+          with p.open("xb") as f:
+              f.write(json.dumps(data,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii"))
+          PY
+          test "$(wc -c < ph04-attest-b.json)" -le 256
+          printf 'PH04_ATTEST_PUBLIC_FIXTURE_B '
+          cat ph04-attest-b.json
+          printf '\n'
+          sha256sum ph04-attest-b.json
+      - name: Attest only exact nonsecret fixture
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ph04-attest-b.json
+          predicate-type: https://github.com/djakuzi/build-and-break/attestation/benign-v1
+          predicate-path: ph04-attest-b.json
+          push-to-registry: false
+          create-storage-record: false
+          show-summary: false
