@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 081ae13d3593c1c58505873e632fb9a33e2c96e4
+          ref: 8ac183a46f6ee257fcba6c6b683a9bd0dc9517cd
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "081ae13d3593c1c58505873e632fb9a33e2c96e4"
+          test "$(git rev-parse HEAD)" = "8ac183a46f6ee257fcba6c6b683a9bd0dc9517cd"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -30,16 +30,12 @@ jobs:
           trap 'rm -rf -- "$RUNNER_TEMP/rigid-construction-execution-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Canonical projection and domain regression
+      - name: Exact corrected source and domain regression
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'git restore --worktree -- .' EXIT
-          node node_modules/prettier/bin/prettier.cjs --write game/src/game/createRigidConstructionExecution.ts game/tests/qualification/rigidConstructionExecution.mjs game/tests/qualification/rigidConstructionExecutionHost.mjs
-          node --input-type=module <<'JS'
-          import {execFileSync} from 'node:child_process';
-          console.log('RIGID_CONSTRUCTION_EXECUTION_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
-          JS
+          test "$(git rev-parse HEAD:game/tests/qualification/rigidConstructionExecution.mjs)" = 867cbfe76dea332aa92618444ecb4310bef2e059
+          node node_modules/prettier/bin/prettier.cjs --check game/src/game/createRigidConstructionExecution.ts game/tests/qualification/rigidConstructionExecution.mjs game/tests/qualification/rigidConstructionExecutionHost.mjs
           fail=0
           run() {
             local label="$1"
@@ -68,3 +64,4 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
           test "$fail" = 0
+          test -z "$(git status --porcelain --untracked-files=all)"
