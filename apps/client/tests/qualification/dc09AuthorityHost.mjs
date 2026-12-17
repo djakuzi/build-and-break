@@ -39,7 +39,7 @@ const roots = [
   'apps/client/src/match/runner/simulationRunner.ts',
 ];
 const expectedClosure = [...roots];
-const expectedIds = Array.from({ length: 128 }, (_, i) => 'A' + String(i + 1).padStart(3, '0'));
+const expectedIds = Array.from({ length: 132 }, (_, i) => 'A' + String(i + 1).padStart(3, '0'));
 // Frozen literal names at authoring time, not runtime discovery from the subject.
 const expectedNames = [
   'Fixed catalog copied frozen',
@@ -170,6 +170,10 @@ const expectedNames = [
   'property lease/revision seed93101',
   'property ledger replay seed93102',
   'property accumulator seed93103',
+  'discrete renewal cannot prove submission',
+  'held renewal remains valid',
+  'release no-submit disposition remains valid',
+  'expired retirement rejects renewal evidence',
 ];
 const verify = (result) => {
   assert.deepEqual(Object.keys(result).sort(), ['cases', 'failures']);
@@ -371,8 +375,8 @@ try {
   disposition = {
     status: 'PASS',
     scope: 'DC09_QUALIFICATION_ONLY_MATCH_AUTHORITY',
-    casesPerEnvironment: 128,
-    total: 256,
+    casesPerEnvironment: 132,
+    total: 264,
   };
 } finally {
   try {
