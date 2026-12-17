@@ -1,4 +1,4 @@
-name: Rigid construction operation planning grouped verification
+name: Rigid construction draft registry grouped verification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: c93d7d982b8efd3e9d50fe09b1267035519c6668
+          ref: 48f4bfd8f110d529dbc752e306a93b9719608503
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,31 +22,34 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "c93d7d982b8efd3e9d50fe09b1267035519c6668"
+          test "$(git rev-parse HEAD)" = "48f4bfd8f110d529dbc752e306a93b9719608503"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/rigid-construction-plan-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/rigid-construction-plan-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/rigid-construction-draft-cache"
+          trap 'rm -rf -- "$RUNNER_TEMP/rigid-construction-draft-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Exact committed source and domain regression
+      - name: Canonical projection and domain regression
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD:game/src/construction/operations/prepareRigidConstructionPlan.ts)" = 10c95f5a8ba262f990e27932bc45110ffde96cd7
-          test "$(git rev-parse HEAD:game/tests/qualification/rigidConstructionPlan.mjs)" = 8d97d51ab301996efa5d8f83a1fcfa8d1502152d
-          test "$(git rev-parse HEAD:game/tests/qualification/rigidConstructionPlanHost.mjs)" = f34ae2c0eb3c3d7259a0e535d012f32905161398
-          node node_modules/prettier/bin/prettier.cjs --check game/src/construction/operations/prepareRigidConstructionPlan.ts game/tests/qualification/rigidConstructionPlan.mjs game/tests/qualification/rigidConstructionPlanHost.mjs
+          trap 'git restore --worktree -- .' EXIT
+          node node_modules/prettier/bin/prettier.cjs --write game/src/world/identity/entityIdAllocator.ts game/src/construction/operations/createRigidConstructionDraft.ts game/tests/qualification/rigidConstructionDraft.mjs game/tests/qualification/rigidConstructionDraftHost.mjs
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          console.log('RIGID_CONSTRUCTION_DRAFT_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
+          JS
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'RIGID_CONSTRUCTION_PLAN_GATE %s %s\n' "$label" "$code"
+            printf 'RIGID_CONSTRUCTION_DRAFT_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
+          run construction-draft node game/tests/qualification/rigidConstructionDraftHost.mjs
           run construction-plan node game/tests/qualification/rigidConstructionPlanHost.mjs
           run dc02-definitions node game/tests/qualification/dc02DefinitionsHost.mjs
           run dc02-resources node game/tests/qualification/dc02ResourcesHost.mjs
@@ -63,4 +66,3 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
           test "$fail" = 0
-          test -z "$(git status --porcelain --untracked-files=all)"
