@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 4fe3e682f91502abcf9495b631e8286b65ce1afc
+          ref: de6bbed2165b4573dd987641df3b9ed0e324574d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,22 +22,19 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "4fe3e682f91502abcf9495b631e8286b65ce1afc"
+          test "$(git rev-parse HEAD)" = "de6bbed2165b4573dd987641df3b9ed0e324574d"
           test "$(node --version)" = v24.23.0
           test -z "$(git status --porcelain --untracked-files=all)"
           node game/tests/qualification/ph04WorkGrantReference.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
-      - name: Canonical format projection only
+      - name: Committed canonical formatting
         shell: bash
         run: |
           set -Eeuo pipefail
           export npm_config_cache="$RUNNER_TEMP/ph04-pure-cache"
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          trap 'git restore --worktree -- .; rm -rf -- "$RUNNER_TEMP/ph04-pure-cache"' EXIT
-          node node_modules/prettier/bin/prettier.cjs --write game/tests/qualification/ph04WorkGrantReference.mjs
-          node --input-type=module <<'JS'
-          import {execFileSync} from 'node:child_process';
-          console.log('PH04_WORK_GRANT_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
-          JS
-          node game/tests/qualification/ph04WorkGrantReference.mjs
+          trap 'rm -rf -- "$RUNNER_TEMP/ph04-pure-cache"' EXIT
+          test "$(git rev-parse HEAD:game/tests/qualification/ph04WorkGrantReference.mjs)" = 9fe3d286e64014cebc0429bb72023384702305b4
           node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/ph04WorkGrantReference.mjs
+          node game/tests/qualification/ph04WorkGrantReference.mjs
+          test -z "$(git status --porcelain --untracked-files=all)"
