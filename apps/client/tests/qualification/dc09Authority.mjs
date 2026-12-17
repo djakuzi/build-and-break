@@ -1,4 +1,4 @@
-// DC09.7H — complete A001–A128 register, qualification-only Match.
+// DC09.7H — complete A001–A132 register, qualification-only Match.
 // Runtime and exact source-closure evidence are collected by the host.
 import * as fc from 'fast-check';
 import { evaluateInputSafety } from '../../src/match/authority/input/evaluateInputSafety.ts';
@@ -2443,8 +2443,107 @@ export function run() {
     );
   });
 
+  test('A129', 'discrete renewal cannot prove submission', () => {
+    const f = schedulerFixture();
+    f.stage(discreteIntent(1), 1);
+    f.stage(discreteIntent(1, 2), 2);
+    f.stage(discreteIntent(2), 3);
+    const original = f.queued()[0];
+    f.env.dispatchHook = () => ({ kind: 'renewed' });
+    f.begin();
+    const result = f.batch();
+    check(
+      result.kind === 'held' && result.reason === 'unknownAdmission',
+      'incompatible discrete renewal did not hold',
+    );
+    equal(result.examinations, 1);
+    equal(result.attempts, [
+      {
+        order: 1,
+        participantId: 1,
+        kind: 'discrete',
+        units: 1,
+        disposition: 'unknown',
+        expired: false,
+      },
+    ]);
+    equal(result.budgets[0], {
+      participantId: 1,
+      ordinaryAttempts: 1,
+      ordinaryUnits: 1,
+      releaseAttempts: 0,
+      releaseUnits: 0,
+    });
+    check(f.scheduler.snapshot().uncertain === original, 'lost unknown custody');
+    check(f.queued()[0] === original, 'uncertain head retired');
+    equal(f.scheduler.snapshot().cutoffOrders, [1, 2, 3]);
+    equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
+    equal(f.accepted, []);
+    equal(f.retired, []);
+    equal(f.batch(2), held('unknownAdmission'));
+    equal(f.scheduler.stage(discreteIntent(3)), held('unknownAdmission'));
+    equal(f.dispatches, [[1, 1, 'discrete', 1000]]);
+    f.end();
+    equal(f.scheduler.dispose(), ok('ended'));
+    check(f.scheduler.snapshot().uncertain === original, 'dispose cleared uncertainty');
+  });
+  test('A130', 'held renewal remains valid', () => {
+    const f = schedulerFixture([1]);
+    f.stage(heldIntent(1), 1);
+    f.env.dispatchHook = () => ({ kind: 'renewed' });
+    f.begin();
+    const result = f.batch();
+    equal([result.kind, result.reason], ['completed', 'none']);
+    equal(
+      result.attempts.map((entry) => [entry.kind, entry.disposition]),
+      [['held', 'renewed']],
+    );
+    equal(f.queued(), []);
+    equal(f.scheduler.snapshot().uncertain, null);
+    equal(f.accepted, []);
+    equal(f.dispatches, [[1, 1, 'held', 1000]]);
+  });
+  test('A131', 'release no-submit disposition remains valid', () => {
+    const f = schedulerFixture([1]);
+    f.stage(releaseIntent(1, scope(), true), 1);
+    // Existing DC11 adapter maps an owner-confirmed already-neutral fence to
+    // this private disposition. It is not a lease renewal or Game submission.
+    f.env.dispatchHook = () => ({ kind: 'renewed' });
+    f.begin();
+    const result = f.batch();
+    equal([result.kind, result.reason], ['completed', 'none']);
+    equal(
+      result.attempts.map((entry) => [entry.kind, entry.disposition]),
+      [['release', 'renewed']],
+    );
+    equal(result.budgets[0].releaseAttempts, 1);
+    equal(f.queued(), []);
+    equal(f.scheduler.snapshot().uncertain, null);
+    equal(f.accepted, []);
+    equal(f.dispatches, [[1, 1, 'release', 1000]]);
+  });
+  test('A132', 'expired retirement rejects renewal evidence', () => {
+    const f = schedulerFixture([1]);
+    f.stage(discreteIntent(1, 1, 'simple', 750), 1);
+    const original = f.queued()[0];
+    f.env.retireHook = () => ({ kind: 'renewed' });
+    f.begin();
+    const result = f.batch();
+    equal([result.kind, result.reason], ['held', 'unknownAdmission']);
+    equal(
+      result.attempts.map((entry) => [entry.expired, entry.disposition]),
+      [[true, 'unknown']],
+    );
+    check(
+      f.scheduler.snapshot().uncertain === original && f.queued()[0] === original,
+      'lost expiry custody',
+    );
+    equal(f.dispatches, []);
+    equal(f.retired, [[1, 'expired']]);
+  });
+
   check(
-    cases.length === 128 && new Set(cases.map((item) => item.id)).size === 128,
+    cases.length === 132 && new Set(cases.map((item) => item.id)).size === 132,
     'complete register',
   );
   return { cases, failures };
