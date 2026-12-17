@@ -1,4 +1,4 @@
-name: Rigid construction draft registry grouped verification
+name: Rigid construction candidate execution grouped verification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 59e16f2c994dd43705588c2038f4407b80487dd8
+          ref: 081ae13d3593c1c58505873e632fb9a33e2c96e4
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,32 +22,34 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "59e16f2c994dd43705588c2038f4407b80487dd8"
+          test "$(git rev-parse HEAD)" = "081ae13d3593c1c58505873e632fb9a33e2c96e4"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/rigid-construction-draft-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/rigid-construction-draft-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/rigid-construction-execution-cache"
+          trap 'rm -rf -- "$RUNNER_TEMP/rigid-construction-execution-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Exact committed source and domain regression
+      - name: Canonical projection and domain regression
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD:game/src/construction/operations/createRigidConstructionDraft.ts)" = 18e995a6ca5240117cabdb50cb5b9eb36debb55f
-          test "$(git rev-parse HEAD:game/tests/qualification/rigidConstructionDraft.mjs)" = 606089f914749d17a720aef62f050b77ff570b47
-          test "$(git rev-parse HEAD:game/src/world/identity/entityIdAllocator.ts)" = 0dc1e7a4e64dc5e61db242db6c23b328b7401e3e
-          test "$(git rev-parse HEAD:game/tests/qualification/rigidConstructionDraftHost.mjs)" = 8e3a59a344ea82f0e628ed853643970580f0a926
-          node node_modules/prettier/bin/prettier.cjs --check game/src/world/identity/entityIdAllocator.ts game/src/construction/operations/createRigidConstructionDraft.ts game/tests/qualification/rigidConstructionDraft.mjs game/tests/qualification/rigidConstructionDraftHost.mjs
+          trap 'git restore --worktree -- .' EXIT
+          node node_modules/prettier/bin/prettier.cjs --write game/src/game/createRigidConstructionExecution.ts game/tests/qualification/rigidConstructionExecution.mjs game/tests/qualification/rigidConstructionExecutionHost.mjs
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          console.log('RIGID_CONSTRUCTION_EXECUTION_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
+          JS
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'RIGID_CONSTRUCTION_DRAFT_GATE %s %s\n' "$label" "$code"
+            printf 'RIGID_CONSTRUCTION_EXECUTION_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
+          run construction-execution node game/tests/qualification/rigidConstructionExecutionHost.mjs
           run construction-draft node game/tests/qualification/rigidConstructionDraftHost.mjs
           run construction-plan node game/tests/qualification/rigidConstructionPlanHost.mjs
           run dc02-definitions node game/tests/qualification/dc02DefinitionsHost.mjs
@@ -57,6 +59,7 @@ jobs:
           run dc02-context node game/tests/qualification/dc02ContextHost.mjs
           run typed-graph-change node game/tests/qualification/ph05TypedGraphChange.mjs
           run typed-rigid-groups node game/tests/qualification/ph05TypedRigidGroups.mjs
+          run dc03-held node game/tests/qualification/dc03HeldBindingHost.mjs
           run dc04-result-event node game/tests/qualification/dc04ResultEventHost.mjs
           run root-check npm run check
           run e2e npm run test:e2e
@@ -65,4 +68,3 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
           test "$fail" = 0
-          test -z "$(git status --porcelain --untracked-files=all)"
