@@ -84,7 +84,7 @@ const expectedClosure = [
   'game/src/participants/permissions/evaluatePermission.ts',
   'game/src/participants/permissions/permission.types.ts',
 ];
-const expectedIds = Array.from({ length: 112 }, (_, i) => 'R' + String(i + 1).padStart(3, '0'));
+const expectedIds = Array.from({ length: 118 }, (_, i) => 'R' + String(i + 1).padStart(3, '0'));
 const verify = (result) => {
   assert.equal(result.status, 'PASS');
   assert.deepEqual(
@@ -258,8 +258,8 @@ try {
   disposition = {
     status: 'PASS',
     scope: 'DC04_OWNER_LOCAL_RESULT_EVENT',
-    casesPerEnvironment: 112,
-    total: 224,
+    casesPerEnvironment: 118,
+    total: 236,
   };
 } finally {
   try {
