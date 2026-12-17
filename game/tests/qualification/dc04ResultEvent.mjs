@@ -1,4 +1,4 @@
-// DC04.6 R001–R112. Independent literal oracles, identical in Node and Chromium.
+// DC04.6 R001–R118. Independent literal oracles, identical in Node and Chromium.
 import {
   appendPending,
   assertPendingRoot,
@@ -1320,6 +1320,84 @@ export function run() {
     equal(observe({}, 1, 'executionRejected'), 'ignored');
     equal(observe(lifetime, 2, 'applied'), 'ignored');
     equal([...known], [[1, { kind: 'applied' }]]);
+  });
+  // Reconstruct deliberately impossible FIFO prefixes with valid identities,
+  // charges and final aggregate usage. No production restore path is implied.
+  function reordered(root, order) {
+    const counters = new Map(root.participants.map((p) => [p.participantId, 0]));
+    const entries = order.map((index, i) => {
+      const e = root.pending[index];
+      const id = e.command.participantId;
+      const correlationId = counters.get(id) + 1;
+      counters.set(id, correlationId);
+      return { ...e, commandId: i + 1, correlationId };
+    });
+    return freeze({ ...root, pending: entries });
+  }
+  test('R113', 'invalid single FIFO count prefix', () => {
+    const f = single();
+    repeat(f, remove, 3);
+    f.accept(neutral(), 4);
+    const good = pending(f);
+    assertPendingRoot(f.r, good);
+    const bad = reordered(good, [3, 0, 1, 2]);
+    // Final 4 entries/2048 bytes/7 work fits all-class, last normal does not.
+    const before = encode(bad);
+    throws(() => assertPendingRoot(f.r, bad));
+    equal(encode(bad), before);
+  });
+  test('R114', 'invalid single FIFO byte prefix', () => {
+    const f = single();
+    repeat(f, create, 2);
+    f.accept(neutral(), 3);
+    const good = pending(f);
+    assertPendingRoot(f.r, good);
+    // 3 entries/2560 bytes/7 work; normal count and work fit, bytes do not.
+    throws(() => assertPendingRoot(f.r, reordered(good, [2, 0, 1])));
+  });
+  test('R115', 'invalid overlapping FIFO work and byte prefix', () => {
+    // Connect+create+neutral = 2560 bytes/9 work, overlapping limits.
+    const g = single();
+    g.accept(connect(), 1);
+    g.accept(create(), 2);
+    g.accept(neutral(), 3);
+    assertPendingRoot(g.r, pending(g));
+    throws(() => assertPendingRoot(g.r, reordered(pending(g), [2, 0, 1])));
+  });
+  test('R116', 'invalid two-member global count prefix', () => {
+    const f = fixture();
+    f.accept(remove(), 1);
+    f.accept(remove(2), 1);
+    f.accept(remove(), 2);
+    f.accept(remove(2), 2);
+    f.accept(remove(), 3);
+    f.accept(neutral(2), 3);
+    const good = pending(f);
+    assertPendingRoot(f.r, good);
+    // Last ordinary actor has 3 entries, global count 6 > 5.
+    throws(() => assertPendingRoot(f.r, reordered(good, [5, 0, 1, 2, 3, 4])));
+  });
+  test('R117', 'valid neutral prefix within ordinary thresholds', () => {
+    const f = single();
+    f.accept(neutral(), 1);
+    f.accept(remove(), 2);
+    f.accept(remove(), 3);
+    const root = pending(f);
+    assertPendingRoot(f.r, root);
+    equal(ok(retirePending(f.r, root)).pending, []);
+    f.deny(remove(), 'capacity');
+    f.accept(neutral(), 4);
+    assertPendingRoot(f.r, pending(f));
+  });
+  test('R118', 'invalid prefix cannot retire or admit', () => {
+    const f = single();
+    repeat(f, remove, 3);
+    f.accept(neutral(), 4);
+    const bad = reordered(pending(f), [3, 0, 1, 2]);
+    const before = encode(bad);
+    throws(() => retirePending(f.r, bad));
+    throws(() => appendPending(f.r, bad, freeze(neutral())));
+    equal(encode(bad), before);
   });
   return { status: failures.length === 0 ? 'PASS' : 'FAIL', cases, failures };
 }
