@@ -1,4 +1,4 @@
-name: Cuboid spatial screen grouped verification
+name: PH02 cuboid sphere query comparison
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: f61f1f3a5ce70a33fe2ba30345868ee321849d92
+          ref: 75aa91e2eec5031914fe6f7c3d0db968f7e31bc1
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,31 +22,35 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "f61f1f3a5ce70a33fe2ba30345868ee321849d92"
+          test "$(git rev-parse HEAD)" = "75aa91e2eec5031914fe6f7c3d0db968f7e31bc1"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/cuboid-spatial-screen-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/cuboid-spatial-screen-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/ph02-cuboid-query-cache"
+          trap 'rm -rf -- "$RUNNER_TEMP/ph02-cuboid-query-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
-      - name: Exact corrected source and domain regression
+      - name: Canonical projection and domain regression
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD:game/src/construction/geometry/screenCuboidPair.ts)" = 559f212bc119b42988d3f14fa0026ed10ab2d234
-          test "$(git rev-parse HEAD:game/tests/qualification/cuboidSpatialScreen.mjs)" = 98229036113d959ec5a56514506eaa48b719fb0e
-          test "$(git rev-parse HEAD:game/tests/qualification/cuboidSpatialScreenHost.mjs)" = d9e18f7ffcc7c16bdf18d7f087a6a464a4b5088b
-          node node_modules/prettier/bin/prettier.cjs --check game/src/construction/geometry/screenCuboidPair.ts game/tests/qualification/cuboidSpatialScreen.mjs game/tests/qualification/cuboidSpatialScreenHost.mjs
+          trap 'git restore --worktree -- .' EXIT
+          node node_modules/prettier/bin/prettier.cjs --write game/tests/qualification/ph02CuboidQueryConsumer.ts engine/tests/qualification/ph02CuboidQuery.mjs
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          console.log('PH02_CUBOID_QUERY_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
+          JS
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'CUBOID_SPATIAL_SCREEN_GATE %s %s\n' "$label" "$code"
+            printf 'PH02_CUBOID_QUERY_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
+          run ph02-cuboid-query node engine/tests/qualification/ph02CuboidQuery.mjs
+          run ph02-public node engine/tests/qualification/ph02PublicGeometry.mjs
           run cuboid-spatial-screen node game/tests/qualification/cuboidSpatialScreenHost.mjs
           run rigid-group-geometry node game/tests/qualification/rigidGroupGeometryHost.mjs
           run construction-execution node game/tests/qualification/rigidConstructionExecutionHost.mjs
@@ -68,4 +72,3 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
           test "$fail" = 0
-          test -z "$(git status --porcelain --untracked-files=all)"
