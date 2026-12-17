@@ -1,4 +1,4 @@
-name: PH04 conditional comparator root integration check
+name: DC04 FIFO prefix integrity red reproduction
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -8,33 +8,46 @@ permissions:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 354ca21e8dba4f5f4a953acd675313b4570d9399
+          ref: 6b8aa57c36b05713a8e7652b11bbbd5fc4e594a9
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.23.0'
           check-latest: false
-      - name: Exact source and pure conditional work comparator
+      - name: Confirm exact old implementation and reproduce expected failures
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "354ca21e8dba4f5f4a953acd675313b4570d9399"
+          test "$(git rev-parse HEAD)" = "6b8aa57c36b05713a8e7652b11bbbd5fc4e594a9"
           test "$(node --version)" = v24.23.0
+          test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
-      - name: Committed canonical formatting and existing root quality
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          export npm_config_cache="$RUNNER_TEMP/ph04-paired-work-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/ph04-paired-work-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/dc04-prefix-cache"
+          export DC04_SCRATCH="$(mktemp -d)"
+          trap 'rm -rf -- "$DC04_SCRATCH" "$RUNNER_TEMP/dc04-prefix-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
-          test "$(git rev-parse HEAD:engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs)" = 827b4c2142f83cb068529931c34674772a76ab31
-          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
-          node engine/tests/qualification/ph04PairedImpulseWorkScreen.mjs
-          npm run check
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {build} from 'vite';
+          import {pathToFileURL} from 'node:url';
+          import {join} from 'node:path';
+          import {readFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const path='game/src/commands/admission/pendingQueue.ts';
+          assert.equal(execFileSync('git',['rev-parse','HEAD:'+path],{encoding:'utf8'}).trim(),execFileSync('git',['rev-parse','294dfac8b0c2f9afde7b4401ff7279e6e674dd35:'+path],{encoding:'utf8'}).trim());
+          await build({configFile:false,logLevel:'error',build:{ssr:'game/tests/qualification/dc04ResultEvent.mjs',outDir:process.env.DC04_SCRATCH,emptyOutDir:false,target:'node24',rollupOptions:{output:{entryFileNames:'consumer.mjs'}}}});
+          const result=(await import(pathToFileURL(join(process.env.DC04_SCRATCH,'consumer.mjs')).href)).run();
+          console.log('DC04_FIFO_RED '+JSON.stringify(result));
+          assert.equal(result.status,'FAIL');
+          assert.deepEqual(result.cases.map(x=>x.id),Array.from({length:118},(_,i)=>'R'+String(i+1).padStart(3,'0')));
+          assert.deepEqual(result.failures.map(x=>x.id),['R113','R114','R115','R116','R118']);
+          assert(result.failures.every(x=>x.message==='expected integrity fault'));
+          assert(result.cases.slice(0,112).every(x=>x.pass===true));
+          console.log('DC04_FIFO_EXPECTED_RED_CONFIRMED');
+          JS
+          git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=all)"
