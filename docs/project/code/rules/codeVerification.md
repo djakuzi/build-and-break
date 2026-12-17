@@ -49,6 +49,19 @@ Separate production/test compiler environments; owner internals only for owner-l
 
 For a new task record the verification contract before editing; rerun affected tests, inspect diff and classify remaining gaps. Never use docs as a substitute for source or runtime tests.
 
+## Stage11 grouped verification cadence (2026-12-17)
+
+This is a scheduling clarification within the existing test rules and Solo Developer Mode, not a change to any command, mandatory acceptance check, evidence tier or technical gate. The owner requested less repeated CI work during implementation. Group related changes for one coherent deliverable, with exact affected paths and a common acceptance oracle. Do not require a separate full hosted regression for every intermediate commit or cosmetic adjustment. Independent unrelated changes still need explicit scope; avoid accumulating unverified unrelated work.
+
+| Point | Required approach |
+| --- | --- |
+| Documentation-only | Inspect exact diff, content, source mapping and local links/anchors; no runtime claim. If a changed document is consumed by an executable check, run that affected check. |
+| Intermediate source/test commit | Inspect diff and run relevant targeted checks when needed to confirm a distinct hypothesis, reproduce a defect or isolate failure. Unrun broader checks remain NOT_RUN for that revision. |
+| Coherent implementation candidate | Freeze the exact candidate; run all applicable owner tests, dependent regressions and mandatory quality/architecture gates for the combined scope, preferably in one hosted campaign. Test-first red evidence remains required when part of the task contract; do not silently substitute synthetic or analytic evidence for native evidence. |
+| Integration / milestone / release | Complete every check required by the applicable package, milestone and release criteria before acceptance. For runtime changes retain the root quality gate and separate applicable E2E, build, artifact and inventory obligations. No acceptance on an incomplete or stale executable candidate. |
+
+Formatting and targeted reproduction may share a campaign with broader checks when appropriate. A formatting projection is not a committed candidate until the exact tested bytes are stored and verified; repeat affected checks if equivalence is not established by the applicable contract. If a candidate changes after verification, classify the diff and rerun affected checks; a documentary-only descendant may inherit explicitly identified executable evidence when the exact tested source and relevant configuration are unchanged and the applicable rules permit it. Never claim a new run occurred. Preserve failure reports and scope boundaries. No new dependency, workflow permission, provider use, native admission, public API or release authorization. In particular PH04.C3, TR02 and TR08 retain their independent technical prerequisites; GP01–09 still require scoped Q03 exit. No package is considered complete merely because fewer CI jobs were used.
+
 ## Source trace
 
 - [6.39 ARCH-TEST01–22](../../../stages/06-architecture/39-testing-diagnostics-and-verification.md)
