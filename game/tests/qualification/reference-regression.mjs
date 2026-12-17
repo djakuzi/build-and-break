@@ -83,8 +83,16 @@ try {
     478,
     'Aggregate identity count',
   );
-  assert.equal(hash(all.filter((item) => item.phase !== 'PH04')), legacyDigest, 'Historical aggregate digest mismatch');
-  assert.equal(hash({ legacy: legacyDigest, ph04: expected.PH04 }), aggregate, 'Extended aggregate digest mismatch');
+  assert.equal(
+    hash(all.filter((item) => item.phase !== 'PH04')),
+    legacyDigest,
+    'Historical aggregate digest mismatch',
+  );
+  assert.equal(
+    hash({ legacy: legacyDigest, ph04: expected.PH04 }),
+    aggregate,
+    'Extended aggregate digest mismatch',
+  );
   console.log(
     'REFERENCE_REGRESSION_REPORT ' +
       JSON.stringify({
