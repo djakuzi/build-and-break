@@ -301,7 +301,13 @@ export async function runConstructionCandidateOverlap() {
     readonly worldFromPart: iConstructionPose;
     readonly halfExtentsMeters: iGeometryVector;
   };
-  function candidate(s: tScene, label: number, key: 'block' | 'beam', input: unknown, configuration: unknown = {}): tCandidate {
+  function candidate(
+    s: tScene,
+    label: number,
+    key: 'block' | 'beam',
+    input: unknown,
+    configuration: unknown = {},
+  ): tCandidate {
     const definition = ok(s.f.catalog.readPart(ref('part', key, key === 'beam' ? 2 : 1)));
     const shape = ok(resolvePartDefinition(definition, s.f.catalog.readMaterial, configuration));
     const pose = validateConstructionPose(input);
@@ -309,15 +315,24 @@ export async function runConstructionCandidateOverlap() {
     return Object.freeze({
       label,
       worldFromPart: pose.value,
-      halfExtentsMeters: Object.freeze(v(shape.lengthMeters / 2, shape.widthMeters / 2, shape.heightMeters / 2)),
+      halfExtentsMeters: Object.freeze(
+        v(shape.lengthMeters / 2, shape.widthMeters / 2, shape.heightMeters / 2),
+      ),
     });
   }
-  function inspect(p: iProjection, candidates: readonly tCandidate[], replaced: readonly number[] = []) {
+  function inspect(
+    p: iProjection,
+    candidates: readonly tCandidate[],
+    replaced: readonly number[] = [],
+  ) {
     // All tokens are fixture-local. Validate complete fixture association before
     // filtering; this is not a proof of arbitrary live-world completeness.
     check(p.world.status() === 'ready', 'world not ready');
     const before = p.world.counts();
-    check(before.colliders === p.byRef.size && p.byPart.size === p.byRef.size, 'incomplete fixture association');
+    check(
+      before.colliders === p.byRef.size && p.byPart.size === p.byRef.size,
+      'incomplete fixture association',
+    );
     const labels = new Set<number>();
     for (const c of candidates) {
       check(!labels.has(c.label), 'duplicate candidate label');
@@ -330,9 +345,20 @@ export async function runConstructionCandidateOverlap() {
       excluded.add(r);
     }
     const worldHits = candidates.map((c) => {
-      const hits = query(p, c.worldFromPart.positionMeters, c.halfExtentsMeters, c.worldFromPart.rotation);
+      const hits = query(
+        p,
+        c.worldFromPart.positionMeters,
+        c.halfExtentsMeters,
+        c.worldFromPart.rotation,
+      );
       translate(p, hits);
-      return { label: c.label, partIds: translate(p, hits.filter((r) => !excluded.has(r))) };
+      return {
+        label: c.label,
+        partIds: translate(
+          p,
+          hits.filter((r) => !excluded.has(r)),
+        ),
+      };
     });
     // Independent disposable fixed query world for pairwise comparisons.
     // Never insert ghost candidates into the obstacle world.
@@ -342,27 +368,38 @@ export async function runConstructionCandidateOverlap() {
     for (let i = 0; i < candidates.length; i++) {
       const a = candidates[i];
       check(a !== undefined, 'candidate missing');
-      const body = pairWorld.createBody('fixed', technical(a.worldFromPart), [{
-        shape: { kind: 'cuboid', halfExtentsMeters: a.halfExtentsMeters },
-        localPose: technical(at()),
-        densityKgPerM3: 0,
-        membership: 1,
-        filter: 2,
-        sensor: false,
-      }]);
+      const body = pairWorld.createBody('fixed', technical(a.worldFromPart), [
+        {
+          shape: { kind: 'cuboid', halfExtentsMeters: a.halfExtentsMeters },
+          localPose: technical(at()),
+          densityKgPerM3: 0,
+          membership: 1,
+          filter: 2,
+          sensor: false,
+        },
+      ]);
       const r = body.colliders[0];
       check(r !== undefined, 'candidate reference missing');
       for (let j = i + 1; j < candidates.length; j++) {
         const b = candidates[j];
         check(b !== undefined, 'candidate missing');
-        const result = pairWorld.overlapCuboid(technical(b.worldFromPart), b.halfExtentsMeters, policy);
+        const result = pairWorld.overlapCuboid(
+          technical(b.worldFromPart),
+          b.halfExtentsMeters,
+          policy,
+        );
         check(result.every((hit) => hit === r) && result.length <= 1, 'foreign candidate hit');
         const screen = screenCuboidPair(
           { worldFromPart: a.worldFromPart, halfExtentsMeters: a.halfExtentsMeters },
           { worldFromPart: b.worldFromPart, halfExtentsMeters: b.halfExtentsMeters },
         );
         check(screen.kind === 'screened', 'invalid analytical fixture');
-        pairs.push({ a: a.label, b: b.label, hit: result.length === 1, analytical: screen.classification });
+        pairs.push({
+          a: a.label,
+          b: b.label,
+          hit: result.length === 1,
+          analytical: screen.classification,
+        });
       }
       pairWorld.removeBody(body.body);
       equal(pairWorld.counts(), { bodies: 0, colliders: 0 });
@@ -384,19 +421,32 @@ export async function runConstructionCandidateOverlap() {
   });
   test('B03', 'candidate intersects existing beam', () => {
     const s = scene();
-    equal(inspect(project(s), [candidate(s, 1, 'block', at(v(3, 4)))]).worldHits,
-      [{ label: 1, partIds: [1] }]);
+    equal(inspect(project(s), [candidate(s, 1, 'block', at(v(3, 4)))]).worldHits, [
+      { label: 1, partIds: [1] },
+    ]);
   });
   test('B04', 'all candidates checked despite earlier hit', () => {
     const s = scene();
-    const result = inspect(project(s), [candidate(s, 4, 'block', at(v(3, 4))), candidate(s, 8, 'block', at(v(5, 4)))]);
-    equal(result.worldHits, [{ label: 4, partIds: [1] }, { label: 8, partIds: [3] }]);
+    const result = inspect(project(s), [
+      candidate(s, 4, 'block', at(v(3, 4))),
+      candidate(s, 8, 'block', at(v(5, 4))),
+    ]);
+    equal(result.worldHits, [
+      { label: 4, partIds: [1] },
+      { label: 8, partIds: [3] },
+    ]);
     equal(result.pairs, [{ a: 4, b: 8, hit: false, analytical: 'separated' }]);
   });
   test('B05', 'candidate-only overlap even with no world hits', () => {
     const s = scene();
-    const result = inspect(project(s), [candidate(s, 1, 'block', at(v(-3))), candidate(s, 2, 'block', at(v(-2.2)))]);
-    equal(result.worldHits, [{ label: 1, partIds: [] }, { label: 2, partIds: [] }]);
+    const result = inspect(project(s), [
+      candidate(s, 1, 'block', at(v(-3))),
+      candidate(s, 2, 'block', at(v(-2.2))),
+    ]);
+    equal(result.worldHits, [
+      { label: 1, partIds: [] },
+      { label: 2, partIds: [] },
+    ]);
     equal(result.pairs, [{ a: 1, b: 2, hit: true, analytical: 'interiorOverlap' }]);
   });
   test('B06', 'every unordered pair visited once', () => {
@@ -413,36 +463,46 @@ export async function runConstructionCandidateOverlap() {
     ]);
   });
   test('B07', 'only replaced token excluded not rigid sibling', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const c = candidate(s, 1, 'beam', at(v(3, 5), R), { lengthMeters: 3 });
     equal(inspect(p, [c]).worldHits, [{ label: 1, partIds: [1, 2] }]);
     equal(inspect(p, [c], [1]).worldHits, [{ label: 1, partIds: [2] }]);
   });
   test('B08', 'multiple exact replacements leave unrelated collider', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const c = candidate(s, 1, 'beam', at(v(4, 4)), { lengthMeters: 3 });
     equal(inspect(p, [c], [1, 2]).worldHits, [{ label: 1, partIds: [3] }]);
     equal(mapped(p, v(3, 4)), [1]);
   });
   test('B09', 'replacement does not exempt candidate pair', () => {
     const s = scene();
-    const result = inspect(project(s), [
-      candidate(s, 1, 'block', at(v(3, 4))),
-      candidate(s, 2, 'block', at(v(3, 4.4))),
-    ], [1]);
-    equal(result.worldHits, [{ label: 1, partIds: [] }, { label: 2, partIds: [] }]);
+    const result = inspect(
+      project(s),
+      [candidate(s, 1, 'block', at(v(3, 4))), candidate(s, 2, 'block', at(v(3, 4.4)))],
+      [1],
+    );
+    equal(result.worldHits, [
+      { label: 1, partIds: [] },
+      { label: 2, partIds: [] },
+    ]);
     equal(result.pairs, [{ a: 1, b: 2, hit: true, analytical: 'interiorOverlap' }]);
   });
   test('B10', 'invalid replacement set rejected', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const c = candidate(s, 1, 'block', at(v(-3)));
     rejects(() => inspect(p, [c], [999]));
     rejects(() => inspect(p, [c], [1, 1]));
     equal(mapped(p, v(3, 4)), [1]);
   });
   test('B11', 'duplicate candidate labels rejected', () => {
-    const s = scene(), p = project(s);
-    rejects(() => inspect(p, [candidate(s, 1, 'block', at(v(-3))), candidate(s, 1, 'block', at(v(-5)))]));
+    const s = scene(),
+      p = project(s);
+    rejects(() =>
+      inspect(p, [candidate(s, 1, 'block', at(v(-3))), candidate(s, 1, 'block', at(v(-5)))]),
+    );
     equal(p.world.counts(), { bodies: 2, colliders: 3 });
   });
   test('B12', 'invalid definition configuration and pose rejected', () => {
@@ -454,45 +514,60 @@ export async function runConstructionCandidateOverlap() {
     equal(owned.size, 0);
   });
   test('B13', 'unmapped obstacle outside probe still invalidates fixture completeness', () => {
-    const s = scene(), p = project(s);
-    p.world.createBody('fixed', technical(at(v(9, 9))), [{
-      shape: { kind: 'cuboid', halfExtentsMeters: U },
-      localPose: technical(at()),
-      densityKgPerM3: 0, membership: 1, filter: 2, sensor: false,
-    }]);
+    const s = scene(),
+      p = project(s);
+    p.world.createBody('fixed', technical(at(v(9, 9))), [
+      {
+        shape: { kind: 'cuboid', halfExtentsMeters: U },
+        localPose: technical(at()),
+        densityKgPerM3: 0,
+        membership: 1,
+        filter: 2,
+        sensor: false,
+      },
+    ]);
     rejects(() => inspect(p, [candidate(s, 1, 'block', at(v(-3)))]));
   });
   test('B14', 'face touch is observation not permission', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const a = candidate(s, 1, 'block', at(v(-3)));
     const b = candidate(s, 2, 'block', at(v(-2)));
     const result = inspect(p, [a, b]);
     const pair = result.pairs[0];
     check(pair !== undefined && pair.analytical === 'uncertain', 'touch classification');
     observations.push(pair.hit);
-    equal(inspect(p, [a, candidate(s, 2, 'block', at(v(-1.999)))]).pairs,
-      [{ a: 1, b: 2, hit: false, analytical: 'separated' }]);
-    equal(inspect(p, [a, candidate(s, 2, 'block', at(v(-2.001)))]).pairs,
-      [{ a: 1, b: 2, hit: true, analytical: 'interiorOverlap' }]);
+    equal(inspect(p, [a, candidate(s, 2, 'block', at(v(-1.999)))]).pairs, [
+      { a: 1, b: 2, hit: false, analytical: 'separated' },
+    ]);
+    equal(inspect(p, [a, candidate(s, 2, 'block', at(v(-2.001)))]).pairs, [
+      { a: 1, b: 2, hit: true, analytical: 'interiorOverlap' },
+    ]);
   });
   test('B15', 'rotated candidate uses orientation', () => {
-    const s = scene(), p = project(s);
-    equal(inspect(p, [candidate(s, 1, 'beam', at(v(4, 4), R))]).worldHits,
-      [{ label: 1, partIds: [] }]);
-    equal(inspect(p, [candidate(s, 1, 'beam', at(v(4, 4)))]).worldHits,
-      [{ label: 1, partIds: [1, 3] }]);
+    const s = scene(),
+      p = project(s);
+    equal(inspect(p, [candidate(s, 1, 'beam', at(v(4, 4), R))]).worldHits, [
+      { label: 1, partIds: [] },
+    ]);
+    equal(inspect(p, [candidate(s, 1, 'beam', at(v(4, 4)))]).worldHits, [
+      { label: 1, partIds: [1, 3] },
+    ]);
   });
   test('B16', 'query observes fixture collider move without old hit', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const c = candidate(s, 1, 'block', at(v(5, 4)));
     equal(inspect(p, [c]).worldHits, [{ label: 1, partIds: [3] }]);
     p.world.setColliderLocalPose(token(p, 3), technical(at(v(2, 0))));
     equal(inspect(p, [c]).worldHits, [{ label: 1, partIds: [] }]);
-    equal(inspect(p, [candidate(s, 1, 'block', at(v(7, 4)))]).worldHits,
-      [{ label: 1, partIds: [3] }]);
+    equal(inspect(p, [candidate(s, 1, 'block', at(v(7, 4)))]).worldHits, [
+      { label: 1, partIds: [3] },
+    ]);
   });
   test('B17', 'repeated checks leave draft ledger and topology unchanged', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const before = JSON.stringify(s.state);
     const a = candidate(s, 1, 'block', at(v(-3)));
     const b = candidate(s, 2, 'block', at(v(-2.2)));
@@ -502,7 +577,8 @@ export async function runConstructionCandidateOverlap() {
     equal(p.world.counts(), { bodies: 2, colliders: 3 });
   });
   test('B18', 'disconnected world cannot produce evidence', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     p.world.dispose();
     rejects(() => inspect(p, [candidate(s, 1, 'block', at(v(-3)))]));
   });
