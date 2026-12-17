@@ -154,6 +154,7 @@ export interface iPhysicsGeometryWorld {
         readonly distanceMeters: number;
     } | null;
     overlapBall(center: iGeometryVector, radiusMeters: number, filter: iGeometryFilter): readonly iGeometryColliderRef[];
+    overlapCuboid(worldPose: iGeometryPose, halfExtentsMeters: iGeometryVector, filter: iGeometryFilter): readonly iGeometryColliderRef[];
     counts(): {
         readonly bodies: number;
         readonly colliders: number;
