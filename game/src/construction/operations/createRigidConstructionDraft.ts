@@ -1,14 +1,24 @@
 import type { iConstructionPrecheckSources } from '../../commands/constructionPrecheck.types';
-import type { tConstructionConfiguration, tConstructionMountKey } from '../../commands/intents/constructionCommand.types';
+import type {
+  tConstructionConfiguration,
+  tConstructionMountKey,
+} from '../../commands/intents/constructionCommand.types';
 import { validateCommand } from '../../commands/validateCommand';
 import type { iDefinitionCatalog } from '../../definitions/catalog/catalog.types';
 import type { iDefinitionRef } from '../../definitions/identity/definitionRef.types';
-import type { iResourceAccount, iResourceAccountRegistry } from '../../modes/resources/account/resourceAccount.types';
+import type {
+  iResourceAccount,
+  iResourceAccountRegistry,
+} from '../../modes/resources/account/resourceAccount.types';
 import type { iResourceCostSchedule } from '../../modes/resources/cost/resourceCost.types';
 import type { iModePermission } from '../../modes/rules/modePermission.types';
 import type { iParticipantRegistry } from '../../participants/participant/participant.types';
 import { evaluatePermission } from '../../participants/permissions/evaluatePermission';
-import type { iPermissionConnectionFact, iPermissionPartFact, iPermissionSources } from '../../participants/permissions/permission.types';
+import type {
+  iPermissionConnectionFact,
+  iPermissionPartFact,
+  iPermissionSources,
+} from '../../participants/permissions/permission.types';
 import { proposeEntityId } from '../../world/identity/entityIdAllocator';
 import { createRigidGroupRegistry } from '../assemblies/rigidGroupRegistry';
 import type { iRigidGroupRegistry } from '../assemblies/rigidGroupRegistry';
@@ -44,7 +54,11 @@ export interface iRigidConstructionDraftConfig {
 }
 
 export type tRigidConstructionDraftResult =
-  | { readonly kind: 'prepared'; readonly state: iRigidConstructionDraftState; readonly plan: Extract<tRigidConstructionPlan, { kind: 'prepared' }> }
+  | {
+      readonly kind: 'prepared';
+      readonly state: iRigidConstructionDraftState;
+      readonly plan: Extract<tRigidConstructionPlan, { kind: 'prepared' }>;
+    }
   | Extract<tRigidConstructionPlan, { kind: 'rejected' }>
   | { readonly kind: 'rejected'; readonly stage: 'draft'; readonly reason: 'exhausted' };
 
@@ -142,7 +156,10 @@ export function createRigidConstructionDraft(config: iRigidConstructionDraftConf
     return Object.freeze(source);
   }
 
-  function prepare(state: iRigidConstructionDraftState, input: unknown): tRigidConstructionDraftResult {
+  function prepare(
+    state: iRigidConstructionDraftState,
+    input: unknown,
+  ): tRigidConstructionDraftResult {
     assertState(state);
     const validated = validateCommand(input);
     if (validated.kind === 'rejected')
@@ -164,14 +181,18 @@ export function createRigidConstructionDraft(config: iRigidConstructionDraftConf
       if (connectionHighWater === Number.MAX_SAFE_INTEGER) return exhausted();
       id = ++connectionHighWater;
     }
-    const plan = prepareRigidConstructionPlan({
-      precheck: readConstruction(state),
-      topology: state.topology,
-      bounds,
-      account,
-      schedule,
-      readEntryForPart: (partId) => state.parts.find((p) => p.partId === partId)?.entryRef,
-    }, requested, id);
+    const plan = prepareRigidConstructionPlan(
+      {
+        precheck: readConstruction(state),
+        topology: state.topology,
+        bounds,
+        account,
+        schedule,
+        readEntryForPart: (partId) => state.parts.find((p) => p.partId === partId)?.entryRef,
+      },
+      requested,
+      id,
+    );
     if (plan.kind === 'rejected') return plan;
     if (state.revision === Number.MAX_SAFE_INTEGER) return exhausted();
 
@@ -199,8 +220,12 @@ export function createRigidConstructionDraft(config: iRigidConstructionDraftConf
         const old = parts.find((p) => p.partId === partId);
         if (!old) return invalid();
         if (old.configRevision === Number.MAX_SAFE_INTEGER) return exhausted();
-        const changed = Object.freeze({ ...old, configRevision: old.configRevision + 1, configuration });
-        parts = Object.freeze(parts.map((p) => p === old ? changed : p));
+        const changed = Object.freeze({
+          ...old,
+          configRevision: old.configRevision + 1,
+          configuration,
+        });
+        parts = Object.freeze(parts.map((p) => (p === old ? changed : p)));
         break;
       }
       case 'remove': {
@@ -240,7 +265,13 @@ export function createRigidConstructionDraft(config: iRigidConstructionDraftConf
       projected.edges.length !== connections.length ||
       projected.edges.some((edge, i) => {
         const item = connections[i];
-        return !item || edge.id !== item.connectionId || edge.a !== item.aPartId || edge.b !== item.bPartId || edge.kind !== item.edgeKind;
+        return (
+          !item ||
+          edge.id !== item.connectionId ||
+          edge.a !== item.aPartId ||
+          edge.b !== item.bPartId ||
+          edge.kind !== item.edgeKind
+        );
       })
     )
       return invalid();
@@ -252,7 +283,9 @@ export function createRigidConstructionDraft(config: iRigidConstructionDraftConf
       parts,
       connections,
       topology,
-      accounts: Object.freeze(state.accounts.map((a) => a === account ? plan.resources.nextAccount : a)),
+      accounts: Object.freeze(
+        state.accounts.map((a) => (a === account ? plan.resources.nextAccount : a)),
+      ),
     });
     return Object.freeze({ kind: 'prepared', state: next, plan });
   }
