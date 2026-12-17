@@ -1,4 +1,4 @@
-name: DC09 ledger correlation correction and dependent domain regression
+name: Rigid construction operation planning grouped verification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 0506ef4cc6ee1722eed59522a78ddbeda7c7fb38
+          ref: 3cb231318d99a282420c78ede3efc69d8f8ead03
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,12 +22,12 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "0506ef4cc6ee1722eed59522a78ddbeda7c7fb38"
+          test "$(git rev-parse HEAD)" = "3cb231318d99a282420c78ede3efc69d8f8ead03"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
-          export npm_config_cache="$RUNNER_TEMP/dc09-correlation-cache"
-          trap 'rm -rf -- "$RUNNER_TEMP/dc09-correlation-cache"' EXIT
+          export npm_config_cache="$RUNNER_TEMP/rigid-construction-plan-cache"
+          trap 'rm -rf -- "$RUNNER_TEMP/rigid-construction-plan-cache"' EXIT
           npm ci --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund --fetch-retries=1 --fetch-timeout=30000
           node node_modules/@playwright/test/cli.js install chromium --only-shell
       - name: Canonical projection and domain regression
@@ -35,10 +35,10 @@ jobs:
         run: |
           set -Eeuo pipefail
           trap 'git restore --worktree -- .' EXIT
-          node node_modules/prettier/bin/prettier.cjs --write apps/client/src/match/authority/commands/createCommandLedger.ts apps/client/tests/qualification/dc09Authority.mjs apps/client/tests/qualification/dc09AuthorityHost.mjs
+          node node_modules/prettier/bin/prettier.cjs --write game/src/construction/operations/prepareRigidConstructionPlan.ts game/tests/qualification/rigidConstructionPlan.mjs game/tests/qualification/rigidConstructionPlanHost.mjs
           node --input-type=module <<'JS'
           import {execFileSync} from 'node:child_process';
-          console.log('DC09_CORRELATION_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
+          console.log('RIGID_CONSTRUCTION_PLAN_FORMAT_PATCH '+JSON.stringify(execFileSync('git',['diff','--no-ext-diff','--no-color'],{encoding:'utf8'})));
           JS
           fail=0
           run() {
@@ -46,21 +46,18 @@ jobs:
             shift
             local code=0
             "$@" || code=$?
-            printf 'DC09_CORRELATION_GATE %s %s\n' "$label" "$code"
+            printf 'RIGID_CONSTRUCTION_PLAN_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
+          run construction-plan node game/tests/qualification/rigidConstructionPlanHost.mjs
+          run dc02-definitions node game/tests/qualification/dc02DefinitionsHost.mjs
+          run dc02-resources node game/tests/qualification/dc02ResourcesHost.mjs
+          run dc02-permissions node game/tests/qualification/dc02PermissionsHost.mjs
+          run dc02-discrete node game/tests/qualification/dc02DiscreteCommandsHost.mjs
+          run dc02-context node game/tests/qualification/dc02ContextHost.mjs
+          run typed-graph-change node game/tests/qualification/ph05TypedGraphChange.mjs
+          run typed-rigid-groups node game/tests/qualification/ph05TypedRigidGroups.mjs
           run dc04-result-event node game/tests/qualification/dc04ResultEventHost.mjs
-          run dc05-scoped-state node game/tests/qualification/dc05ScopedStateHost.mjs
-          run dc06-complete-leaf node game/tests/qualification/dc06CompleteLeafHost.mjs
-          run dc07-strict-thin node apps/client/tests/qualification/dc07StrictThinCodecHost.mjs
-          run dc08-game-neutral node game/tests/qualification/dc08NeutralRevocationHost.mjs
-          run dc08-client-input node apps/client/tests/qualification/dc08InputHost.mjs
-          run dc09-game-fifo node game/tests/qualification/dc09LeaseFifoHost.mjs
-          run dc09-match-authority node apps/client/tests/qualification/dc09AuthorityHost.mjs
-          run dc10-game-safe-end node game/tests/qualification/dc10SafeEndHost.mjs
-          run dc10-match-recovery node apps/client/tests/qualification/dc10RecoveryHost.mjs
-          run dc11-game-semantic-parity node game/tests/qualification/dc11SemanticParityHost.mjs
-          run dc11-match-input-faults node apps/client/tests/qualification/dc11InputFaultsHost.mjs
           run root-check npm run check
           run e2e npm run test:e2e
           run build npm run build
