@@ -159,6 +159,11 @@ export interface iPhysicsGeometryWorld {
     radiusMeters: number,
     filter: iGeometryFilter,
   ): readonly iGeometryColliderRef[];
+  overlapCuboid(
+    worldPose: iGeometryPose,
+    halfExtentsMeters: iGeometryVector,
+    filter: iGeometryFilter,
+  ): readonly iGeometryColliderRef[];
   counts(): { readonly bodies: number; readonly colliders: number };
   dispose(): void;
 }
