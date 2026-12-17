@@ -795,6 +795,26 @@ function createGeometryRegistry(world) {
                 return Object.freeze(refs);
             });
         },
+        overlapCuboid(worldPose, halfExtentsMeters, filter) {
+            live();
+            const pose = geometryPose(worldPose), half = geometryVector(halfExtentsMeters, 0.01, 10), policy = geometryQueryFilter(filter);
+            return checked(() => {
+                refresh();
+                const cuboid = new RAPIER.Cuboid(half.x, half.y, half.z);
+                const refs = [];
+                for (const [ref, entry] of colliders) {
+                    if (!geometryEligible(entry.descriptor, policy))
+                        continue;
+                    geometryReadPose(entry.native);
+                    const hit = entry.native.intersectsShape(cuboid, pose.position, pose.rotation);
+                    if (typeof hit !== 'boolean')
+                        throw Error('Invalid native overlap result');
+                    if (hit)
+                        refs.push(ref);
+                }
+                return Object.freeze(refs);
+            });
+        },
         counts() {
             live();
             return checked(() => {
