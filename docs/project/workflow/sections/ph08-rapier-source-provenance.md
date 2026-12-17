@@ -1,6 +1,6 @@
 # PH08 — Rapier provenance and recycled contact anchor research
 
-Stage11 / IT03 / Q03 / M02. Baseline `6c8696d7e5d780497be7cb4457765a6e70c69992`. Status SOURCE_METADATA_MATCH / NATIVE_BUILD_ATTESTATION_UNVERIFIED / ISOLATED_NODE_RESEARCH_PASS / BOUNDED_ENGINE_AND_GAME_QUALIFICATION_PASS / FULL_REGRESSION_PENDING. No production modification or solver adoption.
+Stage11 / IT03 / Q03 / M02. Baseline `6c8696d7e5d780497be7cb4457765a6e70c69992`. Status SOURCE_METADATA_MATCH / NATIVE_BUILD_ATTESTATION_UNVERIFIED / ISOLATED_NODE_RESEARCH_PASS / BOUNDED_ENGINE_AND_GAME_QUALIFICATION_PASS / FULL_REGRESSION_PASS. No production modification or solver adoption.
 
 ## Actual artifact evidence
 
@@ -58,3 +58,11 @@ First candidate [49912355490](https://github.com/djakuzi/build-and-break/actions
 | 4 | true | 1.0079436e-6 | 0.0002280379 | ok |
 
 All six filtered singleton captures accepted by unchanged evaluator; no internal edges or general load attribution established. Preserve default unhooked profile, narrow geometry and admission. Shared adapter changed: require full historical regression including PH03 acquisition fault injection, PH04 passive sandbox, V2, compound contacts, original bridge and both filtered harnesses before merging. No claim of full PH08 or M03 readiness. Native build attestation verification remains open.
+
+## Full regression and bounded engineering acceptance — 2026-12-17
+
+[Run 49949664043](https://github.com/djakuzi/build-and-break/actions/runs/49949664043), job 153958079568, exact candidate `d760dc12db0989d4218deba4b0b1b7cdc6ec2dfb`, temporary workflow 98839da383f80699c6411020e850b1ee95d96082: SUCCESS, all 47/47 gate exits zero (44 historical plus bridge V2, filtered clamp, filtered bridge). Exact npm lock regeneration and pinned artifacts PASS, sandboxed PH04 passive preflight Chromium 159.0.8154.6 PASS, expected PH02 world-query negative control retained, E2E/build/artifact/inventory/static bytes PASS, production npm audit reports 0 vulnerabilities at execution. Both default and filtered harnesses retain full Node/Chromium parity, 312/312 named groups; all six filtered singleton balances reproduced and legacy 1/6 disposition unchanged. No general contact or internal edge qualification; only exact opt-in fixture admitted. AI engineering acceptance under approved Solo Developer Mode; no independent human review claimed. Final documentary descendant requires exact diff and unchanged main before integration. No fresh native rerun is claimed for a documentation-only descendant. Full PH08, T1/T3, Q02/Q03/M02 remain open.
+
+## Independent next research
+
+Temporary workflow ae0d492f83aae8b967a2d4d202b04032f728aedb pins prior main 6c8696d7e5d780497be7cb4457765a6e70c69992 for a standalone Node SDK screen. Replace the single beam cuboid with two actual contiguous cuboids (half extents 0.6/0.1/0.1, centers x local +/-0.6, mass 1 kg each), same rigid body, actual distinct collider handles. Retain V2 supports and load. Both default and filtered arms, N=1/2/4, two registration orders, 12 worlds, 5040 steps. Independent part momentum with v_i=v_com+omega cross r_i, spin inertia per half diag(m/3 * (0.02,0.37,0.37)), orbital term about origin, gravity per half and actual per-collider contact impulse. Expected left/top,left/bottom,right/load only, fail closed for absent/multipoint/foreign contacts. Compare aggregate part momentum against full body analytic momentum. Use unchanged 0.001 N/N m group residual, fixed cut reference (1,0,0), independently reconstructed left and right cut estimates; nominal static comparator +19.62 N y, +15.696 N m z on right, research bounds 0.1 N and 0.5 N m. No retrospective selection, no invented physical attribution, no Game evaluator or Engine profile claim. Results pending. This research is independent of the pending merge and does not qualify a live joint or split/merge operation.
