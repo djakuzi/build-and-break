@@ -313,18 +313,33 @@ export async function runConstructionValidationExecution() {
     }
   }
   // Test-only coordinator: no native publication or live commit.
-  function attempt(s: tScene, p: iProjection, old: ReturnType<typeof snapshot>, position: ReturnType<typeof v>) {
+  function attempt(
+    s: tScene,
+    p: iProjection,
+    old: ReturnType<typeof snapshot>,
+    position: ReturnType<typeof v>,
+  ) {
     verify(s, p, old);
     const hits = p.world.overlapCuboid(technical(at(position)), v(0.5, 0.5, 0.5), {
-      membership: 2, filter: 1, includeSensors: false,
+      membership: 2,
+      filter: 1,
+      includeSensors: false,
     });
     if (hits.length !== 0) return s.state;
-    return apply(s.f, s.state, command('create', {
-      entryRef: ref('entry', 'block'), configuration: {}, worldFromPart: at(position),
-    }));
+    return apply(
+      s.f,
+      s.state,
+      command('create', {
+        entryRef: ref('entry', 'block'),
+        configuration: {},
+        worldFromPart: at(position),
+      }),
+    );
   }
   test('V01', 'clear candidate prepares alternative', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const before = JSON.stringify(s.state);
     const next = attempt(s, p, old, v(-3));
     equal(next.revision, s.state.revision + 1);
@@ -333,30 +348,40 @@ export async function runConstructionValidationExecution() {
     verify(s, p, old);
   });
   test('V02', 'overlap preserves entire draft', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const before = JSON.stringify(s.state);
     check(attempt(s, p, old, v(5, 4)) === s.state, 'overlap admitted');
     equal(JSON.stringify(s.state), before);
     verify(s, p, old);
   });
   test('V03', 'changed geometry rejects stale observation', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const before = JSON.stringify(s.state);
     p.world.setColliderLocalPose(token(p, 3), technical(at(v(2))));
     rejects(() => attempt(s, p, old, v(-3)));
     equal(JSON.stringify(s.state), before);
   });
   test('V04', 'foreign draft rejects before preparation', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     rejects(() => attempt(scene(), p, old, v(-3)));
   });
   test('V05', 'disposed world rejects before preparation', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     p.world.dispose();
     rejects(() => attempt(s, p, old, v(-3)));
   });
   test('V06', 'rejected candidate does not consume identifier', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     check(attempt(s, p, old, v(5, 4)) === s.state, 'overlap admitted');
     const next = attempt(s, p, old, v(-3));
     equal(next.entityHighWater, s.state.entityHighWater + 1);
