@@ -21,9 +21,7 @@ import { chromium } from '@playwright/test';
 import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
-const scratch = realpathSync(
-  mkdtempSync(join(tmpdir(), 'rivet-construction-pose-registry-')),
-);
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-construction-pose-registry-')));
 const fixture = 'game/tests/qualification/constructionPoseRegistryConsumer.ts';
 const emit = (label, data) =>
   console.log('CONSTRUCTION_POSE_REGISTRY_' + label + ' ' + JSON.stringify(data));
