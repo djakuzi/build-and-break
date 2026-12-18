@@ -346,7 +346,8 @@ export async function runConstructionSequentialExecution() {
     return { s: next, p: project(next) };
   }
   test('Q01', 'sequential conflict preserves selected state', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const first = select(s, p, v(-3));
     equal(first.s.state.revision, s.state.revision + 1);
     const before = JSON.stringify(first.s.state);
@@ -355,7 +356,8 @@ export async function runConstructionSequentialExecution() {
     equal(JSON.stringify(second.s.state), before);
   });
   test('Q02', 'independent sequential creates advance identifiers', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const first = select(s, p, v(-3));
     const second = select(first.s, first.p, v(-5));
     equal(second.s.state.revision, s.state.revision + 2);
@@ -364,13 +366,16 @@ export async function runConstructionSequentialExecution() {
     snapshot(second.s, second.p);
   });
   test('Q03', 'old snapshot cannot authorize selected alternative', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const first = select(s, p, v(-3));
     rejects(() => attempt(first.s, first.p, old, v(-5)));
     verify(s, p, old);
   });
   test('Q04', 'blocked operation followed by clear operation', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const blocked = select(s, p, v(5, 4));
     check(blocked.s === s && blocked.p === p, 'blocked operation changed selection');
     const next = select(blocked.s, blocked.p, v(-3));
@@ -378,18 +383,23 @@ export async function runConstructionSequentialExecution() {
     equal(next.s.state.revision, s.state.revision + 1);
   });
   test('Q05', 'alternative proposals share base but not selected identity', () => {
-    const s = scene(), p = project(s);
-    const a = select(s, p, v(-3)), b = select(s, p, v(-5));
+    const s = scene(),
+      p = project(s);
+    const a = select(s, p, v(-3)),
+      b = select(s, p, v(-5));
     equal(a.s.state.entityHighWater, b.s.state.entityHighWater);
     check(a.s.state !== b.s.state, 'alternative identity');
     rejects(() => verify(a.s, a.p, snapshot(b.s, b.p)));
   });
   test('Q06', 'selected projection contains new collider', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const next = select(s, p, v(-3));
     const id = next.s.state.entityHighWater;
     const hits = next.p.world.overlapCuboid(technical(at(v(-3))), v(0.5, 0.5, 0.5), {
-      membership: 2, filter: 1, includeSensors: false,
+      membership: 2,
+      filter: 1,
+      includeSensors: false,
     });
     check(hits.length === 1 && hits[0] === token(next.p, id), 'selected collider mismatch');
     equal(p.world.counts().colliders, s.state.parts.length);
