@@ -179,7 +179,7 @@ try {
   assert.equal(node.ownedRemaining, 0);
   assert.deepEqual(
     node.cases.map((c) => c.id),
-    Array.from({ length: 6 }, (_, i) => 'Q' + String(i + 1).padStart(2, '0')),
+    Array.from({ length: 6 }, (_, i) => 'T' + String(i + 1).padStart(2, '0')),
   );
   assert.ok(node.cases.every((c) => c.pass));
   emit('DISPOSITION', {
