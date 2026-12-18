@@ -1,3 +1,3 @@
 # Construction sequential execution
 
-C0 qualification of immutable alternative selection and fresh isolated fixed geometry projections. Q01–Q06 cover conflict, independent creates, stale snapshots, retry, alternative identity and collider mapping. No live publication, production FIFO, atomic native mutation or ABA guarantee. Qualification pending.
+C0 qualification of immutable alternative selection and fresh isolated fixed geometry projections. Q01–Q06 cover conflict, independent creates, stale snapshots, retry, alternative identity and collider mapping. No live publication, production FIFO, atomic native mutation or ABA guarantee. Qualification PASS: exact candidate 41d403a6206dc08ff247bfcf1f41d391199fa535, read-only workflow cda39445e2c66bd62159953790287c96da94d9d4, run 50193808708, job 154797568667. All 36 gates exit zero; six cases per runtime, identical reports, zero retained worlds, no browser or platform errors, clean teardown.
