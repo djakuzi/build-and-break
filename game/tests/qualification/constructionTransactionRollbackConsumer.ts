@@ -356,7 +356,9 @@ export async function runConstructionTransactionRollback() {
     return { s: next, p: staged };
   }
   test('T01', 'aborted staging preserves selected draft and projection', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const before = JSON.stringify(s.state);
     const result = transact(s, p, v(-3), true);
     check(result.s === s && result.p === p, 'aborted selection changed');
@@ -365,7 +367,8 @@ export async function runConstructionTransactionRollback() {
     equal(owned.size, 1);
   });
   test('T02', 'retry after abort reuses unconsumed identifier', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const aborted = transact(s, p, v(-3), true);
     const next = transact(aborted.s, aborted.p, v(-3), false);
     equal(next.s.state.entityHighWater, s.state.entityHighWater + 1);
@@ -373,13 +376,16 @@ export async function runConstructionTransactionRollback() {
     snapshot(next.s, next.p);
   });
   test('T03', 'blocked operation creates no staged world', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const result = transact(s, p, v(5, 4), false);
     check(result.s === s && result.p === p, 'blocked selection changed');
     equal(owned.size, 1);
   });
   test('T04', 'repeated aborts do not accumulate worlds', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     for (let i = 0; i < 5; i++) {
       const result = transact(s, p, v(-3), true);
       check(result.s === s && result.p === p, 'abort changed selection');
@@ -388,14 +394,17 @@ export async function runConstructionTransactionRollback() {
     verify(s, p, old);
   });
   test('T05', 'successful staging isolates old snapshot', () => {
-    const s = scene(), p = project(s), old = snapshot(s, p);
+    const s = scene(),
+      p = project(s),
+      old = snapshot(s, p);
     const next = transact(s, p, v(-3), false);
     rejects(() => verify(next.s, next.p, old));
     verify(s, p, old);
     equal(next.p.world.counts().colliders, p.world.counts().colliders + 1);
   });
   test('T06', 'abort after prior selection preserves prior success', () => {
-    const s = scene(), p = project(s);
+    const s = scene(),
+      p = project(s);
     const first = transact(s, p, v(-3), false);
     const before = JSON.stringify(first.s.state);
     const second = transact(first.s, first.p, v(-5), true);
