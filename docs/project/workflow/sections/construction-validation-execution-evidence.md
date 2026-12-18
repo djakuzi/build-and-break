@@ -1,0 +1,3 @@
+# Construction validation and execution consistency
+
+C0 test-only coordinator over fixed geometry and immutable semantic alternatives. V01–V06 cover clear and blocked creation, stale observation, foreign draft, disposed world and identifier preservation. No live publication, FIFO conflict guarantee, ABA protection or production atomicity is established. Qualification PASS: exact candidate `3609361ca15f480859f1dab95c3d8fdd6c7f0052`, read-only workflow `0b46e553a7b70ef659e28e1b62745e2c64ed58c0`, run 50191412237, job 154789422894. All 35 gates exit zero; V01–V06 pass in Node and Chromium with identical reports, zero retained worlds, no platform diagnostics or browser errors, cleanup complete.
