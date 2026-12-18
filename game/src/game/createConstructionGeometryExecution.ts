@@ -14,6 +14,7 @@ import { createCandidateExecution } from './createCandidateExecution';
  */
 export function createConstructionGeometryExecution(
   config: iRigidConstructionDraftConfig,
+  createWorld?: Parameters<typeof checkAuthoredCuboidClearance>[3],
 ): iCandidateExecution<iConstructionPoseDraft> {
   const { roster } = config;
   const draft = createConstructionPoseDraft(config);
@@ -34,7 +35,7 @@ export function createConstructionGeometryExecution(
               : undefined;
         if (
           candidatePartId !== undefined &&
-          !checkAuthoredCuboidClearance(config.catalog, result.state, candidatePartId)
+          !checkAuthoredCuboidClearance(config.catalog, result.state, candidatePartId, createWorld)
         )
           return Object.freeze({ kind: 'rejected', reason: 'notPermitted' });
         return Object.freeze({ kind: 'appliedCandidate', value: result.state });
