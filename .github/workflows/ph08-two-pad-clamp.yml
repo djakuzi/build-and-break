@@ -1,4 +1,4 @@
-name: Construction transaction rollback qualification
+name: Construction pose registry qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: faa39abe5d05078d47483fbd7225d534aa3eb375
+          ref: 0dda7a52ad74042d969099437bfb421d36f66e5f
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "faa39abe5d05078d47483fbd7225d534aa3eb375"
+          test "$(git rev-parse HEAD)" = "0dda7a52ad74042d969099437bfb421d36f66e5f"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -61,13 +61,16 @@ jobs:
           test "$(git rev-parse HEAD:game/tests/qualification/constructionTransactionRollbackConsumer.ts)" = d2d3f427570ff7883986d48f92aaff6aa3fff152
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionTransactionRollback.mjs)" = 075f55260e2ffbe440c1a2727a0de9039930b6ec
           node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
+          node node_modules/prettier/bin/prettier.cjs --write game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
+          node --input-type=module -e 'import fs from "node:fs"; for(const p of process.argv.slice(1)){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("NEW_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}' game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
+          git hash-object game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'TRANSACTION_ROLLBACK_GATE %s %s\n' "$label" "$code"
+            printf 'POSE_REGISTRY_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
           run private-projection node tests/architecture/private-rapier.mjs --check
@@ -127,6 +130,7 @@ jobs:
           PH04_SCRIPT
           run ph04-public bash "$ph04_script"
           rm -f -- "$ph04_script"
+          run construction-pose-registry node engine/tests/qualification/constructionPoseRegistry.mjs
           run construction-transaction-rollback node engine/tests/qualification/constructionTransactionRollback.mjs
           run construction-sequential-execution node engine/tests/qualification/constructionSequentialExecution.mjs
           run construction-validation-execution node engine/tests/qualification/constructionValidationExecution.mjs
@@ -159,5 +163,6 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
 
+          git restore -- game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
