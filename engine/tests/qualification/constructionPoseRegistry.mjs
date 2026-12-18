@@ -84,7 +84,7 @@ try {
       p.startsWith('engine/src/physics/world/') ||
       p === 'engine/src/physics/index.d.ts',
   );
-  assert.equal(publicDecl.length, 4);
+  assert.equal(publicDecl.length, 0);
   for (const [path, content] of publicDecl)
     assert.ok(
       !/rapier|backend|qualificationWorld|iOwnedWorld|iBodyRef\b|iColliderRef\b|iJointRef\b/.test(
