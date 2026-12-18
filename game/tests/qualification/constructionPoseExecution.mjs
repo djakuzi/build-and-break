@@ -163,7 +163,10 @@ function step(g, tick) {
   equal(g.step(), { kind: 'completed', completedTick: tick });
   equal([g.inspect().root.completedTick, g.inspect().root.pending.length], [tick, 0]);
   check(frozen(g.inspect().owner), 'unfrozen published state');
-  equal(spatial(g).poses.map((p) => p.partId), state(g).parts.map((p) => p.partId));
+  equal(
+    spatial(g).poses.map((p) => p.partId),
+    state(g).parts.map((p) => p.partId),
+  );
 }
 function listen(g, actor = 1, fn) {
   const batches = [];
@@ -482,8 +485,10 @@ export function run() {
     equal([spent(g), state(g).parts.length], [5, 1]);
   });
   test('X19', 'distinct authored poses retained in FIFO order', () => {
-    const g = fixture(), old = spatial(g);
-    const a = create(), b = create();
+    const g = fixture(),
+      old = spatial(g);
+    const a = create(),
+      b = create();
     a.payload.worldFromPart.positionMeters.x = 2;
     b.payload.worldFromPart.positionMeters.x = -3;
     accept(g, a, 1);
@@ -491,7 +496,10 @@ export function run() {
     a.payload.worldFromPart.positionMeters.x = 9;
     check(spatial(g) === old, 'admission changed pose root');
     step(g, 1);
-    equal(spatial(g).poses.map((p) => p.pose.positionMeters.x), [2, -3]);
+    equal(
+      spatial(g).poses.map((p) => p.pose.positionMeters.x),
+      [2, -3],
+    );
     equal(old.poses, []);
   });
   test('X20', 'connect and disconnect preserve authored pose identity', () => {
