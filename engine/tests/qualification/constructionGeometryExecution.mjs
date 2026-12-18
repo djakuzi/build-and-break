@@ -111,20 +111,13 @@ try {
       rollupOptions: { output: { entryFileNames: 'consumer.mjs' } },
     },
   });
-  const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs'))).then((m) =>
-    m.run(),
-  );
+  const node = await import(pathToFileURL(join(scratch, 'node/consumer.mjs'))).then((m) => m.run());
   emit('NODE', node);
   put(
     'index.html',
     '<!doctype html><meta charset="utf-8"><script type="module" src="/browser.mjs"></script>',
   );
-  put(
-    'browser.mjs',
-    "import {run} from './" +
-      fixture +
-      "';window.result=await run();",
-  );
+  put('browser.mjs', "import {run} from './" + fixture + "';window.result=await run();");
   await build({
     root: scratch,
     configFile: false,
