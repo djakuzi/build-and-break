@@ -69,5 +69,10 @@ export function createConstructionPoseDraft(config: iRigidConstructionDraftConfi
     });
   }
 
-  return Object.freeze({ initial, assertState, prepare });
+  function readConstruction(state: iConstructionPoseDraft) {
+    assertState(state);
+    return draft.readConstruction(state.semantic);
+  }
+
+  return Object.freeze({ initial, assertState, readConstruction, prepare });
 }
