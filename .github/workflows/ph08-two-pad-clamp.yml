@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: af69b72e9f0eeeaedee4a3d841bdc3af0a53d09a
+          ref: 3609361ca15f480859f1dab95c3d8fdd6c7f0052
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "af69b72e9f0eeeaedee4a3d841bdc3af0a53d09a"
+          test "$(git rev-parse HEAD)" = "3609361ca15f480859f1dab95c3d8fdd6c7f0052"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -52,11 +52,9 @@ jobs:
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionSnapshotIntegrity.mjs)" = 9aa732669ca41641042922082d33b592af16c7bd
           test "$(git rev-parse HEAD:game/tests/qualification/constructionSnapshotIntegrityConsumer.ts)" = 881064cf506c2cd8d4b73dfb214515c4a3d3e55a
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionSnapshotIntegrity.mjs game/tests/qualification/constructionSnapshotIntegrityConsumer.ts
-          test "$(git rev-parse HEAD:engine/tests/qualification/constructionValidationExecution.mjs)" = 1a722d1ac99fc648a8c2bf1649866be358416edc
-          test "$(git rev-parse HEAD:game/tests/qualification/constructionValidationExecutionConsumer.ts)" = e2271daf61b9a0f20b1a533ff92366c65d66dd60
-          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/constructionValidationExecution.mjs game/tests/qualification/constructionValidationExecutionConsumer.ts
-          node --input-type=module -e 'import fs from "node:fs"; for(const p of process.argv.slice(1)){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("VALIDATION_EXECUTION_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}' engine/tests/qualification/constructionValidationExecution.mjs game/tests/qualification/constructionValidationExecutionConsumer.ts
-          git hash-object engine/tests/qualification/constructionValidationExecution.mjs game/tests/qualification/constructionValidationExecutionConsumer.ts
+          test "$(git rev-parse HEAD:engine/tests/qualification/constructionValidationExecution.mjs)" = 1de35dd3711d2d4bcba6eed02ce5a2b42648baa9
+          test "$(git rev-parse HEAD:game/tests/qualification/constructionValidationExecutionConsumer.ts)" = 381c1ba93c44663fc1a89a02386d05499204d765
+          node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionValidationExecution.mjs game/tests/qualification/constructionValidationExecutionConsumer.ts
           fail=0
           run() {
             local label="$1"
@@ -153,6 +151,5 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
 
-          git restore -- engine/tests/qualification/constructionValidationExecution.mjs game/tests/qualification/constructionValidationExecutionConsumer.ts
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
