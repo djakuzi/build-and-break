@@ -21,7 +21,9 @@ import { chromium } from '@playwright/test';
 import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
-const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-construction-validation-execution-')));
+const scratch = realpathSync(
+  mkdtempSync(join(tmpdir(), 'rivet-construction-validation-execution-')),
+);
 const fixture = 'game/tests/qualification/constructionValidationExecutionConsumer.ts';
 const emit = (label, data) =>
   console.log('CONSTRUCTION_VALIDATION_EXECUTION_' + label + ' ' + JSON.stringify(data));
