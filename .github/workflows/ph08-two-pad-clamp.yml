@@ -1,4 +1,4 @@
-name: Construction pose FIFO qualification
+name: Construction geometry FIFO qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 9254dc2c49f0b5e96c5332f35611b422124c3958
+          ref: 6e89d93b7f1904ef7462af16fc6210360370be16
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "9254dc2c49f0b5e96c5332f35611b422124c3958"
+          test "$(git rev-parse HEAD)" = "6e89d93b7f1904ef7462af16fc6210360370be16"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -69,13 +69,16 @@ jobs:
           test "$(git rev-parse HEAD:game/tests/qualification/constructionPoseExecution.mjs)" = 76d7e872faaa92607d4d16b0806be354e548c240
           test "$(git rev-parse HEAD:game/tests/qualification/constructionPoseExecutionHost.mjs)" = 49dd33eb418441c9d81c6466c1a2d54c6e269881
           node node_modules/prettier/bin/prettier.cjs --check game/src/construction/operations/createConstructionPoseDraft.ts game/src/game/createConstructionPoseExecution.ts game/tests/qualification/constructionPoseExecution.mjs game/tests/qualification/constructionPoseExecutionHost.mjs
+          node node_modules/prettier/bin/prettier.cjs --write game/src/construction/operations/checkAuthoredCuboidClearance.ts game/src/game/createConstructionGeometryExecution.ts game/tests/qualification/constructionGeometryExecution.mjs engine/tests/qualification/constructionGeometryExecution.mjs
+          node --input-type=module -e 'import fs from "node:fs"; for(const p of process.argv.slice(1)){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("NEW_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}' game/src/construction/operations/checkAuthoredCuboidClearance.ts game/src/game/createConstructionGeometryExecution.ts game/tests/qualification/constructionGeometryExecution.mjs engine/tests/qualification/constructionGeometryExecution.mjs
+          git hash-object game/src/construction/operations/checkAuthoredCuboidClearance.ts game/src/game/createConstructionGeometryExecution.ts game/tests/qualification/constructionGeometryExecution.mjs engine/tests/qualification/constructionGeometryExecution.mjs
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'POSE_FIFO_GATE %s %s\n' "$label" "$code"
+            printf 'GEOMETRY_FIFO_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
           run private-projection node tests/architecture/private-rapier.mjs --check
@@ -135,6 +138,7 @@ jobs:
           PH04_SCRIPT
           run ph04-public bash "$ph04_script"
           rm -f -- "$ph04_script"
+          run construction-geometry-fifo node engine/tests/qualification/constructionGeometryExecution.mjs
           run construction-pose-fifo node game/tests/qualification/constructionPoseExecutionHost.mjs
           run construction-pose-registry node engine/tests/qualification/constructionPoseRegistry.mjs
           run construction-transaction-rollback node engine/tests/qualification/constructionTransactionRollback.mjs
@@ -169,5 +173,6 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
 
+          git restore -- game/src/construction/operations/checkAuthoredCuboidClearance.ts game/src/game/createConstructionGeometryExecution.ts game/tests/qualification/constructionGeometryExecution.mjs engine/tests/qualification/constructionGeometryExecution.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
