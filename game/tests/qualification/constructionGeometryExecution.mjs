@@ -1,5 +1,5 @@
 // Strict disposable geometry qualification, not product contact policy.
-import { preparePhysicsRuntime } from '@engine';
+import { createPhysicsGeometryWorld, preparePhysicsRuntime } from '@engine';
 import { createCatalog } from '../../src/definitions/catalog/createCatalog.ts';
 import { createParticipantRegistry } from '../../src/participants/participant/participantRegistry.ts';
 import { resolveModePermission } from '../../src/modes/rules/resolveModePermission.ts';
@@ -61,7 +61,7 @@ const connect = (a = 1, b = 2, ra = 1, rb = 1, actor = 1, ma = 'plusX', mb = 'mi
   );
 const disconnect = (connectionId = 1, actor = 1) =>
   command('disconnect', { connectionId, expectedConnectionRevision: 1 }, actor);
-function fixture({ limit = 100, sharedEdit = false, unlimited = false } = {}) {
+function fixture({ limit = 100, sharedEdit = false, unlimited = false, createWorld } = {}) {
   const catalog = ok(
     createCatalog({
       revision: 1,
@@ -133,7 +133,7 @@ function fixture({ limit = 100, sharedEdit = false, unlimited = false } = {}) {
     }),
   );
 
-  return createConstructionGeometryExecution({ roster, catalog, mode, schedule, accounts });
+  return createConstructionGeometryExecution({ roster, catalog, mode, schedule, accounts }, createWorld);
 }
 
 const spatial = (g) => g.inspect().owner.construction;
@@ -288,6 +288,96 @@ export async function run() {
     accept(g, edit(1, 3), 2);
     step(g, 2);
     equal([state(g).parts[0].configRevision, spent(g)], [2, 9]);
+  });
+  function faultScenario(stage, late = false) {
+    let armed = false;
+    let created = 0;
+    let disposed = 0;
+    let hits = 0;
+    const worlds = [];
+    const g = fixture({
+      createWorld(profile) {
+        if (armed && stage === 'factory') {
+          hits++;
+          throw Error('injected factory failure');
+        }
+        const world = createPhysicsGeometryWorld(profile);
+        worlds.push(world);
+        created++;
+        return Object.freeze({
+          ...world,
+          createBody(...args) {
+            if (armed && stage === 'projection') {
+              hits++;
+              throw Error('injected projection failure');
+            }
+            return world.createBody(...args);
+          },
+          overlapCuboid(...args) {
+            if (armed && stage === 'query' && (!late || created >= 3)) {
+              hits++;
+              throw Error('injected query failure');
+            }
+            return world.overlapCuboid(...args);
+          },
+          dispose() {
+            world.dispose();
+            disposed++;
+          },
+        });
+      },
+    });
+    const batches = listen(g);
+    accept(g, create(), 1);
+    step(g, 1);
+    armed = true;
+    const input = create();
+    input.payload.worldFromPart.positionMeters.x = 3;
+    accept(g, input, 2);
+    if (late) {
+      const second = create();
+      second.payload.worldFromPart.positionMeters.x = 6;
+      accept(g, second, 3);
+    }
+    const before = g.inspect();
+    equal(g.step(), { kind: 'faulted' });
+    equal(g.getStatus(), 'faulted');
+    check(g.inspect().owner === before.owner, 'fault changed published owner');
+    check(g.inspect().root === before.root, 'fault changed pending root');
+    equal([state(g).entityHighWater, state(g).revision, spent(g)], [1, 1, 5]);
+    equal(batches.length, 1);
+    equal(hits, 1);
+    equal(created, disposed);
+    equal(g.step(), { kind: 'faulted' });
+    equal(g.issueContext(1), undefined);
+    check(g.dispose(), 'faulted execution not disposable');
+    return worlds;
+  }
+  test('F01', 'factory failure preserves publication', () => faultScenario('factory'));
+  test('F02', 'projection failure preserves publication', () => faultScenario('projection'));
+  test('F03', 'query failure preserves publication', () => faultScenario('query'));
+  test('F04', 'later FIFO fault discards earlier staged success', () => faultScenario('query', true));
+  test('F05', 'temporary worlds disposed after projection and query faults', () => {
+    for (const stage of ['projection', 'query']) {
+      const worlds = faultScenario(stage);
+      equal(worlds.length, 2);
+      for (const world of worlds) {
+        let rejected = false;
+        try {
+          world.counts();
+        } catch {
+          rejected = true;
+        }
+        check(rejected, 'disposed world still readable');
+      }
+    }
+  });
+  test('F06', 'independent execution survives fault', () => {
+    const survivor = fixture();
+    accept(survivor, create(), 1);
+    faultScenario('query');
+    step(survivor, 1);
+    equal([state(survivor).entityHighWater, spent(survivor)], [1, 5]);
   });
   return { status: failures.length ? 'FAIL' : 'PASS', cases, failures };
 }
