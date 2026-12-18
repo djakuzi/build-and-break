@@ -149,9 +149,15 @@ export async function runConstructionPoseRegistry() {
   test('P02', 'authored pose retained and frozen', () => {
     const f = fixture();
     const pose = at(v(3, 4));
-    const next = apply(f, f.draft.initial, command('create', {
-      entryRef: ref('entry', 'block'), configuration: {}, worldFromPart: pose,
-    }));
+    const next = apply(
+      f,
+      f.draft.initial,
+      command('create', {
+        entryRef: ref('entry', 'block'),
+        configuration: {},
+        worldFromPart: pose,
+      }),
+    );
     pose.positionMeters.x = 9;
     equal(next.poses, [{ partId: 1, pose: at(v(3, 4)) }]);
     check(Object.isFrozen(next.poses[0]?.pose.positionMeters), 'mutable position');
@@ -159,9 +165,15 @@ export async function runConstructionPoseRegistry() {
   test('P03', 'alternative states independent', () => {
     const f = fixture();
     const a = apply(f, f.draft.initial, create('block'));
-    const b = apply(f, f.draft.initial, command('create', {
-      entryRef: ref('entry', 'block'), configuration: {}, worldFromPart: at(v(2)),
-    }));
+    const b = apply(
+      f,
+      f.draft.initial,
+      command('create', {
+        entryRef: ref('entry', 'block'),
+        configuration: {},
+        worldFromPart: at(v(2)),
+      }),
+    );
     equal(a.poses[0]?.partId, b.poses[0]?.partId);
     equal(a.poses[0]?.pose, at());
     equal(b.poses[0]?.pose, at(v(2)));
@@ -169,9 +181,15 @@ export async function runConstructionPoseRegistry() {
   test('P04', 'reconfigure retains pose identity', () => {
     const f = fixture();
     const a = apply(f, f.draft.initial, create('beam'));
-    const b = apply(f, a, command('reconfigure', {
-      partId: 1, expectedConfigRevision: 1, configuration: { lengthMeters: 3 },
-    }));
+    const b = apply(
+      f,
+      a,
+      command('reconfigure', {
+        partId: 1,
+        expectedConfigRevision: 1,
+        configuration: { lengthMeters: 3 },
+      }),
+    );
     check(a.poses === b.poses, 'pose identity changed');
     equal(b.semantic.parts[0]?.configRevision, 2);
   });
