@@ -222,12 +222,16 @@ export async function run() {
     }
   }
   test('G01', 'same tick overlap rejects later creation', () => {
-    const g = fixture(), batches = listen(g);
+    const g = fixture(),
+      batches = listen(g);
     accept(g, create(), 1);
     accept(g, create(), 2);
     step(g, 1);
     equal([state(g).entityHighWater, state(g).revision, spent(g)], [1, 1, 5]);
-    outcomes(batches[0], 1, [[1, 'create', true], [2, 'create', false]]);
+    outcomes(batches[0], 1, [
+      [1, 'create', true],
+      [2, 'create', false],
+    ]);
   });
   test('G02', 'clear retry consumes next ID only', () => {
     const g = fixture();
@@ -264,12 +268,13 @@ export async function run() {
     accept(g, remove(1), 2);
     accept(g, create(), 3);
     step(g, 2);
-    equal([state(g).parts.map(p => p.partId), state(g).entityHighWater, spent(g)], [[2], 2, 10]);
+    equal([state(g).parts.map((p) => p.partId), state(g).entityHighWater, spent(g)], [[2], 2, 10]);
   });
   test('G05', 'rotated beam intersects along authored axis', () => {
     const g = fixture();
-    const beam = create('beam'), block = create();
-    beam.payload.worldFromPart.rotation = {x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
+    const beam = create('beam'),
+      block = create();
+    beam.payload.worldFromPart.rotation = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
     block.payload.worldFromPart.positionMeters.y = 1.2;
     accept(g, beam, 1);
     accept(g, block, 2);
