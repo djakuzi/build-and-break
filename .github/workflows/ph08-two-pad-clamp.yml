@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 0dda7a52ad74042d969099437bfb421d36f66e5f
+          ref: 52c119a4d62e1f462f1fbb0780867299be7e095d
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "0dda7a52ad74042d969099437bfb421d36f66e5f"
+          test "$(git rev-parse HEAD)" = "52c119a4d62e1f462f1fbb0780867299be7e095d"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -61,9 +61,10 @@ jobs:
           test "$(git rev-parse HEAD:game/tests/qualification/constructionTransactionRollbackConsumer.ts)" = d2d3f427570ff7883986d48f92aaff6aa3fff152
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionTransactionRollback.mjs)" = 075f55260e2ffbe440c1a2727a0de9039930b6ec
           node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
-          node node_modules/prettier/bin/prettier.cjs --write game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
-          node --input-type=module -e 'import fs from "node:fs"; for(const p of process.argv.slice(1)){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("NEW_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}' game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
-          git hash-object game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
+          test "$(git rev-parse HEAD:game/src/construction/operations/createConstructionPoseDraft.ts)" = 69e2e48e190400b49398f73b8e62c4e60e4adf56
+          test "$(git rev-parse HEAD:game/tests/qualification/constructionPoseRegistryConsumer.ts)" = 8a6285c1872931b772f2eb72c5abafdaf010e38b
+          test "$(git rev-parse HEAD:engine/tests/qualification/constructionPoseRegistry.mjs)" = 1cd10f64eb96640bb93976582bf94a924f3f1e0f
+          node node_modules/prettier/bin/prettier.cjs --check game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
           fail=0
           run() {
             local label="$1"
@@ -163,6 +164,5 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
 
-          git restore -- game/src/construction/operations/createConstructionPoseDraft.ts game/tests/qualification/constructionPoseRegistryConsumer.ts engine/tests/qualification/constructionPoseRegistry.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
