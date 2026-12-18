@@ -27,10 +27,15 @@ export function createConstructionGeometryExecution(
       if (result.kind === 'prepared') {
         const intent = result.plan.command;
         const candidatePartId =
-          intent.kind === 'create' ? result.state.semantic.entityHighWater :
-          intent.kind === 'reconfigure' ? intent.payload.partId : undefined;
-        if (candidatePartId !== undefined &&
-            !checkAuthoredCuboidClearance(config.catalog, result.state, candidatePartId))
+          intent.kind === 'create'
+            ? result.state.semantic.entityHighWater
+            : intent.kind === 'reconfigure'
+              ? intent.payload.partId
+              : undefined;
+        if (
+          candidatePartId !== undefined &&
+          !checkAuthoredCuboidClearance(config.catalog, result.state, candidatePartId)
+        )
           return Object.freeze({ kind: 'rejected', reason: 'notPermitted' });
         return Object.freeze({ kind: 'appliedCandidate', value: result.state });
       }
