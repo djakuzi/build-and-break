@@ -1,4 +1,4 @@
-name: Construction validation execution qualification
+name: Construction sequential execution qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 3609361ca15f480859f1dab95c3d8fdd6c7f0052
+          ref: 2a111bc0e13c4b8b1e2b70936a11ae01acc53be7
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "3609361ca15f480859f1dab95c3d8fdd6c7f0052"
+          test "$(git rev-parse HEAD)" = "2a111bc0e13c4b8b1e2b70936a11ae01acc53be7"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -55,13 +55,18 @@ jobs:
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionValidationExecution.mjs)" = 1de35dd3711d2d4bcba6eed02ce5a2b42648baa9
           test "$(git rev-parse HEAD:game/tests/qualification/constructionValidationExecutionConsumer.ts)" = 381c1ba93c44663fc1a89a02386d05499204d765
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionValidationExecution.mjs game/tests/qualification/constructionValidationExecutionConsumer.ts
+          test "$(git rev-parse HEAD:engine/tests/qualification/constructionSequentialExecution.mjs)" = 6a217cfb3387219dff0a6c60ab9f02d8ad16b5aa
+          test "$(git rev-parse HEAD:game/tests/qualification/constructionSequentialExecutionConsumer.ts)" = bd9b0b55aa6ddfd0b2c5c15978af61403421cf8b
+          node node_modules/prettier/bin/prettier.cjs --write engine/tests/qualification/constructionSequentialExecution.mjs game/tests/qualification/constructionSequentialExecutionConsumer.ts
+          node --input-type=module -e 'import fs from "node:fs"; for(const p of process.argv.slice(1)){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("SEQUENTIAL_EXECUTION_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}' engine/tests/qualification/constructionSequentialExecution.mjs game/tests/qualification/constructionSequentialExecutionConsumer.ts
+          git hash-object engine/tests/qualification/constructionSequentialExecution.mjs game/tests/qualification/constructionSequentialExecutionConsumer.ts
           fail=0
           run() {
             local label="$1"
             shift
             local code=0
             "$@" || code=$?
-            printf 'VALIDATION_EXECUTION_GATE %s %s\n' "$label" "$code"
+            printf 'SEQUENTIAL_EXECUTION_GATE %s %s\n' "$label" "$code"
             if [ "$code" -ne 0 ]; then fail=1; fi
           }
           run private-projection node tests/architecture/private-rapier.mjs --check
@@ -121,6 +126,7 @@ jobs:
           PH04_SCRIPT
           run ph04-public bash "$ph04_script"
           rm -f -- "$ph04_script"
+          run construction-sequential-execution node engine/tests/qualification/constructionSequentialExecution.mjs
           run construction-validation-execution node engine/tests/qualification/constructionValidationExecution.mjs
           run construction-snapshot-integrity node engine/tests/qualification/constructionSnapshotIntegrity.mjs
           run construction-candidate-overlap node engine/tests/qualification/constructionCandidateOverlap.mjs
@@ -151,5 +157,6 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
 
+          git restore -- engine/tests/qualification/constructionSequentialExecution.mjs game/tests/qualification/constructionSequentialExecutionConsumer.ts
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
