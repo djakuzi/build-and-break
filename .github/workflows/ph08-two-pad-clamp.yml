@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 0ec2f9a0d6954720e7a1653ff991eeb6d2a9f233
+          ref: faa39abe5d05078d47483fbd7225d534aa3eb375
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "0ec2f9a0d6954720e7a1653ff991eeb6d2a9f233"
+          test "$(git rev-parse HEAD)" = "faa39abe5d05078d47483fbd7225d534aa3eb375"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -58,9 +58,9 @@ jobs:
           test "$(git rev-parse HEAD:engine/tests/qualification/constructionSequentialExecution.mjs)" = 6a217cfb3387219dff0a6c60ab9f02d8ad16b5aa
           test "$(git rev-parse HEAD:game/tests/qualification/constructionSequentialExecutionConsumer.ts)" = d75063ec1b9908591bb17f65a46302ff8f3755ca
           node node_modules/prettier/bin/prettier.cjs --check engine/tests/qualification/constructionSequentialExecution.mjs game/tests/qualification/constructionSequentialExecutionConsumer.ts
-          node node_modules/prettier/bin/prettier.cjs --write game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
-          node --input-type=module -e 'import fs from "node:fs"; for(const p of process.argv.slice(1)){const s=fs.readFileSync(p,"utf8");for(let i=0;i<s.length;i+=3000)console.log("NEW_FORMAT "+JSON.stringify({p,i,s:s.slice(i,i+3000)}));}' game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
-          git hash-object game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
+          test "$(git rev-parse HEAD:game/tests/qualification/constructionTransactionRollbackConsumer.ts)" = d2d3f427570ff7883986d48f92aaff6aa3fff152
+          test "$(git rev-parse HEAD:engine/tests/qualification/constructionTransactionRollback.mjs)" = 075f55260e2ffbe440c1a2727a0de9039930b6ec
+          node node_modules/prettier/bin/prettier.cjs --check game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
           fail=0
           run() {
             local label="$1"
@@ -159,6 +159,5 @@ jobs:
           run inventory npm run artifact:inventory
           run static-bytes bash -c 'printf "%s\n" "043a3934e9a6e1cb52f40d61ba26774cd7ed1cc7597be50b2e681dcf4860b02c  dist/assets/index-DbEGdB_2.js" "7dcd4a0299a476b0c1dea94b399af18d1ebf92092e476d78b96ca5f1ce8c0b78  dist/index.html" | sha256sum -c -'
 
-          git restore -- game/tests/qualification/constructionTransactionRollbackConsumer.ts engine/tests/qualification/constructionTransactionRollback.mjs
           test -z "$(git status --porcelain --untracked-files=all)"
           test "$fail" = 0
