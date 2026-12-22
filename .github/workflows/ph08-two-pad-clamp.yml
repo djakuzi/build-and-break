@@ -1,4 +1,4 @@
-name: Construction geometry FIFO qualification
+name: Construction geometry fault isolation qualification
 'on':
   push:
     branches: [stage11/ph08-two-pad-clamp-ci-v1]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
-          ref: 4200dcfe27ad4ad8705e763f4e8bdcbc6bcba3ec
+          ref: 18cc9aa3d42705e53f2830496ee5544073efac7e
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test "$(git rev-parse HEAD)" = "4200dcfe27ad4ad8705e763f4e8bdcbc6bcba3ec"
+          test "$(git rev-parse HEAD)" = "18cc9aa3d42705e53f2830496ee5544073efac7e"
           test "$(node --version)" = v24.23.0
           test "$(npm --version)" = 11.21.3
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -69,10 +69,10 @@ jobs:
           test "$(git rev-parse HEAD:game/tests/qualification/constructionPoseExecution.mjs)" = 76d7e872faaa92607d4d16b0806be354e548c240
           test "$(git rev-parse HEAD:game/tests/qualification/constructionPoseExecutionHost.mjs)" = 49dd33eb418441c9d81c6466c1a2d54c6e269881
           node node_modules/prettier/bin/prettier.cjs --check game/src/construction/operations/createConstructionPoseDraft.ts game/src/game/createConstructionPoseExecution.ts game/tests/qualification/constructionPoseExecution.mjs game/tests/qualification/constructionPoseExecutionHost.mjs
-          test "$(git rev-parse HEAD:game/src/construction/operations/checkAuthoredCuboidClearance.ts)" = c6f5a11e9d57f258b182d109ae7afa27e6e83fce
-          test "$(git rev-parse HEAD:game/src/game/createConstructionGeometryExecution.ts)" = 33ac552fb7dbb9ef98562ed3f4a20a726ed996f0
-          test "$(git rev-parse HEAD:game/tests/qualification/constructionGeometryExecution.mjs)" = c8133037c4b026f69bfc72c9d62b4ba0297847d4
-          test "$(git rev-parse HEAD:engine/tests/qualification/constructionGeometryExecution.mjs)" = 019d05c5ead121ee7e3ccf1aa74278226e83735e
+          test "$(git rev-parse HEAD:game/src/construction/operations/checkAuthoredCuboidClearance.ts)" = d0b567ecb60e9da15dbdc3fd3f5d6c991c76a855
+          test "$(git rev-parse HEAD:game/src/game/createConstructionGeometryExecution.ts)" = 04421a849cad4758c9e6df7baca5997f29c3c42a
+          test "$(git rev-parse HEAD:game/tests/qualification/constructionGeometryExecution.mjs)" = 11f001c3254d8127d791f8da68c244c9be277189
+          test "$(git rev-parse HEAD:engine/tests/qualification/constructionGeometryExecution.mjs)" = b4f978710f5354aa1e70cd7e21df5db91d9951d3
           node node_modules/prettier/bin/prettier.cjs --check game/src/construction/operations/checkAuthoredCuboidClearance.ts game/src/game/createConstructionGeometryExecution.ts game/tests/qualification/constructionGeometryExecution.mjs engine/tests/qualification/constructionGeometryExecution.mjs
           fail=0
           run() {
