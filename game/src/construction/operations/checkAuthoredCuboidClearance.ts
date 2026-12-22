@@ -10,6 +10,7 @@ export function checkAuthoredCuboidClearance(
   catalog: iDefinitionCatalog,
   state: iConstructionPoseDraft,
   candidatePartId: number,
+  createWorld: typeof createPhysicsGeometryWorld = createPhysicsGeometryWorld,
 ): boolean {
   function geometry(partId: number) {
     const part = state.semantic.parts.find((p) => p.partId === partId);
@@ -37,7 +38,7 @@ export function checkAuthoredCuboidClearance(
     };
   }
   const candidate = geometry(candidatePartId);
-  const world = createPhysicsGeometryWorld('ph02-geometry-v1');
+  const world = createWorld('ph02-geometry-v1');
   try {
     for (const part of state.semantic.parts) {
       if (part.partId === candidatePartId) continue;

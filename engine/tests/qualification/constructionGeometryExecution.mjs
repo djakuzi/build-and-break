@@ -21,9 +21,7 @@ import { chromium } from '@playwright/test';
 import { inspectPrivateRapier } from '../../../tests/architecture/private-rapier.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
-const scratch = realpathSync(
-  mkdtempSync(join(tmpdir(), 'rivet-construction-validation-execution-')),
-);
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'rivet-construction-geometry-execution-')));
 const fixture = 'game/tests/qualification/constructionGeometryExecution.mjs';
 const emit = (label, data) =>
   console.log('CONSTRUCTION_GEOMETRY_EXECUTION_' + label + ' ' + JSON.stringify(data));
@@ -49,6 +47,9 @@ function compile(path, emitDeclarations = false) {
   assert.deepEqual(options.lib, ['lib.es2022.d.ts']);
   assert.deepEqual(options.types, []);
   assert.equal(options.skipLibCheck, false);
+  assert.equal(options.strict, true);
+  assert.equal(options.noUncheckedIndexedAccess, true);
+  assert.equal(options.exactOptionalPropertyTypes, true);
   const program = ts.createProgram([join(scratch, path)], options);
   const diagnostics = ts
     .getPreEmitDiagnostics(program)
@@ -71,6 +72,8 @@ function compile(path, emitDeclarations = false) {
 let browser;
 let server;
 try {
+  assert.equal(process.versions.node, '24.23.0');
+  assert.equal(ts.version, '6.0.3');
   assert.equal(inspectPrivateRapier(root, true).status, 'PASS');
   for (const path of ['engine', 'game', 'package.json', 'tsconfig.base.json'])
     cpSync(join(root, path), join(scratch, path), { recursive: true });
@@ -172,21 +175,32 @@ try {
   assert.deepEqual(node.failures, []);
   assert.deepEqual(
     node.cases.map((c) => c.id),
-    Array.from({ length: 6 }, (_, i) => 'G' + String(i + 1).padStart(2, '0')),
+    ['G', 'F'].flatMap((prefix) =>
+      Array.from({ length: 6 }, (_, i) => prefix + String(i + 1).padStart(2, '0')),
+    ),
   );
-  assert.ok(node.cases.every((c) => c.pass));
+  assert.ok(node.cases.every((c) => c.pass === true));
+  assert.equal(new Set(node.cases.map((c) => c.name)).size, 12);
   emit('DISPOSITION', {
     status: 'PASS',
     scope: 'STRICT_AUTHORED_GEOMETRY_FIFO',
     cases: node.cases.length,
   });
 } finally {
-  if (browser) await browser.close();
-  if (server) await new Promise((ok) => server.close(ok));
-  rmSync(scratch, { recursive: true, force: true });
-  emit('CLEANUP', {
-    scratchRemoved: !existsSync(scratch),
-    serverListening: server?.listening ?? false,
-    browserConnected: browser?.isConnected() ?? false,
-  });
+  try {
+    if (browser) await browser.close();
+  } finally {
+    try {
+      if (server?.listening)
+        await new Promise((ok, reject) => server.close((error) => (error ? reject(error) : ok())));
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+      assert.equal(existsSync(scratch), false);
+      emit('CLEANUP', {
+        scratchRemoved: true,
+        serverListening: server?.listening ?? false,
+        browserConnected: browser?.isConnected() ?? false,
+      });
+    }
+  }
 }

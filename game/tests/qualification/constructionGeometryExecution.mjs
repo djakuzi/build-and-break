@@ -1,5 +1,5 @@
 // Strict disposable geometry qualification, not product contact policy.
-import { preparePhysicsRuntime } from '@engine';
+import { createPhysicsGeometryWorld, preparePhysicsRuntime } from '@engine';
 import { createCatalog } from '../../src/definitions/catalog/createCatalog.ts';
 import { createParticipantRegistry } from '../../src/participants/participant/participantRegistry.ts';
 import { resolveModePermission } from '../../src/modes/rules/resolveModePermission.ts';
@@ -61,7 +61,7 @@ const connect = (a = 1, b = 2, ra = 1, rb = 1, actor = 1, ma = 'plusX', mb = 'mi
   );
 const disconnect = (connectionId = 1, actor = 1) =>
   command('disconnect', { connectionId, expectedConnectionRevision: 1 }, actor);
-function fixture({ limit = 100, sharedEdit = false, unlimited = false } = {}) {
+function fixture({ limit = 100, sharedEdit = false, unlimited = false, createWorld } = {}) {
   const catalog = ok(
     createCatalog({
       revision: 1,
@@ -133,7 +133,10 @@ function fixture({ limit = 100, sharedEdit = false, unlimited = false } = {}) {
     }),
   );
 
-  return createConstructionGeometryExecution({ roster, catalog, mode, schedule, accounts });
+  return createConstructionGeometryExecution(
+    { roster, catalog, mode, schedule, accounts },
+    createWorld,
+  );
 }
 
 const spatial = (g) => g.inspect().owner.construction;
@@ -288,6 +291,139 @@ export async function run() {
     accept(g, edit(1, 3), 2);
     step(g, 2);
     equal([state(g).parts[0].configRevision, spent(g)], [2, 9]);
+  });
+  function faultScenario(stage, late = false) {
+    let armed = false;
+    let hits = 0;
+    const worlds = [];
+    const observations = [];
+    const g = fixture({
+      createWorld(profile) {
+        if (armed && stage === 'factory') {
+          hits++;
+          throw Error('injected factory failure');
+        }
+        const world = createPhysicsGeometryWorld(profile);
+        const record = { world, disposals: 0 };
+        worlds.push(record);
+        // Forward every public method with its original receiver, including counts.
+        const forwarded = Object.fromEntries(
+          Object.entries(world).map(([name, method]) => [name, method.bind(world)]),
+        );
+        return Object.freeze({
+          ...forwarded,
+          createBody(...args) {
+            const body = world.createBody(...args);
+            if (armed && stage === 'projection') {
+              equal(world.counts(), { bodies: 1, colliders: 1 });
+              hits++;
+              throw Error('injected failure after projection allocation');
+            }
+            return body;
+          },
+          overlapCuboid(...args) {
+            const counts = world.counts();
+            const position = args[0].position.x;
+            if (armed && stage === 'query' && (!late || position === 6)) {
+              observations.push({ position, bodies: counts.bodies, outcome: 'fault' });
+              hits++;
+              throw Error('injected query failure');
+            }
+            const result = world.overlapCuboid(...args);
+            observations.push({ position, bodies: counts.bodies, outcome: result.length });
+            return result;
+          },
+          dispose() {
+            record.disposals++;
+            world.dispose();
+            if (armed && stage === 'dispose') {
+              hits++;
+              // Real resources have been freed; this models an outer cleanup error only.
+              throw Error('injected error after world disposal');
+            }
+          },
+        });
+      },
+    });
+    try {
+      const batches = listen(g);
+      accept(g, create(), 1);
+      step(g, 1);
+      armed = true;
+      const input = create();
+      input.payload.worldFromPart.positionMeters.x = 3;
+      accept(g, input, 2);
+      if (late) {
+        const second = create();
+        second.payload.worldFromPart.positionMeters.x = 6;
+        accept(g, second, 3);
+      }
+      const before = g.inspect();
+      equal(g.step(), { kind: 'faulted' });
+      equal(g.getStatus(), 'faulted');
+      check(g.inspect().owner === before.owner, 'fault changed published owner');
+      check(g.inspect().root === before.root, 'fault changed pending root');
+      equal([before.root.completedTick, before.root.pending.length], [1, late ? 2 : 1]);
+      equal([state(g).entityHighWater, state(g).revision, spent(g)], [1, 1, 5]);
+      equal(batches.length, 1);
+      equal(hits, 1);
+      equal(worlds.length, stage === 'factory' ? 1 : late ? 3 : 2);
+      for (const { world, disposals } of worlds) {
+        equal(disposals, 1);
+        let rejected = false;
+        try {
+          world.counts();
+        } catch {
+          rejected = true;
+        }
+        check(rejected, 'disposed world still readable');
+      }
+      if (late) {
+        // The second projection includes the first staged placement, never published.
+        equal(observations, [
+          { position: 0, bodies: 0, outcome: 0 },
+          { position: 3, bodies: 1, outcome: 0 },
+          { position: 6, bodies: 2, outcome: 'fault' },
+        ]);
+      }
+      equal(g.step(), { kind: 'faulted' });
+      equal(g.issueContext(1), undefined);
+      equal(hits, 1);
+      check(g.dispose(), 'faulted execution not disposable');
+      equal(g.getStatus(), 'disposed');
+      equal(g.dispose(), false);
+    } finally {
+      g.dispose();
+      // Emergency cleanup also runs if an assertion fails; assertions above observe
+      // production disposal before this idempotent test-owned cleanup.
+      for (const { world } of worlds) world.dispose();
+    }
+  }
+  test('F01', 'factory failure preserves publication', () => faultScenario('factory'));
+  test('F02', 'partial projection failure preserves publication', () =>
+    faultScenario('projection'),
+  );
+  test('F03', 'query failure preserves publication', () => faultScenario('query'));
+  test('F04', 'later FIFO fault discards observed earlier staged success', () =>
+    faultScenario('query', true),
+  );
+  test('F05', 'world cleanup and cleanup errors preserve the fault boundary', () => {
+    for (const stage of ['projection', 'query', 'dispose']) faultScenario(stage);
+  });
+  test('F06', 'independent execution survives fault', () => {
+    const survivor = fixture();
+    try {
+      accept(survivor, create(), 1);
+      const before = survivor.inspect();
+      faultScenario('query');
+      check(survivor.inspect().root === before.root, 'foreign fault changed pending root');
+      check(survivor.inspect().owner === before.owner, 'foreign fault changed owner');
+      equal(survivor.getStatus(), 'ready');
+      step(survivor, 1);
+      equal([state(survivor).entityHighWater, spent(survivor)], [1, 5]);
+    } finally {
+      survivor.dispose();
+    }
   });
   return { status: failures.length ? 'FAIL' : 'PASS', cases, failures };
 }
